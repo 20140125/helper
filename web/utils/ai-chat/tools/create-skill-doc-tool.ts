@@ -100,6 +100,8 @@ export const createSkillDocTool: ToolImpl = {
     }
 
     try {
+      // 新增一份技能说明 = 新增一个技能：技能库与说明书共用一张表，无需另行登记，
+      // 之后可直接在 /skill-store 卸载（停用）并再次安装（启用）
       await insertAiSkillDocRow(name, validation.value);
       const total = await refreshAiSkillDocs();
       return {

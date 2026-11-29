@@ -21,6 +21,7 @@ import AiChatAdmin from '@/views/ai-chat-admin.vue';
 import AiModels from '@/views/ai-models.vue';
 import Knowledge from '@/views/knowledge.vue';
 import AiSkillDocs from '@/views/ai-skill-docs.vue';
+import SkillStore from '@/views/skill-store.vue';
 import AiMemory from '@/views/ai-memory.vue';
 import Database from '@/views/database.vue';
 import I18nMessages from '@/views/i18n-messages.vue';
@@ -176,6 +177,17 @@ const router = createRouter({
       meta: {
         label: 'menu.aiSkillDocs',
         icon: 'book',
+        inMenu: true,
+        menuGroup: 'features',
+      } satisfies RouteMeta,
+    },
+    {
+      path: '/skill-store',
+      name: 'skill-store',
+      component: SkillStore,
+      meta: {
+        label: 'menu.skillStore',
+        icon: 'app',
         inMenu: true,
         menuGroup: 'features',
       } satisfies RouteMeta,

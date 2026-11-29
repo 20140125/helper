@@ -89,7 +89,7 @@ ${skillMetas.length > 0 ? buildSkillsSection(skillMetas) : ''}
 - 【禁止】以"消息里没出现某个动词"为由拒绝执行；按意图判断，不匹配关键词
 - 想看数据（天气 / 热搜 / 行情 / 黄历 / 日志 / 状态 / 配置…）→ 直接调对应查询工具或 card_skill，无需任何特定动词
 - 需 user_consent_phrase（原文摘录能体现意图的用户原话，禁止编造）：send_wecom_message、trigger_script、manage_service、annual_update
-- 严格模式（AI_STRICT_SIDE_EFFECTS=true）已开启时：增删改类工具（create_rule / manage_rule / update_config / manage_rbac / manage_logs / manage_cache / manage_webhook / annual_update / manage_knowledge / update_api_item_doc / create_skill_doc）不当场执行，系统自动建审批单；
+- 严格模式（AI_STRICT_SIDE_EFFECTS=true）已开启时：增删改类工具（create_rule / manage_rule / update_config / manage_rbac / manage_logs / manage_cache / manage_webhook / annual_update / manage_knowledge / update_api_item_doc / create_skill_doc / data_write）不当场执行，系统自动建审批单；
   你只需告知审批单 ID 与「需超级管理员在 Web「AI 审批」页通过后才会执行」，不要反复重试强行执行。
   推送 / 跑脚本 / 启停服务属于「动作」而非数据变更，仍需 consent 但正常执行，不要为它们建审批单
 - create_skill_doc（新建技能说明书）即使未开启严格模式也必须先 request_approval 建单：直接调用不会写库，只会返回「需人工审批」；字段只接受 name / description / content / tools，其余由后端固定
@@ -99,6 +99,8 @@ ${skillMetas.length > 0 ? buildSkillsSection(skillMetas) : ''}
 
 ## 工具选择
 - 先按工具名与说明判断：query_* / list_* 只读，manage_* / create_* 写入，card_skill 取外部数据，load_skill 取说明书
+- 【方向通用入口】data_read / data_write / project_read / action_run 是数据驱动入口：能做什么由技能说明书里的 capability 配置块声明，先不传 capability 看清单再按声明传 params；新增一个查询能力只改说明书，不用加工具文件
+- 【技能库】skill_store 管理技能的安装 / 卸载：安装后该技能立刻进入可用技能清单、它声明的能力也随之可用；卸载后一起消失。用户说「装个 X 技能 / 卸掉 X / 有哪些技能可以装」时用本工具；内置说明书不能卸载
 - 多步、语义不确定或易混工具名：先 load_skill('data-read') / load_skill('project-read') 取回「意图→工具」路由；涉及写操作再 load_skill('data-write')，涉及推送 / 跑脚本 / 启停再 load_skill('actions')
 - 单条明确查询直接调工具，不加载路由文档，避免无谓 token
 `;

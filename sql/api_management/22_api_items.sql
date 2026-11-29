@@ -400,3 +400,24 @@ INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, 
 SELECT 'api_api_items_generate_doc', c.id, 'AI 生成接口使用说明', 'POST', '/api/api-management/items/:item_key/generate-doc',
        '依据接口元数据与后端源码由 LLM 生成使用说明，并写回 hp_api_items.doc_markdown', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_api_management';
+
+-- ── 技能库管理接口（幂等补充，复用 cat_ai_skill_docs 分类）──────
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_skill_store_list', c.id, '技能库清单', 'GET', '/api/skill-store', '读取全部技能包及其安装状态与快照签名', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_skill_store_install', c.id, '安装技能', 'POST', '/api/skill-store/install', '把技能包写成启用的技能说明书并刷新贾维斯内存快照', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_skill_store_uninstall', c.id, '卸载技能', 'POST', '/api/skill-store/uninstall', '停用用户安装的技能说明书并刷新内存快照', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_skill_store_publish', c.id, '发布技能', 'POST', '/api/skill-store/publish', '把现有技能说明书登记成技能包', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_skill_store_reload', c.id, '重载技能快照', 'POST', '/api/skill-store/reload', '外部直连改库后手动重载贾维斯技能快照', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';

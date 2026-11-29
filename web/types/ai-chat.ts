@@ -653,6 +653,11 @@ export const SIDE_EFFECT_TOOLS: string[] = [
   'manage_knowledge',
   'update_api_item_doc',
   'create_skill_doc',
+  // 方向通用入口：具体步骤由说明书声明，写 / 动作一律串行执行、可挂审批
+  'data_write',
+  'action_run',
+  // 技能库：安装 / 卸载会改库，串行执行且允许挂审批（严格模式在工具内部拦）
+  'skill_store',
 ];
 
 /**
@@ -674,6 +679,8 @@ export const MUTATION_TOOLS: string[] = [
   'manage_knowledge',
   'update_api_item_doc',
   'create_skill_doc',
+  // 方向通用写入口：严格模式整单挂起，审批通过后由执行器按步骤底层工具再校验权限
+  'data_write',
 ];
 
 /**

@@ -59,3 +59,7 @@ INSERT IGNORE INTO `hp_api_permissions`
 -- ── md 技能说明书（幂等补充，见 sql/ai/48_ai_skill_docs.sql）──────────
 INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES
   ('/api/ai-skill-docs', 'ai-skill-docs:view', 'ai-skill-docs:edit', NULL, 1);
+
+-- ── 技能库管理接口权限映射（幂等补充，复用技能说明书权限码）──────
+INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES
+  ('/api/skill-store', 'ai-skill-docs:view', 'ai-skill-docs:edit', NULL, 1);

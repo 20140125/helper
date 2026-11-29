@@ -78,6 +78,7 @@ import aiChatAdminRouter from '@/routes/ai-chat-admin';
 import aiMemoryRouter from '@/routes/ai-memory';
 import knowledgeRouter from '@/routes/knowledge';
 import aiSkillDocsRouter from '@/routes/ai-skill-docs';
+import skillStoreRouter from '@/routes/skill-store';
 import databaseRouter from '@/routes/database';
 import amapRouter from '@/routes/amap';
 import i18nRouter from '@/routes/i18n';
@@ -352,6 +353,9 @@ app.use('/api/knowledge', ...withPermission(knowledgeRouter));
 
 // md 技能说明书：列表按 view，增删改 / 导入 / 重载按 edit；写库后立即刷新贾维斯内存快照
 app.use('/api/ai-skill-docs', ...withPermission(aiSkillDocsRouter));
+
+// 技能库：查看按 view，安装 / 卸载 / 发布 / 重载按 edit；复用技能说明书的权限码
+app.use('/api/skill-store', ...withPermission(skillStoreRouter));
 
 // 数据库管理：database:* 只绑给 super_admin 角色、导航项 super_admin_only=1（可执行任意 SQL、初始化会重建全表）
 // /query 是只读 SQL 查询，按 view 权限放行；/execute 与 /init 按 edit 权限校验

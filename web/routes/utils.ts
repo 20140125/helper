@@ -430,9 +430,11 @@ export {
   insertAiSkillDocRow,
   updateAiSkillDocRow,
   deleteAiSkillDocRow,
+  setAiSkillDocEnabled,
 } from '@/utils/database';
 export { validateAiSkillDocBody } from '@/utils/ai-skill-docs';
 export { ensureAiSkillMetaSchema, getAiSkillDocOptions, syncAiTools } from '@/utils/database';
+// 技能库与 hp_ai_skill_docs 共用一份数据：安装 / 卸载只是启停说明书行
 export type { AiSkillDocRecord, AiSkillDocWriteBody, AiSkillDocValidation } from '@/types/ai-skill-doc';
 export type { AiSkillDocOption, AiSkillDocOptions, AiToolSeed } from '@/types/ai-skill-meta';
 

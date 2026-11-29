@@ -107,6 +107,14 @@ INSERT IGNORE INTO `hp_ai_tools` (`name`, `description`, `required_permissions`,
 INSERT IGNORE INTO `hp_ai_tools` (`name`, `description`, `required_permissions`, `enabled`, `is_system`, `sort_order`) VALUES
   ('update_api_item_doc', '把审批通过的 Markdown 使用说明写回 hp_api_items.doc_markdown。AI 不直接调用本工具，应使用 request_approval 提交申请；管理员在 AI 审批页通过后由系统执行。item_key 必须来自 list_apis，doc_markdown 必填且首行必须是 Markdown 标题。', '["api-management:edit"]', 1, 1, 0);
 
+-- ── 方向通用入口（能力由技能说明书里的 capability 配置块声明，新增能力不用加工具文件）──
+INSERT IGNORE INTO `hp_ai_tools` (`name`, `description`, `required_permissions`, `enabled`, `is_system`, `sort_order`) VALUES
+  ('data_read', '方向通用入口（读系统数据）：capability 指定技能说明书 data-read 里声明的能力名，params 按能力的 params 声明传值；不传 capability 返回可用能力清单。只执行只读步骤，权限由底层工具在代码里校验。', '[]', 1, 1, 0),
+  ('data_write', '方向通用入口（写系统数据）：capability 指定技能说明书 data-write 里声明的能力名；严格模式下自动建审批单，执行权限按每个步骤底层工具校验。', '[]', 1, 1, 0),
+  ('project_read', '方向通用入口（读项目内容）：capability 指定技能说明书 project-read 里声明的能力名，params 按能力的 params 声明传值；不传 capability 返回可用能力清单。', '[]', 1, 1, 0),
+  ('action_run', '方向通用入口（动作执行）：capability 指定技能说明书 actions 里声明的能力名，需要 consent 的动作要把用户原话摘录作为参数传入；用户要求挂起审批时改用 request_approval。', '[]', 1, 1, 0),
+  ('skill_store', '技能库：action=list 列出可安装技能及安装状态；install 安装后贾维斯立即可以使用该技能（技能索引 + 四个方向通用入口的能力）；uninstall 卸载用户安装的技能；publish 把现有说明书登记成技能包。内置说明书不允许卸载，严格模式下写动作需先建审批单。', '["ai-skill-docs:edit"]', 1, 1, 0);
+
 -- ── 一次性文案同步：说明书按能力方向收敛后，工具描述里的旧技能名改指方向文档 ──
 -- 上方 INSERT IGNORE 只补缺失行，不覆盖已有说明；这里按工具名精确替换旧引用，
 -- 只作用于 is_system=1 的种子行。REPLACE 对已同步过的文案是空操作，重复执行安全。

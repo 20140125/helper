@@ -76,3 +76,7 @@ INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`
 -- ── md 技能说明书（幂等补充，见 sql/ai/48_ai_skill_docs.sql）──────────
 INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
   ('ai-skill-docs', '/ai-skill-docs', 'menu.aiSkillDocs', '技能说明书', 'book', 'features', 1, 158, 'ai-skill-docs:view', 0, '维护贾维斯按需加载的 md 技能说明书，增删改与停用即时生效，无需改代码或发版', '["load_skill"]', 1);
+
+-- ── 技能库管理页入口（幂等补充）────────────────────────────
+INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
+  ('skill-store', '/skill-store', 'menu.skillStore', '技能库', 'app', 'features', 1, 159, 'ai-skill-docs:view', 0, '安装 / 卸载 / 发布技能，安装后贾维斯立即可以使用，卸载后技能与能力一起消失', '["skill_store"]', 1);

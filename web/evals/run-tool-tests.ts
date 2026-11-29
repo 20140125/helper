@@ -34,6 +34,10 @@ import { queryLogsTool } from '@/utils/ai-chat/tools/query-logs-tool';
 import { queryCacheTool } from '@/utils/ai-chat/tools/query-cache-tool';
 import { translateTool } from '@/utils/ai-chat/tools/translate-tool';
 import { loadSkillTool } from '@/utils/ai-chat/tools/load-skill-tool';
+import { listCapabilities, parseCapabilitySpecs } from '@/utils/ai-chat/tools/_capability-runner';
+import { dataReadTool } from '@/utils/ai-chat/tools/data-read-tool';
+import { dataWriteTool } from '@/utils/ai-chat/tools/data-write-tool';
+import { skillStoreTool } from '@/utils/ai-chat/tools/skill-store-tool';
 import { queryProjectMapTool } from '@/utils/ai-chat/tools/query-project-map-tool';
 import { readProjectFileTool } from '@/utils/ai-chat/tools/read-project-file-tool';
 import {
@@ -440,6 +444,102 @@ test('skill-docs/按工具名反查技能', () => {
   assert.ok(push.tools.includes('send_wecom_message'), '反查结果必须声明该工具');
 
   assert.equal(findSkillDocByTool('no_such_tool'), undefined, '未声明的工具不应反查到技能');
+});
+
+// ──────────────────────────
+// 5b. 方向通用工具 / 数据驱动能力
+// ──────────────────────────
+
+test('capability/四个方向通用工具已注册', () => {
+  ['data_read', 'data_write', 'project_read', 'action_run'].forEach((name) => {
+    assert.ok(ALL_TOOLS.some((t) => t.name === name), `${name} 未注册`);
+  });
+});
+
+test('capability/配置块解析与非法块丢弃', () => {
+  const valid = [
+    '```capability',
+    '{ "name": "demo", "direction": "read", "description": "示例", "steps": [{ "tool": "query_rules" }] }',
+    '```',
+  ].join('\n');
+  const parsed = parseCapabilitySpecs(valid, 'test');
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].name, 'demo');
+
+  // 递归、方向非法、步骤为空：坏配置必须被整块丢弃，不能让工具注册崩掉
+  const invalid = [
+    '```capability',
+    '{ "name": "recursive", "direction": "read", "description": "递归", "steps": [{ "tool": "data_read" }] }',
+    '```',
+    '```capability',
+    '{ "name": "bad-dir", "direction": "unknown", "description": "x", "steps": [{ "tool": "query_rules" }] }',
+    '```',
+    '```capability',
+    '{ "name": "no-steps", "direction": "read", "description": "x", "steps": [] }',
+    '```',
+  ].join('\n');
+  assert.equal(parseCapabilitySpecs(invalid, 'test').length, 0);
+});
+
+test('capability/清单模式与跨方向隔离', async () => {
+  if (listCapabilities().length === 0) skip('尚未配置任何 capability');
+  const listed = await invoke(dataReadTool, {});
+  assert.equal(listed.ok, true);
+  const data = listed.data as { direction: string; total: number };
+  assert.equal(data.direction, 'read');
+  assert.ok(data.total > 0, 'read 方向应至少有已声明的能力');
+  const wrong = await invoke(dataWriteTool, { capability: 'holiday-query' });
+  assert.equal(wrong.ok, false);
+  assert.match(String(wrong.data), /data_read/, '跨方向调用要指回正确的入口');
+});
+
+test('capability/每个专用工具都登记了能力说明', () => {
+  // 能力目录是数据表中的技能说明：新增工具必须同步登记，否则通用入口覆盖不到它
+  const generic = new Set(['data_read', 'data_write', 'project_read', 'action_run']);
+  const declared = new Set(listCapabilities().map((c) => c.name));
+  const missing = ALL_TOOLS
+    .filter((t) => !generic.has(t.name) && !declared.has(t.name))
+    .map((t) => t.name);
+  assert.deepEqual(missing, [], `这些工具还没在数据表里登记能力：${missing.join('、')}`);
+});
+
+test('capability/权限由底层工具强制', async () => {
+  if (listCapabilities().length === 0) skip('尚未配置任何 capability');
+  const denied = await invoke(
+    dataReadTool,
+    { capability: 'holiday-query', params: { date: '2026-01-01' } },
+    [],
+  );
+  assert.equal(denied.ok, false, '说明书不能授予权限：无权用户必须被底层工具权限挡住');
+  assert.match(String(denied.data), /无权限/);
+});
+
+// ──────────────────────────
+// 5c. 技能库：安装 / 卸载
+// ──────────────────────────
+
+test('skill-store/技能库清单与内置说明书保护', async () => {
+  const ctx: ToolContext = { userEmail: 'test@local', userPermissions: ALL_PERMISSION_CODES, viaApproval: true };
+  const listed = await skillStoreTool.invoke({ action: 'list' }, ctx);
+  assert.equal(listed.ok, true);
+  const data = listed.data as { total: number };
+  assert.ok(data.total > 0, '技能库里应有可安装的技能');
+  const builtin = await skillStoreTool.invoke({ action: 'uninstall', name: 'data-read' }, ctx);
+  assert.equal(builtin.ok, false, '内置说明书不允许卸载');
+});
+
+test('skill-store/安装后进入技能索引，卸载后能力消失', async () => {
+  const ctx: ToolContext = { userEmail: 'test@local', userPermissions: ALL_PERMISSION_CODES, viaApproval: true };
+  const before = listCapabilities().some((c) => c.name === 'quote-search');
+  try {
+    const installed = await skillStoreTool.invoke({ action: 'install', name: 'quote-search' }, ctx);
+    assert.equal(installed.ok, true);
+    assert.ok(listSkillDocs().some((d) => d.name === 'quote-search'), '安装后应出现在技能索引');
+    assert.ok(listCapabilities().some((c) => c.name === 'quote-search'), '安装后能力应可被通用入口发现');
+  } finally {
+    if (!before) await skillStoreTool.invoke({ action: 'uninstall', name: 'quote-search' }, ctx);
+  }
+  assert.equal(listCapabilities().some((c) => c.name === 'quote-search'), before, '卸载应恢复安装前状态');
 });
 
 // ──────────────────────────

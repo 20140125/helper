@@ -8,40 +8,12 @@ uploads
 # 9527 生产模式仍托管该目录，部署时执行 cd web/frontend && npm run build 生成
 web/public/
 
-# 用户配置文件
-.cache/users.json
-
-# 服务端配置文件
-.cache/daemon_sent_state.json
-
-# Webhook配置文件
-.cache/webhooks.json
-
-# 自定义 AI 模型配置（含 API Key，属用户运行时数据）
-.cache/ai-model-configs.json
-
-# AI会话配置文件
-.cache/ai-conversations
-
-# AI运行追踪数据（append-only JSONL，按月滚动）
-.cache/ai-traces/
-
-# AI长期记忆数据（按用户一个 JSON）
-.cache/ai-memory/
-
-# AI副作用操作审批单
-.cache/ai-approvals.json
-
 # IDE / 插件运行时日志
-.codebuddy/logs/
-
-# CodeBuddy 工具包副本（外部生成，不属于 helper 项目）
-codebuddy-kit/
+.codebuddy/logs
 
 
 # 历史日志文件（改造前产物，现已全量入库；保留忽略规则兼容残留文件）
-web/.runtime/web_server.jsonl
-web/.runtime/logs/
+web/.runtime/
 
 # HTTP 访问日志历史归档目录（不再写入）
 scripts/logs/
@@ -51,9 +23,6 @@ scripts/logs/
 
 # Web 服务运行时目录（PID 等进程文件；巡检状态已入库）
 web/.runtime/
-
-# watchdog 保活时间戳（每次保活都会变，无提交价值）
-.cache/watchdog_ensure.stamp
 
 # MySQL 全库备份（含敏感数据，绝不入库）
 backups/

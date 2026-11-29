@@ -78,6 +78,7 @@ export {
   insertAiSkillDocRow,
   updateAiSkillDocRow,
   deleteAiSkillDocRow,
+  setAiSkillDocEnabled,
   normalizeSkillJsonList,
 } from './ai-skill-docs';
 export {
@@ -88,3 +89,4 @@ export {
   loadSkillValidationSets,
   syncAiTools,
 } from './ai-skill-meta';
+// 技能库与 hp_ai_skill_docs 共用一份数据：安装 / 卸载只是启停说明书行

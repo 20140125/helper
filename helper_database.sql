@@ -56,9 +56,8 @@ SOURCE sql/api_management/21_api_categories.sql;
 SOURCE sql/api_management/22_api_items.sql;
 SOURCE sql/api_management/22_api_item_docs.sql;
 
--- ──────────────── 技能图谱模块 ────────────────
-SOURCE sql/skill_map/23_skill_categories.sql;
-SOURCE sql/skill_map/24_skills.sql;
+-- 技能图谱表已下线：运行时清单是 web/types/skill-map.ts 的 SKILL_METAS / SKILL_CATEGORIES，
+-- 旧库遗留的 hp_skills / hp_skill_categories 由 01 号脚本清理，不再建表。
 
 -- ──────────────── 贾维斯（AI）运行时数据 ────────────────
 SOURCE sql/ai/25_ai_conversations.sql;
@@ -115,6 +114,9 @@ SOURCE sql/ai/49_ai_skill_meta.sql;
 
 -- ──────────────── 数据库备份脚本正文（Web 下载按钮执行，仅超管可见） ────────────────
 SOURCE sql/database/50_database_backup_scripts.sql;
+
+-- 技能库不再单独建表：可安装技能是 hp_ai_skill_docs 里 enabled=0 / is_system=0 的说明书行，
+-- 模板由 48 号种子播种，安装 / 卸载只是启停该行；旧库遗留的 hp_ai_skill_packages 由 01 号脚本清理。
 
 -- ──────────────── 业务表数据（高德地理编码 / 每日一词沉淀库，非响应缓存） ────────────────
 SOURCE sql/cache_data.sql;

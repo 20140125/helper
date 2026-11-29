@@ -210,3 +210,18 @@ export const deleteAiSkillDocRow = async (name: string): Promise<boolean> => {
   );
   return result.affectedRows > 0;
 };
+
+/**
+ * 启停用户安装的技能说明书
+ * @param {string} name - 技能名
+ * @param {boolean} enabled - true=安装（启用），false=卸载（停用）
+ * @returns {Promise<void>}
+ * @description 技能库与本表共用一份数据：安装 / 卸载只是切换 enabled，正文不复制；
+ *   内置说明书（is_system=1）由「技能说明书」页维护，技能库不能改写。
+ */
+export const setAiSkillDocEnabled = async (name: string, enabled: boolean): Promise<void> => {
+  await getPool().query(
+    `UPDATE \`${AI_SKILL_DOCS_TABLE}\` SET \`enabled\` = ? WHERE \`name\` = ? AND \`is_system\` = 0`,
+    [enabled ? 1 : 0, name],
+  );
+};

@@ -42,10 +42,15 @@ DROP TABLE IF EXISTS `hp_reminder_quotes`;
 DROP TABLE IF EXISTS `hp_verification_codes`;
 DROP TABLE IF EXISTS `hp_permission_requests`;
 DROP TABLE IF EXISTS `hp_api_categories`;
-DROP TABLE IF EXISTS `hp_skills`;
-DROP TABLE IF EXISTS `hp_skill_categories`;
 
 -- ──────────────── 旧版本遗留表 / 视图清理（初始化时一并清理，不再重建） ────────────────
+-- 技能图谱表已下线：运行时清单是代码里的 SKILL_METAS / SKILL_CATEGORIES，23 / 24 号种子已删除
+DROP TABLE IF EXISTS `hp_skills`;
+DROP TABLE IF EXISTS `hp_skill_categories`;
+-- 技能库已合并进 hp_ai_skill_docs：未安装技能是 enabled=0 / is_system=0 的说明书行，
+-- 安装 / 卸载只是启停该行，51 号「技能包表」种子已删除
+DROP TABLE IF EXISTS `hp_ai_skill_packages`;
+
 -- 以下均为旧版本遗留对象，表定义 / 种子文件已删除，仅对存量旧库做兼容清理：
 --   - 11 张 hp_cache_res_* 响应缓存表已下线，抓取结果改走 hp_external_batch / hp_external_item
 --     （见 sql/external_data/46_external_data.sql）；附带两个已移除的空桶 res_image / res_ai_doc
