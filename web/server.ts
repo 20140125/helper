@@ -36,6 +36,10 @@ import { ensureNavigationSchema } from '@/utils/navigation';
 import { ensureTriggerScriptSchema, flushTriggerRuns } from '@/utils/trigger';
 import { ensureAppBackgroundSchema } from '@/utils/app-background';
 import { initKnowledgeDocs } from '@/utils/knowledge';
+import { initAiSkillDocs, startAiSkillDocsAutoRefresh } from '@/utils/ai-chat/skill-docs';
+import { ALL_TOOLS } from '@/utils/ai-chat/tools';
+import { ensureAiSkillMetaSchema, syncAiTools } from '@/utils/database/ai-skill-meta';
+import { ensureBackupScriptSchema } from '@/utils/database';
 
 setupTimestampLogger();
 import systemRouter from '@/routes/system';
@@ -73,6 +77,7 @@ import aiChatRouter, { aiWebhookRouter } from '@/routes/ai-chat';
 import aiChatAdminRouter from '@/routes/ai-chat-admin';
 import aiMemoryRouter from '@/routes/ai-memory';
 import knowledgeRouter from '@/routes/knowledge';
+import aiSkillDocsRouter from '@/routes/ai-skill-docs';
 import databaseRouter from '@/routes/database';
 import amapRouter from '@/routes/amap';
 import i18nRouter from '@/routes/i18n';
@@ -345,6 +350,9 @@ app.use('/api/ai-memory', ...withPermission(aiMemoryRouter));
 // 知识库管理：文档维护与索引重建按 edit 权限；检索测试只是读操作，按 view 放行
 app.use('/api/knowledge', ...withPermission(knowledgeRouter));
 
+// md 技能说明书：列表按 view，增删改 / 导入 / 重载按 edit；写库后立即刷新贾维斯内存快照
+app.use('/api/ai-skill-docs', ...withPermission(aiSkillDocsRouter));
+
 // 数据库管理：database:* 只绑给 super_admin 角色、导航项 super_admin_only=1（可执行任意 SQL、初始化会重建全表）
 // /query 是只读 SQL 查询，按 view 权限放行；/execute 与 /init 按 edit 权限校验
 app.use('/api/database', ...withPermission(databaseRouter));
@@ -505,12 +513,38 @@ void (async (): Promise<void> => {
   } catch (err) {
     console.warn('[DB] 触发脚本表结构初始化失败，手动触发相关接口将返回错误：', (err as Error).message);
   }
+  // 数据库备份脚本正文：幂等建表并从仓库副本补齐初始正文（库内为运行时真源）
+  try {
+    await ensureBackupScriptSchema();
+  } catch (err) {
+    console.warn('[DB] 备份脚本表初始化失败，下载备份接口将返回错误：', (err as Error).message);
+  }
   // 知识库文档：真源为 hp_knowledge_docs，启动全量加载数据库快照；异常不再降级读本地文件
   try {
     const knowledgeDocCount = await initKnowledgeDocs();
     console.log(`📚 知识库文档已加载 ${knowledgeDocCount} 篇`);
   } catch (err) {
     console.warn('[DB] 知识库初始化失败，相关接口将返回错误（不再降级读文件），请检查 DB_* 配置：', (err as Error).message);
+  }
+  // 技能表单下拉真源：字典表与工具注册表就绪后，把代码里新增的工具幂等补齐入库
+  try {
+    await ensureAiSkillMetaSchema();
+    const synced = await syncAiTools(ALL_TOOLS.map((tool) => ({
+      name: tool.name,
+      description: String(tool.description ?? ''),
+      requiredPermissions: tool.requiredPermissions ?? [],
+    })));
+    console.log(`🧰 贾维斯工具注册表就绪 ${ALL_TOOLS.length} 个（本次新增 ${synced} 个）`);
+  } catch (err) {
+    console.warn('[DB] 技能下拉选项初始化失败，选项接口将返回错误：', (err as Error).message);
+  }
+  // md 技能说明书：真源为 hp_ai_skill_docs，启动载入内存快照并开启轮询兜底外部改库
+  try {
+    const aiSkillDocCount = await initAiSkillDocs();
+    startAiSkillDocsAutoRefresh();
+    console.log(`🧠 md 技能已加载 ${aiSkillDocCount} 个`);
+  } catch (err) {
+    console.warn('[DB] md 技能初始化失败，贾维斯暂不注入技能索引（仍可正常对话），请检查 DB_* 配置：', (err as Error).message);
   }
   startWebServer();
 })();

@@ -1,35 +1,36 @@
 #!/bin/bash
 
 # ======================================
-# 业务配置 KV 通道（结构化业务表 / hp_kv_state）
+# 状态 KV 通道（hp_kv_state）+ 业务表直连读写
 # ======================================
 #
 # 功能说明：
-#   1. 复用 web/scripts/cache-table-cli.ts 的业务键访问层
+#   1. 复用 web/scripts/cache-table-cli.ts 的 KV 访问层
 #   2. 提供 cache_db_read / cache_db_write / cache_db_exists / cache_db_list / cache_db_delete
-#   3. 全部按缓存键读写数据库，不物化本地文件
+#      （只服务 hp_kv_state 里的杂项状态键与 /raw 全文键）
+#      以及业务表的只读查询 db_query 与事务写入 db_exec
+#   3. 运行时不物化任何本地文件
 #
 # 设计约束：
-#   - 运行时不再读写 .cache 下的任何文件
-#   - 业务配置键（规则 / 模板 / webhook / AI 模型配置 / 节假日 / 月度配置 / 会话 / 记忆等）
-#     由 web/utils/database/cache-tables.ts 的 readBusiness / writeBusiness 展开到结构化业务表，
-#     函数签名与行为保持不变
-#   - 无对应业务表的杂项状态键（daily_data_*.json / oil_price_last.json /
-#     watchdog_ensure.stamp / api_responses/.last_prune 等）落 hp_kv_state
-#     （列结构同原 hp_cache_res_other，DDL 由 sql/state/47_kv_state.sql 维护）
-#   - 11 张 hp_cache_res_* 响应缓存表已下线：抓取结果改走 hp_external_batch /
-#     hp_external_item，本脚本不再路由 api_responses/*.json、不再生成分类表 UNION / 补列 DDL
+#   - 业务配置数据已由 Web 领域模块与 shell 脚本直连对应的 MySQL 业务表，
+#     这些键不再受理缓存键通道；明细见 web/utils/database/cache-tables.ts 头注释
+#   - db_query 只允许单条 SELECT 且必须查 hp_* 业务表，由 CLI 校验
+#   - db_exec 从 stdin 读一组参数化写语句，只允许写 hp_* 业务表，CLI 在单事务内执行
+#   - 杂项状态键（oil_price_last.json / watchdog_ensure.stamp / api_responses/.last_prune /
+#     ai-approvals.json 等）与 message_templates.json 的 /raw 全文落 hp_kv_state
 #   - 大 JSON 通过 stdin 交给 ts-node CLI，避免命令行参数长度限制
-#   - 所有函数可被 source；除 cache_db_read / cache_db_list 外不产生 stdout
+#   - 所有函数可被 source；除 cache_db_read / cache_db_list / db_query 外不产生 stdout
 #
 # 使用方式：
 #   source "${PROJECT_DIR}/cache_db.sh"
-#   cache_db_read 'greetings.json' | jq -r '.birthday[0]'
-#   jq '.[] | .id' <<< "$(cache_db_read 'custom_rules.json')"
-#   cache_db_write 'greetings.json' "$body"
-#   cache_db_exists 'custom_rules.json'
-#   cache_db_delete 'daily_data_2026-11-27.json'
-#   cache_db_list 'daily_data_'
+#   db_query "SELECT template_key, style, content FROM hp_message_templates ORDER BY id" | jq -r '.[0].content'
+#   cache_db_read 'ai-approvals.json' | jq 'length'
+#   cache_db_write 'oil_price_last.json' "$body"
+#   cache_db_exists 'watchdog_ensure.stamp'
+#   printf '[{"sql":"DELETE FROM hp_daily_data WHERE date = ?","params":["2026-11-27"]}]' | db_exec
+#   db_query "SELECT date FROM hp_daily_data" | jq -r '.[].date'
+#   db_query 'SELECT base_url, api_key, models FROM hp_ai_model_configs ORDER BY id' | jq -r '.[0].base_url'
+#   printf '%s' "$payload" | db_exec   # payload = [{"sql":"INSERT ... VALUES (?,?)","params":["a","b"]}]
 #
 # 作者：智能提醒系统
 # 更新：2026-11-28
@@ -53,8 +54,8 @@ cache_db_available() {
 
 # -----------------------------------------
 # 调用业务表 CLI（与 Web 端共用 cache-tables.ts）
-# 参数: 操作 + 缓存键/前缀；write 时从 stdin 读取全文
-# 支持: read / write / exists / delete / list / mtime
+# 参数: 操作 + 缓存键/前缀/只读 SQL；write 时从 stdin 读取全文
+# 支持: read / write / exists / delete / list / mtime / query / exec
 # -----------------------------------------
 _CACHE_DB_WEB_DIR="$(cd "${_CACHE_DB_DIR}/.." && pwd)/web"
 _cache_db_cli() {
@@ -74,6 +75,26 @@ cache_db_read() {
     local key="${1:-}"
     [ -n "$key" ] || return 1
     _cache_db_cli read "$key"
+}
+
+# -----------------------------------------
+# 直连业务表只读查询（不经缓存键 JSON 适配层）
+# 参数: $1 - 单条 SELECT 语句，只允许查询 hp_* 业务表
+# 输出: 平表行 JSON 数组，每行一个对象；无结果输出 []
+# -----------------------------------------
+db_query() {
+    local sql="${1:-}"
+    [ -n "$sql" ] || return 1
+    _cache_db_cli query "$sql"
+}
+
+# -----------------------------------------
+# 直连业务表写入（事务内执行一组参数化语句）
+# 输入: stdin - JSON 数组 [{"sql":"INSERT ... VALUES (?,?)","params":[...]}, ...]
+# 说明: CLI 校验只允许写 hp_* 业务表，并校验占位符与参数个数一致
+# -----------------------------------------
+db_exec() {
+    _cache_db_cli exec
 }
 
 # -----------------------------------------

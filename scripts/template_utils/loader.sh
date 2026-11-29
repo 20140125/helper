@@ -26,8 +26,8 @@ load_template() {
     local type="$1"
     local style="${2:-$MESSAGE_STYLE}"
 
-    # 检查模板缓存键是否存在
-    if ! cache_db_exists "$TEMPLATE_KEY"; then
+    # 检查模板业务表是否有数据
+    if ! templates_table_has_rows; then
         log_error "模板文件不存在: $TEMPLATE_KEY"
         return 1
     fi
@@ -41,12 +41,12 @@ load_template() {
 
     # 尝试读取指定风格的模板
     local template
-    template=$(cache_db_read "$TEMPLATE_KEY" | jq -r ".templates.${type}.${style} // empty" 2>/dev/null)
+    template=$(get_templates_json | jq -r ".templates.${type}.${style} // empty" 2>/dev/null)
 
     # 如果指定风格不存在，回退到 default
     if [ -z "$template" ] || [ "$template" = "null" ]; then
         log_debug "风格 '$style' 不存在，回退到 default"
-        template=$(cache_db_read "$TEMPLATE_KEY" | jq -r ".templates.${type}.default // empty" 2>/dev/null)
+        template=$(get_templates_json | jq -r ".templates.${type}.default // empty" 2>/dev/null)
     fi
 
     # 检查模板是否存在

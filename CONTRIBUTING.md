@@ -234,7 +234,7 @@ cd web && npm run lint:fix
 - [ ] `CHANGELOG` 已记录本次变更
 - [ ] 提交信息符合 Conventional Commits 规范
 
-> 数据库唯一真源、每日全库备份、接口鉴权与 9527 构建托管等实现细节，见 `web/README.md` 与 `web/skills/project-overview/SKILL.md`。
+> 数据库唯一真源、每日全库备份、接口鉴权与 9527 构建托管等实现细节，见 `web/README.md`；贾维斯的 md 技能说明书在 Web「技能说明书」页（`/ai-skill-docs`）维护。
 
 ---
 

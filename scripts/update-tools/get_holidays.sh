@@ -44,13 +44,45 @@ source "${PROJECT_DIR}/log_utils.sh"
 # 返回：
 #   成功：输出JSON数据并返回0
 #   失败：返回1
+# 平表行 → 旧版 API JSON 形状（供年份判断与调用方原样复用）
+get_holiday_json() {
+    db_query "SELECT date_key, DATE_FORMAT(date, '%Y-%m-%d') AS date, name, is_holiday, wage, rest, is_after, target FROM hp_holiday_data ORDER BY date_key" \
+        | jq -c '{code:0, holiday: (reduce .[] as $r ({}; .[$r.date_key] = {
+            holiday: ($r.is_holiday == 1), name: $r.name, wage: $r.wage,
+            date: $r.date, rest: $r.rest, after: ($r.is_after == 1), target: $r.target
+        }))}'
+}
+
+# API JSON → db_exec payload（展开成 hp_holiday_data 行，事务内整表替换）
+holiday_to_sql() {
+    local year="$1"
+    python3 -c "
+import json, sys
+d = json.load(sys.stdin)
+cols = ['date_key','date','name','is_holiday','wage','rest','is_after','target','year']
+rows = []
+for k, v in d.get('holiday', {}).items():
+    date = str(v.get('date', ''))[:10]
+    y = int(date[:4]) if date[:4].isdigit() else int(sys.argv[1])
+    rows.append([k, date, str(v.get('name','')), 1 if v.get('holiday') else 0,
+                 v.get('wage', 1), v.get('rest'), 1 if v.get('after') else 0,
+                 v.get('target'), y])
+ph = ','.join(['(' + ','.join(['?'] * len(cols)) + ')'] * len(rows))
+params = [x for r in rows for x in r]
+print(json.dumps([
+    {'sql': 'DELETE FROM hp_holiday_data', 'params': []},
+    {'sql': 'INSERT INTO hp_holiday_data (' + ', '.join(cols) + ') VALUES ' + ph, 'params': params}
+]))
+" "$year"
+}
+
 get_holidays_api() {
     local year="$1"
     local cache_key="${2:-holiday_data.json}"
 
     # 首先检查缓存库里是否已有数据，且数据对应请求的年份
     local existing_data
-    existing_data="$(cache_db_read "${cache_key}")" || existing_data=''
+    existing_data="$(get_holiday_json)" || existing_data=''
     if [ -n "$existing_data" ]; then
         log_info "📁 发现已存在的缓存条目: ${cache_key}"
         if echo "$existing_data" | grep -q '"holiday"'; then
@@ -86,7 +118,7 @@ get_holidays_api() {
         if echo "$result" | grep -q '"holiday"' && echo "$result" | grep -q '"code"'; then
             log_success " 获取成功 (timor.tech)"
             # 写入缓存库
-            cache_db_write "${cache_key}" "${result}"
+            printf '%s' "${result}" | holiday_to_sql "${year}" | db_exec
             log_info "💾 数据已保存到: ${cache_key}"
             echo "$result"
             return 0

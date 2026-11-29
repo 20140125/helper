@@ -17,6 +17,11 @@
 #   保留天数由 LOG_RETENTION_DAYS 控制（默认 15 天），未配置则沿用默认值，
 #   时间点留空即停用对应任务
 #
+# 服务器落盘备份例外：
+#   MySQL 全库备份由 hp_env_config.SCHED_BACKUP_TIME 控制（系统配置页维护），
+#   每轮循环直接查库；用户设置了 HH:mm 才执行，未设置（留空）即不执行，默认不设置。
+#   .env 里的 SCHED_BACKUP_TIME 不再生效，也不再有 03:00 缺省值
+#
 # 使用方式：
 #   通过 daemon.sh 启动：bash daemon.sh start
 #   直接启动：nohup bash annual_scheduler.sh &
@@ -42,6 +47,19 @@ source "${PROJECT_DIR}/schedule_config.sh"
 
 # 引入日志清理模块（提供 force_clean_logs：按保留天数删除库记录）
 source "${SCRIPT_DIR}/view_logs/log_cleaner.sh"
+
+# -----------------------------------------
+# 读取服务器落盘备份开关（hp_env_config.SCHED_BACKUP_TIME）
+# 输出: 合法的 HH:mm；未设置 / 格式不合法一律输出空
+# 说明: 库里的值会进入 sched_in_window 的算术判断，先做严格格式校验
+# -----------------------------------------
+sched_backup_time() {
+    local value=""
+    value="$(log_db_env_config SCHED_BACKUP_TIME)" || value=""
+    if [[ "${value}" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then
+        printf '%s' "${value}"
+    fi
+}
 
 # 防止多实例运行
 # 防止多实例运行（使用 ps -eo pid,args 检测所有同名进程，排除自身与 grep 本身）
@@ -74,7 +92,8 @@ log_info "🚀 年度自动更新调度器启动"
 log_info "📅 当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
 log_info "⏰ 年度更新: $(sched_get SCHED_ANNUAL_UPDATE_DATE 12-31) $(sched_get SCHED_ANNUAL_UPDATE_TIME 23:59)（时间点留空即停用）"
 log_info "🧹 日志清理: 每月 $(sched_get SCHED_LOG_CLEAN_DAYS '01,15') 号 $(sched_get SCHED_LOG_CLEAN_TIME 00:01)，保留 ${LOG_RETENTION_DAYS:-15} 天（时间点留空即停用）"
-log_info "💾 MySQL 全库备份: $(sched_get SCHED_BACKUP_TIME 03:00)（时间点留空即停用）"
+backup_time_label="$(sched_backup_time)"
+log_info "💾 MySQL 全库备份: ${backup_time_label:-未启用（系统配置设置时间后生效）}（hp_env_config 控制，默认不执行）"
 log_info "======================================"
 
 # 记录上次执行日志清理的月份，避免重复执行
@@ -86,6 +105,9 @@ last_backup_date=""
 while true; do
     # 热更新：每轮重读 .env，改完调度配置无需重启调度器
     sched_reload
+
+    # 服务器落盘备份的唯一真源是 hp_env_config：覆盖 .env 旧值，未设置即显式停用
+    SCHED_BACKUP_TIME="$(sched_backup_time)"
 
     # 获取当前日期和时间
     current_date=$(date '+%m-%d')
@@ -130,8 +152,8 @@ while true; do
         sleep 120
     fi
     
-    # 每日 MySQL 全库备份（时间点可在 .env 配 SCHED_BACKUP_TIME，留空停用）
-    if sched_due SCHED_BACKUP_TIME 03:00 && [ "$last_backup_date" != "$current_date_full" ]; then
+    # 每日 MySQL 全库备份（由 hp_env_config.SCHED_BACKUP_TIME 控制，留空即不执行）
+    if sched_due SCHED_BACKUP_TIME '' && [ "$last_backup_date" != "$current_date_full" ]; then
         log_info "💾 触发 MySQL 全库备份！"
         if "${PROJECT_DIR}/backup_mysql.sh" > /dev/null 2>&1; then
             log_success "MySQL 全库备份执行完成"

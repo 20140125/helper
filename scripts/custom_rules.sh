@@ -77,7 +77,7 @@ run_all_enabled() {
     log_info "📅 当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
     log_info "======================================"
 
-    if ! cache_db_exists "$RULES_KEY"; then
+    if ! rules_table_has_rows; then
         log_warning "规则文件不存在: $RULES_KEY"
         log_info "======================================"
         exit 0
@@ -132,7 +132,7 @@ run_test_rule() {
     log_info "📅 当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
     log_info "======================================"
 
-    if ! cache_db_exists "$RULES_KEY"; then
+    if ! rules_table_has_rows; then
         log_error "规则文件不存在: $RULES_KEY"
         log_info "======================================"
         exit 1

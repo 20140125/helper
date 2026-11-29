@@ -53,7 +53,7 @@ export interface SkillParamMeta {
 }
 
 /**
- * 常用地点（来自数据库缓存键 amap_geocode.json）
+ * 常用地点（来自 hp_cache_amap_geocode 扁平行）
  * @description 脚本每次成功解析地址都会往库里写一条，前端地图选点把它作为「最近用过」的快捷候选
  */
 export interface AmapRecentPlace {

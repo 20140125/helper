@@ -163,9 +163,9 @@ send_card_image() {
     return 1
   fi
 
-  local webhooks_key="webhooks.json"
-  if ! cache_db_exists "$webhooks_key"; then
-    $_log_error "[企微图片] webhooks.json 缓存条目未找到：$webhooks_key"
+  local webhooks_sql="SELECT webhook_key AS id, name, url, style, created_at, updated_at FROM hp_webhooks ORDER BY id"
+  if [ "$(db_query "SELECT 1 FROM hp_webhooks LIMIT 1")" = "[]" ]; then
+    $_log_error "[企微图片] hp_webhooks 表无可用的 Webhook"
     return 1
   fi
 
@@ -189,7 +189,7 @@ print(json.dumps(payload, ensure_ascii=False))
 
   # 根据 webhook_ids 过滤目标 URL；为空则取全部（webhooks.json 全文走 stdin）
   local target_urls
-  target_urls=$(cache_db_read "$webhooks_key" | python3 -c "
+  target_urls=$(db_query "$webhooks_sql" | python3 -c "
 import json, sys
 ids_str = '''${webhook_ids}'''
 try:

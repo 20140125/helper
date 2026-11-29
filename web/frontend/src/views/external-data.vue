@@ -95,11 +95,8 @@
 
     <external-data-detail-drawer
       v-model:visible="drawerVisible"
-      :title="t.externalData.detailTitle"
-      :list-title="t.externalData.itemListTitle"
-      :back-text="t.externalData.backBtn"
-      :empty-text="t.externalData.empty"
-      :extra-json-label="t.externalData.extraJsonLabel"
+      :t="t"
+      :batch="currentBatch"
       :columns="itemColumns"
       :items="items"
       :loading="itemsLoading"
@@ -118,7 +115,7 @@ import { useExternalDataModel } from '@/models/external-data-model';
 const {
   t, pageLoading, batches, total, source, channel, keyword,
   sourceOptions, channelOptions, batchColumns, itemColumns, page, pageSize,
-  items, itemsLoading, drawerVisible, canEdit, refresh,
+  items, currentBatch, itemsLoading, drawerVisible, canEdit, refresh,
   handleSearch, resetFilters, onPageChange, viewItems, deleteBatch, closeDrawer,
 } = useExternalDataModel();
 </script>

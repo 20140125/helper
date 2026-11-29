@@ -53,7 +53,7 @@ export const manageRbacTool: ToolImpl = {
   description:
     '管理角色与用户授权：分配 / 收回角色、新建角色、调整角色权限。'
     + '不确定 role_id 或权限码时先用 query_rbac 查清单，禁止编造。'
-    + '操作口径与影响面（内置角色不可删、改权限影响该角色下所有人）加载 rbac-manage 技能后再调。',
+    + '操作口径与影响面（内置角色不可删、改权限影响该角色下所有人）加载 data-write 技能后再调。',
   parameters: {
     type: 'object',
     properties: {

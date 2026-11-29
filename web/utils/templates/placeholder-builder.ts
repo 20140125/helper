@@ -1,23 +1,23 @@
-import { readCacheJson } from '@/utils/database/cache-tables';
+import { readDailyData } from '@/utils/database/calendar-cache';
+import { readGreetingsFile } from '@/utils/greetings';
+import { readReminderQuotesFile } from '@/utils/reminder-quotes';
 import {
   getDayOfYear,
   pickByDaySeed,
   getWeekdayKey,
   unescapePipe,
   type HolidayInfo,
-  type QuotesData,
-  type GreetingsData,
 } from './helpers';
 import { parseHolidayConfig } from './holiday-parser';
 
 /**
- * 从 daily_data_YYYY-MM-DD.json + reminder_quotes.json + greetings.json
+ * 从 hp_daily_data + hp_reminder_quotes + greetings.json
  * 动态读取当天真实数据，构建全量占位符映射。
  *
  * 所有占位符值的来源与脚本推送时完全一致：
  * - 时间类：实时计算
  * - 天气/黄历/星座/历史/语录：从 daily_data 缓存读取
- * - 餐食 greeting/suggestion/tips：从 reminder_quotes.json 动态随机读取
+ * - 餐食 greeting/suggestion/tips：从 hp_reminder_quotes 动态随机读取
  * - 节气/节日/生日/特殊日等问候语：从 greetings.json 动态读取
  *
  * @returns {Promise<Record<string, string>>} 占位符键值映射
@@ -59,9 +59,9 @@ export const loadDailyPlaceholders = async (type?: string): Promise<Record<strin
   // 并行读取所有缓存条目（真源为 已有业务表，不再触碰磁盘）
   // ══════════════════════════════════════
   const [dailyData, quotesData, greetingsData, holidayConfig] = await Promise.all([
-    readCacheJson<Record<string, string>>(`daily_data_${today}.json`),
-    readCacheJson<QuotesData>('reminder_quotes.json'),
-    readCacheJson<GreetingsData>('greetings.json'),
+    readDailyData(today),
+    readReminderQuotesFile(),
+    readGreetingsFile(),
     parseHolidayConfig(),
   ]);
   const holidayList = holidayConfig.holidays;
@@ -77,7 +77,7 @@ export const loadDailyPlaceholders = async (type?: string): Promise<Record<strin
   const quoteFromCache = dailyData?.inspirational_quote ? unescapePipe(dailyData.inspirational_quote).trim() : '';
 
   // ══════════════════════════════════════
-  // 从 reminder_quotes.json 动态选取（与脚本逻辑一致）
+  // 从 hp_reminder_quotes 动态选取（与脚本逻辑一致）
   // ══════════════════════════════════════
 
   // 每日励志语录：day_of_year % len（与脚本 inspirational_quotes.sh random 策略一致）
@@ -329,7 +329,7 @@ export const loadDailyPlaceholders = async (type?: string): Promise<Record<strin
     inspirational_quote: finalQuote,
     quote: finalQuote,
 
-    // ── 餐食提醒（动态从 reminder_quotes.json 读取）──
+    // ── 餐食提醒（动态从 hp_reminder_quotes 读取）──
     greeting: dynamicGreeting,
     breakfast_suggestion: dynamicBreakfastSuggestion || '🥚 蛋白质 + 🍞 碳水 + 🥗 果蔬，营养均衡的早餐最重要',
     lunch_suggestion: dynamicLunchSuggestion || '🥗 荤素搭配，少油少盐，午餐吃到七八分饱最健康',

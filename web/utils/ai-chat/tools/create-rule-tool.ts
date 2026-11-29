@@ -221,7 +221,7 @@ export const createRuleTool: ToolImpl = {
       lastTriggeredAt: '',
     };
     rules.push(rule);
-    writeRules(rules);
+    await writeRules(rules);
 
     return {
       ok: true,

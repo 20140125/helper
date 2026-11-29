@@ -5,7 +5,6 @@ import type {
   KnowledgeImportResponse,
   KnowledgeReindexResponse,
   KnowledgeSearchResponse,
-  KnowledgeDirsResponse,
   KnowledgeDocFormData,
 } from '@/types/knowledge';
 import { BaseService } from './base-service';
@@ -16,12 +15,12 @@ import { BaseService } from './base-service';
 
 /**
  * 知识库管理服务类
- * @description 封装知识库文档的增删改查、索引重建、检索测试与索引目录配置接口
+ * @description 封装知识库文档的增删改查、索引重建与检索测试接口
  */
 export class KnowledgeService extends BaseService {
   /**
    * 获取知识库概览
-   * @returns {Promise<KnowledgeOverviewResponse>} 文档列表与索引目录配置
+   * @returns {Promise<KnowledgeOverviewResponse>} 全部知识文档列表
    * @description 一次性拉取管理页所需的全部初始数据
    */
   fetchOverview = async (): Promise<KnowledgeOverviewResponse> => {
@@ -82,7 +81,7 @@ export class KnowledgeService extends BaseService {
   /**
    * 重建知识索引
    * @returns {Promise<KnowledgeReindexResponse>} 索引片段数与来源文件数
-   * @description 清空内存缓存后立即重新扫描所有索引目录
+   * @description 刷新数据库快照并全量重建内存索引
    */
   reindex = async (): Promise<KnowledgeReindexResponse> => {
     return this.post<KnowledgeReindexResponse>('/knowledge/reindex');
@@ -97,16 +96,6 @@ export class KnowledgeService extends BaseService {
    */
   search = async (query: string, topK: number = 3): Promise<KnowledgeSearchResponse> => {
     return this.post<KnowledgeSearchResponse>('/knowledge/search', { query, top_k: topK });
-  };
-
-  /**
-   * 更新索引目录配置
-   * @param {string[]} dirs - 相对项目根的目录列表
-   * @returns {Promise<KnowledgeDirsResponse>} 更新后的配置
-   * @description 写入配置后清空索引缓存，下次检索按新目录重新构建
-   */
-  updateDirs = async (dirs: string[]): Promise<KnowledgeDirsResponse> => {
-    return this.put<KnowledgeDirsResponse>('/knowledge/dirs', { dirs });
   };
 }
 

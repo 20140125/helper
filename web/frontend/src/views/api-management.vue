@@ -46,7 +46,7 @@
       @view-doc="openDocDrawer"
       @edit="openEditItem"
       @delete="removeItem"
-      @toggle-enabled="({ id, val }) => toggleItemEnabled(id, val)"
+      @toggle-enabled="({ itemKey, val }) => toggleItemEnabled(itemKey, val)"
     />
 
     <!-- 没有任何 API -->
@@ -77,9 +77,50 @@
       @close="closeItemDrawer"
     >
       <auto-form
+        :ref="setItemFormRef"
         v-model="itemFormData"
         :fields="itemFormFields"
-      />
+      >
+        <template #content-doc_markdown>
+          <markdown-editor
+            v-model="itemFormData.doc_markdown"
+            :t="t"
+            filename="api-doc.md"
+            :empty-content-text="t.apiManagement.docEmpty"
+            editor-height="320px"
+            :readonly="!canEdit()"
+          >
+            <template #toolbar-left>
+              <t-popconfirm
+                v-if="editingItem && canEdit() && hasExistingDoc"
+                :content="t.apiManagement.aiOverwriteConfirm"
+                @confirm="generateItemDoc(true)"
+              >
+                <t-button
+                  variant="outline"
+                  size="small"
+                  theme="primary"
+                  :loading="generatingDoc"
+                  :disabled="generatingDoc"
+                >
+                  {{ generatingDoc ? t.apiManagement.aiGenerating : t.apiManagement.aiGenerateDocBtn }}
+                </t-button>
+              </t-popconfirm>
+              <t-button
+                v-else-if="editingItem && canEdit()"
+                variant="outline"
+                size="small"
+                theme="primary"
+                :loading="generatingDoc"
+                :disabled="generatingDoc"
+                @click="generateItemDoc(false)"
+              >
+                {{ generatingDoc ? t.apiManagement.aiGenerating : t.apiManagement.aiGenerateDocBtn }}
+              </t-button>
+            </template>
+          </markdown-editor>
+        </template>
+      </auto-form>
     </form-drawer>
 
     <!-- API 执行抽屉 -->
@@ -151,6 +192,7 @@ import AutoForm from '@/components/auto-form/index.vue';
 import ApiListPanel from '@/components/api-management/api-list-panel.vue';
 import ApiExecutePanel from '@/components/api-management/api-execute-panel.vue';
 import MarkdownPreview from '@/components/common/markdown-preview.vue';
+import MarkdownEditor from '@/components/common/markdown-editor.vue';
 
 const {
   t,
@@ -165,6 +207,10 @@ const {
   editingItem,
   itemFormMode,
   itemFormData,
+  generatingDoc,
+  hasExistingDoc,
+  generateItemDoc,
+  setItemFormRef,
   loadItems,
   openCreateItem,
   openEditItem,

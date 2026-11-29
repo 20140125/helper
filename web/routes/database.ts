@@ -13,8 +13,15 @@ import {
   listSqlScripts,
   readSqlScript,
   initializeDatabase,
+  streamDatabaseBackup,
+  DATABASE_BACKUP_SCRIPT_KEY,
 } from './utils';
-import { DATABASE_ROWS_LIMIT, type DatabaseSqlBody, type InitDatabaseBody } from '@/types/database';
+import {
+  DATABASE_BACKUP_SCRIPT_PREFIX,
+  DATABASE_ROWS_LIMIT,
+  type DatabaseSqlBody,
+  type InitDatabaseBody,
+} from '@/types/database';
 
 const router = Router();
 
@@ -29,6 +36,16 @@ const handleError = (res: Response, err: unknown): Response =>
     {},
     err instanceof Error ? err.message : String(err),
   );
+
+/**
+ * 超管身份硬校验
+ * @description withPermission 已按 database:view + super_admin_only 拦截，这里再按 hp_users.is_admin 兜一层
+ */
+const requireSuperAdmin = (req: Request, res: Response): boolean => {
+  if (req.userIsAdmin) return true;
+  returnResponse(res, ErrorCode.FORBIDDEN, {}, '仅超级管理员可执行此操作');
+  return false;
+};
 
 /** @route GET /status - 连接状态 */
 router.get('/status', async (_req: Request, res: Response) => {
@@ -72,23 +89,39 @@ router.get('/tables/:name/rows', async (req: Request, res: Response) => {
   }
 });
 
-/** @route GET /scripts - 建表 SQL 脚本清单 */
-router.get('/scripts', (_req: Request, res: Response) => {
+/** @route GET /scripts - 建表 SQL 脚本与库内备份脚本清单 */
+router.get('/scripts', async (_req: Request, res: Response) => {
   try {
-    const scripts = listSqlScripts();
+    const scripts = await listSqlScripts();
     return returnResponse(res, ErrorCode.SUCCESS, { scripts } as Record<string, unknown>, '');
   } catch (err) {
     return handleError(res, err);
   }
 });
 
-/** @route GET /script?path= - 读取单个 SQL 脚本内容 */
-router.get('/script', (req: Request, res: Response) => {
+/** @route GET /script?path= - 读取单个脚本内容（db:// 前缀为库内备份脚本，仅超管可读） */
+router.get('/script', async (req: Request, res: Response) => {
   try {
     const relPath = String(req.query.path ?? '');
-    const content = readSqlScript(relPath);
+    if (relPath.startsWith(DATABASE_BACKUP_SCRIPT_PREFIX) && !requireSuperAdmin(req, res)) return;
+    const content = await readSqlScript(relPath);
     return returnResponse(res, ErrorCode.SUCCESS, { path: relPath, content } as Record<string, unknown>, '');
   } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+/** @route GET /backup - 执行库内备份脚本，dump 流式下载（仅超管，服务器不落备份文件） */
+router.get('/backup', async (req: Request, res: Response) => {
+  if (!requireSuperAdmin(req, res)) return;
+  try {
+    await streamDatabaseBackup(res, DATABASE_BACKUP_SCRIPT_KEY);
+  } catch (err) {
+    if (res.headersSent) {
+      console.error('[DB] 备份下载中断：', err instanceof Error ? err.message : String(err));
+      res.destroy();
+      return;
+    }
     return handleError(res, err);
   }
 });

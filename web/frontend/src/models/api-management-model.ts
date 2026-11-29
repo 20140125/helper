@@ -4,6 +4,7 @@ import { BaseModel } from '@/models/base-model';
 import { ApiManagementService } from '@/services/api-management-service';
 import { usePlaygroundStore } from '@/stores/playground';
 import type { ApiCategory, ApiItem, ApiExecuteResult, HeaderEntry, IApiItemFormData } from '@/types/api-management';
+import type { AutoFormInstance } from '@/types/component-instances';
 import { ApiItemFormData } from '@/data/initiate-data';
 import type { AutoFormField } from '@/types/auto-form';
 import { enhanceFields } from '@/utils/field-enhancer';
@@ -97,6 +98,20 @@ export class ApiManagementModel extends BaseModel {
    *              自动填充将不再覆盖用户输入。
    */
   lastAutoItemKey: Ref<string> = ref('');
+
+  /**
+   * API 条目表单实例
+   * @type {Ref<AutoFormInstance | null>}
+   * @description 由 View 的函数 ref 注册，用于提交前触发表单校验
+   */
+  itemFormRef: Ref<AutoFormInstance | null> = ref(null);
+
+  /**
+   * AI 文档生成中状态
+   * @type {Ref<boolean>}
+   * @description true 表示正在调用后端 LLM 生成并写回使用说明
+   */
+  generatingDoc: Ref<boolean> = ref(false);
 
   // ── API 文档抽屉 ──
 
@@ -295,6 +310,15 @@ export class ApiManagementModel extends BaseModel {
   );
 
   /**
+   * 当前表单是否已有使用说明文档
+   * @type {ComputedRef<boolean>}
+   * @description 用于 AI 生成按钮判断是否需要先确认覆盖
+   */
+  hasExistingDoc: ComputedRef<boolean> = computed(
+    () => Boolean(this.itemFormData.value.doc_markdown?.trim()),
+  );
+
+  /**
    * 文档抽屉标题
    * @type {ComputedRef<string>}
    * @description 由文案与接口名拼接，便于区分当前查看的接口
@@ -351,6 +375,15 @@ export class ApiManagementModel extends BaseModel {
   };
 
   /**
+   * 注册 API 条目表单实例
+   * @param {unknown} instance - auto-form 暴露的实例
+   * @description 由 View 的 :ref 函数回调注入，用于提交前触发表单校验
+   */
+  setItemFormRef = (instance: unknown): void => {
+    this.itemFormRef.value = instance as AutoFormInstance | null;
+  };
+
+  /**
    * 打开新建 API 条目抽屉
    * @description 重置 editingItem 与 itemFormData，并使当前选中分类作为默认值
    */
@@ -362,6 +395,7 @@ export class ApiManagementModel extends BaseModel {
     };
     this.lastAutoItemKey.value = '';
     this.itemDrawerVisible.value = true;
+    this.itemFormRef.value?.clearValidate?.();
   };
 
   /**
@@ -375,6 +409,7 @@ export class ApiManagementModel extends BaseModel {
     // 编辑态：认为当前 item_key 是用户已确认值，不再自动覆盖
     this.lastAutoItemKey.value = item.item_key ?? '';
     this.itemDrawerVisible.value = true;
+    this.itemFormRef.value?.clearValidate?.();
   };
 
   /**
@@ -386,6 +421,7 @@ export class ApiManagementModel extends BaseModel {
     this.editingItem.value = null;
     this.itemFormData.value = { ...ApiItemFormData };
     this.lastAutoItemKey.value = '';
+    this.itemFormRef.value?.clearValidate?.();
   };
 
   /**
@@ -412,10 +448,12 @@ export class ApiManagementModel extends BaseModel {
   
   /**
    * 提交 API 条目表单
-   * @description 会自动派生 item_key（若用户未填写）
-   * @param formData 表单数据
+   * @param {Partial<ApiItem>} formData - 表单数据
+   * @description 先校验 auto-form 规则（含使用说明必填），再自动派生 item_key 并提交
    */
   submitItemForm = async (formData: Partial<ApiItem>): Promise<void> => {
+    const valid = this.itemFormRef.value ? await this.itemFormRef.value.validate() : true;
+    if (valid !== true) return;
     // 兜底派生：若用户未填写 item_key，根据 method+path 自动生成
     const payload: Partial<ApiItem> = { ...formData };
     if (!payload.item_key && payload.method && payload.path) {
@@ -425,7 +463,7 @@ export class ApiManagementModel extends BaseModel {
     this.pageLoading.value = true;
     try {
       if (this.editingItem.value) {
-        await this.service.updateItem(this.editingItem.value.category_id, payload);
+        await this.service.updateItem(this.editingItem.value.item_key, payload);
         MessagePlugin.success(this.localeStore.t.common.updateSuccess);
       } else {
         await this.service.createItem(payload);
@@ -442,11 +480,11 @@ export class ApiManagementModel extends BaseModel {
 
   /**
    * 删除 API 条目
-   * @param {string} id - API 条目 ID
+   * @param {string} itemKey - API 条目标识 item_key
    */
-  removeItem = async (id: string): Promise<void> => {
+  removeItem = async (itemKey: string): Promise<void> => {
     try {
-      await this.service.deleteItem(id);
+      await this.service.deleteItem(itemKey);
       MessagePlugin.success(this.localeStore.t.common.deleteSuccess);
       await this.loadItems(true);
     } catch {
@@ -456,12 +494,12 @@ export class ApiManagementModel extends BaseModel {
 
   /**
    * 切换 API 条目启用状态
-   * @param {string} id - API 条目 ID
+   * @param {string} itemKey - API 条目标识 item_key
    * @param {boolean} enabled - 目标启用状态
    */
-  toggleItemEnabled = async (id: string, enabled: boolean): Promise<void> => {
+  toggleItemEnabled = async (itemKey: string, enabled: boolean): Promise<void> => {
     try {
-      await this.service.updateItem(id, { enabled });
+      await this.service.updateItem(itemKey, { enabled });
       await this.loadItems(true);
     } catch {
       MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
@@ -496,6 +534,56 @@ export class ApiManagementModel extends BaseModel {
     if (!item) return;
     this.closeDocDrawer();
     this.openEditItem(item);
+  };
+
+  /**
+   * AI 生成当前接口使用说明并写回数据库
+   * @param {boolean} overwrite - 是否覆盖已有文档
+   * @description 调用专用生成接口直接更新 hp_api_items.doc_markdown，随后同步表单与列表
+   */
+  generateItemDoc = async (overwrite: boolean = false): Promise<void> => {
+    const itemKey = this.editingItem.value?.item_key;
+    if (!itemKey) return;
+    this.generatingDoc.value = true;
+    try {
+      const res = await this.service.generateItemDoc(itemKey, overwrite);
+      const updated = res.data.item;
+      const doc = updated?.doc_markdown ?? '';
+      const updatedAt = updated?.updated_at ?? '';
+      const stillEditing = this.itemDrawerVisible.value && this.editingItem.value?.item_key === itemKey;
+      if (stillEditing) {
+        this.itemFormData.value = { ...this.itemFormData.value, doc_markdown: doc };
+        if (this.editingItem.value) {
+          this.editingItem.value = {
+            ...this.editingItem.value,
+            doc_markdown: doc,
+            updated_at: updatedAt || this.editingItem.value.updated_at,
+          };
+        }
+      }
+      if (this.docItem.value?.item_key === itemKey) {
+        this.docItem.value = {
+          ...this.docItem.value,
+          doc_markdown: doc,
+          updated_at: updatedAt || this.docItem.value.updated_at,
+        };
+      }
+      MessagePlugin.success(this.localeStore.t.apiManagement.aiGenerateSuccess);
+      try {
+        await this.loadItems(true);
+      } catch {
+        // 列表刷新失败不影响已写库结果
+      }
+    } catch (err) {
+      const serverMessage = (err as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
+      MessagePlugin.error(
+        typeof serverMessage === 'string' && serverMessage
+          ? serverMessage
+          : this.localeStore.t.apiManagement.aiGenerateFailed,
+      );
+    } finally {
+      this.generatingDoc.value = false;
+    }
   };
 
   /**

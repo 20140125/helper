@@ -15,7 +15,7 @@ import {
  * AI 长期记忆管理路由
  * @description 记忆由贾维斯在对话结束后自动抽取沉淀，本路由只做审计与清除：
  *   查看列表 / 召回验证 / 单条删除 / 清空，不提供新增或改写记忆正文的接口。
- *   删除仍走 memory-store 的 KV 读写（由 cache-tables 同步到 hp_ai_memory_items）。
+ *   删除由 memory-store 直接写 hp_ai_memory_items，不再经由缓存键适配层。
  *   默认只操作当前登录用户自己的记忆，指定他人需具备 ai-memory:edit。
  */
 const router = Router();

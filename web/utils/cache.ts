@@ -13,8 +13,8 @@ import {
 import type { CacheFileInfo } from '@/types/cache';
 import { formatDate } from './script';
 
-/** 由专用模块维护、禁止通过缓存管理页直接覆盖的键 */
-export const RESERVED_CACHE_FILES = ['webhooks.json'];
+/** 由专用模块维护、禁止通过缓存管理页直接覆盖的键（业务键已全部由各自模块直连表，当前无保留键） */
+export const RESERVED_CACHE_FILES: string[] = [];
 
 /**
  * 校验缓存键是否合法

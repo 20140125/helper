@@ -1,6 +1,6 @@
 # Web 管理界面
 
-基于 **Node.js + Express**（后端）和 **Vue 3 + TDesign**（前端）的可视化管理界面，提供守护进程控制、日志查看（含请求地址列）、配置管理（含全站系统背景图）、自定义规则、AI 审批、缓存文件与缓存数据管理、消息模板、接口管理、祝福语管理、提醒寄语、RBAC 权限管理、表单调试等能力。
+基于 **Node.js + Express**（后端）和 **Vue 3 + TDesign**（前端）的可视化管理界面，提供守护进程控制、日志查看（含请求地址列）、配置管理（含全站系统背景图）、自定义规则、AI 审批、状态 KV 管理、消息模板、接口管理、祝福语管理、提醒寄语、RBAC 权限管理、表单调试等能力。
 
 ---
 
@@ -133,16 +133,16 @@ web/
 | `/greetings` | 祝福语管理 | 节日祝福语分组、Markdown 编辑 |
 | `/reminder-quotes` | 提醒寄语 | 早安/午餐/下班等寄语库 |
 | `/approvals` | AI 审批 | 贾维斯增删改审批单：通过执行 / 驳回（仅超级管理员可决策） |
+| `/ai-skill-docs` | 技能说明书 | 维护贾维斯按需加载的 md 技能（`hp_ai_skill_docs`）：编辑、停用、删除、重载快照，保存后即时生效 |
 
 ### 系统运维
 | 路径 | 页面 | 功能 |
 |------|------|------|
 | `/logs` | 运行日志 | 按记录查看 `hp_run_logs`：筛选、分页、展开详情，列表直接显示请求地址 |
-| `/cache` | 缓存文件 | 按缓存键查看/编辑数据库缓存条目 |
-| `/cache-admin` | 缓存数据管理 | 按表 / 粒度 / 关键字检索 13 张 `hp_cache_*` 表并编辑单条缓存行（表清单按表名去重） |
+| `/cache` | 状态 KV | 查看/编辑 `hp_kv_state` 里的杂项状态键与模板全文 |
 | `/navigation-admin` | 导航数据管理 | 维护侧边栏分组、页面入口与贾维斯页面注册表（`hp_nav_groups` / `hp_nav_items`） |
 | `/amap-geocode` | 高德地理编码缓存 | 地址与经纬度的缓存映射 |
-| `/database` | 数据库管理 | 连接状态、库表结构与数据预览、SQL 控制台、建表脚本查看与初始化（仅超级管理员） |
+| `/database` | 数据库管理 | 连接状态、库表结构与数据预览、SQL 控制台、建表脚本查看、全库备份下载与初始化（仅超级管理员；备份流式下载，服务器不落备份文件） |
 
 ### 开发工具
 | 路径 | 页面 | 功能 |
@@ -190,8 +190,7 @@ web/
 | `/api/daemon` | 守护进程 start / stop / restart | — / `DAEMON_EDIT` |
 | `/api/trigger` | 手动触发脚本 + 自定义规则 | 路由内细粒度判权 |
 | `/api/update-tools` | 年度更新工具列表 / 执行 | `TRIGGER_ANNUAL_UPDATE_VIEW` / `..._EDIT` |
-| `/api/cache` | 缓存条目（缓存键）读取 / 保存 | `CACHE_VIEW` / `CACHE_EDIT` |
-| `/api/cache-admin` | 13 张 `hp_cache_*` 表清单（按表名去重）、分页检索、单条读写与删除 | `CACHE_VIEW` / `CACHE_EDIT` |
+| `/api/cache` | `hp_kv_state` 状态键读取 / 保存 | `CACHE_VIEW` / `CACHE_EDIT` |
 | `/api/amap-geocode` | 高德地理编码缓存独立页的地址坐标列表、新增 / 编辑 / 删除 | `CACHE_VIEW` / `CACHE_EDIT` |
 | `/api/rules` | 自定义规则 CRUD / 测试 | `RULES_VIEW` / `RULES_EDIT` |
 | `/api/templates` | 消息模板 CRUD / 预览 | `TEMPLATES_VIEW` / `TEMPLATES_EDIT` |
@@ -200,6 +199,7 @@ web/
 | `/api/greetings` | 祝福语管理 | `GREETINGS_VIEW` / `GREETINGS_EDIT` |
 | `/api/reminder-quotes` | 提醒寄语管理 | `REMINDER_QUOTES_VIEW` / `REMINDER_QUOTES_EDIT` |
 | `/api/skill-map` | 技能地图列表 / 生成 | `SKILL_MAP_VIEW`（POST 额外校验 EDIT） |
+| `/api/ai-skill-docs` | md 技能说明书 CRUD / 导入 / 快照重载 | `AI_SKILL_DOCS_VIEW` / `AI_SKILL_DOCS_EDIT` |
 | `/api/playground` | AutoForm 调试 / 模板 | `PLAYGROUND_VIEW` / `PLAYGROUND_EDIT` |
 | `/api/upload` | 文件上传 | — / `UPLOAD_EDIT` |
 | `/api/launcher` | web-launcher 状态 / 控制 | `WEB_SERVICE_VIEW` / `WEB_SERVICE_EDIT` |
@@ -208,7 +208,7 @@ web/
 | `/api/rbac/users` | 用户角色分配 | `RBAC_USERS_VIEW` / `RBAC_USERS_EDIT` |
 | `/api/rbac/permissions` | 权限元数据 | `RBAC_PERMISSIONS_VIEW` / `RBAC_PERMISSIONS_EDIT` |
 | `/api/permission-apply` | 权限申请 / 审批 | 路由内细粒度判权 |
-| `/api/database` | 数据库状态、库表结构/数据、SQL 执行、建表脚本初始化 | `DATABASE_VIEW` / `DATABASE_EDIT`（仅超级管理员） |
+| `/api/database` | 数据库状态、库表结构/数据、SQL 执行、库内备份脚本查看、全库备份下载、建表脚本初始化 | `DATABASE_VIEW` / `DATABASE_EDIT`（仅超级管理员） |
 
 静态资源：
 
@@ -249,6 +249,16 @@ Type (types/*.ts)               TypeScript 类型定义（interface 归此处）
 - **双向绑定**：Vue 3.4+ `defineModel` 优先，消除 `computed` 桥接
 
 ---
+
+### md 技能说明书（数据库唯一真源）
+
+贾维斯通过 `load_skill` 按需加载的操作说明书，正文与 frontmatter 元数据全部存 `hp_ai_skill_docs`：
+
+- **在 Web「技能说明书」页维护**：编辑、停用、删除；写入成功后后端立即刷新内存快照，下一次对话即生效，不用改代码、重启或发版。页面不提供「新建」：新建由贾维斯 `create_skill_doc` 工具经人工审批完成（字段白名单 + 超管在「AI 审批」页通过后写库），用法见 `skill-doc-create` 说明书
+- **运行时零文件依赖**：仓库里不再保留 `SKILL.md` 副本，初始化数据由 `sql/ai/48_ai_skill_docs.sql` 种子导入；服务启动时从库载入，并用 10 秒轮询兜底外部直连改库（管理页也可点「重载」）
+- **字段即分发控制**：`effect`（read / action / mutation）决定巡检与群消息能否注入，`permissions` 做加载硬拦截，`tools` 支持「工具 → 技能」反查，因此这些元数据单独成列而不是塞进正文
+- **下拉选项也在库里**：`GET /api/ai-skill-docs` 与 `GET /api/ai-skill-docs/options` 都返回副作用等级（`hp_ai_skill_dict`）、权限码（`hp_permissions`）、贾维斯工具（`hp_ai_tools`）；列表接口随数据一并返回，避免管理页依赖第二次请求导致下拉为空。编辑表单三个字段都是必填下拉框，前端不硬编码任何选项。服务启动会把代码注册表里新增的工具 `INSERT IGNORE` 补齐入库，标签、顺序与启用状态都可在库里维护（`sql/ai/49_ai_skill_meta.sql`），写入校验同样查这三张表
+- **种子幂等**：48 号脚本用 `CREATE TABLE IF NOT EXISTS` + `INSERT IGNORE`，全库重建不删表，也不会覆盖管理页里已改过的技能
 
 ## 详细文档
 

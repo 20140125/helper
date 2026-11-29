@@ -26,7 +26,7 @@
 # ======================================
 # 缓存数据库通道：主脚本已加载时复用；守护进程独立 source 本文件时按需补齐
 # ======================================
-if ! declare -F cache_db_read >/dev/null 2>&1; then
+if ! declare -F db_query >/dev/null 2>&1; then
     _RULE_READER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     if [ -z "${PROJECT_DIR:-}" ]; then
         source "${_RULE_READER_DIR}/project_config.sh"
@@ -34,8 +34,37 @@ if ! declare -F cache_db_read >/dev/null 2>&1; then
     source "${PROJECT_DIR}/cache_db.sh"
 fi
 
-# 规则数据的缓存键（不再依赖外部 RULES_FILE 路径）
-_RULES_KEY='custom_rules.json'
+# 平表行 → 旧版规则数组（供下面各 python3 原样复用）
+# DATE_FORMAT 把 DATETIME 投影回带 T 的格式，保证防重与触发窗口解析不变
+get_rules_json() {
+    db_query "SELECT r.rule_key, r.name, r.type, r.condition_value, r.time, r.message, r.template_id, r.enabled, r.created_at, r.updated_at, DATE_FORMAT(r.last_triggered_at, '%Y-%m-%dT%H:%i:%S') AS last_triggered_at, (SELECT GROUP_CONCAT(h.webhook_key) FROM hp_rule_webhooks w JOIN hp_webhooks h ON h.id = w.webhook_id WHERE w.rule_id = r.id) AS webhook_ids FROM hp_custom_rules r ORDER BY r.id" | python3 -c '
+import json, sys
+out = []
+for r in json.load(sys.stdin):
+    out.append({
+        "id": str(r.get("rule_key") or ""),
+        "name": str(r.get("name") or ""),
+        "type": str(r.get("type") or ""),
+        "condition": str(r.get("condition_value") or ""),
+        "time": str(r.get("time") or ""),
+        "message": str(r.get("message") or ""),
+        "template_id": r.get("template_id") or "",
+        "enabled": int(r.get("enabled") or 0) == 1,
+        "custom_content": "",
+        "output_mode": "",
+        "webhookIds": [x for x in str(r.get("webhook_ids") or "").split(",") if x],
+        "created_at": str(r.get("created_at") or ""),
+        "updated_at": str(r.get("updated_at") or ""),
+        "lastTriggeredAt": r.get("last_triggered_at") or None,
+    })
+print(json.dumps(out, ensure_ascii=False))
+'
+}
+
+# 规则表是否有数据（替代已下线的 cache_db_exists 判断）
+rules_table_has_rows() {
+    [ "$(db_query "SELECT id FROM hp_custom_rules LIMIT 1")" != "[]" ]
+}
 
 # ======================================
 # 读取单条规则数据
@@ -47,7 +76,7 @@ _RULES_KEY='custom_rules.json'
 read_rule_data() {
     local rule_id="$1"
     local rule_data
-    rule_data=$(cache_db_read "$_RULES_KEY" | RULE_ID="$rule_id" python3 -c "
+    rule_data=$(get_rules_json | RULE_ID="$rule_id" python3 -c "
 import json, sys, base64, os
 rules = json.load(sys.stdin)
 r = next((x for x in rules if x['id']==os.environ.get('RULE_ID','')), None)
@@ -97,7 +126,7 @@ for f in fields:
 read_rule_data_full() {
     local rule_id="$1"
     local rule_data
-    rule_data=$(cache_db_read "$_RULES_KEY" | RULE_ID="$rule_id" python3 -c "
+    rule_data=$(get_rules_json | RULE_ID="$rule_id" python3 -c "
 import json, sys, base64, os
 rules = json.load(sys.stdin)
 r = next((x for x in rules if x['id']==os.environ.get('RULE_ID','')), None)
@@ -156,7 +185,7 @@ is_duplicate_trigger() {
     current_minute=$(date '+%Y-%m-%dT%H:%M')
 
     local last_triggered
-    last_triggered=$(cache_db_read "$_RULES_KEY" | RULE_ID="$rule_id" python3 -c "import json,sys,os; r=next((x for x in json.load(sys.stdin) if x['id']==os.environ.get('RULE_ID','')), None); print(r.get('lastTriggeredAt','') if r else '')" 2>/dev/null)
+    last_triggered=$(get_rules_json | RULE_ID="$rule_id" python3 -c "import json,sys,os; r=next((x for x in json.load(sys.stdin) if x['id']==os.environ.get('RULE_ID','')), None); print(r.get('lastTriggeredAt','') if r else '')" 2>/dev/null)
 
     local last_triggered_minute
     last_triggered_minute=$(echo "$last_triggered" | cut -c1-16)
@@ -182,21 +211,19 @@ update_last_triggered_at() {
     local rule_id="$1"
 
     local current_datetime
-    current_datetime=$(date '+%Y-%m-%dT%H:%M:%S')
+    current_datetime=$(date '+%Y-%m-%d %H:%M:%S')
 
-    # 读库 → 改字段 → 写库（不再落盘）
-    local updated
-    updated=$(cache_db_read "$_RULES_KEY" | RULE_ID="$rule_id" TRIGGER_AT="$current_datetime" python3 -c "
-import json, os, sys
-rules = json.load(sys.stdin)
-for r in rules:
-    if r['id'] == os.environ.get('RULE_ID',''):
-        r['lastTriggeredAt'] = os.environ.get('TRIGGER_AT','')
-        break
-print(json.dumps(rules, ensure_ascii=False, indent=2))
-" 2>/dev/null) || return 1
-    [ -n "$updated" ] || return 1
-    printf '%s' "$updated" | cache_db_write "$_RULES_KEY"
+    # 单条 UPDATE：不再读整份改一条再整份写回，避免与 Web 端并发覆盖
+    local payload
+    payload=$(RULE_ID="$rule_id" TRIGGER_AT="$current_datetime" python3 -c '
+import json, os
+print(json.dumps([{
+    "sql": "UPDATE hp_custom_rules SET last_triggered_at = ? WHERE rule_key = ?",
+    "params": [os.environ["TRIGGER_AT"], os.environ["RULE_ID"]]
+}]))
+') || return 1
+    [ -n "$payload" ] || return 1
+    printf '%s' "$payload" | db_exec
 }
 
 # ======================================
@@ -206,7 +233,7 @@ print(json.dumps(rules, ensure_ascii=False, indent=2))
 # 返回：每行一个规则 ID（stdout）
 
 get_enabled_rule_ids() {
-    cache_db_read "$_RULES_KEY" | python3 -c "
+    get_rules_json | python3 -c "
 import json, sys
 try:
     rules = json.load(sys.stdin)
@@ -225,7 +252,7 @@ except Exception:
 # 返回：数量（stdout）
 
 get_enabled_rule_count() {
-    cache_db_read "$_RULES_KEY" | python3 -c "
+    get_rules_json | python3 -c "
 import json, sys
 try:
     rules = json.load(sys.stdin)
@@ -243,7 +270,7 @@ except Exception:
 
 get_rule_name_by_id() {
     local rule_id="$1"
-    cache_db_read "$_RULES_KEY" | RULE_ID="$rule_id" python3 -c "
+    get_rules_json | RULE_ID="$rule_id" python3 -c "
 import json, os, sys
 try:
     r = next((x for x in json.load(sys.stdin) if x['id']==os.environ.get('RULE_ID','')), None)
@@ -264,7 +291,7 @@ except Exception:
 get_matching_rule_ids() {
     local now_minutes="$1"
     local current_date="$2"
-    cache_db_read "$_RULES_KEY" | NOW_MINUTES="$now_minutes" CURRENT_DATE="$current_date" python3 -c "
+    get_rules_json | NOW_MINUTES="$now_minutes" CURRENT_DATE="$current_date" python3 -c "
 import json, os, sys
 from datetime import datetime
 try:

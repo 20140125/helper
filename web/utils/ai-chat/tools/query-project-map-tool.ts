@@ -50,7 +50,7 @@ export const queryProjectMapTool: ToolImpl = {
       return {
         ok: false,
         data: `没有匹配的条目${rawPath ? `（path=${rawPath}）` : ''}${keyword ? `（keyword=${keyword}）` : ''}。`
-          + '可先不传参数看顶层概览，或先加载 project-overview 技能了解目录职责。',
+          + '可先不传参数看顶层概览，或先加载 project-read 技能了解目录职责。',
       };
     }
 

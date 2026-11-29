@@ -20,7 +20,7 @@ const ALWAYS_TOOL_NAMES: string[] = [
   'query_current_user',
 ];
 
-/** 各场景工具包，尽量按 web/skills/* 的 tools 声明分组并补充易混工具 */
+/** 各场景工具包，按四份方向说明书（data-read / data-write / project-read / actions）的 tools 声明分组并补充易混工具 */
 const SCENARIO_TOOL_NAMES: Record<string, string[]> = {
   default: [
     'query_knowledge',
@@ -48,6 +48,7 @@ const SCENARIO_TOOL_NAMES: Record<string, string[]> = {
     'read_project_file',
     'list_apis',
     'query_api_categories',
+    'create_skill_doc',
   ],
   business: [
     'query_rules',
@@ -92,6 +93,8 @@ const SCENARIO_TOOL_NAMES: Record<string, string[]> = {
     'manage_rbac',
     'manage_logs',
     'manage_knowledge',
+    'update_api_item_doc',
+    'create_skill_doc',
     'create_rule',
     'manage_rule',
     'annual_update',

@@ -33,6 +33,15 @@
 <a id="v-unreleased"></a>
 ## [Unreleased]
 
+### 新增
+- **数据库管理页新增「备份数据库」下载**：`scripts/backup_mysql_download.sh` 的正文存入 `hp_database_backup_scripts`（数据库为运行时唯一真源，仅超管可见/可执行），在仅超管可进入的 `/database` 页加按钮；点击后执行库内脚本，`mysqldump` 把全库 dump 写 stdout，后端 gzip 后以 `attachment` 流式下载，服务器只产生 600 权限的临时脚本文件并立即清理，不生成任何备份文件。`GET /api/database/backup` 复用 `database:view` 与 `super_admin_only` 兜底，另按 `req.userIsAdmin` 硬校验；脚本清单额外列出 `db://backup_mysql`。新增 50 号建表种子并接入 `helper_database.sql`，服务启动由 `ensureBackupScriptSchema()` 幂等建表、从仓库副本补齐缺失正文。原有 `scripts/backup_mysql.sh` 每日定时落盘备份改为按系统配置开关执行
+
+### 变更
+- **服务器落盘备份改由 `hp_env_config` 控制**：`SCHED_BACKUP_TIME` 从 `web/.env` 迁入 `hp_env_config`（32 号种子默认留空、启动幂等补种），系统配置页「定时任务调度」新增可留空的时间字段；`annual_scheduler.sh` 每轮直接查库、取消 03:00 缺省值，`backup_mysql.sh` 执行前也校验该字段，未设置即跳过且不生成备份文件。默认不设置 = 不执行；用户填写 HH:mm 后每日触发。`log_db.sh` 新增通用 `log_db_env_config()` 读库函数；34 号模板、35 号语言包、`.env.example`、`scripts/README.md`、`schedule_config.sh` 注释同步
+- **移除知识库「索引目录」配置**：文档全文已全量入库 `hp_knowledge_docs`，列表、BM25 索引与文档读取改为覆盖库内快照全量，不再按目录前缀过滤或校验；删除 `PUT /api/knowledge/dirs`、管理页配置入口、`knowledge_config.json` 配置键与 `KNOWLEDGE_DIRS` 环境变量解析，同步清理 API 登记 / 接口文档 / i18n 文案 / 权限描述与种子文档说明。`KNOWLEDGE_USER_DIR` 仅保留为用户文档写入路径前缀
+
+- **按缓存键读写 JSON 的适配层全量下线**：`web/utils/database/cache-tables.ts` 从 800+ 行收敛到 195 行，只剩 `hp_kv_state` 的读写与供 shell CLI 使用的 6 个底层函数；删除 `cache-store.ts` / `cache-routing.ts`、`BUSINESS_KEYS` 分派与 `readBusiness` / `writeBusiness`。业务数据全部由 Web 领域模块与 shell 脚本直连对应 MySQL 表；`scripts/cache_db.sh` 新增 `db_query`（只读 SELECT，输出平表行 JSON 数组）与 `db_exec`（事务内执行一组参数化写语句），均带 `hp_*` 表名白名单与占位符校验。`/raw` 模板全文改由 `hp_kv_state` 保真，`last_triggered_at` / 地理编码 / 每日一词 / 每日数据等写回改为单条 UPSERT / UPDATE，消除整份 read-modify-write 覆盖窗口。同步修正静态文档、SQL 纯注释与 commands 指引中残留的 `.cache/` 与 13 张分类表描述；知识库种子依 [3.20] 约定保留为初始化快照，技能说明书 / 接口文档 / i18n 文案需在各自管理页维护后手工同步种子
+
 ---
 
 <a id="v3-20"></a>

@@ -49,6 +49,30 @@ source "${PROJECT_DIR}/cache_db.sh"
 
 # 默认配置
 TEMPLATE_KEY="${TEMPLATE_KEY:-message_templates.json}"
+
+# 三张业务表 → 旧版嵌套 JSON（供 loader.sh / validator.sh 的 jq 原样复用）
+# placeholders 由 /raw 全文保存在 hp_kv_state，这里补空对象让 validator 的必需字段校验通过
+get_templates_json() {
+    local t s n
+    t=$(db_query "SELECT template_key, style, content, version FROM hp_message_templates ORDER BY id")
+    s=$(db_query "SELECT style_key, name, description, target FROM hp_template_styles ORDER BY id")
+    n=$(db_query "SELECT template_key, display_name FROM hp_template_names ORDER BY id")
+    jq -n --argjson t "$t" --argjson s "$s" --argjson n "$n" '
+      {
+        version: (($t[0].version // "1.0.0") | tostring),
+        description: "Helper 智能提醒系统消息模板配置",
+        placeholders: {},
+        templates: ($t | reduce .[] as $r ({}; .[$r.template_key] = ((.[$r.template_key] // {}) + {($r.style): $r.content}))),
+        styles: ($s | reduce .[] as $r ({}; .[$r.style_key] = {name: $r.name, description: $r.description, target: $r.target})),
+        template_names: ($n | reduce .[] as $r ({}; .[$r.template_key] = $r.display_name)),
+        metadata: {author: "helper", version: "1.0.0"}
+      }'
+}
+
+# 模板表是否有数据（替代已下线的 cache_db_exists 判断）
+templates_table_has_rows() {
+    [ "$(db_query "SELECT template_key FROM hp_message_templates LIMIT 1")" != "[]" ]
+}
 MESSAGE_STYLE="${MESSAGE_STYLE:-default}"
 
 # 设置日志文件（仅在直接执行且未设置 LOG_FILE 时生效）

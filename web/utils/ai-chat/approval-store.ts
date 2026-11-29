@@ -243,7 +243,12 @@ export const executeApproval = async (
     return updated;
   };
 
-  const context: ToolContext = { userEmail: operator, userPermissions: permissions };
+  // viaApproval 让写类工具区分「模型直接调用」与「审批通过后执行」，硬拒绝绕过审批的调用
+  const context: ToolContext = {
+    userEmail: operator,
+    userPermissions: permissions,
+    viaApproval: true,
+  };
 
   try {
     const result = await tool.invoke(request.args ?? {}, context);

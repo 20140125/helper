@@ -21,7 +21,7 @@ export interface ProviderConfig {
 /**
  * 取首个配置组作为默认 provider
  * @returns {Promise<ProviderConfig>} 默认配置
- * @description 端点、Key、模型唯一来源均为数据库 已有业务表（缓存键 ai-model-configs.json），每次调用现读、保存后热生效；
+ * @description 端点、Key、模型唯一来源均为数据库 已有业务表（hp_ai_model_configs 表），每次调用现读、保存后热生效；
  *   优先使用配置页标记的「默认模型」（脚本/定时任务未指定 model 时的取值），没有标记时回退到
  *   首个配置组的首个模型；没有配置组时返回空值，由 validateLlmConfig 提示去配置页新增
  */
@@ -51,7 +51,7 @@ const getFirstGroupConfig = async (): Promise<ProviderConfig> => {
  * 按模型 ID 解析所属配置组与模型条目
  * @param {string | undefined} modelId - 模型 ID
  * @returns {Promise<{ group: AiModelGroup; entry: AiModelEntry } | undefined>} 命中的配置组模型
- * @description 唯一来源是数据库 已有业务表（缓存键 ai-model-configs.json）里已导入配置的模型；
+ * @description 唯一来源是数据库 已有业务表（hp_ai_model_configs 表）里已导入配置的模型；
  *   接口 /models 拉取到的模型必须先在配置页勾选导入，才会出现在这里
  */
 const resolveModel = async (
@@ -106,7 +106,7 @@ export const validateLlmConfig = async (modelId?: string): Promise<string | null
 /**
  * 获取可用的模型列表
  * @returns {Promise<{ models: LlmModelOption[]; default: string }>} 模型列表与当前默认模型 ID
- * @description 只返回数据库 已有业务表（缓存键 ai-model-configs.json）里已导入配置的模型，并带上所属配置组供下拉分组展示；
+ * @description 只返回数据库 已有业务表（hp_ai_model_configs 表）里已导入配置的模型，并带上所属配置组供下拉分组展示；
  *   接口 /models 拉取到的模型需先在配置页导入才会出现，不做运行时自动发现；
  *   默认模型取首个配置组的首个模型，若不在列表中会临时补一项保证选中态存在；
  *   没有配置组时 default 为空字符串，不补空项；

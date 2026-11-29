@@ -1,4 +1,4 @@
-import type { RowDataPacket } from 'mysql2';
+import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { getPool } from '@/utils/database/connection';
 import { toDateText, normalizeDbDateTime } from '@/utils/database/datetime';
 import { formatDate } from '@/utils/script';
@@ -91,4 +91,24 @@ export const readApiItems = async (): Promise<ApiItem[]> => readApiItemsFromDb()
  */
 export const writeApiItems = async (items: ApiItem[]): Promise<void> => {
   await writeApiItemsToDb(items);
+};
+
+/**
+ * 单条更新接口使用说明文档
+ * @param {string} itemKey - API 条目 item_key
+ * @param {string} doc - Markdown 使用说明全文
+ * @param {string} syncedAt - 本次同步时间
+ * @returns {Promise<boolean>} 是否命中并更新了记录
+ * @description 专供 AI 生成文档写回，避免全量 read → write 覆盖其它接口数据
+ */
+export const updateApiItemDoc = async (
+  itemKey: string,
+  doc: string,
+  syncedAt: string,
+): Promise<boolean> => {
+  const [result] = await getPool().execute<ResultSetHeader>(
+    'UPDATE hp_api_items SET doc_markdown = ?, updated_at = ? WHERE item_key = ?',
+    [doc, normalizeDbDateTime(syncedAt) ?? formatDate(), itemKey],
+  );
+  return result.affectedRows > 0;
 };

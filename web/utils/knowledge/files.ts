@@ -1,14 +1,11 @@
 import path from 'path';
 import { KNOWLEDGE_USER_DIR } from '@/types/knowledge';
-import { readKnowledgeDirs } from './dirs';
 
 /** 文档名合法格式：中文、字母、数字、下划线、横线，可带 .md 后缀 */
 const DOC_NAME_PATTERN = /^[\w\u4e00-\u9fa5-]+(\.md)?$/i;
 
 /** 文档名最大长度 */
 const MAX_DOC_NAME_LENGTH = 80;
-
-/** 索引目录保持扁平：doc_path 由 source_dir + '/' + name 派生，不再单独入库 */
 
 /**
  * 校验并规范化文档名
@@ -35,16 +32,13 @@ export const isUserDocPath = (relativePath: string): boolean =>
 /**
  * 校验并规范化知识文档相对路径
  * @param {string} relativePath - 相对项目根的文档路径
- * @returns {Promise<string | null>} 规范化后的相对路径；越界、非 Markdown 或不在索引目录内时返回 null
- * @description 正文统一从数据库快照读取，此处只做路径白名单校验，不访问文件系统
+ * @returns {string | null} 规范化后的相对路径；越界或非 Markdown 路径返回 null
+ * @description 只做路径安全校验，正文由数据库快照按路径精确匹配，不访问文件系统
  */
-export const normalizeKnowledgeDocPath = async (relativePath: string): Promise<string | null> => {
+export const normalizeKnowledgeDocPath = (relativePath: string): string | null => {
   const normalized = (relativePath ?? '').replace(/\\/g, '/').replace(/^\.\//, '').trim();
   if (!normalized || path.isAbsolute(normalized) || normalized.includes('..') || normalized.includes('\0')) return null;
   if (!normalized.toLowerCase().endsWith('.md')) return null;
-
-  const dirs = (await readKnowledgeDirs()).dirs;
-  if (!dirs.some((dir) => normalized === dir || normalized.startsWith(`${dir}/`))) return null;
   return normalized;
 };
 

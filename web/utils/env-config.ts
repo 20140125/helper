@@ -9,17 +9,41 @@ import { formatDate } from '@/utils/script';
 export const DEFAULT_AUTH_CODE_KEY = 'DEFAULT_AUTH_CODE';
 
 /**
- * 确保 hp_env_config 中存在默认验证码配置行
+ * 由数据库管理的配置项键名：MySQL 全库服务器落盘备份时间
+ * @description 值为空表示不执行（默认不设置）；可在「系统配置 → 定时任务调度」里填写 HH:mm 开启
+ */
+export const SCHED_BACKUP_TIME_KEY = 'SCHED_BACKUP_TIME';
+
+/** 启动时补齐的空值配置行（不覆盖用户已设置的值） */
+const ENV_CONFIG_SEEDS = [
+  {
+    key: DEFAULT_AUTH_CODE_KEY,
+    group: '邮件/登录',
+    description: '超级管理员默认验证码，留空即关闭',
+    sortOrder: 90,
+  },
+  {
+    key: SCHED_BACKUP_TIME_KEY,
+    group: '定时任务',
+    description: 'MySQL 全库服务器落盘备份时间（HH:mm）；留空即不执行，默认留空',
+    sortOrder: 92,
+  },
+];
+
+/**
+ * 确保 hp_env_config 中存在由数据库管理的配置项空值行
  * @returns {Promise<void>}
- * @description 存量库该表为空，运行时补一行空值种子，避免配置页无法保存该键
+ * @description 存量库没有这些键时补一行空值种子，避免配置页无法保存；已有记录一律不动
  */
 export const ensureEnvConfigSeed = async (): Promise<void> => {
-  await getPool().execute(
-    `INSERT INTO hp_env_config (env_key, env_value, group_name, description, is_secret, sort_order, updated_at)
-     VALUES (?, '', '邮件/登录', '超级管理员默认验证码，留空即关闭', 0, 90, ?)
-     ON DUPLICATE KEY UPDATE env_key = VALUES(env_key)`,
-    [DEFAULT_AUTH_CODE_KEY, formatDate()],
-  );
+  for (const seed of ENV_CONFIG_SEEDS) {
+    await getPool().execute(
+      `INSERT INTO hp_env_config (env_key, env_value, group_name, description, is_secret, sort_order, updated_at)
+       VALUES (?, '', ?, ?, 0, ?, ?)
+       ON DUPLICATE KEY UPDATE env_key = VALUES(env_key)`,
+      [seed.key, seed.group, seed.description, seed.sortOrder, formatDate()],
+    );
+  }
 };
 
 /**

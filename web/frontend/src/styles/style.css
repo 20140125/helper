@@ -1604,7 +1604,7 @@ html.theme-transitioning * {
 }
 
 /* ===== TDesign Drawer 深色适配 ===== */
-.t-drawer__wrapper {
+.t-drawer__content-wrapper {
   background: var(--bg-card) !important;
   border-color: var(--border-color) !important;
 }
@@ -1898,7 +1898,7 @@ html.theme-transitioning * {
   }
 
   /* drawer 抽屉亮色 */
-  .t-drawer__wrapper {
+  .t-drawer__content-wrapper {
     background: #fff !important;
     border-color: rgba(0, 0, 0, 0.08) !important;
   }
@@ -2007,7 +2007,7 @@ html.theme-transitioning * {
 
 /* ===== TDesign Dialog/Drawer 颜色跟随主题 ===== */
 .t-dialog,
-.t-drawer__wrapper {
+.t-drawer__content-wrapper {
   background: var(--bg-card) !important;
   border: 1px solid var(--border-color) !important;
 }
@@ -2398,7 +2398,7 @@ html.theme-transitioning * {
     margin: 0 auto !important;
   }
 
-  .t-drawer__wrapper {
+  .t-drawer__content-wrapper {
     width: 100vw !important;
     max-width: 100vw !important;
   }

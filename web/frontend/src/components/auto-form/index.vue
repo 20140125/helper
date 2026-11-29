@@ -464,6 +464,7 @@
           :filename="`${field.name}.md`"
           :editor-height="field.markdownHeight ?? '260px'"
           :readonly="resolveDisabled(field) || field.readonly === true"
+          :style="resolveFieldStyle(field)"
           @update:model-value="(val: string) => handleChange(field, val)"
         />
 

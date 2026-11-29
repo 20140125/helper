@@ -52,37 +52,36 @@ generate_company_holiday_config() {
     local custom_dates="$3"  # 可选：用户指定的日期，逗号分隔
     local config_file="${PROJECT_DIR}/holiday_config.sh"
 
-    # 从缓存库读取节假日数据（KV，运行时不落盘）
-    if ! cache_db_exists "${cache_key}"; then
+    # 直连 hp_holiday_data 检查数据是否存在
+    if [ "$(db_query "SELECT date_key FROM hp_holiday_data LIMIT 1")" = "[]" ]; then
         log_error "缓存条目不存在: ${cache_key}"
         return 1
     fi
 
     log_info "📝 生成 ${year} 年公司节假日配置..."
 
-    # 使用 Python 解析 JSON 数据，同时输出 after 字段用于自动识别
-    # 缓存全文走 stdin，避免把大 JSON 拼进命令行参数
+    # 使用 Python 解析业务表平表行，同时输出 after 字段用于自动识别
+    # 平表行数组走 stdin，避免把大 JSON 拼进命令行参数
     local python_script='
 import json
 import sys
 
 try:
-    data = json.loads(sys.stdin.read())
+    rows = json.loads(sys.stdin.read())
 
-    if "holiday" in data:
-        for key, info in data["holiday"].items():
-            date = info.get("date", "")
-            name = info.get("name", "")
-            is_holiday = info.get("holiday", False)
-            wage = info.get("wage", 0)
-            after = info.get("after", True)
-            # target 是纯节日名（如 "元旦"/"春节"），name 可能是 "元旦后补班" 等完整描述
-            target = info.get("target", name)
+    for r in rows:
+        date = r.get("date", "")
+        name = r.get("name", "")
+        is_holiday = r.get("is_holiday") == 1
+        wage = r.get("wage", 0)
+        after = r.get("is_after") == 1
+        # target 是纯节日名（如 "元旦"/"春节"），name 可能是 "元旦后补班" 等完整描述
+        target = r.get("target") or name
 
-            if is_holiday:
-                print(f"HOLIDAY|{date}|{name}")
-            elif not is_holiday and wage == 1:
-                print(f"ADJUST|{date}|{name}|{after}|{target}")
+        if is_holiday:
+            print(f"HOLIDAY|{date}|{name}")
+        elif not is_holiday and wage == 1:
+            print(f"ADJUST|{date}|{name}|{after}|{target}")
 
 except Exception as e:
     print(f"ERROR|{e}", file=sys.stderr)
@@ -90,7 +89,7 @@ except Exception as e:
 '
 
     local parse_result
-    if ! parse_result=$(cache_db_read "${cache_key}" | python3 -c "$python_script" 2>&1); then
+    if ! parse_result=$(db_query "SELECT date_key, DATE_FORMAT(date, '%Y-%m-%d') AS date, name, is_holiday, wage, rest, is_after, target FROM hp_holiday_data ORDER BY date_key" | python3 -c "$python_script" 2>&1); then
         log_error "JSON 解析失败: $parse_result"
         return 1
     fi

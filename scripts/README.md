@@ -52,8 +52,9 @@ scripts/
 ├── ── 守护进程 ──
 ├── reminder_daemon.sh          # 主守护进程（定时调度所有提醒）
 ├── daemon.sh                   # 守护进程统一管理（start|stop|restart|status）
-├── annual_scheduler.sh         # 年度调度器（年末触发 + 日志清理 + 每日全库备份）
-├── backup_mysql.sh             # MySQL 全库备份（gzip 压缩、按天保留、可被手动调用）
+├── annual_scheduler.sh         # 年度调度器（年末触发 + 日志清理 + 按需全库落盘备份，默认不执行）
+├── backup_mysql.sh             # MySQL 全库服务器落盘备份（hp_env_config 开关，默认不执行）
+├── backup_mysql_download.sh    # MySQL 全库备份下载流（正文存 hp_database_backup_scripts，Web 按钮执行）
 │
 ├── ── 统一路由入口 ──
 ├── reminder.sh                 # 提醒类脚本自然语言路由（执行即推送文本）
@@ -269,7 +270,7 @@ graph TB
     reminder --> r_runner["runner.sh<br/>子脚本执行"]
     reminder --> r_help["help_push.sh<br/>cmd_help_push"]
 
-    r_router -.->|"动态关键字"| custom_rules["数据库 custom_rules.json 缓存键"]
+    r_router -.->|"动态关键字"| custom_rules["hp_custom_rules 业务表"]
     r_runner -->|"按关键字路由"| workday_manager
     r_runner -->|"按关键字路由"| festival_greetings
     r_runner -->|"按关键字路由"| birthday_reminder
@@ -371,9 +372,9 @@ cp web/.env.example web/.env
 | `VITE_PORT` | — | Vite 端口（默认 5173） |
 | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_ENCRYPTION` / `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` | — | 登录验证码邮件配置 |
 | `JWT_SECRET` | — | Web 管理界面 JWT 签名密钥 |
-| `SCHED_BACKUP_TIME` | — | MySQL 全库每日备份时间（默认 03:00，留空停用）；`BACKUP_RETENTION_DAYS` 保留天数默认 7、`BACKUP_DIR` 可覆盖备份目录 |
+| `SCHED_BACKUP_TIME` | — | 不在 `.env` 配置：由系统配置页写入 `hp_env_config`，默认不设置即不执行服务器落盘备份；设置 HH:mm 后每日触发。`BACKUP_RETENTION_DAYS` 保留天数默认 7、`BACKUP_DIR` 可覆盖备份目录 |
 
-> Webhook 现由 Web 界面管理（数据存数据库 `hp_webhooks` / `webhooks.json` 缓存键），支持多机器人、按场景路由。
+> Webhook 现由 Web 界面管理（数据存数据库 `hp_webhooks` / `hp_webhooks` 业务表），支持多机器人、按场景路由。
 
 ---
 
@@ -382,7 +383,7 @@ cp web/.env.example web/.env
 | 时间 | 任务 | 触发来源 |
 |------|------|----------|
 | 00:01（1/15 号） | 日志清理（保留 15 天） | `annual_scheduler.sh` |
-| 03:00 | MySQL 全库备份（保留 7 天） | `backup_mysql.sh`（`annual_scheduler.sh` 触发） |
+| 用户设置的时间 | MySQL 全库服务器落盘备份（保留 7 天，默认不执行） | `backup_mysql.sh`（`annual_scheduler.sh` 按 `hp_env_config.SCHED_BACKUP_TIME` 触发） |
 | 00:05 | 清理旧标记文件 | `reminder_daemon.sh` |
 | 01:00 | 预获取当天数据（天气/黄历/星座/历史） | `daily_data_manager.sh prefetch` |
 | 07:55 | 备用数据预获取（保险机制） | `reminder_daemon.sh` |
@@ -401,7 +402,7 @@ cp web/.env.example web/.env
 | 定时 | 其它自定义规则 | `custom_rules.sh` |
 | 12-31 23:59 | 年度数据更新 | `annual_update.sh` |
 
-> **推送类提醒全部由自定义规则触发**（数据库 `custom_rules.json` 缓存键，Web「定时提醒」页配置）：
+> **推送类提醒全部由自定义规则触发**（`hp_custom_rules` 业务表，Web「定时提醒」页配置）：
 > 时间、工作日条件、推送目标、开关都在规则上；各脚本内部自行判断当天该不该发。
 > `reminder_daemon.sh` 不再直接发任何提醒，只负责数据预取与触发规则。
 
@@ -426,7 +427,7 @@ Web 端「系统配置 → 系统任务调度」分区可直接修改这些键�
 
 > 这里**只放不发消息的系统任务**（数据预取、日志清理、年度更新）与节拍参数。
 > 所有推送类提醒（早安 / 节日节气 / 月度 / 倒计时 / 生日 / 午餐 / 下班 / 调休预告 / 每周总结）
-> 都在「定时提醒」规则里配（数据库 `custom_rules.json` 缓存键）。
+> 都在「定时提醒」规则里配（`hp_custom_rules` 业务表）。
 
 **08:00 提醒优先级：**
 1. 调休上班提醒（最高）
@@ -500,9 +501,9 @@ bash scripts/tools/card.sh "github trending"
 
 每年 12-31 23:59 由 `annual_scheduler.sh` 自动触发，也可手动执行 `bash scripts/annual_update.sh`，主要步骤：
 
-1. 获取国务院节假日数据 → 数据库 `holiday_data.json` 缓存键
+1. 获取国务院节假日数据 → `hp_holiday_data` 业务表
 2. 生成公司节假日配置 → `holiday_config.sh`（自动识别公司特别假）
-3. 更新月份配置 → 数据库 `month_config.json` 缓存键
+3. 更新月份配置 → `hp_month_config` 业务表
 4. 更新 24 节气数据（运行时动态计算）
 5. 更新农历节日数据（运行时动态计算）
 6. 发送企业微信更新通知
@@ -528,21 +529,17 @@ bash scripts/view_logs.sh states                # 统计
 删除过期记录；也可在 Web「运行日志」页按记录筛选 / 分页 / 展开详情，列表的「地址」列直接显示 `GET /api/xxx?...` 请求地址。清空请用 `view_logs.sh clean` 或贾维斯 `manage_logs` 工具。「接口访问日志（历史）」
 展示的是同一来源里更早的一批记录，不再是归档文件。
 
-> AI 运行追踪写 `hp_ai_run_traces`；`api_responses/*` 等是数据库里的业务缓存条目，不属于日志。
+> AI 运行追踪写 `hp_ai_run_traces`；`api_responses/*` 是 `hp_external_batch` / `hp_external_item` 里的外部抓取批次，不属于日志。
 
-**缓存** 以数据库为唯一真源，按缓存键读写（Web 经 `web/utils/database/cache-tables.ts`、shell 经 `scripts/cache_db.sh`），运行时不再读写 `.cache/` 下的文件；全新安装数据来自 `sql/cache_data/*.sql` 种子，Web「缓存文件」页可查看/编辑这些数据库条目。另有「缓存数据管理」页（`/cache-admin`）按表 / 粒度 / 关键字检索 13 张 `hp_cache_*` 表并编辑单条缓存行，表清单按表名去重。下表沿用原 JSON 文件名作为缓存键名：
+**数据** 全部以 MySQL 业务表为唯一真源，由 Web 领域模块与 shell 脚本直连读写，运行时零文件依赖。通用通道是 `scripts/cache_db.sh` 的 `db_query`（只读 SELECT，输出平表行 JSON 数组）与 `db_exec`（事务内执行一组参数化写语句）；只有杂项状态键与 `/raw` 全文仍走 `hp_kv_state`。已下线的 11 张 `hp_cache_res_*` 分类表、`.cache/` 目录、按缓存键展开 JSON 的适配层，以及「缓存数据管理」页（`/cache-admin`）都不要再引用。
 
-| 缓存键 | 说明 |
-|------|------|
-| `daily_data_YYYY-MM-DD.json` | 每日预获取数据 |
-| `daemon_sent_state.json` | 守护进程今日已发送标记 |
-| `custom_rules.json` | 自定义规则配置 |
-| `holiday_data.json` | 节假日原始数据 |
-| `month_config.json` | 月度配置 |
-| `greetings.json` | 祝福语模板库 |
-| `reminder_quotes.json` | 提醒寄语库（每日一词的名言最终落地到 `quotes` 桶） |
-| `dailyword_library.json` | 每日一词历史沉淀库（只增不删） |
-| `message_templates.json` | 消息模板库 |
-| `webhooks.json` | 企业微信机器人配置（取代旧 `.env` 中的 `WECOM_WEBHOOK`） |
-| `api_categories.json` / `api_items.json` | API 接口管理数据 |
-| `rbac.json` / `users.json` / `permission_metas.json` / `permission_requests.json` | Web 权限相关数据 |
+| 业务表 | 内容 |
+|--------|------|
+| `hp_daily_data` | 每日预获取数据（按 `date`，预取后仅保留当天） |
+| `hp_custom_rules` / `hp_rule_webhooks` | 自定义规则与 Webhook 关联 |
+| `hp_greetings` / `hp_reminder_quotes` | 祝福语与提醒寄语 |
+| `hp_message_templates` / `hp_template_styles` / `hp_template_names` | 消息模板三张表 |
+| `hp_cache_amap_geocode` / `hp_cache_dailyword_library` | 高德坐标与每日一词沉淀库 |
+| `hp_holiday_data` / `hp_month_config` / `hp_daemon_sent_state` | 节假日 / 月度配置 / 发送标记 |
+| `hp_webhooks` / `hp_ai_model_configs` | 机器人配置与 AI 模型配置 |
+| `hp_ai_conversations` / `hp_ai_messages` / `hp_ai_memory_items` | AI 会话与长期记忆 |

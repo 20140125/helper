@@ -51,8 +51,51 @@ source "${SCRIPT_DIR}/project_config.sh"
 # 按需加载缓存数据库通道（缓存 JSON 不再落盘）
 source "${PROJECT_DIR}/cache_db.sh"
 
-# JSON 的缓存键
-QUOTES_KEY='reminder_quotes.json'
+# 平表行 → 旧版嵌套 JSON（供下面 3 个 python3 getter 原样复用）
+# ORDER BY id 保证各桶内数组顺序稳定；映射与 hp_reminder_quotes 的 category / weekday 约定一致
+get_quotes_json() {
+    db_query "SELECT category, weekday, content FROM hp_reminder_quotes ORDER BY id" | python3 -c '
+import json, sys
+MEALS = ["breakfast", "lunch", "dinner"]
+WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "weekend"]
+doc = {"weekend": {"messages": []},
+       "workday_adjust": {"advance_reminders": [], "today_reminders": []},
+       "quotes": {"quotes": []}}
+for m in MEALS:
+    doc[m] = {"tips": [], "nutrition_advice": {d: [] for d in WEEKDAYS}}
+for r in json.load(sys.stdin):
+    cat = r["category"]
+    wd = str(r.get("weekday") or "")
+    content = str(r.get("content") or "")
+    if cat == "weekend":
+        target = doc["weekend"]["messages"]
+    elif cat == "workday_adjust_advance":
+        target = doc["workday_adjust"]["advance_reminders"]
+    elif cat == "workday_adjust_today":
+        target = doc["workday_adjust"]["today_reminders"]
+    elif cat == "quotes":
+        target = doc["quotes"]["quotes"]
+    else:
+        meal = next((m for m in MEALS if cat.startswith(m + "_")), None)
+        if not meal:
+            continue
+        if cat == meal + "_tips":
+            target = doc[meal]["tips"]
+        elif cat == meal + "_nutrition":
+            target = doc[meal]["nutrition_advice"].get(wd)
+        else:
+            continue
+        if target is None:
+            continue
+    target.append(content)
+print(json.dumps(doc, ensure_ascii=False))
+'
+}
+
+# 语录表是否有数据（替代已下线的 cache_db_exists 判断）
+quotes_table_has_rows() {
+    [ "$(db_query "SELECT id FROM hp_reminder_quotes LIMIT 1")" != "[]" ]
+}
 
 # 默认兜底语录
 _QUOTES_FALLBACK="成功不是终点，失败也不是末日，唯有勇气才能永续。"
@@ -81,7 +124,7 @@ _quotes_read_array() {
     py_access=$(_quotes_build_py_access "$json_path")
 
     QUOTES_PY_ACCESS="$py_access" \
-    python3 3< <(cache_db_read "$QUOTES_KEY") << 'PYEOF'
+    python3 3< <(get_quotes_json) << 'PYEOF'
 import json
 import os
 import sys
@@ -123,7 +166,7 @@ PYEOF
 get_quote_random() {
     local json_path="${1:-quotes.quotes}"
 
-    if ! cache_db_exists "$QUOTES_KEY"; then
+    if ! quotes_table_has_rows; then
         echo "$_QUOTES_FALLBACK"
         return 1
     fi
@@ -132,7 +175,7 @@ get_quote_random() {
     py_access=$(_quotes_build_py_access "$json_path")
 
     QUOTES_PY_ACCESS="$py_access" \
-    python3 3< <(cache_db_read "$QUOTES_KEY") << 'PYEOF'
+    python3 3< <(get_quotes_json) << 'PYEOF'
 import json
 import random
 import os
@@ -166,7 +209,7 @@ PYEOF
 get_quote_daily() {
     local json_path="${1:-quotes.quotes}"
 
-    if ! cache_db_exists "$QUOTES_KEY"; then
+    if ! quotes_table_has_rows; then
         echo "$_QUOTES_FALLBACK"
         return 1
     fi
@@ -175,7 +218,7 @@ get_quote_daily() {
     py_access=$(_quotes_build_py_access "$json_path")
 
     QUOTES_PY_ACCESS="$py_access" \
-    python3 3< <(cache_db_read "$QUOTES_KEY") << 'PYEOF'
+    python3 3< <(get_quotes_json) << 'PYEOF'
 import json
 import os
 import sys
@@ -212,8 +255,8 @@ PYEOF
 get_quote_list() {
     local json_path="${1:-quotes.quotes}"
 
-    if ! cache_db_exists "$QUOTES_KEY"; then
-        echo "错误：语录文件不存在：$QUOTES_KEY" >&2
+    if ! quotes_table_has_rows; then
+        echo "错误：语录表 hp_reminder_quotes 无数据" >&2
         return 1
     fi
 
@@ -226,7 +269,7 @@ get_quote_list() {
 get_quote_count() {
     local json_path="${1:-quotes.quotes}"
 
-    if ! cache_db_exists "$QUOTES_KEY"; then
+    if ! quotes_table_has_rows; then
         echo "0"
         return 1
     fi

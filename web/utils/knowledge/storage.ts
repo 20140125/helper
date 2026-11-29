@@ -1,6 +1,6 @@
 // ==============================
 // 知识库工具函数兼容层
-// @description 历史调用方从 ./storage 导入；实现已拆分为 files / dirs / state / mutations
+// @description 历史调用方从 ./storage 导入；实现已拆分为 files / state / mutations
 // ==============================
 export {
   normalizeDocName,
@@ -8,11 +8,6 @@ export {
   getDocContentBytes,
   normalizeKnowledgeDocPath,
 } from './files';
-export {
-  readKnowledgeDirs,
-  normalizeKnowledgeDirs,
-  writeKnowledgeDirs,
-} from './dirs';
 export {
   initKnowledgeDocs,
   refreshKnowledgeDocs,

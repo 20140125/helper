@@ -72,3 +72,7 @@ INSERT IGNORE INTO `hp_nav_items` (route_name, path, label_key, label_zh, icon, 
 -- ── AI 记忆管理页入口（幂等补充）──────────────────────────
 INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
   ('ai-memory', '/ai-memory', 'menu.aiMemory', 'AI 记忆管理', 'history', 'features', 1, 155, 'ai-memory:view', 0, '查看贾维斯在对话中自动沉淀的长期记忆，支持删除与清空、验证按提问的相关性召回', '[]', 1);
+
+-- ── md 技能说明书（幂等补充，见 sql/ai/48_ai_skill_docs.sql）──────────
+INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
+  ('ai-skill-docs', '/ai-skill-docs', 'menu.aiSkillDocs', '技能说明书', 'book', 'features', 1, 158, 'ai-skill-docs:view', 0, '维护贾维斯按需加载的 md 技能说明书，增删改与停用即时生效，无需改代码或发版', '["load_skill"]', 1);

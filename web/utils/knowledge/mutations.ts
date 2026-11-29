@@ -78,7 +78,7 @@ export const deleteKnowledgeDoc = async (name: string): Promise<boolean> => {
  * @description 正文来自数据库快照；目标同名时拒绝覆盖，原系统文档保持不变
  */
 export const importSystemDoc = async (relativePath: string): Promise<KnowledgeDoc | null> => {
-  const normalized = await normalizeKnowledgeDocPath(relativePath);
+  const normalized = normalizeKnowledgeDocPath(relativePath);
   if (!normalized || isUserDocPath(normalized)) return null;
 
   const rawName = path.basename(normalized, path.extname(normalized));

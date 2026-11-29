@@ -75,7 +75,7 @@ export const manageRuleTool: ToolImpl = {
     // ── 删除 ──
     if (action === 'delete') {
       const rest = rules.filter((r) => r.id !== ruleId);
-      writeRules(rest);
+      await writeRules(rest);
       return {
         ok: true,
         data: { rule_id: ruleId, name: target.name, deleted: true },
@@ -88,7 +88,7 @@ export const manageRuleTool: ToolImpl = {
       const nextEnabled = typeof args.enabled === 'boolean' ? args.enabled : !target.enabled;
       const updated: Rule = { ...target, enabled: nextEnabled, updated_at: nowStamp() };
       rules[idx] = updated;
-      writeRules(rules);
+      await writeRules(rules);
       return {
         ok: true,
         data: { rule_id: ruleId, name: updated.name, enabled: updated.enabled },
@@ -133,7 +133,7 @@ export const manageRuleTool: ToolImpl = {
       updated_at: nowStamp(),
     };
     rules[idx] = updated;
-    writeRules(rules);
+    await writeRules(rules);
 
     return {
       ok: true,

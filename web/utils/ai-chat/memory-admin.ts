@@ -7,8 +7,8 @@ import { readMemory, writeMemory } from './memory-store';
 /**
  * 长期记忆管理（AI 记忆页的只读与清除工具）
  * @description 记忆由贾维斯在对话结束后用 LLM 自动抽取沉淀，管理页不允许新增或改写正文，
- *   只提供召回预演、单条删除与清空。删除同样复用 memory-store 的 KV 读写，
- *   由 cache-tables 统一同步到 hp_ai_memory_items，避免 KV 与业务表不一致。
+ *   只提供召回预演、单条删除与清空。删除复用 memory-store 的直连表读写，
+ *   不再经由缓存键适配层。
  */
 
 /**

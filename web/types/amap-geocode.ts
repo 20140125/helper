@@ -1,6 +1,6 @@
 // ==============================
 // 高德地理编码缓存（hp_cache_amap_geocode）相关类型与常量
-// @description 独立管理页按「地址 → 经纬度」读写展平表，与运行时缓存键 amap_geocode.json 共用同一张表
+// @description 独立管理页按「地址 → 经纬度」读写展平表，与运行时 AI 工具、通勤脚本共用同一张表
 // ==============================
 
 /** 地址文本最大长度（与 hp_cache_amap_geocode.section VARCHAR(64) 对齐） */

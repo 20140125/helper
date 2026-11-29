@@ -18,7 +18,7 @@ SET SESSION sql_mode = '';
 CREATE TABLE IF NOT EXISTS `hp_knowledge_docs` (
   `id`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '自增主键',
   `name`         VARCHAR(191) NOT NULL COMMENT '文件名（含 .md）',
-  `source_dir`   VARCHAR(64)  NOT NULL COMMENT '所属索引目录（如 docs / knowledge）',
+  `source_dir`   VARCHAR(64)  NOT NULL COMMENT '文档分组（如 docs / knowledge）',
   `is_system`    TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '1=系统文档（种子 SQL 覆盖）/ 0=用户文档可编辑（库为真源）',
   `content`      LONGTEXT     NOT NULL COMMENT 'Markdown 全文',
   `content_hash` CHAR(64)     NOT NULL DEFAULT '' COMMENT '正文 SHA-256，用于文件变更检测',
@@ -4056,7 +4056,7 @@ AI_INSPECTOR_MAX_FAILS=3           # 当日连续失败上限，达到后当天�
 
 ### 9.4 项目知识库
 
-`query_knowledge` 用 BM25 检索项目知识库，回答「这个项目怎么用 / 怎么加规则」这类问题，不靠模型记忆编。文档全文存 `hp_knowledge_docs`，在 Web「知识库」页或让贾维斯维护；`KNOWLEDGE_DIRS` 只用于文档目录分组与检索范围。
+`query_knowledge` 用 BM25 检索项目知识库，回答「这个项目怎么用 / 怎么加规则」这类问题，不靠模型记忆编。文档全文存 `hp_knowledge_docs`，在 Web「知识库」页或让贾维斯维护；库中所有文档都参与 BM25 检索。
 
 文档全文以 `hp_knowledge_docs` 为唯一真源（种子见 `sql/knowledge/38_knowledge_docs.sql`）：服务启动加载库内文档的内存快照，列表 / 正文 / 检索 / 贾维斯工具都读库；数据库不可用时接口直接返回错误，不降级读文件。管理页与 `manage_knowledge` 的写操作写库并更新快照，不再写 `knowledge/*.md` 文件镜像。改完文档执行 `cd web && npm run knowledge:sql` 从数据库重新导出种子（不再有 `--apply` 回灌）。
 
@@ -4119,36 +4119,43 @@ AI 回答气泡下方的「从此处分支」按钮（fork 图标）：把**这�
 > 把「这件事该怎么查 / 怎么排」写成一份 Markdown，平时只把技能名挂进提示词，命中了才取回全文——
 > 不用把全部工具的用法一次塞进上下文，也不用为了改一句提示词去改代码。
 
-**放哪**：`web/skills/<技能名>/SKILL.md`（环境变量 `AI_SKILLS_DIR` 可改指向项目根下的其它目录）。
+**放哪**：数据库表 `hp_ai_skill_docs` 是唯一真源，在 Web「技能说明书」页（`/ai-skill-docs`）维护：可编辑、停用、删除，保存后写库并刷新内存快照，下一次对话即时生效，不用改代码、重启或发版。表单里的副作用等级、所需权限码、涉及工具名均为必填下拉框，选项分别来自 `hp_ai_skill_dict`、`hp_permissions`、`hp_ai_tools`，同样在库里维护。
+仓库里不再保留 `SKILL.md` 副本，初始化数据由 `sql/ai/48_ai_skill_docs.sql` 种子导入，**运行时零文件依赖**。新建说明书不在页面上操作，而是由贾维斯 `create_skill_doc` 工具提交人工审批，超级管理员在「AI 审批」页通过后写库。
 
 **怎么触发**：贾维斯判断任务命中了某个技能 → `load_skill(name)` 取回全文 → 按文档里写的工具与顺序执行。
 不传 `name` 时返回「你有权加载」的技能清单。
 
-**自带的几个技能**：
+**收敛后的 9 份说明书**：
 
 | 技能 | 作用 | effect |
 |------|------|--------|
-| `business-query` | 查「配了什么」：规则 / 配置 / 模板 / 祝福语 / 寄语 / 机器人 / 权限申请 / 工作日 | read |
-| `ops-troubleshoot` | 服务起不来、脚本没跑、提醒没发的五步排障法 | read |
-| `log-audit` | 日志、缓存 JSON、接口原始响应的回溯排查 | read |
+| `data-read` | 读系统数据总入口：配置 / 规则 / 模板 / 日志 / 缓存 / 状态 / 接口 / 站外信息，含排障五步 | read |
+| `project-read` | 读项目内容：知识库文档、目录结构、源码文件与架构全貌 | read |
+| `data-write` | 写系统数据总入口：配置 / 缓存 / 机器人 / 授权 / 日志 / 知识库 | mutation |
+| `actions` | 动作执行：推送 / 跑脚本 / 启停 / 审批 / 委派 | action |
+| `amap` | 高德地图 POI / 路线 / 地理编码 / 静态地图 | read |
 | `card-skill` | 出卡片与取外部实时数据的完整用法（key / mode / 多榜单参数） | action |
 | `reminder-rules` | 提醒规则的新建 / 改 / 停用 / 删除套路与陷阱 | mutation |
+| `api-doc-update` / `skill-doc-create` | 经人工审批生成接口说明 / 新建技能说明书 | mutation |
+
+按能力方向收敛：路由信息只在四份方向文档里各写一次，专题卡只保留独有参数口径与审批流程；
+巡检与群消息等无人值守场景只注入 `read` 类说明书，避免被带向副作用。
 
 **格式**（frontmatter 只支持 `key: value` 与 `key:` + `- item` 两种写法）：
 
 ```markdown
 ---
-name: business-query
-description: 查系统里「配了什么」——规则、配置、模板、文案、机器人、权限申请、工作日
+name: data-read
+description: 读系统里已有的数据——配置、规则、模板、日志、缓存、状态与站外公开信息
 effect: read
 permissions:
   - rules:view
   - config:view
 ---
 
-# 业务配置查询
-## 查什么用什么（表格）
-## 步骤
+# 读系统数据（只读总入口）
+## 意图 → 工具（表格）
+## 排障五步
 ## 纪律
 ```
 
@@ -4159,7 +4166,9 @@ permissions:
 | `effect` | `read` / `action` / `mutation`；巡检与群消息只注入 `read` 类，避免无人值守时被带向副作用 |
 | `permissions` | 加载所需权限码（任一命中即可）；不填则所有人可见 |
 
-- **改 md 不用重启 Web**：按文件 mtime 缓存，保存后下一次调用自动生效
+> 初始化种子（`sql/ai/48_ai_skill_docs.sql`）直接写结构化字段，frontmatter 仅用于「粘贴 SKILL.md 导入」与兼容单测。
+
+- **改技能不用重启 Web**：管理页保存后写库并刷新内存快照即时生效；外部直连改库由 10 秒轮询兜底，也可在管理页点「重载」
 - 文档是「说明书」不是「执行器」：真正的查询与动作仍走工具，技能本身零副作用
 - 与 `card_skill` 是两套东西：`card_skill` 跑 `scripts/tools/` 下的脚本取外部数据 / 出图，
   这里的 md 技能只是本地说明文档
@@ -4171,21 +4180,18 @@ permissions:
 
 | 层 | 入口 | 回答什么 |
 |----|------|---------|
-| 全貌 | 技能 `project-overview` | 这项目由哪几块组成、四个进程与端口、一条消息怎么发出去、改 X 该动哪里 |
+| 全貌 | 技能 `project-read` | 这项目由哪几块组成、四个进程与端口、一条消息怎么发出去、改 X 该动哪里 |
 | 结构 | 工具 `query_project_map` | 「这个功能在哪个文件」「scripts 下有哪些脚本」「web/utils 有哪些模块」 |
 | 内容 | 工具 `read_project_file` | 打开某个文件看它具体怎么写的（带行号，可分段） |
 
 - **权限**：三者都需要 `project:view`（默认给了超级管理员与管理员，viewer 没有）
-- **只读**：`read_project_file` 有白名单（`scripts/ docs/ sql/ web/utils web/routes web/types web/frontend/src web/skills` 与根目录 README），
+- **只读**：`read_project_file` 有白名单（`scripts/ docs/ sql/ web/utils web/routes web/types web/frontend/src` 与根目录 README），
   `.env` / `.cache` / `node_modules` / 日志图片一律拒绝，路径穿越也会被拦
 - **内容截断**：单次最多 500 行 / 8000 字符，超了就缩小 `offset` / `limit` 分段看
-- **文档检索增强**：`web/.env` 里配 `KNOWLEDGE_DIRS=docs,scripts` 可把脚本目录里的 `.md` 一并纳入
-  BM25 检索（默认只有 `docs`，加 `scripts` 会有噪声，按需开）
-
 典型问法：
 
 ```
-这个项目是怎么跑起来的？              → 加载 project-overview 技能
+这个项目是怎么跑起来的？              → 加载 project-read 技能
 生日提醒是哪个脚本实现的？            → query_project_map(keyword="birthday")
 看一下 reminder_daemon.sh 怎么调度    → read_project_file(path="scripts/reminder_daemon.sh")
 ```
@@ -4193,7 +4199,7 @@ permissions:
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：部署与运维](13-部署与运维.md) | [开发篇：Agent 心智模型](09-1-Agent心智模型.md)
-', 'c128d499617919afddf9f12d2c1a5b46e85bec4863ce81528a9e4a3ba4167ec7', 16648, '2026-11-28 17:54:47')
+', '545bdba9d1b6bb1d48910f861430545bd11a0cc93e9d55a6288e5f47858f31b8', 17833, '2026-11-28 17:54:47')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- scripts开发规范摘要.md

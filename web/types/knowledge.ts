@@ -1,8 +1,5 @@
-/** 用户维护的知识文档目录名（相对项目根） */
+/** 用户文档在库内的路径前缀（source_dir / doc_path 第一段） */
 export const KNOWLEDGE_USER_DIR = 'knowledge';
-
-/** 默认索引目录（项目文档 + 用户维护文档） */
-export const DEFAULT_KNOWLEDGE_DIRS = ['docs', KNOWLEDGE_USER_DIR];
 
 /** 单个文档最大字节数（2MB） */
 export const KNOWLEDGE_MAX_DOC_BYTES = 2 * 1024 * 1024;
@@ -15,23 +12,13 @@ export interface KnowledgeDoc {
   name: string;
   /** 相对项目根的路径（唯一标识，供读取/编辑/删除使用） */
   path: string;
-  /** 所属索引目录（相对项目根） */
+  /** 文档分组（source_dir，如 docs / knowledge） */
   source_dir: string;
   /** 是否只读系统文档（来自非 knowledge/ 目录，不可编辑或删除） */
   readonly: boolean;
   /** 文件字节数 */
   size: number;
   /** 最近修改时间（YYYY-MM-DD HH:mm:ss） */
-  updated_at: string;
-}
-
-/**
- * 知识库配置
- */
-export interface KnowledgeConfig {
-  /** 索引目录列表（相对项目根） */
-  dirs: string[];
-  /** 最近更新时间 */
   updated_at: string;
 }
 
@@ -51,14 +38,6 @@ export interface CreateKnowledgeDocBody {
 export interface UpdateKnowledgeDocBody {
   /** Markdown 正文 */
   content: string;
-}
-
-/**
- * 更新索引目录请求体
- */
-export interface UpdateKnowledgeDirsBody {
-  /** 目录列表（相对项目根） */
-  dirs: string[];
 }
 
 /**
@@ -90,7 +69,7 @@ export const KNOWLEDGE_DOCS_COLUMNS =
 export const KNOWLEDGE_DOCS_DDL = `CREATE TABLE IF NOT EXISTS \`hp_knowledge_docs\` (
   \`id\`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '自增主键',
   \`name\`         VARCHAR(191) NOT NULL COMMENT '文件名（含 .md）',
-  \`source_dir\`   VARCHAR(64)  NOT NULL COMMENT '所属索引目录（如 docs / knowledge）',
+  \`source_dir\`   VARCHAR(64)  NOT NULL COMMENT '文档分组（如 docs / knowledge）',
   \`is_system\`    TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '1=系统文档（种子 SQL 覆盖）/ 0=用户文档可编辑（库为真源）',
   \`content\`      LONGTEXT     NOT NULL COMMENT 'Markdown 全文',
   \`content_hash\` CHAR(64)     NOT NULL DEFAULT '' COMMENT '正文 SHA-256，用于文件变更检测',
@@ -124,7 +103,7 @@ export interface KnowledgeDocRecord {
   doc_path: string;
   /** 文件名（含 .md） */
   name: string;
-  /** 所属索引目录 */
+  /** 文档分组 */
   source_dir: string;
   /** 1=系统文档 / 0=用户文档 */
   is_system: number;

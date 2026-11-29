@@ -1,18 +1,6 @@
 import type { AiSkillEffect } from './ai-chat-skill';
 
 /**
- * AI 会话缓存键前缀
- * @description 真源为 已有业务表，完整键形如 ai-conversations/<userEmail>/<convId>.json
- */
-export const AI_CONVERSATIONS_PREFIX = 'ai-conversations/';
-
-/**
- * AI 长期记忆缓存键前缀
- * @description 真源为 已有业务表，完整键形如 ai-memory/<userEmail>.json
- */
-export const AI_MEMORY_PREFIX = 'ai-memory/';
-
-/**
  * AI 副作用操作审批单缓存键
  * @description 真源为 已有业务表，值为审批单数组，全局共用一条记录
  */
@@ -273,6 +261,12 @@ export interface ToolContext {
    *   load_skill 会据此硬拦截 action / mutation 技能，避免只靠提示词过滤。
    */
   allowedSkillEffects?: AiSkillEffect[];
+  /**
+   * 是否由人工审批通过后执行（仅 approval-store 的 executeApproval 注入）
+   * @description 用于区分「模型直接调用」与「审批通过后执行」，
+   *   让写类工具可以硬拒绝绕过审批的调用，不依赖提示词或环境变量开关。
+   */
+  viaApproval?: boolean;
 }
 
 /** 工具执行结果 */
@@ -657,6 +651,8 @@ export const SIDE_EFFECT_TOOLS: string[] = [
   'manage_cache',
   'manage_webhook',
   'manage_knowledge',
+  'update_api_item_doc',
+  'create_skill_doc',
 ];
 
 /**
@@ -676,6 +672,8 @@ export const MUTATION_TOOLS: string[] = [
   'manage_webhook',
   'annual_update',
   'manage_knowledge',
+  'update_api_item_doc',
+  'create_skill_doc',
 ];
 
 /**

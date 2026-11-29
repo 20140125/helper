@@ -54,8 +54,6 @@ source "${SCRIPT_DIR}/card_utils.sh"
 
 OUTPUT_FILE="${CARD_OUTPUT_DIR}/commute_card.png"
 SVG_FILE="/tmp/commute_card.svg"
-# 地理编码缓存改为 KV 条目（相对 .cache 的路径）
-GEOCODE_CACHE_KEY="amap_geocode.json"
 
 # 命令行解析结果（由 parse_args 填充：方向 / 起点输入 / 终点输入）
 DIRECTION=""
@@ -75,12 +73,10 @@ geocode_addr() {
         return 0
     fi
 
-    # key 不存在时先写 '{}'（用 cache_db_exists 判断，不再落盘）
-    if ! cache_db_exists "$GEOCODE_CACHE_KEY"; then
-        cache_db_write "$GEOCODE_CACHE_KEY" '{}'
-    fi
+    # 直连 hp_cache_amap_geocode 查扁平行，地址不拼进 SQL（避免注入）
     local cached
-    cached=$(cache_db_read "$GEOCODE_CACHE_KEY" | jq -r --arg k "$addr" '.[$k] // ""' 2>/dev/null)
+    cached=$(db_query "SELECT section, data FROM hp_cache_amap_geocode WHERE row_key = ''" \
+        | jq -r --arg k "$addr" 'map(select(.section == $k)) | .[0].data // ""' 2>/dev/null)
     if [ -n "$cached" ]; then
         printf '%s' "$cached"
         return 0
@@ -93,10 +89,14 @@ geocode_addr() {
     coord=$(echo "$resp" | jq -r '.geocodes[0].location // ""' 2>/dev/null)
 
     if [ -n "$coord" ]; then
-        local updated
-        updated=$(cache_db_read "$GEOCODE_CACHE_KEY" | jq --arg k "$addr" --arg v "$coord" '.[$k]=$v' 2>/dev/null)
-        if [ -n "$updated" ]; then
-            cache_db_write "$GEOCODE_CACHE_KEY" "$updated"
+        # 单条 UPSERT（与 Web 独立管理页一致），不再整份覆盖
+        local payload
+        payload=$(GEO_ADDR="$addr" GEO_COORD="$coord" python3 -c '
+import json, os, time
+print(json.dumps([{"sql": "INSERT INTO hp_cache_amap_geocode (section, row_key, data, cache_updated_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data), cache_updated_at = VALUES(cache_updated_at)", "params": [os.environ["GEO_ADDR"], "", os.environ["GEO_COORD"], int(time.time()*1000)]}]))
+' 2>/dev/null)
+        if [ -n "$payload" ]; then
+            printf '%s' "$payload" | db_exec >/dev/null 2>&1
         fi
         log_info "📍 地理编码缓存已写入: ${addr} → ${coord}"
     else

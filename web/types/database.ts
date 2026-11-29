@@ -113,3 +113,24 @@ export const DATABASE_INIT_MAX_BYTES = 4 * 1024 * 1024;
 
 /** 数据库初始化入口文件（相对项目根） */
 export const DATABASE_INIT_ENTRY = 'helper_database.sql';
+
+/** 库内备份脚本记录（hp_database_backup_scripts，运行时唯一真源） */
+export interface DatabaseBackupScript {
+  scriptKey: string;
+  scriptName: string;
+  description: string;
+  content: string;
+  enabled: boolean;
+}
+
+/** 库内备份脚本路径前缀（脚本清单里与 sql/ 文件脚本区分） */
+export const DATABASE_BACKUP_SCRIPT_PREFIX = 'db://';
+
+/** 「备份数据库」按钮执行的脚本标识 */
+export const DATABASE_BACKUP_SCRIPT_KEY = 'backup_mysql';
+
+/** 单份备份脚本正文上限（字节） */
+export const DATABASE_BACKUP_SCRIPT_MAX_BYTES = 64 * 1024;
+
+/** 备份下载超时（毫秒） */
+export const DATABASE_BACKUP_TIMEOUT_MS = 10 * 60 * 1000;

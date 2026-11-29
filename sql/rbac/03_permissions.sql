@@ -88,7 +88,7 @@ INSERT INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `lab
   ('AI_APPROVALS_EDIT', 'ai-approvals:edit', 'ai-approvals', 'AI 审批', '审批 AI 操作', '通过或驳回审批单；通过会以审批人身份立即执行该操作，最终仍需超级管理员身份', 'edit', NULL),
   ('PROJECT_VIEW', 'project:view', 'project', '项目结构', '查看项目结构', '查看项目目录结构与源码文件内容（只读）', 'view', NULL),
   ('KNOWLEDGE_BASE_VIEW', 'knowledge-base:view', 'knowledge-base', '知识库管理', '查看知识库管理', '查看知识库管理页面与检索测试', 'view', '/knowledge'),
-  ('KNOWLEDGE_BASE_EDIT', 'knowledge-base:edit', 'knowledge-base', '知识库管理', '维护知识库管理', '新增/编辑/删除知识文档，重建索引与调整索引目录', 'edit', NULL),
+  ('KNOWLEDGE_BASE_EDIT', 'knowledge-base:edit', 'knowledge-base', '知识库管理', '维护知识库管理', '新增/编辑/删除知识文档，重建索引', 'edit', NULL),
   ('DATABASE_VIEW', 'database:view', 'database', '数据库管理', '查看数据库管理', '查看连接状态、库表结构与数据预览，执行只读 SQL（仅超级管理员）', 'view', '/database'),
   ('DATABASE_EDIT', 'database:edit', 'database', '数据库管理', '管理数据库管理', '执行写 SQL 并用建表脚本重建数据库（仅超级管理员）', 'edit', NULL);
 
@@ -96,3 +96,8 @@ INSERT INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `lab
 INSERT IGNORE INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `label`, `description`, `type`, `route`) VALUES
   ('AI_MEMORY_VIEW', 'ai-memory:view', 'ai-memory', 'AI 记忆管理', '查看 AI 记忆', '进入 AI 记忆管理页，查看贾维斯自动沉淀的长期记忆与召回验证结果', 'view', '/ai-memory'),
   ('AI_MEMORY_EDIT', 'ai-memory:edit', 'ai-memory', 'AI 记忆管理', '管理 AI 记忆', '删除与清空长期记忆，并可切换查看其他用户', 'edit', NULL);
+
+-- ── md 技能说明书（幂等补充，见 sql/ai/48_ai_skill_docs.sql）──────────
+INSERT IGNORE INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `label`, `description`, `type`, `route`) VALUES
+  ('AI_SKILL_DOCS_VIEW', 'ai-skill-docs:view', 'ai-skill-docs', '技能说明书', '查看技能说明书', '进入技能说明书页，查看贾维斯按需加载的 md 技能列表与正文', 'view', '/ai-skill-docs'),
+  ('AI_SKILL_DOCS_EDIT', 'ai-skill-docs:edit', 'ai-skill-docs', '技能说明书', '维护技能说明书', '新增、编辑、删除、停用 md 技能与重载快照', 'edit', NULL);

@@ -27,7 +27,7 @@ const BOUNDARY_SCAN_LIMIT = 60;
  * 把数据库行还原成聊天消息
  * @param {RowDataPacket} row - hp_ai_messages 查询结果行
  * @returns {ChatMessage} 聊天消息
- * @description 与 cache-tables 的会话读取保持一致：多模态内容为 JSON 数组文本，
+ * @description 与 conversation-store 的消息读取保持一致：多模态内容为 JSON 数组文本，
  *   tool_calls 为 JSON 文本，只有确实记录过 token 时才补 usage。
  */
 const rowToMessage = (row: RowDataPacket): ChatMessage => {

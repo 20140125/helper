@@ -10,7 +10,7 @@ CREATE TABLE `hp_template_names` (
   UNIQUE KEY `uk_template_key` (`template_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='模板名称映射表';
 
--- 数据以 .cache/message_templates.json → template_names 为准（自动同步）
+-- 数据以本表为唯一真源，由领域模块直连读写
 INSERT INTO `hp_template_names` (`template_key`, `display_name`) VALUES
   ('morning', ' 🌅 早安问候') ,
   ('breakfast', ' 🍜 早餐提醒') ,

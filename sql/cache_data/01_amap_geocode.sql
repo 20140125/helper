@@ -1,6 +1,6 @@
 -- ============================================================
 -- 表：hp_cache_amap_geocode
--- 来源：.cache/amap_geocode.json
+-- 对应业务表为唯一真源；本文件为初始化种子
 -- 由 sql/cache_data.sql 统一加载；也可单独执行本文件
 -- ============================================================
 SET NAMES utf8mb4;
@@ -13,7 +13,7 @@ CREATE TABLE `hp_cache_amap_geocode` (
   `data` LONGTEXT NULL COMMENT '该项完整 JSON（一行一条记录）',
   `cache_updated_at` BIGINT NOT NULL DEFAULT 1795790669522,
   PRIMARY KEY (`section`,`row_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='基于 .cache/amap_geocode.json 生成';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='高德地理编码静态坐标表';
 
 INSERT INTO `hp_cache_amap_geocode` (`section`, `row_key`, `data`) VALUES
   ('深圳北站', '', '114.025796,22.608443') ,

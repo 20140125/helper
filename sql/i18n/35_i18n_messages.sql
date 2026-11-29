@@ -262,7 +262,6 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'knowledgeBase.importBtn', 'knowledgeBase', '[\"knowledgeBase\",\"importBtn\"]', 'Import', 'text', 221),
   ('en', 'knowledgeBase.importSuccess', 'knowledgeBase', '[\"knowledgeBase\",\"importSuccess\"]', 'Imported as a user document', 'text', 222),
   ('en', 'knowledgeBase.rebuildIndexBtn', 'knowledgeBase', '[\"knowledgeBase\",\"rebuildIndexBtn\"]', 'Rebuild Index', 'text', 223),
-  ('en', 'knowledgeBase.dirsConfigBtn', 'knowledgeBase', '[\"knowledgeBase\",\"dirsConfigBtn\"]', 'Index Dirs', 'text', 224),
   ('en', 'knowledgeBase.colName', 'knowledgeBase', '[\"knowledgeBase\",\"colName\"]', 'Document', 'text', 225),
   ('en', 'knowledgeBase.colPath', 'knowledgeBase', '[\"knowledgeBase\",\"colPath\"]', 'Path', 'text', 226),
   ('en', 'knowledgeBase.colSize', 'knowledgeBase', '[\"knowledgeBase\",\"colSize\"]', 'Size', 'text', 227),
@@ -286,11 +285,6 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'knowledgeBase.searchEmpty', 'knowledgeBase', '[\"knowledgeBase\",\"searchEmpty\"]', 'No matching chunks. Try different keywords or rebuild the index.', 'text', 245),
   ('en', 'knowledgeBase.resultCount', 'knowledgeBase', '[\"knowledgeBase\",\"resultCount\"]', '(n) => `${n} chunks matched`', 'function', 246),
   ('en', 'knowledgeBase.scoreLabel', 'knowledgeBase', '[\"knowledgeBase\",\"scoreLabel\"]', 'Score', 'text', 247),
-  ('en', 'knowledgeBase.dirsHeader', 'knowledgeBase', '[\"knowledgeBase\",\"dirsHeader\"]', 'Index Directories', 'text', 248),
-  ('en', 'knowledgeBase.fieldDirs', 'knowledgeBase', '[\"knowledgeBase\",\"fieldDirs\"]', 'Index directories', 'text', 249),
-  ('en', 'knowledgeBase.fieldDirsPlaceholder', 'knowledgeBase', '[\"knowledgeBase\",\"fieldDirsPlaceholder\"]', 'docs,knowledge', 'text', 250),
-  ('en', 'knowledgeBase.fieldDirsHelp', 'knowledgeBase', '[\"knowledgeBase\",\"fieldDirsHelp\"]', 'Comma-separated paths relative to the project root, e.g. docs,knowledge. Index rebuilds on save.', 'text', 251),
-  ('en', 'knowledgeBase.currentDirs', 'knowledgeBase', '[\"knowledgeBase\",\"currentDirs\"]', 'Current directories', 'text', 252),
   ('en', 'knowledgeBase.indexIdle', 'knowledgeBase', '[\"knowledgeBase\",\"indexIdle\"]', 'Index has not been rebuilt yet', 'text', 253),
   ('en', 'knowledgeBase.indexStatus', 'knowledgeBase', '[\"knowledgeBase\",\"indexStatus\"]', '(chunks, sources) => `Current index: ${chunks} chunks from ${sources} files`', 'function', 254),
   ('en', 'knowledgeBase.reindexSuccess', 'knowledgeBase', '[\"knowledgeBase\",\"reindexSuccess\"]', '(chunks, sources) => `Index rebuilt: ${chunks} chunks from ${sources} files`', 'function', 255),
@@ -523,7 +517,7 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'logs.labels.access_log', 'logs', '[\"logs\",\"labels\",\"access_log\"]', 'API Access Log', 'text', 478),
   ('en', 'logs.labels.access_log_backup', 'logs', '[\"logs\",\"labels\",\"access_log_backup\"]', 'API Access Log (Archive)', 'text', 479),
   ('en', 'cache.pageTitle', 'cache', '[\"cache\",\"pageTitle\"]', 'Cache Files', 'text', 480),
-  ('en', 'cache.subtitle', 'cache', '[\"cache\",\"subtitle\"]', 'View and edit JSON cache files in the .cache directory', 'text', 481),
+  ('en', 'cache.subtitle', 'cache', '[\"cache\",\"subtitle\"]', 'View and edit state keys and template content in hp_kv_state', 'text', 481),
   ('en', 'cache.selectPlaceholder', 'cache', '[\"cache\",\"selectPlaceholder\"]', 'Select a cache file', 'text', 482),
   ('en', 'cache.fileListTitle', 'cache', '[\"cache\",\"fileListTitle\"]', 'File List', 'text', 483),
   ('en', 'cache.fileCount', 'cache', '[\"cache\",\"fileCount\"]', '(n) => `${n} file${n !== 1 ? \'s\' : \'\'}`', 'function', 484),
@@ -1609,7 +1603,7 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'logs.detailFailed', 'logs', '[\"logs\",\"detailFailed\"]', 'Failed to load log details', 'text', 1546),
   ('en', 'menu.cacheAdmin', 'menu', '[\"menu\",\"cacheAdmin\"]', 'Cache Data', 'text', 5000),
   ('en', 'cacheAdmin.pageTitle', 'cacheAdmin', '[\"cacheAdmin\",\"pageTitle\"]', 'Cache Data', 'text', 5001),
-  ('en', 'cacheAdmin.subtitle', 'cacheAdmin', '[\"cacheAdmin\",\"subtitle\"]', 'Browse and edit all 13 hp_cache_* cache tables', 'text', 5002),
+  ('en', 'cacheAdmin.subtitle', 'cacheAdmin', '[\"cacheAdmin\",\"subtitle\"]', 'The 13 hp_cache_* tables have been retired', 'text', 5002),
   ('en', 'cacheAdmin.listTitle', 'cacheAdmin', '[\"cacheAdmin\",\"listTitle\"]', 'Cache Entries', 'text', 5003),
   ('en', 'cacheAdmin.filterTable', 'cacheAdmin', '[\"cacheAdmin\",\"filterTable\"]', 'Table', 'text', 5004),
   ('en', 'cacheAdmin.filterPeriod', 'cacheAdmin', '[\"cacheAdmin\",\"filterPeriod\"]', 'Period', 'text', 5005),
@@ -2023,7 +2017,6 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'knowledgeBase.importBtn', 'knowledgeBase', '[\"knowledgeBase\",\"importBtn\"]', '导入', 'text', 221),
   ('zh', 'knowledgeBase.importSuccess', 'knowledgeBase', '[\"knowledgeBase\",\"importSuccess\"]', '已导入为用户文档', 'text', 222),
   ('zh', 'knowledgeBase.rebuildIndexBtn', 'knowledgeBase', '[\"knowledgeBase\",\"rebuildIndexBtn\"]', '重建索引', 'text', 223),
-  ('zh', 'knowledgeBase.dirsConfigBtn', 'knowledgeBase', '[\"knowledgeBase\",\"dirsConfigBtn\"]', '索引目录', 'text', 224),
   ('zh', 'knowledgeBase.colName', 'knowledgeBase', '[\"knowledgeBase\",\"colName\"]', '文档名', 'text', 225),
   ('zh', 'knowledgeBase.colPath', 'knowledgeBase', '[\"knowledgeBase\",\"colPath\"]', '路径', 'text', 226),
   ('zh', 'knowledgeBase.colSize', 'knowledgeBase', '[\"knowledgeBase\",\"colSize\"]', '大小', 'text', 227),
@@ -2047,11 +2040,6 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'knowledgeBase.searchEmpty', 'knowledgeBase', '[\"knowledgeBase\",\"searchEmpty\"]', '暂无命中片段，试试更换关键词或重建索引', 'text', 245),
   ('zh', 'knowledgeBase.resultCount', 'knowledgeBase', '[\"knowledgeBase\",\"resultCount\"]', '(n) => `命中 ${n} 个片段`', 'function', 246),
   ('zh', 'knowledgeBase.scoreLabel', 'knowledgeBase', '[\"knowledgeBase\",\"scoreLabel\"]', '相关度', 'text', 247),
-  ('zh', 'knowledgeBase.dirsHeader', 'knowledgeBase', '[\"knowledgeBase\",\"dirsHeader\"]', '索引目录配置', 'text', 248),
-  ('zh', 'knowledgeBase.fieldDirs', 'knowledgeBase', '[\"knowledgeBase\",\"fieldDirs\"]', '索引目录', 'text', 249),
-  ('zh', 'knowledgeBase.fieldDirsPlaceholder', 'knowledgeBase', '[\"knowledgeBase\",\"fieldDirsPlaceholder\"]', 'docs,knowledge', 'text', 250),
-  ('zh', 'knowledgeBase.fieldDirsHelp', 'knowledgeBase', '[\"knowledgeBase\",\"fieldDirsHelp\"]', '逗号分隔的项目根相对路径，例如 docs,knowledge；修改后自动重建索引。', 'text', 251),
-  ('zh', 'knowledgeBase.currentDirs', 'knowledgeBase', '[\"knowledgeBase\",\"currentDirs\"]', '当前索引目录', 'text', 252),
   ('zh', 'knowledgeBase.indexIdle', 'knowledgeBase', '[\"knowledgeBase\",\"indexIdle\"]', '尚未执行索引重建', 'text', 253),
   ('zh', 'knowledgeBase.indexStatus', 'knowledgeBase', '[\"knowledgeBase\",\"indexStatus\"]', '(chunks, sources) => `当前索引：${chunks} 个片段，来自 ${sources} 个文件`', 'function', 254),
   ('zh', 'knowledgeBase.reindexSuccess', 'knowledgeBase', '[\"knowledgeBase\",\"reindexSuccess\"]', '(chunks, sources) => `索引已重建：${chunks} 个片段，来自 ${sources} 个文件`', 'function', 255),
@@ -2288,7 +2276,7 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'logs.labels.access_log', 'logs', '[\"logs\",\"labels\",\"access_log\"]', '接口访问日志', 'text', 478),
   ('zh', 'logs.labels.access_log_backup', 'logs', '[\"logs\",\"labels\",\"access_log_backup\"]', '接口访问日志（历史）', 'text', 479),
   ('zh', 'cache.pageTitle', 'cache', '[\"cache\",\"pageTitle\"]', '缓存文件', 'text', 480),
-  ('zh', 'cache.subtitle', 'cache', '[\"cache\",\"subtitle\"]', '查看和编辑 .cache 目录下的 JSON 缓存文件', 'text', 481),
+  ('zh', 'cache.subtitle', 'cache', '[\"cache\",\"subtitle\"]', '查看和编辑 hp_kv_state 里的状态键与模板全文', 'text', 481),
   ('zh', 'cache.selectPlaceholder', 'cache', '[\"cache\",\"selectPlaceholder\"]', '请选择缓存文件', 'text', 482),
   ('zh', 'cache.fileListTitle', 'cache', '[\"cache\",\"fileListTitle\"]', '文件列表', 'text', 483),
   ('zh', 'cache.fileCount', 'cache', '[\"cache\",\"fileCount\"]', '(n) => `${n} 个文件`', 'function', 484),
@@ -2603,7 +2591,7 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'playground.schema.schedPrefetchTimeLabel', 'playground', '[\"playground\",\"schema\",\"schedPrefetchTimeLabel\"]', '当日数据预取时间', 'text', 789),
   ('zh', 'playground.schema.schedPrefetchTimeHelp', 'playground', '[\"playground\",\"schema\",\"schedPrefetchTimeHelp\"]', '抓取天气 / 黄历 / 历史今天 / 星座 / 每日一言及热搜榜单，只缓存不推送', 'text', 790),
   ('zh', 'playground.schema.schedPrefetchBackupTimeLabel', 'playground', '[\"playground\",\"schema\",\"schedPrefetchBackupTimeLabel\"]', '备用预取时间', 'text', 791),
-  ('zh', 'playground.schema.schedPrefetchBackupTimeHelp', 'playground', '[\"playground\",\"schema\",\"schedPrefetchBackupTimeHelp\"]', '仅当天缓存文件缺失时才跑，作为凌晨预取失败的兜底', 'text', 792),
+  ('zh', 'playground.schema.schedPrefetchBackupTimeHelp', 'playground', '[\"playground\",\"schema\",\"schedPrefetchBackupTimeHelp\"]', '仅当当天每日数据未入库时才跑，作为凌晨预取失败的兜底', 'text', 792),
   ('zh', 'playground.schema.schedAnnualPollSecondsLabel', 'playground', '[\"playground\",\"schema\",\"schedAnnualPollSecondsLabel\"]', '年度调度器节拍（秒）', 'text', 793),
   ('zh', 'playground.schema.schedAnnualPollSecondsHelp', 'playground', '[\"playground\",\"schema\",\"schedAnnualPollSecondsHelp\"]', '负责年度数据更新与日志清理的调度器检查间隔，默认 60', 'text', 794),
   ('zh', 'playground.schema.schedAnnualUpdateDateLabel', 'playground', '[\"playground\",\"schema\",\"schedAnnualUpdateDateLabel\"]', '年度更新日期', 'text', 795),
@@ -3352,7 +3340,7 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'logs.detailFailed', 'logs', '[\"logs\",\"detailFailed\"]', '日志详情加载失败', 'text', 1524),
   ('zh', 'menu.cacheAdmin', 'menu', '[\"menu\",\"cacheAdmin\"]', '缓存数据管理', 'text', 5000),
   ('zh', 'cacheAdmin.pageTitle', 'cacheAdmin', '[\"cacheAdmin\",\"pageTitle\"]', '缓存数据管理', 'text', 5001),
-  ('zh', 'cacheAdmin.subtitle', 'cacheAdmin', '[\"cacheAdmin\",\"subtitle\"]', '按表浏览与编辑 13 张 hp_cache_* 缓存表', 'text', 5002),
+  ('zh', 'cacheAdmin.subtitle', 'cacheAdmin', '[\"cacheAdmin\",\"subtitle\"]', '13 张 hp_cache_* 分类表已下线', 'text', 5002),
   ('zh', 'cacheAdmin.listTitle', 'cacheAdmin', '[\"cacheAdmin\",\"listTitle\"]', '缓存条目', 'text', 5003),
   ('zh', 'cacheAdmin.filterTable', 'cacheAdmin', '[\"cacheAdmin\",\"filterTable\"]', '数据表', 'text', 5004),
   ('zh', 'cacheAdmin.filterPeriod', 'cacheAdmin', '[\"cacheAdmin\",\"filterPeriod\"]', '时间粒度', 'text', 5005),
@@ -3645,7 +3633,15 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'externalData.backBtn', 'externalData', '["externalData","backBtn"]', 'Back', 'text', 6130),
   ('zh', 'externalData.backBtn', 'externalData', '["externalData","backBtn"]', '返回', 'text', 6130),
   ('en', 'externalData.colImage', 'externalData', '["externalData","colImage"]', 'Cover', 'text', 6131),
-  ('zh', 'externalData.colImage', 'externalData', '["externalData","colImage"]', '封面', 'text', 6131)
+  ('zh', 'externalData.colImage', 'externalData', '["externalData","colImage"]', '封面', 'text', 6131),
+  ('en', 'externalData.tabJson', 'externalData', '["externalData","tabJson"]', 'JSON Source', 'text', 6180),
+  ('zh', 'externalData.tabJson', 'externalData', '["externalData","tabJson"]', 'JSON 源码', 'text', 6180),
+  ('en', 'externalData.tabMarkdown', 'externalData', '["externalData","tabMarkdown"]', 'Markdown Preview', 'text', 6181),
+  ('zh', 'externalData.tabMarkdown', 'externalData', '["externalData","tabMarkdown"]', 'Markdown 预览', 'text', 6181),
+  ('en', 'externalData.previewNotJson', 'externalData', '["externalData","previewNotJson"]', 'Raw fields are not valid JSON; shown as plain text', 'text', 6182),
+  ('zh', 'externalData.previewNotJson', 'externalData', '["externalData","previewNotJson"]', '原生字段不是合法 JSON，已按纯文本展示', 'text', 6182),
+  ('en', 'externalData.truncatedHint', 'externalData', '["externalData","truncatedHint"]', 'Content truncated', 'text', 6183),
+  ('zh', 'externalData.truncatedHint', 'externalData', '["externalData","truncatedHint"]', '内容过长，仅展示部分', 'text', 6183)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
 -- ── 接口管理：Markdown 使用说明文档 ──
@@ -3660,4 +3656,112 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'apiManagement.docEditBtn', 'apiManagement', '["apiManagement","docEditBtn"]', '编辑文档', 'text', 6135),
   ('en', 'apiManagement.fieldDocMarkdown', 'apiManagement', '["apiManagement","fieldDocMarkdown"]', 'Usage (Markdown)', 'text', 6136),
   ('zh', 'apiManagement.fieldDocMarkdown', 'apiManagement', '["apiManagement","fieldDocMarkdown"]', '使用说明（Markdown）', 'text', 6136)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── md 技能说明书（幂等补充，见 sql/ai/48_ai_skill_docs.sql）──────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'menu.aiSkillDocs', 'menu', '["menu", "aiSkillDocs"]', 'Skill Docs', 'text', 6140),
+  ('zh', 'menu.aiSkillDocs', 'menu', '["menu", "aiSkillDocs"]', '技能说明书', 'text', 6140),
+  ('en', 'aiSkillDocs.pageTitle', 'aiSkillDocs', '["aiSkillDocs", "pageTitle"]', 'Skill Docs', 'text', 6141),
+  ('zh', 'aiSkillDocs.pageTitle', 'aiSkillDocs', '["aiSkillDocs", "pageTitle"]', '技能说明书', 'text', 6141),
+  ('en', 'aiSkillDocs.subtitle', 'aiSkillDocs', '["aiSkillDocs", "subtitle"]', 'Manage Jarvis on-demand md skill docs; changes apply on the next turn without deploying', 'text', 6142),
+  ('zh', 'aiSkillDocs.subtitle', 'aiSkillDocs', '["aiSkillDocs", "subtitle"]', '维护贾维斯按需加载的 md 操作说明，保存后下一次对话即时生效，无需改代码或发版', 'text', 6142),
+  ('en', 'aiSkillDocs.listTitle', 'aiSkillDocs', '["aiSkillDocs", "listTitle"]', 'Skill List', 'text', 6143),
+  ('zh', 'aiSkillDocs.listTitle', 'aiSkillDocs', '["aiSkillDocs", "listTitle"]', '技能列表', 'text', 6143),
+  ('en', 'aiSkillDocs.colName', 'aiSkillDocs', '["aiSkillDocs", "colName"]', 'Name', 'text', 6144),
+  ('zh', 'aiSkillDocs.colName', 'aiSkillDocs', '["aiSkillDocs", "colName"]', '技能名', 'text', 6144),
+  ('en', 'aiSkillDocs.colDescription', 'aiSkillDocs', '["aiSkillDocs", "colDescription"]', 'Description', 'text', 6145),
+  ('zh', 'aiSkillDocs.colDescription', 'aiSkillDocs', '["aiSkillDocs", "colDescription"]', '说明', 'text', 6145),
+  ('en', 'aiSkillDocs.colEffect', 'aiSkillDocs', '["aiSkillDocs", "colEffect"]', 'Effect', 'text', 6146),
+  ('zh', 'aiSkillDocs.colEffect', 'aiSkillDocs', '["aiSkillDocs", "colEffect"]', '副作用', 'text', 6146),
+  ('en', 'aiSkillDocs.colTools', 'aiSkillDocs', '["aiSkillDocs", "colTools"]', 'Tools', 'text', 6147),
+  ('zh', 'aiSkillDocs.colTools', 'aiSkillDocs', '["aiSkillDocs", "colTools"]', '工具', 'text', 6147),
+  ('en', 'aiSkillDocs.colStatus', 'aiSkillDocs', '["aiSkillDocs", "colStatus"]', 'Status', 'text', 6148),
+  ('zh', 'aiSkillDocs.colStatus', 'aiSkillDocs', '["aiSkillDocs", "colStatus"]', '状态', 'text', 6148),
+  ('en', 'aiSkillDocs.colUpdated', 'aiSkillDocs', '["aiSkillDocs", "colUpdated"]', 'Updated', 'text', 6149),
+  ('zh', 'aiSkillDocs.colUpdated', 'aiSkillDocs', '["aiSkillDocs", "colUpdated"]', '更新时间', 'text', 6149),
+  ('en', 'aiSkillDocs.colActions', 'aiSkillDocs', '["aiSkillDocs", "colActions"]', 'Actions', 'text', 6150),
+  ('zh', 'aiSkillDocs.colActions', 'aiSkillDocs', '["aiSkillDocs", "colActions"]', '操作', 'text', 6150),
+  ('en', 'aiSkillDocs.reloadBtn', 'aiSkillDocs', '["aiSkillDocs", "reloadBtn"]', 'Reload', 'text', 6152),
+  ('zh', 'aiSkillDocs.reloadBtn', 'aiSkillDocs', '["aiSkillDocs", "reloadBtn"]', '重载', 'text', 6152),
+  ('en', 'aiSkillDocs.searchPlaceholder', 'aiSkillDocs', '["aiSkillDocs", "searchPlaceholder"]', 'Search name or description', 'text', 6154),
+  ('zh', 'aiSkillDocs.searchPlaceholder', 'aiSkillDocs', '["aiSkillDocs", "searchPlaceholder"]', '搜索技能名或说明', 'text', 6154),
+  ('en', 'aiSkillDocs.statusOn', 'aiSkillDocs', '["aiSkillDocs", "statusOn"]', 'Enabled', 'text', 6155),
+  ('zh', 'aiSkillDocs.statusOn', 'aiSkillDocs', '["aiSkillDocs", "statusOn"]', '启用', 'text', 6155),
+  ('en', 'aiSkillDocs.statusOff', 'aiSkillDocs', '["aiSkillDocs", "statusOff"]', 'Disabled', 'text', 6156),
+  ('zh', 'aiSkillDocs.statusOff', 'aiSkillDocs', '["aiSkillDocs", "statusOff"]', '停用', 'text', 6156),
+  ('en', 'aiSkillDocs.effectRead', 'aiSkillDocs', '["aiSkillDocs", "effectRead"]', 'read', 'text', 6157),
+  ('zh', 'aiSkillDocs.effectRead', 'aiSkillDocs', '["aiSkillDocs", "effectRead"]', '只读', 'text', 6157),
+  ('en', 'aiSkillDocs.effectAction', 'aiSkillDocs', '["aiSkillDocs", "effectAction"]', 'action', 'text', 6158),
+  ('zh', 'aiSkillDocs.effectAction', 'aiSkillDocs', '["aiSkillDocs", "effectAction"]', '动作', 'text', 6158),
+  ('en', 'aiSkillDocs.effectMutation', 'aiSkillDocs', '["aiSkillDocs", "effectMutation"]', 'mutation', 'text', 6159),
+  ('zh', 'aiSkillDocs.effectMutation', 'aiSkillDocs', '["aiSkillDocs", "effectMutation"]', '写入', 'text', 6159),
+  ('en', 'aiSkillDocs.fieldName', 'aiSkillDocs', '["aiSkillDocs", "fieldName"]', 'Name', 'text', 6160),
+  ('zh', 'aiSkillDocs.fieldName', 'aiSkillDocs', '["aiSkillDocs", "fieldName"]', '技能名', 'text', 6160),
+  ('en', 'aiSkillDocs.fieldDescription', 'aiSkillDocs', '["aiSkillDocs", "fieldDescription"]', 'One-line description', 'text', 6161),
+  ('zh', 'aiSkillDocs.fieldDescription', 'aiSkillDocs', '["aiSkillDocs", "fieldDescription"]', '一句话说明', 'text', 6161),
+  ('en', 'aiSkillDocs.fieldEffect', 'aiSkillDocs', '["aiSkillDocs", "fieldEffect"]', 'Effect level', 'text', 6162),
+  ('zh', 'aiSkillDocs.fieldEffect', 'aiSkillDocs', '["aiSkillDocs", "fieldEffect"]', '副作用等级', 'text', 6162),
+  ('en', 'aiSkillDocs.fieldPermissions', 'aiSkillDocs', '["aiSkillDocs", "fieldPermissions"]', 'Required permissions', 'text', 6163),
+  ('zh', 'aiSkillDocs.fieldPermissions', 'aiSkillDocs', '["aiSkillDocs", "fieldPermissions"]', '所需权限码', 'text', 6163),
+  ('en', 'aiSkillDocs.fieldTools', 'aiSkillDocs', '["aiSkillDocs", "fieldTools"]', 'Declared tools', 'text', 6164),
+  ('zh', 'aiSkillDocs.fieldTools', 'aiSkillDocs', '["aiSkillDocs", "fieldTools"]', '涉及工具名', 'text', 6164),
+  ('en', 'aiSkillDocs.fieldContent', 'aiSkillDocs', '["aiSkillDocs", "fieldContent"]', 'Markdown body', 'text', 6165),
+  ('zh', 'aiSkillDocs.fieldContent', 'aiSkillDocs', '["aiSkillDocs", "fieldContent"]', 'Markdown 正文', 'text', 6165),
+  ('en', 'aiSkillDocs.fieldEnabled', 'aiSkillDocs', '["aiSkillDocs", "fieldEnabled"]', 'Enabled', 'text', 6166),
+  ('zh', 'aiSkillDocs.fieldEnabled', 'aiSkillDocs', '["aiSkillDocs", "fieldEnabled"]', '启用', 'text', 6166),
+  ('en', 'aiSkillDocs.helpName', 'aiSkillDocs', '["aiSkillDocs", "helpName"]', 'Lowercase letters, digits and hyphens; cannot be changed after creation', 'text', 6167),
+  ('zh', 'aiSkillDocs.helpName', 'aiSkillDocs', '["aiSkillDocs", "helpName"]', '小写字母、数字、连字符，创建后不可修改', 'text', 6167),
+  ('en', 'aiSkillDocs.helpPermissions', 'aiSkillDocs', '["aiSkillDocs", "helpPermissions"]', 'Pick permission codes; choose No restriction to allow everyone', 'text', 6168),
+  ('zh', 'aiSkillDocs.helpPermissions', 'aiSkillDocs', '["aiSkillDocs", "helpPermissions"]', '从下拉选择权限码；选「不限制」表示所有人可加载', 'text', 6168),
+  ('en', 'aiSkillDocs.helpTools', 'aiSkillDocs', '["aiSkillDocs", "helpTools"]', 'Pick from registered Jarvis tools; at least one is required', 'text', 6169),
+  ('zh', 'aiSkillDocs.helpTools', 'aiSkillDocs', '["aiSkillDocs", "helpTools"]', '从已入库的贾维斯工具中选择，至少选一个', 'text', 6169),
+  ('en', 'aiSkillDocs.helpContent', 'aiSkillDocs', '["aiSkillDocs", "helpContent"]', 'Without frontmatter; load_skill returns exactly this body', 'text', 6170),
+  ('zh', 'aiSkillDocs.helpContent', 'aiSkillDocs', '["aiSkillDocs", "helpContent"]', '不含 frontmatter，load_skill 取回的就是这段正文', 'text', 6170),
+  ('en', 'aiSkillDocs.editHeader', 'aiSkillDocs', '["aiSkillDocs", "editHeader"]', 'Edit Skill', 'text', 6172),
+  ('zh', 'aiSkillDocs.editHeader', 'aiSkillDocs', '["aiSkillDocs", "editHeader"]', '编辑技能', 'text', 6172),
+  ('en', 'aiSkillDocs.deleteConfirm', 'aiSkillDocs', '["aiSkillDocs", "deleteConfirm"]', 'Delete this skill? Jarvis will no longer load it.', 'text', 6173),
+  ('zh', 'aiSkillDocs.deleteConfirm', 'aiSkillDocs', '["aiSkillDocs", "deleteConfirm"]', '确定删除该技能？删除后贾维斯将不再加载它。', 'text', 6173),
+  ('en', 'aiSkillDocs.reloadSuccess', 'aiSkillDocs', '["aiSkillDocs", "reloadSuccess"]', 'Skill snapshot reloaded', 'text', 6174),
+  ('zh', 'aiSkillDocs.reloadSuccess', 'aiSkillDocs', '["aiSkillDocs", "reloadSuccess"]', '技能快照已重载', 'text', 6174),
+  ('en', 'aiSkillDocs.sourceHint', 'aiSkillDocs', '["aiSkillDocs", "sourceHint"]', 'Source of truth: hp_ai_skill_docs, applies immediately', 'text', 6179),
+  ('zh', 'aiSkillDocs.sourceHint', 'aiSkillDocs', '["aiSkillDocs", "sourceHint"]', '真源 hp_ai_skill_docs，保存后即时生效', 'text', 6179)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 数据库管理页：备份下载按钮（仅超管）──────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'database.backupBtn', 'database', '["database", "backupBtn"]', 'Download Backup', 'text', 6200),
+  ('zh', 'database.backupBtn', 'database', '["database", "backupBtn"]', '备份数据库', 'text', 6200),
+  ('en', 'database.backupSuccess', 'database', '["database", "backupSuccess"]', 'Backup download started', 'text', 6201),
+  ('zh', 'database.backupSuccess', 'database', '["database", "backupSuccess"]', '备份已开始下载', 'text', 6201)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 定时任务调度：服务器落盘备份开关（默认留空不执行）──────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'playground.schema.schedBackupTimeLabel', 'playground', '["playground", "schema", "schedBackupTimeLabel"]', 'Server Backup Time', 'text', 6210),
+  ('zh', 'playground.schema.schedBackupTimeLabel', 'playground', '["playground", "schema", "schedBackupTimeLabel"]', '服务器落盘备份时间', 'text', 6210),
+  ('en', 'playground.schema.schedBackupTimeHelp', 'playground', '["playground", "schema", "schedBackupTimeHelp"]', 'Leave empty to disable server-side backups (default). Set HH:mm to run daily.', 'text', 6211),
+  ('zh', 'playground.schema.schedBackupTimeHelp', 'playground', '["playground", "schema", "schedBackupTimeHelp"]', '留空即不执行服务器落盘备份（默认）；填写 HH:mm（如 03:00）后每天该时间执行', 'text', 6211),
+  ('en', 'playground.schema.schedBackupTimePattern', 'playground', '["playground", "schema", "schedBackupTimePattern"]', 'Use HH:mm or leave empty', 'text', 6212),
+  ('zh', 'playground.schema.schedBackupTimePattern', 'playground', '["playground", "schema", "schedBackupTimePattern"]', '请填写 HH:mm 格式时间或留空', 'text', 6212)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 接口管理：AI 生成使用说明 ──
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'apiManagement.aiGenerateDocBtn', 'apiManagement', '["apiManagement","aiGenerateDocBtn"]', 'Generate with AI', 'text', 6210),
+  ('zh', 'apiManagement.aiGenerateDocBtn', 'apiManagement', '["apiManagement","aiGenerateDocBtn"]', 'AI 生成文档', 'text', 6210),
+  ('en', 'apiManagement.aiGenerating', 'apiManagement', '["apiManagement","aiGenerating"]', 'Generating…', 'text', 6211),
+  ('zh', 'apiManagement.aiGenerating', 'apiManagement', '["apiManagement","aiGenerating"]', '生成中…', 'text', 6211),
+  ('en', 'apiManagement.aiGenerateSuccess', 'apiManagement', '["apiManagement","aiGenerateSuccess"]', 'Documentation generated and saved', 'text', 6212),
+  ('zh', 'apiManagement.aiGenerateSuccess', 'apiManagement', '["apiManagement","aiGenerateSuccess"]', '文档已生成并更新', 'text', 6212),
+  ('en', 'apiManagement.aiGenerateFailed', 'apiManagement', '["apiManagement","aiGenerateFailed"]', 'Generation failed', 'text', 6213),
+  ('zh', 'apiManagement.aiGenerateFailed', 'apiManagement', '["apiManagement","aiGenerateFailed"]', '文档生成失败', 'text', 6213),
+  ('en', 'apiManagement.aiOverwriteConfirm', 'apiManagement', '["apiManagement","aiOverwriteConfirm"]', 'Existing documentation will be overwritten. Continue?', 'text', 6214),
+  ('zh', 'apiManagement.aiOverwriteConfirm', 'apiManagement', '["apiManagement","aiOverwriteConfirm"]', '已有使用说明文档，AI 生成将覆盖现有内容，是否继续？', 'text', 6214)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 接口管理：使用说明必填校验 ──
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'playground.schema.apiDocMarkdownRequired', 'playground', '["playground","schema","apiDocMarkdownRequired"]', 'Usage documentation is required', 'text', 6215),
+  ('zh', 'playground.schema.apiDocMarkdownRequired', 'playground', '["playground","schema","apiDocMarkdownRequired"]', '使用说明不能为空', 'text', 6215)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);

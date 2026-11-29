@@ -38,6 +38,12 @@ export { listTables, describeTable, previewTableRows } from './schema';
 export { runReadOnlyQuery, runWriteQuery } from './sql-runner';
 export { listSqlScripts, readSqlScript, expandInitScript, initializeDatabase } from './scripts';
 export {
+  ensureBackupScriptSchema,
+  listBackupScripts,
+  readBackupScript,
+} from './backup-scripts';
+export { streamDatabaseBackup } from './backup';
+export {
   isI18nLang,
   readAllI18nTranslations,
   listI18nMessages,
@@ -64,3 +70,21 @@ export {
   saveUserKnowledgeDoc,
   deleteKnowledgeDocRow,
 } from './knowledge';
+export {
+  ensureAiSkillDocSchema,
+  listAiSkillDocRows,
+  getAiSkillDocRow,
+  getAiSkillDocRevision,
+  insertAiSkillDocRow,
+  updateAiSkillDocRow,
+  deleteAiSkillDocRow,
+  normalizeSkillJsonList,
+} from './ai-skill-docs';
+export {
+  ensureAiSkillMetaSchema,
+  getAiSkillDocOptions,
+  listAiSkillDictItems,
+  listAiToolRecords,
+  loadSkillValidationSets,
+  syncAiTools,
+} from './ai-skill-meta';

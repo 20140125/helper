@@ -18,15 +18,18 @@
 read_cached_data() {
     local data_type="${1:-weather}"
 
-    # 检查缓存键是否存在
-    if ! cache_db_exists "$CACHE_KEY"; then
+    # 直连 hp_daily_data：一次查出 6 个业务字段 + 抓取时间（毫秒），顺带完成存在性判断
+    local date_key row
+    date_key="$(printf '%s' "$CACHE_KEY" | sed 's/^daily_data_//; s/\.json$//')"
+    row="$(db_query "SELECT UNIX_TIMESTAMP(fetch_time) * 1000 AS updated_ms, weather, history, almanac, horoscope, inspirational_quote FROM hp_daily_data WHERE date = '${date_key}'" 2>/dev/null)"
+    if [ "$(printf '%s' "$row" | jq 'length' 2>/dev/null)" != "1" ]; then
         echo "CACHE_NOT_FOUND"
         return 1
     fi
 
-    # 检查缓存是否过期（超过24小时）：读取该键已有业务表的更新时间（毫秒）
+    # 检查缓存是否过期（超过 24 小时）
     local updated_ms cache_age
-    updated_ms="$(_cache_db_cli mtime "$CACHE_KEY" 2>/dev/null)"
+    updated_ms="$(printf '%s' "$row" | jq -r '.[0].updated_ms // 0' 2>/dev/null)"
     case "$updated_ms" in
         ''|*[!0-9]*) updated_ms=0 ;;
     esac
@@ -36,11 +39,11 @@ read_cached_data() {
         return 1
     fi
 
-    # 读取并解析JSON（使用 jq 自动处理 \n 等转义字符）
+    # 读取指定字段（使用 jq 自动处理 \n 等转义字符）
     local data=""
     case "$data_type" in
         weather|history|almanac|horoscope|inspirational_quote)
-            data=$(cache_db_read "$CACHE_KEY" | jq -r ".${data_type} // empty" 2>/dev/null)
+            data=$(printf '%s' "$row" | jq -r ".[0].${data_type} // empty" 2>/dev/null)
             ;;
         *)
             echo "INVALID_TYPE"

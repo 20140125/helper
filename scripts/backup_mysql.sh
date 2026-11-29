@@ -7,7 +7,8 @@
 #   1. 从 web/.env 读取 DB_* 配置，mysqldump 导出整个数据库（结构 + 全部数据）
 #   2. 密码走临时客户端配置文件，不出现在命令行 / ps 输出中
 #   3. 备份 gzip 压缩、权限 600、按天保留，目录已加入 .gitignore 绝不入库
-#   4. 可手动执行，也由 annual_scheduler.sh 每日定时触发
+#   4. 由 hp_env_config.SCHED_BACKUP_TIME 控制：未设置就不执行（默认不设置）；
+#      用户设置时间后可由 annual_scheduler.sh 每日触发，也可手动执行
 #
 # 使用方式：
 #   bash scripts/backup_mysql.sh
@@ -86,6 +87,16 @@ main() {
     log_info "🚀 MySQL 全库备份启动"
     log_info "📅 当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
     log_info "======================================"
+
+    # 服务器落盘备份的唯一开关是 hp_env_config.SCHED_BACKUP_TIME；
+    # 未设置 / 格式不合法一律跳过，避免手工执行绕过系统配置在服务器留下备份文件
+    local backup_time=""
+    backup_time="$(log_db_env_config SCHED_BACKUP_TIME)" || backup_time=""
+    if [[ ! "${backup_time}" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then
+        log_info "🛑 系统配置未开启服务器落盘备份（SCHED_BACKUP_TIME 未设置），本次跳过"
+        log_info "======================================"
+        exit 0
+    fi
 
     if ! command -v mysqldump >/dev/null 2>&1; then
         log_error "未找到 mysqldump，请先安装 mysql-client"

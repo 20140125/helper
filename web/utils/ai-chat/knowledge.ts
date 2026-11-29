@@ -1,6 +1,4 @@
 import path from 'path';
-import { DEFAULT_KNOWLEDGE_DIRS } from '@/types/knowledge';
-import { readCacheJson } from '@/utils/database/cache-tables';
 import { getKnowledgeDocEntries } from '@/utils/knowledge';
 
 /**
@@ -47,27 +45,6 @@ const MAX_CHUNK_CHARS = 900;
 /** 文件名与标题在 BM25 中的重复次数（标题型查询需要更高权重） */
 const FILENAME_TOKEN_WEIGHT = 3;
 const TITLE_TOKEN_WEIGHT = 3;
-
-/**
- * 知识目录（相对项目根）
- * @returns {Promise<string[]>} 相对路径列表
- * @description 优先读取管理页写入的缓存键 knowledge_config.json（真源为 已有业务表）；
- *   配置缺省时回退到环境变量 KNOWLEDGE_DIRS（逗号分隔）；
- *   两者都没有时使用默认目录（项目文档 + 用户维护文档）。
- *   目录用于过滤 hp_knowledge_docs 快照中的文档，配置变更无需重建库。
- */
-const resolveKnowledgeDirs = async (): Promise<string[]> => {
-  let raw = (process.env.KNOWLEDGE_DIRS ?? '').trim();
-  try {
-    const config = await readCacheJson<{ dirs?: unknown }>('knowledge_config.json');
-    if (config && Array.isArray(config.dirs) && config.dirs.length > 0) {
-      raw = config.dirs.filter((d): d is string => typeof d === 'string').join(',');
-    }
-  } catch {
-    // 配置损坏时保持环境变量或默认值，不影响检索可用性
-  }
-  return raw ? raw.split(',').map((d) => d.trim()).filter(Boolean) : DEFAULT_KNOWLEDGE_DIRS;
-};
 
 /** 内存索引（懒加载） */
 let cachedChunks: KnowledgeChunk[] | null = null;
@@ -179,14 +156,13 @@ const splitMarkdown = (content: string, source: string): KnowledgeChunk[] => {
 /**
  * 构建知识库索引（懒加载 + 内存缓存）
  * @returns {Promise<KnowledgeChunk[]>} 全部片段
- * @description 文档来自 hp_knowledge_docs 的内存快照，按最终索引目录过滤后按标题切块；
+ * @description 文档来自 hp_knowledge_docs 的内存快照，全量按标题切块；
  *   体量小（几十篇），首次查询一次性构建，无需落盘索引文件。
  */
 export const buildKnowledgeIndex = async (): Promise<KnowledgeChunk[]> => {
   if (cachedChunks) return cachedChunks;
   const chunks: KnowledgeChunk[] = [];
-  const dirs = await resolveKnowledgeDirs();
-  for (const entry of await getKnowledgeDocEntries(dirs)) {
+  for (const entry of await getKnowledgeDocEntries()) {
     chunks.push(...splitMarkdown(entry.content, entry.path));
   }
   cachedChunks = chunks;

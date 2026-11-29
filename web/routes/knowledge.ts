@@ -11,9 +11,6 @@ import {
   importSystemDoc,
   writeKnowledgeDoc,
   deleteKnowledgeDoc,
-  readKnowledgeDirs,
-  normalizeKnowledgeDirs,
-  writeKnowledgeDirs,
   normalizeDocName,
   getDocContentBytes,
   searchKnowledge,
@@ -25,7 +22,6 @@ import { KNOWLEDGE_MAX_DOC_BYTES, KNOWLEDGE_USER_DIR } from '@/types/knowledge';
 import type {
   CreateKnowledgeDocBody,
   UpdateKnowledgeDocBody,
-  UpdateKnowledgeDirsBody,
   SearchKnowledgeBody,
 } from '@/types/knowledge';
 
@@ -36,14 +32,13 @@ const dbErrorResponse = (res: Response, error: unknown, fallback: string) =>
   returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, error instanceof Error ? error.message : fallback);
 
 /**
- * 获取知识库概览（用户文档列表 + 索引目录配置）
+ * 获取知识库概览（全部知识文档列表）
  * @route GET /
  */
 router.get('/', async (_req: Request, res: Response) => {
   try {
     const docs = await listKnowledgeDocs();
-    const config = await readKnowledgeDirs();
-    return returnResponse(res, ErrorCode.SUCCESS, { docs, config } as Record<string, unknown>, '');
+    return returnResponse(res, ErrorCode.SUCCESS, { docs } as Record<string, unknown>, '');
   } catch (error) {
     return dbErrorResponse(res, error, '读取知识库概览失败');
   }
@@ -168,7 +163,7 @@ router.delete('/docs/:docPath', async (req: Request, res: Response) => {
 });
 
 /**
- * 重建知识索引（刷新数据库快照，清空内存缓存并立即重新扫描）
+ * 重建知识索引（刷新数据库快照并全量重建内存索引）
  * @route POST /reindex
  */
 router.post('/reindex', async (_req: Request, res: Response) => {
@@ -204,28 +199,6 @@ router.post('/search', async (req: Request, res: Response) => {
     return returnResponse(res, ErrorCode.SUCCESS, { hits } as Record<string, unknown>, '');
   } catch (error) {
     return dbErrorResponse(res, error, '检索知识库失败');
-  }
-});
-
-/**
- * 更新索引目录配置
- * @route PUT /dirs
- * @body {UpdateKnowledgeDirsBody}
- */
-router.put('/dirs', async (req: Request, res: Response) => {
-  const { dirs } = (req.body ?? {}) as UpdateKnowledgeDirsBody;
-  const normalized = normalizeKnowledgeDirs(dirs);
-  if (!normalized) {
-    return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '目录列表不合法：需为项目根内的相对路径，且至少保留一个目录');
-  }
-  try {
-    const config = await writeKnowledgeDirs(normalized);
-    // 新目录里的文档需要先同步入库，才能出现在快照与检索结果中
-    await refreshKnowledgeDocs();
-    resetKnowledgeIndex();
-    return returnResponse(res, ErrorCode.SUCCESS, { config } as Record<string, unknown>, '索引目录已更新');
-  } catch (error) {
-    return dbErrorResponse(res, error, '更新索引目录失败');
   }
 });
 

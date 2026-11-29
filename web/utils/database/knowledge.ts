@@ -17,7 +17,7 @@ interface KnowledgeDocDbRow extends RowDataPacket {
   doc_path: string;
   /** 文件名（含 .md） */
   name: string;
-  /** 所属索引目录 */
+  /** 文档分组 */
   source_dir: string;
   /** 1=系统文档 / 0=用户文档 */
   is_system: number;

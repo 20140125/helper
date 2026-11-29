@@ -106,7 +106,7 @@ export const manageServiceTool: ToolImpl = {
     + 'action=status 为只读；start / stop / restart 需 user_consent_phrase（摘录用户原话，禁止编造）与对应权限。'
     + 'restart web 借道 launcher 延迟约 8 秒执行，回答先说完，之后刷新页面即可；'
     + 'stop web 会连 launcher（3001）一起停，之后无法再用本工具拉起，须用户手动启动，务必确认意图。'
-    + '只看状态用 query_service_status / query_system_status；排障顺序见 ops-troubleshoot 技能。',
+    + '只看状态用 query_service_status / query_system_status；排障顺序见 data-read 技能，启停口径见 actions 技能。',
   parameters: {
     type: 'object',
     properties: {

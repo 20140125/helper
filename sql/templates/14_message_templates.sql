@@ -14,9 +14,9 @@ CREATE TABLE `hp_message_templates` (
   UNIQUE KEY `uk_key_style` (`template_key`, `style`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='消息模板配置表';
 
--- 全部模板正文（21 种 × 3 风格 = 63 条）均为 .cache/message_templates.json 中的完整 Markdown 原文
+-- 全部模板正文为初始化种子中的完整 Markdown 原文
 
--- 数据以 .cache/message_templates.json → templates 为准（自动同步）
+-- 数据以本表为唯一真源，由领域模块直连读写
 INSERT INTO `hp_message_templates` (`template_key`, `style`, `content`) VALUES
   ('morning', 'default', '## 🌅 早安提醒\n\n> **当前时间**: {date_time}\n> **今天是**: {week_day}\n> **城市**：{city}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n{weather}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n{horoscope_title}\n{horoscope_content}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n{almanac_title}\n{almanac_content}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n{history_content}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n### 💫 每日励志\n{quote}\n\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
   ('morning', 'brief', '## 🌅 早安**{city}**！\n\n{weather}\n\n> 💪 {quote}\n\n💡 *此消息由智能提醒系统发送*') ,

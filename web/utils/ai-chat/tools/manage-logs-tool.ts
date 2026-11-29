@@ -28,7 +28,7 @@ export const manageLogsTool: ToolImpl = {
   description:
     '清空系统运行日志（不可恢复，写入前先想清楚）。action：clear（必传 log_key）/ clear_all（全部）。'
     + 'log_key 必须是 query_logs 清单里的 source 原值，不确定时先用 query_logs 不带参数看列表。'
-    + '清空范围、体积确认与审批见 log-audit 技能。',
+    + '清空范围、体积确认与审批见 data-write 技能。',
   parameters: {
     type: 'object',
     properties: {

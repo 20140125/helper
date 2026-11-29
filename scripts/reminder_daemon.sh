@@ -99,18 +99,17 @@ log_info "📅 当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
 log_info "📌 进程PID: $$"
 log_info "======================================"
 
-# 用于记录今天是否已经发送过提醒（持久化到 daemon_sent_state.json 对应的已有业务表，重启后自动恢复）
-SENT_STATE_KEY="daemon_sent_state.json"
+# 发送标记直连 hp_daemon_sent_state，重启后自动恢复；不再经缓存键
 
 # 从缓存条目恢复发送标记（防止重启后重复发送或遗漏）
 _load_sent_state() {
     local body
-    body="$(cache_db_read "${SENT_STATE_KEY}")" || body=''
-    if [ -n "$body" ]; then
+    body="$(db_query "SELECT state_key, state_value FROM hp_daemon_sent_state")" || body=''
+    if [ -n "$body" ] && [ "$body" != "[]" ]; then
         eval "$(printf '%s' "$body" | python3 -c "
 import json, sys
 try:
-    d = json.load(sys.stdin)
+    d = {r['state_key']: r.get('state_value', '') for r in json.load(sys.stdin)}
     for key in ['morning', 'lunch', 'evening', 'weekly', 'birthday', 'holiday', 'prefetch']:
         val = d.get(key, '')
         print(f'{key.upper()}_SENT_DATE=\"{val}\"')
@@ -123,13 +122,12 @@ except Exception as e:
     fi
 }
 
-# 保存发送标记到缓存条目（KV）
+# 保存发送标记（直连 hp_daemon_sent_state，单条 UPSERT 覆盖 7 个状态键）
 _save_sent_state() {
-    local state_json
-    state_json="$(python3 -c "
+    local payload
+    payload="$(python3 -c "
 import json
 data = {
-    'updated_at': '$(date '+%Y-%m-%d %H:%M:%S')',
     'morning': '${MORNING_SENT_DATE}',
     'lunch': '${LUNCH_SENT_DATE}',
     'evening': '${EVENING_SENT_DATE}',
@@ -138,10 +136,14 @@ data = {
     'holiday': '${HOLIDAY_SENT_DATE}',
     'prefetch': '${PREFETCH_SENT_DATE}'
 }
-print(json.dumps(data, ensure_ascii=False, indent=2))
+keys = list(data)
+ph = ','.join(['(?,?)'] * len(keys))
+params = [v for k in keys for v in (k, str(data[k]))]
+sql = 'INSERT INTO hp_daemon_sent_state (state_key, state_value) VALUES ' + ph + ' ON DUPLICATE KEY UPDATE state_value = VALUES(state_value)'
+print(json.dumps([{'sql': sql, 'params': params}]))
 " 2>/dev/null)" || return 0
-    [ -n "$state_json" ] || return 0
-    cache_db_write "${SENT_STATE_KEY}" "${state_json}" 2>/dev/null
+    [ -n "$payload" ] || return 0
+    printf '%s' "$payload" | db_exec 2>/dev/null
 }
 
 # 初始化：先设默认值，再尝试从文件恢复
@@ -154,12 +156,12 @@ HOLIDAY_SENT_DATE=""
 PREFETCH_SENT_DATE=""
 _load_sent_state
 
-# 自定义规则配置的 KV key（仅用于存在性闸门，不再依赖磁盘文件）
+# 自定义规则配置键名（仅作脚本参数传递，运行时直连业务表）
 CUSTOM_RULES_KEY="custom_rules.json"
 
 # 加载自定义规则读取工具（提供 get_matching_rule_ids、update_last_triggered_at、get_rule_name_by_id 等函数）
 # shellcheck source=custom_rules/rule_reader.sh
-# 说明：rule_reader.sh / custom_rules.sh 已统一从 custom_rules.json KV 读取，
+# 说明：rule_reader.sh / custom_rules.sh 已统一直连 hp_custom_rules 业务表，
 #       不再需要 RULES_FILE 磁盘路径，运行时按缓存键读写数据库。
 source "${PROJECT_DIR}/custom_rules/rule_reader.sh"
 
@@ -192,9 +194,9 @@ while true; do
     
     # 早上备用数据预获取（保险机制：如果凌晨那次失败，早上再试一次）
     if sched_due SCHED_PREFETCH_BACKUP_TIME 07:55; then
-        # 检查今天的缓存是否存在（KV 条目，不再判断磁盘文件）
+        # 检查今天的每日数据是否已入库（直连 hp_daily_data）
         today=$(date +%Y-%m-%d)
-        if ! cache_db_exists "daily_data_${today}.json"; then
+        if [ "$(db_query "SELECT date FROM hp_daily_data WHERE date = '${today}'")" = "[]" ]; then
             # 缓存不存在，立即预获取
             if [ -f "${PROJECT_DIR}/daily_data_manager.sh" ]; then
                 bash "${PROJECT_DIR}/daily_data_manager.sh" prefetch
@@ -207,7 +209,7 @@ while true; do
     #   / 明日调休预告 18:00 / 每周总结 18:30 —— 脚本内部自行判断当天该不该发
 
     # 自定义规则调度：检查当前时间是否有规则需要触发（使用±2分钟窗口匹配）
-    if cache_db_exists "$CUSTOM_RULES_KEY"; then
+    if rules_table_has_rows; then
         now_minutes=$(( 10#$(date '+%H') * 60 + 10#$(date '+%M') ))
         # 找出所有启用、time 在当前时间窗口内、且今天尚未触发的规则 ID
         matching_ids=$(get_matching_rule_ids "$now_minutes" "$CURRENT_DATE")

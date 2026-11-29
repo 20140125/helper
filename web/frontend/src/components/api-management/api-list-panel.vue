@@ -25,7 +25,7 @@
       v-else
       :data="group.items"
       :columns="apiColumns"
-      row-key="id"
+      row-key="item_key"
       hover
       stripe
       size="medium"
@@ -42,7 +42,7 @@
         <t-switch
           :value="row.enabled"
           :disabled="!canEdit"
-          @change="(val: boolean) => emit('toggleEnabled', { id: row.id, val })"
+          @change="(val: boolean) => emit('toggleEnabled', { itemKey: row.item_key, val })"
         />
       </template>
       <template #actions="{ row }">
@@ -72,7 +72,7 @@
           >
             <template #icon><t-icon name="edit" /></template>
           </t-button>
-          <t-popconfirm :content="t.apiManagement.deleteApiConfirm" @confirm="emit('delete', row.id)">
+          <t-popconfirm :content="t.apiManagement.deleteApiConfirm" @confirm="emit('delete', row.item_key)">
             <t-button
               v-if="canEdit"
               variant="text"
@@ -107,22 +107,16 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-
-
   /** 执行 API 调用 */
   (e: 'execute', row: ApiItem): void;
   /** 查看 API 的 Markdown 使用说明 */
   (e: 'viewDoc', row: ApiItem): void;
   /** 编辑 API */
   (e: 'edit', row: ApiItem): void;
-  /** 删除 API，参数为 API ID */
-  (e: 'delete', id: string): void;
+  /** 删除 API，参数为接口标识 item_key */
+  (e: 'delete', itemKey: string): void;
   /** 切换 API 启用状态 */
-  (e: 'toggleEnabled', payload: { id: string; val: boolean 
-
-
-
-}): void;
+  (e: 'toggleEnabled', payload: { itemKey: string; val: boolean }): void;
 }>();
 
 const localeStore = useLocaleStore();

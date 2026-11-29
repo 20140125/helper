@@ -6,6 +6,7 @@ import type {
   DatabaseSqlResponse,
   DatabaseStatusResponse,
   DatabaseTablesResponse,
+  DatabaseBackupDownload,
 } from '@/types/database';
 import { BaseService } from './base-service';
 
@@ -107,6 +108,31 @@ export class DatabaseService extends BaseService {
    */
   initialize = async (confirmName: string): Promise<DatabaseInitResponse> => {
     return this.post<DatabaseInitResponse>('/database/init', { confirmName }, { timeout: 120000 });
+  };
+
+  /**
+   * 下载全库备份
+   * @returns {Promise<DatabaseBackupDownload>} gzip 后的 dump 与下载文件名
+   * @description 仅超管可调用；后端流式返回，服务器不生成备份文件
+   */
+  downloadBackup = async (): Promise<DatabaseBackupDownload> => {
+    try {
+      const response = await this.httpClient.get<Blob>('/database/backup', {
+        responseType: 'blob',
+        timeout: 600000,
+      });
+      const disposition = String(response.headers['content-disposition'] ?? '');
+      const matched = disposition.match(/filename="?([^";]+)"?/i);
+      return { blob: response.data, filename: matched?.[1] ?? 'database_backup.sql.gz' };
+    } catch (err) {
+      // responseType=blob 时后端的 JSON 错误也会被包成 Blob，转成可读 message 再抛给 Model
+      const data = (err as { response?: { data?: unknown } }).response?.data;
+      if (data instanceof Blob && data.type.includes('json')) {
+        const message = (JSON.parse(await data.text()) as { message?: string }).message;
+        if (message) throw new Error(message);
+      }
+      throw err;
+    }
   };
 }
 

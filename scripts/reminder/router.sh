@@ -30,7 +30,7 @@ normalize_keyword() {
 # 注意：本函数可能被 lookup_script 频繁调用（每次关键字路由都会走一次），因此
 #   日志只记录"异常降级"和"首次读取"，避免刷屏。首次读取的统计由调用方打印。
 read_custom_rule_entries() {
-    if ! cache_db_exists "$CUSTOM_RULES_KEY"; then
+    if [ "$(db_query "SELECT id FROM hp_custom_rules LIMIT 1")" = "[]" ]; then
         # 仅在明确需要动态规则的调用链里（REMINDER_LOG_RULE_SOURCE=1）打 warn，默认静默
         [[ "${REMINDER_LOG_RULE_SOURCE:-0}" == "1" ]] && \
             log_warn "custom_rules.json 不存在：$CUSTOM_RULES_KEY（动态关键字将为空）"
@@ -41,7 +41,7 @@ read_custom_rule_entries() {
             log_warn "jq 不可用，跳过 custom_rules.json 解析（动态关键字将为空）"
         return 0
     fi
-    cache_db_read "$CUSTOM_RULES_KEY" | jq -r '.[] | select(.enabled == true) | [.name, .id] | @tsv' 2>/dev/null \
+    db_query "SELECT rule_key AS id, name, enabled FROM hp_custom_rules ORDER BY id" | jq -r '.[] | select(.enabled == 1) | [.name, .id] | @tsv' 2>/dev/null \
         | while IFS=$'\t' read -r name id; do
             [[ -n "$name" && -n "$id" ]] || continue
             local norm

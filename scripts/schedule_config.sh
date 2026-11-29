@@ -17,7 +17,7 @@
 # 停用方式：把对应时间点留空即可（SCHED_LUNCH_TIME=），不需要单独的 ENABLED 开关。
 #   时间为空 → 该任务永不触发；整个键不配 → 使用下面的默认值。
 #
-# 配置项一览（默认值即改造前的线上行为，不配就是原地不动）：
+# 配置项一览（默认值即改造前的线上行为，不配就是原地不动；服务器落盘备份除外）：
 #   SCHED_POLL_SECONDS=30            提醒守护进程主循环节拍（秒）
 #   SCHED_WINDOW_MINUTES=2           触发窗口：目标时间 ~ 目标时间+N 分钟
 #   SCHED_PREFETCH_TIME=01:00        当日数据预取（凌晨，只缓存不发消息）
@@ -29,7 +29,9 @@
 #   SCHED_ANNUAL_UPDATE_TIME=23:59
 #   SCHED_LOG_CLEAN_DAYS=01,15       日志保留期清理（每月哪几号，逗号分隔）
 #   SCHED_LOG_CLEAN_TIME=00:01
-#   SCHED_BACKUP_TIME=03:00          MySQL 全库每日备份（annual_scheduler 触发，留空停用）
+#   SCHED_BACKUP_TIME                例外：MySQL 全库服务器落盘备份不再从 .env 读取，
+#                                    由 hp_env_config 表的同名字段控制，默认不设置即不执行
+#                                    （annual_scheduler.sh 每轮查库覆盖，backup_mysql.sh 也会校验）
 #   LOG_RETENTION_DAYS=15            日志保留天数（由 log_db.sh 读取，非 SCHED_ 前缀）
 #
 # 使用方式（需先 source project_config.sh 拿到 ENV_FILE）：

@@ -28,7 +28,7 @@ router.get('/', async (_req, res) => {
 
 /**
  * GET /raw
- * @description 读取 message_templates.json 文件的完整原始字符串，供前端 JSON 编辑器展示
+ * @description 读取 hp_kv_state 中保真的模板配置全文，供前端 JSON 编辑器展示
  * @returns {{ ok: boolean; data: string }} 原始 JSON 字符串
  */
 router.get('/raw', async (_req, res) => {
@@ -42,7 +42,7 @@ router.get('/raw', async (_req, res) => {
 
 /**
  * PUT /raw
- * @description 将前端编辑器中的完整 JSON 字符串写回 message_templates.json 文件
+ * @description 将前端编辑器中的完整 JSON 字符串写回：全文保真 + 同步三张 hp_template* 业务表
  * @body {{ content: string }} 完整的 JSON 字符串内容
  * @returns {{ ok: boolean; message: string }} 保存结果
  */

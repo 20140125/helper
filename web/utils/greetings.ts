@@ -1,45 +1,70 @@
+import type { RowDataPacket } from 'mysql2';
 import type { GreetingItem, GreetingsFile, GreetingsGroup } from '@/types/greetings';
-import { readCacheJson, writeCacheJson } from '@/utils/database/cache-tables';
+import { getPool } from '@/utils/database/connection';
 
-/** 祝福语缓存键（相对 .cache 的路径，真源为 已有业务表） */
-const GREETINGS_KEY = 'greetings.json';
-
-/** 默认文件结构（首次生成时使用） */
-const DEFAULT_FILE: GreetingsFile = {
-  solar_terms: {},
-  holidays: {},
-  lunar_festivals: {},
-  special_days: {},
-  birthday: { templates: [] },
-};
+/** 写入 hp_greetings 的命名型分组 */
+const GREETING_GROUPS: Array<Exclude<GreetingsGroup, 'birthday'>> = [
+  'solar_terms', 'holidays', 'lunar_festivals', 'special_days',
+];
 
 /**
- * 读取原始 JSON 数据
- * @returns {Promise<GreetingsFile>} 原始嵌套结构；缓存缺失或格式错误时返回默认结构
- * @description 真源为缓存 KV，不再触碰磁盘文件
+ * 读取祝福语并还原为嵌套结构
+ * @returns {Promise<GreetingsFile>} 原始嵌套结构；表为空时返回默认结构
+ * @description 真源为 hp_greetings，birthday 按 id 顺序收集模板，保持哈希取模结果稳定
  */
 export const readGreetingsFile = async (): Promise<GreetingsFile> => {
-  const raw = await readCacheJson<Partial<GreetingsFile>>(GREETINGS_KEY);
-  if (!raw) {
-    return { ...DEFAULT_FILE, birthday: { templates: [] } };
-  }
-  return {
-    solar_terms: raw.solar_terms ?? {},
-    holidays: raw.holidays ?? {},
-    lunar_festivals: raw.lunar_festivals ?? {},
-    special_days: raw.special_days ?? {},
-    birthday: { templates: raw.birthday?.templates ?? [] },
+  const rows = (await getPool().query<RowDataPacket[]>(
+    'SELECT category, name, content FROM hp_greetings ORDER BY id',
+  ))[0];
+  const file: GreetingsFile = {
+    solar_terms: {}, holidays: {}, lunar_festivals: {}, special_days: {},
+    birthday: { templates: [] },
   };
+  for (const row of rows) {
+    const category = String(row.category);
+    const content = String(row.content ?? '');
+    if (category === 'birthday') {
+      file.birthday.templates.push(content);
+    } else if (GREETING_GROUPS.includes(category as Exclude<GreetingsGroup, 'birthday'>)) {
+      (file[category as Exclude<GreetingsGroup, 'birthday'>] as Record<string, string>)[String(row.name)] = content;
+    }
+  }
+  return file;
 };
 
 /**
- * 写入原始 JSON 数据
+ * 写入祝福语（事务内整表替换）
  * @param {GreetingsFile} data - 完整文件结构
  * @returns {Promise<void>}
- * @description 通过缓存 KV 全量覆盖，序列化格式与旧版一致（2 空格缩进）
+ * @description 与原 writeBusiness 一致：命名型分组按 category/name 落行，birthday 按 template_N 编号
  */
 export const writeGreetingsFile = async (data: GreetingsFile): Promise<void> => {
-  await writeCacheJson(GREETINGS_KEY, data);
+  const rows: Array<{ category: string; name: string; content: string }> = [];
+  for (const group of GREETING_GROUPS) {
+    for (const [name, content] of Object.entries(data[group] ?? {})) {
+      rows.push({ category: group, name, content: String(content) });
+    }
+  }
+  (data.birthday?.templates ?? []).forEach((content, index) => {
+    rows.push({ category: 'birthday', name: `template_${index + 1}`, content: String(content) });
+  });
+  const conn = await getPool().getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.execute('DELETE FROM hp_greetings');
+    for (let index = 0; index < rows.length; index += 40) {
+      const chunk = rows.slice(index, index + 40);
+      const placeholders = chunk.map(() => '(?, ?, ?)').join(', ');
+      const values = chunk.flatMap((row) => [row.category, row.name, row.content]);
+      await conn.execute(`INSERT INTO hp_greetings (category, name, content) VALUES ${placeholders}`, values);
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
 };
 
 /**

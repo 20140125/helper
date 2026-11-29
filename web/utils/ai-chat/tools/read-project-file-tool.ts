@@ -11,7 +11,6 @@ const ALLOWED_DIRS = [
   'web/routes',
   'web/types',
   'web/frontend/src',
-  'web/skills',
 ];
 
 /** 允许读取的根目录散文件 */
@@ -65,7 +64,7 @@ export const readProjectFileTool: ToolImpl = {
     '只读查看项目里某个文件的内容（带行号）。先用 query_project_map 定位文件，再用本工具看内容；'
     + '直接猜路径容易落空。参数：path（相对项目根，如 scripts/reminder_daemon.sh）、'
     + 'offset（起始行号，从 1 开始）、limit（行数，默认 200，最大 500）。'
-    + '只能读 scripts/ docs/ sql/ web/utils web/routes web/types web/frontend/src web/skills 与根目录 README；'
+    + '只能读 scripts/ docs/ sql/ web/utils web/routes web/types web/frontend/src 与根目录 README；'
     + '.env、.cache、node_modules、日志与图片一律拒绝。'
     + '内容超过 8000 字符会截断，此时应缩小 offset/limit 分段看，不要整文件通读。',
   parameters: {

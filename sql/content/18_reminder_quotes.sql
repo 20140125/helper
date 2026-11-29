@@ -13,7 +13,7 @@ CREATE TABLE `hp_reminder_quotes` (
   KEY `idx_weekday` (`weekday`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='励志语录库表';
 
--- 完整数据：500+ 条（源自 .cache/reminder_quotes.json）
+-- 完整数据：500+ 条（初始化种子，运行时真源为本表）
 -- 分类命名（category 只存扁平分类名，星期由 weekday 字段承载）：
 --   weekend                     → 周末寄语库
 --   workday_adjust_advance      → 调休提前提醒寄语
@@ -21,7 +21,7 @@ CREATE TABLE `hp_reminder_quotes` (
 --   quotes                      → 每日励志语录库
 --   {meal}_tips                 → 三餐温馨提示（breakfast/lunch/dinner），weekday 为空
 --   {meal}_nutrition            → 三餐营养建议，weekday 取 monday~friday/weekend
--- 说明：各场景的 description 属于元信息，不入库；同步 .cache 数据时按上述映射展开数组，
+-- 说明：各场景的 description 属于元信息，不入库；种子按上述映射展开数组，
 --       一条寄语一行；原数组顺序由 INSERT 顺序（自增 id）承载，不额外存序号，也不得把「JSON 路径 + 数组下标」当作 category 值。
 INSERT INTO `hp_reminder_quotes` (`category`, `weekday`, `content`) VALUES
   ('weekend', '', '一周辛苦了！周末好好休息，给自己充充电 🔋') ,

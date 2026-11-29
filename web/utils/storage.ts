@@ -4,32 +4,96 @@ import { Webhook } from '@/types/webhook';
 import { formatDate } from './script';
 import { getPool } from '@/utils/database/connection';
 import { toDateText, normalizeDbDateTime } from '@/utils/database/datetime';
-import { readCacheJson, writeCacheJson } from '@/utils/database/cache-tables';
-
-/** 自定义规则缓存键（真源为 已有业务表） */
-const RULES_KEY = 'custom_rules.json';
-
-/** Webhook JSON 镜像缓存键（供 shell 脚本读取） */
-const WEBHOOKS_KEY = 'webhooks.json';
 
 /**
  * 读取自定义规则列表
- * @returns {Promise<Rule[]>} 规则列表；缓存不存在时返回空数组
- * @description 直接读取缓存 KV，不再降级读磁盘文件
+ * @returns {Promise<Rule[]>} 规则列表
+ * @description 直连 hp_custom_rules，webhookIds 来自 hp_rule_webhooks 关联行
  */
 export const readRules = async (): Promise<Rule[]> => {
-  const rules = await readCacheJson<Rule[]>(RULES_KEY);
-  return Array.isArray(rules) ? rules : [];
+  const rows = (await getPool().query<RowDataPacket[]>(
+    `SELECT r.*, (SELECT GROUP_CONCAT(h.webhook_key) FROM hp_rule_webhooks w JOIN hp_webhooks h ON h.id = w.webhook_id WHERE w.rule_id = r.id) AS webhook_ids
+     FROM hp_custom_rules r ORDER BY r.id`,
+  ))[0];
+  return rows.map((row) => ({
+    id: String(row.rule_key), name: String(row.name ?? ''), type: String(row.type),
+    condition: String(row.condition_value ?? ''), time: String(row.time ?? ''),
+    message: String(row.message ?? ''), template_id: row.template_id ?? null,
+    enabled: Number(row.enabled) === 1,
+    custom_content: '', output_mode: '',
+    webhookIds: String(row.webhook_ids ?? '').split(',').filter(Boolean),
+    created_at: toDateText(row.created_at),
+    updated_at: toDateText(row.updated_at),
+    lastTriggeredAt: row.last_triggered_at ? toDateText(row.last_triggered_at) : null,
+  })) as unknown as Rule[];
 };
 
 /**
- * 写入自定义规则列表
- * @param {Rule[]} rules - 规则列表
+ * 写入自定义规则列表（事务内整份覆盖）
+ * @param {Rule[]} rules - 规则列表，**必须是 readRules() 的完整快照**
  * @returns {Promise<void>}
- * @description 通过缓存 KV 全量覆盖，序列化格式与旧版一致（2 空格缩进）
+ * @description 不在快照里的规则会被删除（hp_rule_webhooks 由外键级联清理）；
+ *   webhookIds 按 webhook_key 解析成数字外键重建 hp_rule_webhooks；
+ *   last_triggered_at 只由守护进程的单条 UPDATE 维护，整份覆盖不回写，避免防重失效。
+ *   调用方若传入局部数组会删掉其它规则，请勿传增量。
  */
 export const writeRules = async (rules: Rule[]): Promise<void> => {
-  await writeCacheJson(RULES_KEY, rules);
+  const list = Array.isArray(rules) ? rules : [];
+  const conn = await getPool().getConnection();
+  try {
+    await conn.beginTransaction();
+    for (const rule of list) {
+      if (!rule?.id) continue;
+      await conn.execute(
+        `INSERT INTO hp_custom_rules
+         (rule_key, name, type, condition_value, time, message, template_id, enabled,
+          created_at, updated_at, last_triggered_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE name = VALUES(name), type = VALUES(type),
+           condition_value = VALUES(condition_value), time = VALUES(time),
+           message = VALUES(message), template_id = VALUES(template_id),
+           enabled = VALUES(enabled), updated_at = VALUES(updated_at)`,
+        [String(rule.id), String(rule.name ?? ''), String(rule.type ?? 'daily'),
+          String(rule.condition ?? ''), String(rule.time ?? '09:00'), String(rule.message ?? ''),
+          rule.template_id ?? null, rule.enabled === false ? 0 : 1,
+          String(rule.created_at ?? new Date().toISOString().slice(0, 19).replace('T', ' ')),
+          String(rule.updated_at ?? new Date().toISOString().slice(0, 19).replace('T', ' ')),
+          rule.lastTriggeredAt ?? null],
+      );
+    }
+
+    // 删除不在快照里的规则；空数组表示清空。关联行由 fk_rw_rule ON DELETE CASCADE 清理
+    const keys = list.map((rule) => String(rule.id)).filter(Boolean);
+    if (keys.length === 0) {
+      await conn.query('DELETE FROM hp_custom_rules');
+    } else {
+      await conn.query('DELETE FROM hp_custom_rules WHERE rule_key NOT IN (?)', [keys]);
+    }
+
+    // 按 webhook_key 重建关联表（先删该规则旧关联，再用子查询解析数字外键）
+    for (const rule of list) {
+      if (!rule?.id) continue;
+      await conn.execute(
+        'DELETE FROM hp_rule_webhooks WHERE rule_id = (SELECT id FROM hp_custom_rules WHERE rule_key = ?)',
+        [String(rule.id)],
+      );
+      for (const key of Array.from(new Set((rule.webhookIds ?? []).map(String)))) {
+        if (!key.trim()) continue;
+        await conn.execute(
+          `INSERT INTO hp_rule_webhooks (rule_id, webhook_id)
+           SELECT cr.id, w.id FROM hp_custom_rules cr, hp_webhooks w
+           WHERE cr.rule_key = ? AND w.webhook_key = ?`,
+          [String(rule.id), String(key)],
+        );
+      }
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
 };
 
 /**
@@ -95,26 +159,11 @@ const writeWebhooksToDb = async (webhooks: Webhook[]): Promise<void> => {
 export const readWebhooks = async (): Promise<Webhook[]> => readWebhooksFromDb();
 
 /**
- * 写入 Webhook JSON 镜像（缓存 KV）
- * @param {Webhook[]} webhooks - Webhook 列表
- * @returns {Promise<void>}
- * @description shell 脚本只读这份 KV，因此无论数据库写入是否成功都要同步镜像；不再写磁盘
- */
-const writeLegacyWebhooks = async (webhooks: Webhook[]): Promise<void> => {
-  await writeCacheJson(WEBHOOKS_KEY, webhooks);
-};
-
-/**
  * 写入 Webhook 列表
  * @param {Webhook[]} webhooks - Webhook 列表
  * @returns {Promise<void>}
- * @description 库为查询真源；写库无论成败都同步写一份 KV 镜像供 shell 读取
+ * @description hp_webhooks 是唯一真源，Web 与 shell 都直连该表；数据库异常由路由层捕获并转成 500
  */
 export const writeWebhooks = async (webhooks: Webhook[]): Promise<void> => {
-  try {
-    await writeWebhooksToDb(webhooks);
-  } catch (err) {
-    console.warn('[storage] 写入 hp_webhooks 失败，仍同步 KV 镜像：', (err as Error).message);
-  }
-  await writeLegacyWebhooks(webhooks);
+  await writeWebhooksToDb(webhooks);
 };

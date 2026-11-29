@@ -197,7 +197,11 @@ export {
 export {
   readApiItems,
   writeApiItems,
+  updateApiItemDoc,
   executeProxyRequest,
+  generateAiApiDoc,
+  resolveDocOnCreate,
+  resolveDocOnUpdate,
 } from '@/utils/api-management';
 export type { ProxyError } from '@/types/api-management';
 export type {
@@ -207,6 +211,7 @@ export type {
   UpdateApiCategoryBody,
   CreateApiItemBody,
   UpdateApiItemBody,
+  GenerateApiDocBody,
   ExecuteApiBody,
   ExecuteApiResult,
 } from '@/types/api-management';
@@ -330,7 +335,9 @@ export {
   readSqlScript,
   expandInitScript,
   initializeDatabase,
+  streamDatabaseBackup,
 } from '@/utils/database';
+export { DATABASE_BACKUP_SCRIPT_KEY } from '@/types/database';
 export type {
   DatabaseStatus,
   DatabaseTable,
@@ -402,14 +409,32 @@ export {
   writeKnowledgeDoc,
   deleteKnowledgeDoc,
   importSystemDoc,
-  readKnowledgeDirs,
-  normalizeKnowledgeDirs,
-  writeKnowledgeDirs,
   getDocContentBytes,
   initKnowledgeDocs,
   refreshKnowledgeDocs,
   getKnowledgeDocEntries,
 } from '@/utils/knowledge';
+
+// md 技能说明书（hp_ai_skill_docs 为唯一真源，Web 管理页维护，改完即时生效）
+export {
+  initAiSkillDocs,
+  refreshAiSkillDocs,
+  startAiSkillDocsAutoRefresh,
+  stopAiSkillDocsAutoRefresh,
+} from '@/utils/ai-chat/skill-docs';
+export {
+  ensureAiSkillDocSchema,
+  listAiSkillDocRows,
+  getAiSkillDocRow,
+  getAiSkillDocRevision,
+  insertAiSkillDocRow,
+  updateAiSkillDocRow,
+  deleteAiSkillDocRow,
+} from '@/utils/database';
+export { validateAiSkillDocBody } from '@/utils/ai-skill-docs';
+export { ensureAiSkillMetaSchema, getAiSkillDocOptions, syncAiTools } from '@/utils/database';
+export type { AiSkillDocRecord, AiSkillDocWriteBody, AiSkillDocValidation } from '@/types/ai-skill-doc';
+export type { AiSkillDocOption, AiSkillDocOptions, AiToolSeed } from '@/types/ai-skill-meta';
 
 // 首页首屏聚合
 export type { BootstrapData, BootstrapDataKey, SystemStatusSnapshot } from '@/types/bootstrap';

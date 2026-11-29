@@ -20,6 +20,7 @@ import AiCost from '@/views/ai-cost.vue';
 import AiChatAdmin from '@/views/ai-chat-admin.vue';
 import AiModels from '@/views/ai-models.vue';
 import Knowledge from '@/views/knowledge.vue';
+import AiSkillDocs from '@/views/ai-skill-docs.vue';
 import AiMemory from '@/views/ai-memory.vue';
 import Database from '@/views/database.vue';
 import I18nMessages from '@/views/i18n-messages.vue';
@@ -163,6 +164,17 @@ const router = createRouter({
       component: Knowledge,
       meta: {
         label: 'menu.knowledgeBase',
+        icon: 'book',
+        inMenu: true,
+        menuGroup: 'features',
+      } satisfies RouteMeta,
+    },
+    {
+      path: '/ai-skill-docs',
+      name: 'ai-skill-docs',
+      component: AiSkillDocs,
+      meta: {
+        label: 'menu.aiSkillDocs',
         icon: 'book',
         inMenu: true,
         menuGroup: 'features',

@@ -235,6 +235,7 @@ export class ConfigModel extends BaseModel {
     SCHED_ANNUAL_UPDATE_TIME: '23:59',
     SCHED_LOG_CLEAN_DAYS: ['01', '15'],
     SCHED_LOG_CLEAN_TIME: '00:01',
+    SCHED_BACKUP_TIME: '',
   });
 
   // ── auto-form ref（通过 sections 统一管理）────────────────────
@@ -731,6 +732,7 @@ export class ConfigModel extends BaseModel {
       SCHED_ANNUAL_UPDATE_TIME: asText(config.SCHED_ANNUAL_UPDATE_TIME, '23:59'),
       SCHED_LOG_CLEAN_DAYS: asDays(config.SCHED_LOG_CLEAN_DAYS, '01,15'),
       SCHED_LOG_CLEAN_TIME: asText(config.SCHED_LOG_CLEAN_TIME, '00:01'),
+      SCHED_BACKUP_TIME: asText(config.SCHED_BACKUP_TIME, ''),
     };
   };
 
@@ -795,6 +797,8 @@ export class ConfigModel extends BaseModel {
         ? (schedule.SCHED_LOG_CLEAN_DAYS as string[]).join(',')
         : String(schedule.SCHED_LOG_CLEAN_DAYS ?? ''),
       SCHED_LOG_CLEAN_TIME: `"${String(schedule.SCHED_LOG_CLEAN_TIME ?? '')}"`,
+      // 该键存 hp_env_config（不是 .env），值不加引号，留空即关闭服务器落盘备份
+      SCHED_BACKUP_TIME: String(schedule.SCHED_BACKUP_TIME ?? ''),
     };
 
     // 生日字段（带格式转换）

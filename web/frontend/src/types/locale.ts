@@ -231,7 +231,6 @@ export interface Locale {
     importBtn: string;
     importSuccess: string;
     rebuildIndexBtn: string;
-    dirsConfigBtn: string;
     colName: string;
     colPath: string;
     colSize: string;
@@ -255,11 +254,6 @@ export interface Locale {
     searchEmpty: string;
     resultCount: (arg0: unknown) => string;
     scoreLabel: string;
-    dirsHeader: string;
-    fieldDirs: string;
-    fieldDirsPlaceholder: string;
-    fieldDirsHelp: string;
-    currentDirs: string;
     indexIdle: string;
     indexStatus: (arg0: unknown, arg1: unknown) => string;
     reindexSuccess: (arg0: unknown, arg1: unknown) => string;
@@ -333,6 +327,8 @@ export interface Locale {
     initNameRequired: string;
     initNameMismatch: string;
     initSuccess: (arg0: unknown, arg1: unknown) => string;
+    backupBtn: string;
+    backupSuccess: string;
   };
   i18nMessages: {
     pageTitle: string;
@@ -934,6 +930,10 @@ export interface Locale {
       reminderContentLabel: string;
       reminderContentPlaceholder: string;
       reminderContentRequired: string;
+      schedBackupTimeLabel: string;
+      schedBackupTimeHelp: string;
+      schedBackupTimePattern: string;
+      apiDocMarkdownRequired: string;
     };
   };
   home: {
@@ -1015,6 +1015,11 @@ export interface Locale {
     docEmpty: string;
     docEditBtn: string;
     fieldDocMarkdown: string;
+    aiGenerateDocBtn: string;
+    aiGenerating: string;
+    aiGenerateSuccess: string;
+    aiGenerateFailed: string;
+    aiOverwriteConfirm: string;
   };
   permissionRequests: {
     pageTitle: string;
@@ -1613,5 +1618,39 @@ export interface Locale {
     extraJsonLabel: string;
     backBtn: string;
     colImage: string;
+  };
+  aiSkillDocs: {
+    pageTitle: string;
+    subtitle: string;
+    listTitle: string;
+    colName: string;
+    colDescription: string;
+    colEffect: string;
+    colTools: string;
+    colStatus: string;
+    colUpdated: string;
+    colActions: string;
+    reloadBtn: string;
+    searchPlaceholder: string;
+    statusOn: string;
+    statusOff: string;
+    effectRead: string;
+    effectAction: string;
+    effectMutation: string;
+    fieldName: string;
+    fieldDescription: string;
+    fieldEffect: string;
+    fieldPermissions: string;
+    fieldTools: string;
+    fieldContent: string;
+    fieldEnabled: string;
+    helpName: string;
+    helpPermissions: string;
+    helpTools: string;
+    helpContent: string;
+    editHeader: string;
+    deleteConfirm: string;
+    reloadSuccess: string;
+    sourceHint: string;
   };
 };

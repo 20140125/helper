@@ -159,6 +159,13 @@ export class DatabaseModel extends BaseModel {
    */
   initFormData: Ref<Record<string, unknown>> = ref({ confirmName: '' });
 
+  /**
+   * 备份下载中标记
+   * @type {Ref<boolean>}
+   * @description 控制「备份数据库」按钮 loading，防止重复触发导出
+   */
+  backupLoading: Ref<boolean> = ref(false);
+
   // ==============================
   // 计算属性（get）
   // ==============================
@@ -496,6 +503,31 @@ export class DatabaseModel extends BaseModel {
       this.showError(err);
     } finally {
       this.initLoading.value = false;
+    }
+  };
+
+  /**
+   * 下载全库备份
+   * @description 仅超管可触发；后端执行库内备份脚本并流式返回 dump，浏览器直接保存为 .sql.gz
+   */
+  downloadBackup = async (): Promise<void> => {
+    if (!this.authStore.isAdmin.value || this.backupLoading.value) return;
+    this.backupLoading.value = true;
+    try {
+      const { blob, filename } = await this.service.downloadBackup();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      MessagePlugin.success(this.localeStore.t.database.backupSuccess);
+    } catch (err) {
+      this.showError(err);
+    } finally {
+      this.backupLoading.value = false;
     }
   };
 

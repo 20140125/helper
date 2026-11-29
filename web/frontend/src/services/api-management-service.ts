@@ -84,6 +84,21 @@ export class ApiManagementService extends BaseService {
   };
 
   /**
+   * AI 生成接口使用说明并写回数据库
+   * @param {string} id - API 条目 item_key
+   * @param {boolean} overwrite - 是否覆盖已有文档
+   * @returns {Promise<ApiItemResponse>} 更新后的 API 条目响应
+   * @description 调用后端 LLM 生成 Markdown，并直接更新 hp_api_items.doc_markdown
+   */
+  generateItemDoc = async (id: string, overwrite = false): Promise<ApiItemResponse> => {
+    return this.post<ApiItemResponse>(
+      `/api-management/items/${id}/generate-doc`,
+      { overwrite },
+      { timeout: 120000 },
+    );
+  };
+
+  /**
    * 删除 API 条目
    * @param {string} id - API 条目 ID
    * @returns {Promise<ApiItemResponse>} 删除操作响应

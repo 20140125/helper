@@ -1,6 +1,6 @@
 -- ============================================================
 -- 表：hp_cache_dailyword_library
--- 来源：.cache/dailyword_library.json
+-- 对应业务表为唯一真源；本文件为初始化种子
 -- 由 sql/cache_data.sql 统一加载；也可单独执行本文件
 -- ============================================================
 SET NAMES utf8mb4;
@@ -13,7 +13,7 @@ CREATE TABLE `hp_cache_dailyword_library` (
   `data` LONGTEXT NULL COMMENT '该项完整 JSON（一行一条记录）',
   `cache_updated_at` BIGINT NOT NULL DEFAULT 1795790669522,
   PRIMARY KEY (`section`,`row_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='基于 .cache/dailyword_library.json 生成';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='每日一词历史沉淀库';
 
 INSERT INTO `hp_cache_dailyword_library` (`section`, `row_key`, `data`) VALUES
   ('entries', '2026-05-09', '{"english":"You can, you should, and if you’re brave, you will.","chinese":"你可以，你应该，若你勇敢，你会做到。","quote":"很多人在喧嚣声中登场，也有少数人在静默中退出。","from":"单独中的洞见2，作家出版社"}') ,

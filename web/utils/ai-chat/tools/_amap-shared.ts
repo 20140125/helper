@@ -4,11 +4,12 @@
  *   新增工具若再抄一份就是三份。这里统一收口：
  *   - Key 读取（进程变量优先 → .env 回退，5 分钟缓存）
  *   - 请求节流 + 超时的 GET（免费 Key 有 QPS 限制）
- *   - 坐标判定与地址 → 坐标解析（带缓存 KV amap_geocode.json，与通勤脚本共用一份）
+ *   - 坐标判定与地址 → 坐标解析（直连 hp_cache_amap_geocode，与通勤脚本、独立管理页共用一张表）
  */
 
 import { readEnvFile } from '@/routes/utils';
-import { readCacheJson, writeCacheBody } from '@/utils/database/cache-tables';
+import type { RowDataPacket } from 'mysql2';
+import { getPool } from '@/utils/database/connection';
 
 /** 高德 Web 服务 API 基础地址 */
 export const AMAP_BASE = 'https://restapi.amap.com/v3';
@@ -77,24 +78,28 @@ export const getAmapJson = async (url: string): Promise<Record<string, unknown> 
 /** 判断字符串是否已是「经度,纬度」坐标 */
 export const isCoord = (v: string): boolean => /^\d+(\.\d+)?\s*,\s*\d+(\.\d+)?$/.test(v.trim());
 
-/** 地理编码缓存键（真源为 已有业务表，与 scripts/tools/commute_card.sh 共用） */
-const GEOCODE_CACHE_KEY = 'amap_geocode.json';
-
-/** 缓存最多保留条数：地址解析结果常年累积，超了从头淘汰最早的 */
+/** 缓存最多保留条数：地址解析结果常年累积，超了按更新时间淘汰最旧的 */
 const MAX_CACHE_ENTRIES = 200;
+
+/** 扁平行的 row_key 恒为空串（地址本身就是 section） */
+const FLAT_ROW_KEY = '';
 
 /**
  * 读取地理编码缓存
- * @returns {Promise<Record<string, string>>} 地址 → 坐标；缓存缺失或格式异常返回空对象
- * @description 真源为缓存 KV，不再触碰磁盘文件
+ * @returns {Promise<Record<string, string>>} 地址 → 坐标；读失败返回空对象
+ * @description 真源为 hp_cache_amap_geocode 的扁平行，与独立管理页共用同一张表
  */
 export const readGeocodeCache = async (): Promise<Record<string, string>> => {
   try {
-    const parsed = await readCacheJson<Record<string, unknown>>(GEOCODE_CACHE_KEY);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const rows = (await getPool().query<RowDataPacket[]>(
+      'SELECT section, data FROM hp_cache_amap_geocode WHERE row_key = ?',
+      [FLAT_ROW_KEY],
+    ))[0];
     const out: Record<string, string> = {};
-    for (const [k, v] of Object.entries(parsed)) {
-      if (typeof v === 'string' && v) out[k] = v;
+    for (const row of rows) {
+      const address = String(row.section ?? '');
+      const coord = String(row.data ?? '');
+      if (address && coord) out[address] = coord;
     }
     return out;
   } catch {
@@ -105,23 +110,31 @@ export const readGeocodeCache = async (): Promise<Record<string, string>> => {
 
 /**
  * 写入一条地理编码缓存
- * @param {string} address - 地址文本（缓存 key）
+ * @param {string} address - 地址文本
  * @param {string} coord - 坐标 "经度,纬度"
  * @returns {Promise<void>}
- * @description 写失败静默跳过（缓存只是省额度，不该影响主流程）；
- *   通过缓存 KV 的 UPSERT 原子替换，保留原序列化格式（2 空格缩进 + 末尾换行）
+ * @description 单条 UPSERT（与独立管理页一致，不再整表覆盖）；超出上限时按更新时间淘汰最旧的。
+ *   写失败静默跳过（缓存只是省额度，不该影响主流程）
  */
 export const writeGeocodeCache = async (address: string, coord: string): Promise<void> => {
   try {
-    const cache = await readGeocodeCache();
-    cache[address] = coord;
-    // 超量时按插入顺序淘汰最早的
-    const keys = Object.keys(cache);
-    const trimmed: Record<string, string> = {};
-    for (const k of keys.slice(Math.max(0, keys.length - MAX_CACHE_ENTRIES))) {
-      trimmed[k] = cache[k];
+    const pool = getPool();
+    await pool.execute(
+      `INSERT INTO hp_cache_amap_geocode (section, row_key, data, cache_updated_at)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE data = VALUES(data), cache_updated_at = VALUES(cache_updated_at)`,
+      [address, FLAT_ROW_KEY, coord, Date.now()],
+    );
+    const all = (await pool.query<RowDataPacket[]>(
+      'SELECT section FROM hp_cache_amap_geocode WHERE row_key = ? ORDER BY cache_updated_at DESC, section ASC',
+      [FLAT_ROW_KEY],
+    ))[0];
+    for (const row of all.slice(MAX_CACHE_ENTRIES)) {
+      await pool.execute(
+        'DELETE FROM hp_cache_amap_geocode WHERE section = ? AND row_key = ?',
+        [String(row.section), FLAT_ROW_KEY],
+      );
     }
-    await writeCacheBody(GEOCODE_CACHE_KEY, `${JSON.stringify(trimmed, null, 2)}\n`);
   } catch {
     // 忽略：缓存写失败不影响查询结果
   }

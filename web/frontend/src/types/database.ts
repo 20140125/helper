@@ -120,3 +120,9 @@ export interface DatabaseInitResponse {
   data: { result: DatabaseInitResult };
   message: string;
 }
+
+/** 全库备份下载结果（浏览器 Blob 与服务端建议文件名） */
+export interface DatabaseBackupDownload {
+  blob: Blob;
+  filename: string;
+}

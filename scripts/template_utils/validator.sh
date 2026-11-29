@@ -22,13 +22,13 @@
 #   成功：返回 0
 #   失败：返回 1
 validate_template_file() {
-    if ! cache_db_exists "$TEMPLATE_KEY"; then
+    if ! templates_table_has_rows; then
         log_error "模板文件不存在: $TEMPLATE_KEY"
         return 1
     fi
 
     # 检查 JSON 格式
-    if ! cache_db_read "$TEMPLATE_KEY" | jq empty 2>/dev/null; then
+    if ! get_templates_json | jq empty 2>/dev/null; then
         log_error "模板文件格式错误（非有效 JSON）"
         return 1
     fi
@@ -36,7 +36,7 @@ validate_template_file() {
     # 检查必需字段
     local required_fields=("templates" "placeholders" "styles")
     for field in "${required_fields[@]}"; do
-        if ! cache_db_read "$TEMPLATE_KEY" | jq -e ".$field" &>/dev/null; then
+        if ! get_templates_json | jq -e ".$field" &>/dev/null; then
             log_error "缺少必需字段: $field"
             return 1
         fi
@@ -51,12 +51,12 @@ validate_template_file() {
 #   成功：输出类型列表到 stdout 并返回 0
 #   失败：返回 1
 list_message_types() {
-    if ! cache_db_exists "$TEMPLATE_KEY"; then
+    if ! templates_table_has_rows; then
         log_error "模板文件不存在: $TEMPLATE_KEY"
         return 1
     fi
 
-    cache_db_read "$TEMPLATE_KEY" | jq -r '.templates | keys[]' 2>/dev/null
+    get_templates_json | jq -r '.templates | keys[]' 2>/dev/null
 }
 
 # 列出指定类型的所有风格
@@ -68,12 +68,12 @@ list_message_types() {
 list_message_styles() {
     local type="$1"
 
-    if ! cache_db_exists "$TEMPLATE_KEY"; then
+    if ! templates_table_has_rows; then
         log_error "模板文件不存在: $TEMPLATE_KEY"
         return 1
     fi
 
-    cache_db_read "$TEMPLATE_KEY" | jq -r ".templates.${type} | keys[]" 2>/dev/null
+    get_templates_json | jq -r ".templates.${type} | keys[]" 2>/dev/null
 }
 
 # 主函数：处理命令行参数

@@ -1,12 +1,14 @@
 /**
  * md 技能（SKILL.md）相关类型
- * @description 技能 = 一份 Markdown 使用说明书 + 可选的脚本 / 参考资料，
+ * @description 技能 = 一份 Markdown 使用说明书 + 结构化元数据，存 `hp_ai_skill_docs`（数据库唯一真源），
+ *   在 Web「技能说明书」页维护，改完即时生效、无需改代码发版。
  *   参考 Claude Agent Skills 的「渐进式披露」：平时只把 name + description 挂进提示词，
  *   命中了才由贾维斯调 load_skill 取回全文，避免把 41 个工具的用法一次全塞进上下文。
  *
  * @note 项目里有两套「技能」，不要混用：
  *   1) 卡片技能——`scripts/tools/*.sh` + `@/utils/skill-map`，负责外部数据抓取与出图，走 `card_skill` 工具
- *   2) md 技能——本类型描述的 `skills/<name>/SKILL.md`，负责「业务怎么查、故障怎么排」的操作说明，走 `load_skill` 工具
+ *   2) md 技能——本类型描述的操作说明「业务怎么查、故障怎么排」，走 `load_skill` 工具；
+ *      正文与元数据全部存 `hp_ai_skill_docs`，仓库里没有 SKILL.md 副本，运行时零文件依赖
  */
 
 /**
@@ -53,8 +55,8 @@ export interface AiSkillMeta {
    *   靠这份映射把对应技能的正文直接拼进提示词，保证参数口径不丢。
    */
   tools: string[];
-  /** SKILL.md 绝对路径（排障用，不下发给模型） */
-  file: string;
+  /** 数据来源标识（如 `db:hp_ai_skill_docs/xxx`，排障用，不下发给模型） */
+  source: string;
 }
 
 /** md 技能全文（索引 + 正文） */

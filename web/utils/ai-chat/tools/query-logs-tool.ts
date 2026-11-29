@@ -15,7 +15,7 @@ export const queryLogsTool: ToolImpl = {
   description:
     '查系统运行日志。不传 log_key 先返回库里实际存在的来源清单（source / rows / bytes / latest），'
     + '再传 log_key 读末尾 N 行；log_key 必须是清单里的 source 原值。'
-    + '排查套路（缓存 / 接口原始响应、长日志提炼）见 log-audit 技能。',
+    + '排查套路（缓存 / 接口原始响应、长日志提炼）见 data-read 技能。',
   parameters: {
     type: 'object',
     properties: {

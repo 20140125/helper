@@ -17,7 +17,7 @@ export const sendWecomMessageTool: ToolImpl = {
     + '「查看 / 有没有」类查询禁止调用本工具，改用查询工具。'
     + '【定时 / 每天 / 某时刻推送】禁止用本工具，只能用 create_rule 建规则，建完不要补发。'
     + 'content 必须来自上游工具返回或用户原文，禁止自造。'
-    + '推送规范与企微排版限制见 wecom-push 技能。',
+    + '推送规范与企微排版限制见 actions 技能。',
   parameters: {
     type: 'object',
     properties: {

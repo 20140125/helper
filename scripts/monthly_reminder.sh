@@ -117,8 +117,9 @@ load_month_config() {
     local month="$1"
     local year="$2"
     
-    # 检查月份配置缓存键是否存在
-    if ! cache_db_exists 'month_config.json'; then
+    [[ "$month" =~ ^[0-9]{2}$ ]] || { log_error "月份格式非法: $month"; return 1; }
+    # 直连 hp_month_config 检查该月是否存在
+    if [ "$(db_query "SELECT month FROM hp_month_config WHERE month = '${month}'")" = "[]" ]; then
         log_error "月份配置文件不存在，使用默认配置"
         month_name="Unknown"
         last_day="30"
@@ -126,7 +127,9 @@ load_month_config() {
     fi
     
     # 使用jq解析JSON配置
-    local month_info=$(cache_db_read 'month_config.json' | jq -r ".months.\"$month\"" 2>/dev/null)
+    local month_info
+    month_info=$(db_query "SELECT month, name, name_cn, days, description FROM hp_month_config WHERE month = '${month}'" \
+        | jq -c 'if length > 0 then .[0] | {name, name_cn, days, description} else null end' 2>/dev/null)
     
     if [ "$month_info" = "null" ] || [ -z "$month_info" ]; then
         log_error "月份 $month 配置不存在，使用默认配置"

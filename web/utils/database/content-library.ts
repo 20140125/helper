@@ -1,20 +1,16 @@
 /**
- * 内容库（祝福语 / 提醒寄语 / 消息模板）的 KV 查询薄封装
+ * 内容库（祝福语 / 提醒寄语 / 消息模板）的查询薄封装
  *
  * 设计说明：
- *   - 三份 JSON 已迁入缓存分表（已有业务表），运行时通过 cache-tables 读 KV，不再读磁盘文件；
- *   - 查询函数把 KV 原始 JSON 转换成原有的扁平 / 字典返回结构，供 AI 工具与路由复用。
+ *   - 祝福语 / 寄语 / 消息模板均已直连各自业务表；
+ *   - 查询函数把原始 JSON 转换成原有的扁平 / 字典返回结构，供 AI 工具与路由复用。
  */
-import { readCacheJson } from './cache-tables';
+import { readGreetingsFile } from '@/utils/greetings';
+import { readReminderQuotesFile } from '@/utils/reminder-quotes';
+import { readTemplates } from '@/utils/templates/core';
 import type { GreetingItem, GreetingsFile } from '@/types/greetings';
 import type { ReminderQuoteItem, ReminderQuotesBucket, ReminderQuotesFile } from '@/types/reminder-quotes';
 
-/** 三份内容库 JSON 在 KV 里的键（相对 .cache 的路径） */
-const CONTENT_KEYS = {
-  greetings: 'greetings.json',
-  quotes: 'reminder_quotes.json',
-  templates: 'message_templates.json',
-} as const;
 
 /** 命名型祝福语分组（birthday 单独按模板数组处理） */
 const NAMED_GROUPS = ['solar_terms', 'holidays', 'lunar_festivals', 'special_days'] as const;
@@ -90,19 +86,19 @@ const flattenQuotes = (file: ReminderQuotesFile | null): ReminderQuoteItem[] => 
  * @returns {Promise<GreetingItem[]>} 祝福语列表，键不存在或解析失败时返回空数组
  */
 export const readGreetingsFromDb = async (): Promise<GreetingItem[]> =>
-  flattenGreetings(await readCacheJson<GreetingsFile>(CONTENT_KEYS.greetings));
+  flattenGreetings(await readGreetingsFile());
 
 /**
  * 从 KV 读取扁平化提醒寄语条目
  * @returns {Promise<ReminderQuoteItem[]>} 寄语列表，键不存在或解析失败时返回空数组
  */
 export const readReminderQuotesFromDb = async (): Promise<ReminderQuoteItem[]> =>
-  flattenQuotes(await readCacheJson<ReminderQuotesFile>(CONTENT_KEYS.quotes));
+  flattenQuotes(await readReminderQuotesFile());
 
 /**
  * 从 KV 读取消息模板配置
  * @returns {Promise<Record<string, unknown>>} 含 version / templates / styles / template_names 等原始字段
- * @description 直接返回 message_templates.json 全文，键不存在时返回空对象
+ * @description 返回模板配置（三张业务表结构 + hp_kv_state 里的额外字段）
  */
 export const readTemplatesFromDb = async (): Promise<Record<string, unknown>> =>
-  (await readCacheJson<Record<string, unknown>>(CONTENT_KEYS.templates)) ?? {};
+  await readTemplates();

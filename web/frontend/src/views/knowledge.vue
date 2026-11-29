@@ -10,15 +10,6 @@
           v-if="canEdit()"
           variant="outline"
           size="large"
-          @click="openDirsDrawer"
-        >
-          <template #icon><t-icon name="folder-setting" /></template>
-          {{ t.knowledgeBase.dirsConfigBtn }}
-        </t-button>
-        <t-button
-          v-if="canEdit()"
-          variant="outline"
-          size="large"
           :loading="pageLoading"
           @click="handleReindex"
         >
@@ -123,11 +114,6 @@
         </span>
       </template>
 
-      <div class="knowledge-dirs">
-        <span>{{ t.knowledgeBase.currentDirs }}:</span>
-        <t-tag v-for="dir in config.dirs" :key="dir" size="small">{{ dir }}</t-tag>
-      </div>
-
       <div class="knowledge-search-bar">
         <t-input
           v-model="searchQuery"
@@ -183,19 +169,6 @@
         :name-disabled="Boolean(editingDoc)"
       />
     </form-drawer>
-
-    <form-drawer
-      v-model="dirsDrawerVisible"
-      :t="t"
-      :header="t.knowledgeBase.dirsHeader"
-      :mode="dirsFormMode"
-      :is-mobile="isMobile"
-      :readonly="!canEdit()"
-      @confirm="submitDirsForm"
-      @close="closeDirsDrawer"
-    >
-      <auto-form v-model="dirsFormData" :fields="dirsFormFields" />
-    </form-drawer>
   </page-layout>
 </template>
 
@@ -204,7 +177,6 @@ import { useKnowledgeModel } from '@/models/knowledge-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
-import AutoForm from '@/components/auto-form/index.vue';
 import KnowledgeDocEditor from '@/components/knowledge/knowledge-doc-editor.vue';
 
 const {
@@ -213,16 +185,11 @@ const {
   isMobile,
   canEdit,
   docs,
-  config,
   docColumns,
   docDrawerVisible,
   editingDoc,
   docFormData,
   docFormMode,
-  dirsDrawerVisible,
-  dirsFormData,
-  dirsFormMode,
-  dirsFormFields,
   searchQuery,
   searchHits,
   searchPerformed,
@@ -235,9 +202,6 @@ const {
   submitDocForm,
   removeDoc,
   importDoc,
-  openDirsDrawer,
-  closeDirsDrawer,
-  submitDirsForm,
   handleReindex,
   handleSearch,
 } = useKnowledgeModel();
@@ -245,16 +209,6 @@ const {
 
 <style scoped>
 @import "@/styles/common.css";
-
-.knowledge-dirs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-  color: var(--text-muted);
-  font-size: 13px;
-}
 
 .knowledge-search-bar {
   display: flex;

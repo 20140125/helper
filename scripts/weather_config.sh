@@ -80,11 +80,11 @@ ZODIAC_SIGN="天秤座"
 # ======================================
 # 从 webhooks.json 读取企业微信 Webhook 地址
 # ======================================
-WEBHOOKS_KEY='webhooks.json'
+WEBHOOKS_SQL="SELECT webhook_key AS id, name, url, style, created_at, updated_at FROM hp_webhooks ORDER BY id"
 
 # 读取所有 webhook URL 和消息模板风格（JSON 来自缓存数据库，经 stdin 交给 python）
-if cache_db_exists "$WEBHOOKS_KEY"; then
-    read_result=$(cache_db_read "$WEBHOOKS_KEY" | python3 -c "
+if [ "$(db_query "SELECT 1 FROM hp_webhooks LIMIT 1")" != "[]" ]; then
+    read_result=$(db_query "$WEBHOOKS_SQL" | python3 -c "
 import json, sys
 try:
     hooks = json.load(sys.stdin)

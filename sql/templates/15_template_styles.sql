@@ -12,7 +12,7 @@ CREATE TABLE `hp_template_styles` (
   UNIQUE KEY `uk_style_key` (`style_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='模板风格元数据表';
 
--- 数据以 .cache/message_templates.json → styles 为准（自动同步）
+-- 数据以本表为唯一真源，由领域模块直连读写
 INSERT INTO `hp_template_styles` (`style_key`, `name`, `description`, `target`) VALUES
   ('default', '默认风格', '表情符号 + 结构化信息 + 温馨问候', '日常团队提醒') ,
   ('brief', '简洁风格', '一句话核心信息，无额外修饰', '快速通知场景') ,

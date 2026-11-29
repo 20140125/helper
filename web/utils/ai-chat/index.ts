@@ -143,12 +143,16 @@ export {
 } from './tool-scope';
 
 export {
-  resolveSkillsDir,
+  parseSkillFrontmatter,
   listSkillDocs,
   listSkillMetas,
   findSkillDoc,
   findSkillDocByTool,
   resetSkillDocsCache,
+  initAiSkillDocs,
+  refreshAiSkillDocs,
+  startAiSkillDocsAutoRefresh,
+  stopAiSkillDocsAutoRefresh,
 } from './skill-docs';
 
 export {

@@ -78,7 +78,7 @@ export interface ReminderMeal {
   nutrition_advice: Record<string, string[]>;
 }
 
-/** 原始 JSON 结构（数据库 已有业务表，缓存键 reminder_quotes.json） */
+/** 原始 JSON 结构（真源为 hp_reminder_quotes 业务表） */
 export interface ReminderQuotesFile {
   weekend: { description: string; messages: string[] };
   workday_adjust: ReminderWorkdayAdjust;

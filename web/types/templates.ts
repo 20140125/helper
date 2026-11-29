@@ -18,7 +18,7 @@ export interface HolidayConfigResult {
   adjustDays: AdjustWorkday[];
 }
 
-/** reminder_quotes.json 的类型 */
+/** hp_reminder_quotes 寄语数据的类型 */
 export interface QuotesData {
   weekend?: { messages?: string[] };
   workday_adjust?: { advance_reminders?: string[]; today_reminders?: string[] };

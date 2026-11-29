@@ -11,7 +11,8 @@ import type { SkillItem, SkillCategoryMeta, SkillParamMeta } from '@/types/skill
 import { runScript } from '@/utils/script';
 import { saveCardImage, findCardImageUrl, parseCardImageMeta } from '@/utils/card-images';
 import { readEnvFile } from '@/utils/env';
-import { readCacheJson } from '@/utils/database/cache-tables';
+import { getPool } from '@/utils/database/connection';
+import type { RowDataPacket } from 'mysql2';
 import type { AmapJsConfig, AmapRecentPlace } from '@/types/skill-map';
 
 /** scripts/tools 所在的相对目录（供 runScript 拼接相对路径使用） */
@@ -232,9 +233,6 @@ const resolveCardImageUrl = async (stdout: string): Promise<string> => {
   }
 };
 
-/** 地理编码缓存键（真源为 已有业务表，脚本侧写入，前端「常用地点」候选的唯一数据源） */
-const GEOCODE_CACHE_KEY = 'amap_geocode.json';
-
 /** 高德 JS 配置缓存与有效期（配置不常变，5 分钟内复用，避免频繁读 .env） */
 let cachedJsConfig: { at: number; config: AmapJsConfig } | null = null;
 const JS_CONFIG_TTL_MS = 5 * 60 * 1000;
@@ -244,18 +242,19 @@ const MAX_RECENT_PLACES = 20;
 
 /**
  * 读取地理编码缓存作为「常用地点」候选
- * @returns {Promise<AmapRecentPlace[]>} 地点名 + 坐标列表；缓存缺失或格式异常时返回空数组
- * @description 真源为缓存 KV amap_geocode.json，由 commute_card.sh 在成功解析地址后写入，
- *   形如 { "深圳北站": "114.02,22.60" }
+ * @returns {Promise<AmapRecentPlace[]>} 地点名 + 坐标列表；读失败返回空数组
+ * @description 直连 hp_cache_amap_geocode 的扁平行，按更新时间取最近 20 条
  */
 export const listRecentPlaces = async (): Promise<AmapRecentPlace[]> => {
   try {
-    const parsed = await readCacheJson<Record<string, unknown>>(GEOCODE_CACHE_KEY);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
-    return Object.entries(parsed)
-      .filter(([, v]) => typeof v === 'string' && /^\d+(\.\d+)?,\d+(\.\d+)?$/.test(v))
-      .slice(-MAX_RECENT_PLACES)
-      .map(([name, location]) => ({ name, location: location as string }));
+    const rows = (await getPool().query<RowDataPacket[]>(
+      'SELECT section AS name, data AS location FROM hp_cache_amap_geocode WHERE row_key = ? ORDER BY cache_updated_at ASC, section ASC',
+      [''],
+    ))[0];
+    return rows
+      .map((row) => ({ name: String(row.name ?? ''), location: String(row.location ?? '') }))
+      .filter((item) => item.name && /^\d+(\.\d+)?,\d+(\.\d+)?$/.test(item.location))
+      .slice(-MAX_RECENT_PLACES);
   } catch {
     // 常用地点只是候选，读失败返回空列表（与旧版容错一致）
     return [];

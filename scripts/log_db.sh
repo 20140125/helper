@@ -96,6 +96,23 @@ log_db_query() {
 }
 
 # -----------------------------------------
+# 读取 hp_env_config 里由数据库管理的配置项
+# 参数: $1 - 配置键（仅大写字母/数字/下划线）
+# 输出: 配置值；未设置 / 表不存在 / 数据库不可用时输出空
+# -----------------------------------------
+log_db_env_config() {
+    local key="${1:-}"
+    local value=""
+    case "${key}" in
+        ''|*[!A-Z0-9_]*) return 1 ;;
+    esac
+    value="$(log_db_query "SELECT env_value FROM hp_env_config WHERE env_key = '${key}' LIMIT 1")" || return 1
+    value="${value%%$'\n'*}"
+    [ "${value}" = "NULL" ] && value=""
+    printf '%s' "${value}"
+}
+
+# -----------------------------------------
 # 执行一条不关心结果集的 SQL（INSERT / DELETE），返回 mysql 的退出码
 # 参数: $1 - SQL 语句
 # -----------------------------------------

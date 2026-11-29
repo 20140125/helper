@@ -105,6 +105,13 @@ export class ExternalDataModel extends BaseModel {
   items: Ref<ExternalDataItem[]> = ref([]);
 
   /**
+   * 当前查看的批次上下文
+   * @type {Ref<ExternalDataBatch | null>}
+   * @description 供详情抽屉展示来源 / 渠道 / 槽位 / 抓取时间 / 条目数摘要
+   */
+  currentBatch: Ref<ExternalDataBatch | null> = ref(null);
+
+  /**
    * 条目加载中标记
    * @type {Ref<boolean>}
    * @description 仅控制详情抽屉里的表格 loading，不遮罩整页
@@ -160,7 +167,7 @@ export class ExternalDataModel extends BaseModel {
   /**
    * 条目表格列定义
    * @type {ComputedRef<ExternalDataColumn[]>}
-   * @description 仅展示摘要列，原生 JSON 与其余字段在展开区展示，避免重复
+   * @description 仅展示摘要列与查看操作，其余字段与原生 JSON 在单条详情中展示
    */
   itemColumns: ComputedRef<ExternalDataColumn[]> = computed(() => {
     const t = this.t.value.externalData;
@@ -170,7 +177,8 @@ export class ExternalDataModel extends BaseModel {
       { colKey: 'subtitle', title: t.colSubtitle, width: 180, ellipsis: true },
       { colKey: 'image_url', title: t.colImage, width: 110 },
       { colKey: 'value_text', title: t.colValue, width: 120, ellipsis: true },
-      { colKey: 'trend', title: t.colTrend, width: 120, ellipsis: true },
+      { colKey: 'trend', title: t.colTrend, width: 110, ellipsis: true },
+      { colKey: 'operation', title: t.colActions, width: 110 },
     ];
   });
 
@@ -265,6 +273,7 @@ export class ExternalDataModel extends BaseModel {
    */
   viewItems = async (row: ExternalDataBatch): Promise<void> => {
     this.items.value = [];
+    this.currentBatch.value = row;
     this.drawerVisible.value = true;
     this.itemsLoading.value = true;
     try {
@@ -312,6 +321,7 @@ export class ExternalDataModel extends BaseModel {
   closeDrawer = (): void => {
     this.drawerVisible.value = false;
     this.items.value = [];
+    this.currentBatch.value = null;
   };
 
   // ==============================

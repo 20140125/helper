@@ -75,6 +75,10 @@ DROP TABLE IF EXISTS `hp_trigger_runs`;
 --       避免全库重建把数据库里维护过的文案冲掉；见 sql/i18n/35_i18n_messages.sql
 -- 例外：hp_knowledge_docs 是知识库维护真源（用户文档可在管理页编辑），同样不删除表；
 --       初始化由 38 号种子 SQL 导入：系统文档按种子覆盖、用户文档只补缺失；见 sql/knowledge/38_knowledge_docs.sql
+-- 例外：hp_ai_skill_docs 是 md 技能说明书维护真源（Web「技能说明书」页可增删改、停用），同样不删除表；
+--       48 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失技能，见 sql/ai/48_ai_skill_docs.sql
+-- 例外：hp_ai_skill_dict / hp_ai_tools 是技能表单下拉选项的维护真源（字典文案、工具启用状态可在库里改），同样不删除表；
+--       49 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失项，见 sql/ai/49_ai_skill_meta.sql
 -- 例外：hp_nav_groups / hp_nav_items 是导航维护真源（管理页可编辑），同样不删除表；
 --       41 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失项；见 sql/navigation/41_navigation.sql
 -- 例外：hp_trigger_scripts 是手动触发脚本配置真源（管理页可编辑），同样不删除表；
@@ -91,3 +95,5 @@ DROP TABLE IF EXISTS `hp_app_background`;
 
 -- 例外：hp_api_permissions 是接口地址与所需权限码的维护真源（管理页可改），同样不删除表；
 --       07 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失项，见 sql/rbac/07_api_permissions.sql
+-- 例外：hp_database_backup_scripts 是备份脚本正文真源（库内正文可由超管维护），同样不删除表；
+--       50 号脚本用 CREATE TABLE IF NOT EXISTS + ON DUPLICATE KEY UPDATE 只补缺失项，见 sql/database/50_database_backup_scripts.sql

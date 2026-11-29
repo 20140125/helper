@@ -32,6 +32,7 @@ export const UPDATE_TOOLS_SCRIPTS: Record<string, UpdateToolScript> = {
   get_holidays: {
     filename: 'scripts/update-tools/get_holidays.sh',
     label: '获取节假日数据',
+    // 第二个参数保留为历史位置参数，脚本已直连 hp_holiday_data，不再使用该键
     autoArgs: (_args, year) => [year, 'holiday_data.json'],
     params: [],
   },

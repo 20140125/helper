@@ -162,8 +162,27 @@ update_month_config() {
 EOF
 )"
 
-    # 写入缓存库并校验结果
-    if cache_db_write "${cache_key}" "${month_json}"; then
+    # 把整份月份配置展开成 hp_month_config 行，事务内整表替换
+    local month_payload
+    month_payload="$(printf '%s' "$month_json" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+cfg = d.get("config", {})
+year = int(cfg.get("current_year") or 2026)
+leap = 1 if cfg.get("is_leap_year") else 0
+rows = []
+for m, v in d.get("months", {}).items():
+    rows.append([m, v.get("name", ""), v.get("name_cn", ""), v.get("days", 30), v.get("description", ""), leap if m == "02" else None, year])
+cols = "month, name, name_cn, days, description, is_leap_year, year"
+ph = ",".join(["(" + ",".join(["?"] * 7) + ")"] * len(rows))
+params = [x for r in rows for x in r]
+print(json.dumps([
+    {"sql": "DELETE FROM hp_month_config", "params": []},
+    {"sql": "INSERT INTO hp_month_config (" + cols + ") VALUES " + ph, "params": params}
+]))
+' 2>/dev/null)" || month_payload=''
+
+    if [ -n "$month_payload" ] && printf '%s' "$month_payload" | db_exec >/dev/null 2>&1; then
         log_success "月份配置生成成功"
         log_info "📁 已保存到: ${cache_key}"
 

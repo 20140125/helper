@@ -33,8 +33,19 @@ source "${SCRIPT_DIR}/project_config.sh"
 # 按需加载缓存数据库通道（缓存 JSON 不再落盘）
 source "${PROJECT_DIR}/cache_db.sh"
 
-# 统一 JSON 的缓存键
-GREETINGS_KEY='greetings.json'
+# 直接查 hp_greetings，把平表行还原成旧版嵌套 JSON，供下面 5 个 python3 getter 原样复用
+# （birthday 按 id 顺序收集，保证哈希取模结果与旧版一致）
+get_greetings_json() {
+    db_query "SELECT category, name, content FROM hp_greetings ORDER BY id" | jq '
+        reduce .[] as $r (
+          {solar_terms:{}, holidays:{}, lunar_festivals:{}, special_days:{}, birthday:{templates:[]}};
+          if $r.category == "birthday" then
+            .birthday.templates += [$r.content]
+          else
+            .[$r.category][$r.name] = $r.content
+          end
+        )'
+}
 
 # 从JSON获取24节气祝福语
 # 参数: $1 - 节气名称（如：立春、雨水）
@@ -42,7 +53,7 @@ GREETINGS_KEY='greetings.json'
 get_solar_term_greeting() {
     local term_name="$1"
     
-    python3 3< <(cache_db_read "$GREETINGS_KEY") << PYEOF 2>/dev/null
+    python3 3< <(get_greetings_json) << PYEOF 2>/dev/null
 import json
 import os
 import sys
@@ -72,7 +83,7 @@ PYEOF
 get_holiday_greeting() {
     local holiday_name="$1"
     
-    python3 3< <(cache_db_read "$GREETINGS_KEY") << PYEOF 2>/dev/null
+    python3 3< <(get_greetings_json) << PYEOF 2>/dev/null
 import json
 import os
 import sys
@@ -121,7 +132,7 @@ PYEOF
 get_lunar_festival_greeting() {
     local festival_name="$1"
     
-    python3 3< <(cache_db_read "$GREETINGS_KEY") << PYEOF 2>/dev/null
+    python3 3< <(get_greetings_json) << PYEOF 2>/dev/null
 import json
 import os
 import sys
@@ -153,7 +164,7 @@ get_birthday_greeting() {
     local name="$1"
     local use_random="${2:-true}"
     
-    python3 3< <(cache_db_read "$GREETINGS_KEY") << PYEOF 2>/dev/null
+    python3 3< <(get_greetings_json) << PYEOF 2>/dev/null
 import json
 import os
 import random
@@ -200,7 +211,7 @@ PYEOF
 get_special_day_greeting() {
     local day_name="$1"
     
-    python3 3< <(cache_db_read "$GREETINGS_KEY") << PYEOF 2>/dev/null
+    python3 3< <(get_greetings_json) << PYEOF 2>/dev/null
 import json
 import os
 import sys

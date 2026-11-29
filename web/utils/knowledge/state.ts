@@ -9,20 +9,10 @@ import {
   type KnowledgeDocRecord,
 } from '@/types/knowledge';
 import { ensureKnowledgeDocSchema, listKnowledgeDocRows } from '@/utils/database';
-import { readKnowledgeDirs } from './dirs';
 import { normalizeKnowledgeDocPath } from './files';
 
 /** 从数据库加载的知识文档快照 */
 let snapshot: KnowledgeDocRecord[] = [];
-
-/**
- * 判断文档路径是否落在指定索引目录内
- * @param {string} docPath - 相对项目根的文档路径
- * @param {string[]} dirs - 索引目录列表
- * @returns {boolean} 在目录内返回 true
- */
-const isUnderDirs = (docPath: string, dirs: string[]): boolean =>
-  dirs.some((dir) => docPath === dir || docPath.startsWith(`${dir}/`));
 
 /**
  * 把数据库记录转换为管理页展示的文档元信息
@@ -59,32 +49,24 @@ export const refreshKnowledgeDocs = async (): Promise<number> => initKnowledgeDo
 
 /**
  * 获取参与 BM25 索引的文档条目
- * @param {string[]} dirs - 调用方解析出的索引目录；缺省用管理页配置
  * @returns {Promise<KnowledgeDocEntry[]>} 文档路径与全文
- * @description 由调用方传入最终目录（兼容环境变量 KNOWLEDGE_DIRS 覆盖），此处按该目录过滤
+ * @description 数据全部来自数据库快照，库中所有文档都参与索引
  */
-export const getKnowledgeDocEntries = async (dirs?: string[]): Promise<KnowledgeDocEntry[]> => {
-  const scope = dirs ?? (await readKnowledgeDirs()).dirs;
-  return snapshot
-    .filter((row) => isUnderDirs(row.doc_path, scope))
-    .map((row) => ({ path: row.doc_path, content: row.content }));
-};
+export const getKnowledgeDocEntries = async (): Promise<KnowledgeDocEntry[]> =>
+  snapshot.map((row) => ({ path: row.doc_path, content: row.content }));
 
 /**
  * 列出知识文档
  * @returns {Promise<KnowledgeDoc[]>} 用户文档在前、系统文档在后，各自按路径排序
- * @description 数据全部来自数据库快照
+ * @description 数据全部来自数据库快照，不做目录过滤
  */
-export const listKnowledgeDocs = async (): Promise<KnowledgeDoc[]> => {
-  const dirs = (await readKnowledgeDirs()).dirs;
-  return snapshot
-    .filter((row) => isUnderDirs(row.doc_path, dirs))
+export const listKnowledgeDocs = async (): Promise<KnowledgeDoc[]> =>
+  snapshot
     .map(toKnowledgeDoc)
     .sort((a, b) => {
       if (a.readonly !== b.readonly) return a.readonly ? 1 : -1;
       return a.path.localeCompare(b.path);
     });
-};
 
 /**
  * 按相对路径读取文档正文
@@ -93,7 +75,7 @@ export const listKnowledgeDocs = async (): Promise<KnowledgeDoc[]> => {
  * @description 只查数据库快照，文件是否存在不再影响读取结果
  */
 export const readDocByPath = async (relativePath: string): Promise<string | null> => {
-  const normalized = await normalizeKnowledgeDocPath(relativePath);
+  const normalized = normalizeKnowledgeDocPath(relativePath);
   if (!normalized) return null;
   return snapshot.find((row) => row.doc_path === normalized)?.content ?? null;
 };

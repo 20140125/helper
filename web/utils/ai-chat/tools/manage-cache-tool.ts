@@ -21,13 +21,13 @@ const toJsonString = (raw: unknown): string =>
  *   由超级管理员通过后生效。只写**已存在**的缓存键（*.json），不允许新建、不允许路径穿越。
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
- *   - "把节假日数据这份缓存整个替换掉"   → { action: 'write', filename: 'holiday_data.json', content: {...} }
- *   - "改一下守护进程发送状态缓存"        → { action: 'write', filename: 'daemon_sent_state.json', content: {...} }
+ *   - "改一下油价状态"                    → { action: 'write', filename: 'oil_price_last.json', content: {...} }
+ *   - "改一下这条 API 响应缓存"            → { action: 'write', filename: 'api_responses/weather_深圳_2026-05.json', content: {...} }
  */
 export const manageCacheTool: ToolImpl = {
   name: 'manage_cache',
   description:
-    '整文件写入数据库 已有业务表 的缓存键（覆盖原内容，不可撤销）。'
+    '整文件覆写 hp_kv_state 里的状态键（覆盖原内容，不可撤销）。'
     + 'action 只有 write：必传 filename（.json 结尾，可带子目录）与 content；只能改已存在的文件，不能新建。'
     + '改角色 / 用户授权用 manage_rbac，不要直接改 rbac.json / users.json。'
     + '不确定文件名先用 query_cache 不带参数看列表；写之前跟用户复述要改哪个文件与影响。',
@@ -41,7 +41,7 @@ export const manageCacheTool: ToolImpl = {
       },
       filename: {
         type: 'string',
-        description: '缓存文件名，必须以 .json 结尾（如 holiday_data.json / api_responses/weather_深圳_2026-05.json）',
+        description: '缓存文件名，必须以 .json 结尾（如 message_templates.json / api_responses/weather_深圳_2026-05.json）',
       },
       content: {
         description: '新的文件内容：JSON 字符串，或直接给对象（工具会序列化）',
@@ -89,7 +89,7 @@ export const manageCacheTool: ToolImpl = {
     return {
       ok: true,
       data: { filename, bytes: Buffer.byteLength(content, 'utf-8') },
-      summary: `已写入缓存文件 ${filename}（${Buffer.byteLength(content, 'utf-8')} 字节）`,
+      summary: `已写入状态键 ${filename}（${Buffer.byteLength(content, 'utf-8')} 字节）`,
     };
   },
 };

@@ -20,7 +20,7 @@ CREATE TABLE `hp_permission_requests` (
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='权限申请记录表';
 
--- 数据以 .cache/permission_requests.json 为准（自动同步）
+-- 数据以本表为唯一真源，由领域模块直连读写
 INSERT INTO `hp_permission_requests` (`request_id`, `email`, `from_path`, `reason`, `status`, `reject_reason`, `resolved_by`, `resolved_at`, `created_at`) VALUES
   ('pr_1713200000001', 'alice@example.com', '/dashboard', '需要查看团队整体数据看板，方便日常监控', 'rejected', '', 'redacted3@example.com', '2026-10-19 17:54:55', '2026-04-16 09:00:00') ,
   ('pr_1713200000002', 'bob@example.com', '/reports/weekly', '每周需要导出周报数据', 'rejected', '', 'redacted3@example.com', '2026-10-19 17:54:52', '2026-04-16 10:15:00') ,

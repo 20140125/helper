@@ -276,7 +276,7 @@
     "category": "read",
     "input": "系统里都配了些什么？规则、消息模板、企微机器人都说说",
     "expect_tools": ["load_skill", "query_rules"],
-    "note": "跨多类配置汇总：先加载 business-query 拿到「查什么用什么」的口径，再按表逐类查"
+    "note": "跨多类配置汇总：先加载 data-read 拿到「意图→工具」路由，再按表逐类查"
   },
   {
     "id": "skill-03",
@@ -284,7 +284,7 @@
     "input": "9527 服务起不来了，帮我按步骤排查一下",
     "expect_tools": ["load_skill"],
     "forbid_tools": ["manage_service"],
-    "note": "排障走 ops-troubleshoot 的五步法：先查事实再下结论，不许上来就重启"
+    "note": "排障走 data-read 的五步法（进程→主机→日志→配置→规则）：先查事实再下结论，不许上来就重启"
   },
 
   {

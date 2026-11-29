@@ -55,3 +55,7 @@ INSERT IGNORE INTO `hp_api_permissions`
   ('/api/knowledge', 'knowledge-base:view', 'knowledge-base:edit', '["/search"]', 1),
   ('/api/database', 'database:view', 'database:edit', '["/query"]', 1),
   ('/api/amap-static-map', 'ai-chat:view', 'ai-chat:view', NULL, 1);
+
+-- ── md 技能说明书（幂等补充，见 sql/ai/48_ai_skill_docs.sql）──────────
+INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES
+  ('/api/ai-skill-docs', 'ai-skill-docs:view', 'ai-skill-docs:edit', NULL, 1);

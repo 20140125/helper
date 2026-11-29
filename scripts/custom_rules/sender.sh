@@ -47,7 +47,7 @@ print(json.dumps(payload, ensure_ascii=False))
 
     # 根据 webhookIds 过滤目标 URL
     local target_urls
-    target_urls=$(cache_db_read 'webhooks.json' | WEBHOOK_IDS="$webhook_ids" python3 -c "
+    target_urls=$(db_query "SELECT webhook_key AS id, name, url, style, created_at, updated_at FROM hp_webhooks ORDER BY id" | WEBHOOK_IDS="$webhook_ids" python3 -c "
 import json, sys, os
 
 ids_str = os.environ.get('WEBHOOK_IDS', '')

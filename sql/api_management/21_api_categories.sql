@@ -14,7 +14,7 @@ CREATE TABLE `hp_api_categories` (
   UNIQUE KEY `uk_category_key` (`category_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='接口管理 - 分类表';
 
--- 数据以 .cache/api_categories.json 为准（自动同步）
+-- 数据以本表为唯一真源，由领域模块直连读写
 INSERT INTO `hp_api_categories` (`category_key`, `name`, `description`, `created_at`, `updated_at`) VALUES
   ('cat_system', '系统', '系统状态、守护进程、启动器等系统级接口', '2026-04-17 02:47:00', '2026-04-17 02:47:00') ,
   ('cat_auth', '认证', '登录、验证码、Token 验证等认证相关接口', '2026-04-17 02:47:00', '2026-04-17 02:47:00') ,
@@ -24,7 +24,7 @@ INSERT INTO `hp_api_categories` (`category_key`, `name`, `description`, `created
   ('cat_webhooks', 'Webhook', '企业微信机器人 Webhook 的增删改查接口', '2026-04-17 02:47:00', '2026-04-17 02:47:00') ,
   ('cat_templates', '消息模板', '消息模板读写、类型查询、占位符查询等接口', '2026-04-17 02:47:00', '2026-04-17 02:47:00') ,
   ('cat_playground', '表单调试', 'Playground 模板的增删改查接口', '2026-04-17 02:47:00', '2026-04-17 02:47:00') ,
-  ('cat_cache', '缓存', '缓存文件读写接口', '2026-04-17 02:47:00', '2026-04-17 02:47:00') ,
+  ('cat_cache', '缓存', '状态键读写接口', '2026-04-17 02:47:00', '2026-04-17 02:47:00') ,
   ('cat_logs', '日志', 'Access Log 读取接口', '2026-04-17 02:47:00', '2026-04-17 02:47:00') ,
   ('cat_upload', '上传', '文件上传接口', '2026-04-17 02:47:00', '2026-04-17 02:47:00') ,
   ('cat_web_service', 'Web 服务', 'Web 服务与 Launcher 的启停状态管理接口', '2026-04-17 02:47:00', '2026-04-17 02:47:00') ,
@@ -38,3 +38,7 @@ INSERT INTO `hp_api_categories` (`category_key`, `name`, `description`, `created
   ('cat_knowledge_base', '知识库管理', '知识库文档维护与检索相关接口', '2026-11-21 00:41:59', '2026-11-21 00:41:59') ,
   ('cat_database', '数据库管理', '数据库连接状态、库表结构、SQL 执行与建表脚本初始化接口', '2026-11-28 00:37:16', '2026-11-28 00:37:16') ,
   ('cat_external_data', '外部数据', '定时抓取最终结果的批次与条目查询、批次删除接口', '2026-11-28 23:40:00', '2026-11-28 23:40:00');
+
+-- ── md 技能说明书（幂等补充，见 sql/ai/48_ai_skill_docs.sql）──────────
+INSERT IGNORE INTO `hp_api_categories` (`category_key`, `name`, `description`, `created_at`, `updated_at`) VALUES
+  ('cat_ai_skill_docs', '技能说明书', 'md 技能说明书的增删改查、导入与快照重载接口', '2026-11-29 00:00:00', '2026-11-29 00:00:00');

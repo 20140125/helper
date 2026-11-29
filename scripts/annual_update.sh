@@ -78,7 +78,7 @@ HOLIDAY_CACHE_KEY="holiday_data.json"
 # 调用独立工具文件获取节假日数据
 log_info "🔧 调用独立工具获取节假日数据..."
 if "${PROJECT_DIR}/update-tools/get_holidays.sh" "$NEXT_YEAR" "$HOLIDAY_CACHE_KEY"; then
-    holiday_api_data="$(cache_db_read "${HOLIDAY_CACHE_KEY}" 2>/dev/null)"
+    holiday_api_data="$(db_query "SELECT date_key FROM hp_holiday_data LIMIT 1" | jq -c 'if length > 0 then {code:0} else empty end' 2>/dev/null)"
     if [ -n "$holiday_api_data" ]; then
         holiday_data_status="成功"
         log_success "节假日数据获取成功"

@@ -22,7 +22,7 @@ CREATE TABLE `hp_custom_rules` (
   KEY `idx_enabled` (`enabled`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='自定义提醒规则表';
 
--- 数据以 .cache/custom_rules.json 为准（自动同步）
+-- 数据以本表为唯一真源，由领域模块直连读写
 INSERT INTO `hp_custom_rules` (`rule_key`, `name`, `type`, `condition_value`, `time`, `message`, `template_id`, `enabled`, `created_at`, `updated_at`, `last_triggered_at`) VALUES
   ('rule_1792640377101', '假期倒计时', 'daily', 'daily', '08:00', '', 'holiday_countdown', 1, '2026-10-22 11:39:37', '2026-11-20 22:10:53', '2026-11-21 08:00:22') ,
   ('rule_1792641150907', '特殊节日提醒', 'daily', 'daily', '08:00', '', 'special_day', 1, '2026-10-22 11:52:30', '2026-10-22 11:52:30', '2026-11-21 08:00:22') ,

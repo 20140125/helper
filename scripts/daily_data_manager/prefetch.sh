@@ -220,21 +220,19 @@ print(json.dumps({
 PYEOF
     )" || payload=''
 
-    if [ -n "$payload" ] && cache_db_write "$CACHE_KEY" "$payload"; then
+    if [ -n "$payload" ] && printf '%s' "$payload" | jq -c '[{sql: "INSERT INTO hp_daily_data (date, fetch_time, weather, history, almanac, horoscope, inspirational_quote) VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE fetch_time = VALUES(fetch_time), weather = VALUES(weather), history = VALUES(history), almanac = VALUES(almanac), horoscope = VALUES(horoscope), inspirational_quote = VALUES(inspirational_quote)", params: [.date, .fetch_time, .weather, .history, .almanac, .horoscope, .inspirational_quote]}]' | db_exec >/dev/null 2>&1; then
         log_success "缓存已保存：${CACHE_KEY}"
     else
         log_error "缓存保存失败"
     fi
 
-    # 7. 清理旧缓存（改为删库内历史 key，仅保留今天）
+    # 7. 清理旧数据（单条 DELETE，仅保留今天）
     log_info "7️⃣  清理旧缓存..."
-    local old_key
-    while IFS= read -r old_key; do
-        [ -n "$old_key" ] || continue
-        [ "$old_key" = "$CACHE_KEY" ] && continue
-        cache_db_delete "$old_key"
-    done < <(cache_db_list 'daily_data_')
-    remaining=$(cache_db_list 'daily_data_' | wc -l | tr -d ' ')
+    local today_key
+    today_key="$(printf '%s' "$CACHE_KEY" | sed 's/^daily_data_//; s/\.json$//')"
+    printf '[{"sql":"DELETE FROM hp_daily_data WHERE date <> ?","params":["%s"]}]' "$today_key" \
+        | db_exec >/dev/null 2>&1
+    remaining=$(db_query "SELECT date FROM hp_daily_data" | jq 'length')
     log_success "旧缓存已清理，保留 ${remaining} 个缓存条目（仅今天）"
 
     # 8. 定时抓取外部数据（collect_all.sh，覆盖热搜 + 天气 / 黄历 / 星座 / 行情等）：

@@ -2,7 +2,7 @@
  * 业务键 / 外部抓取结果的查询薄封装
  *
  * 设计说明：
- *   - 业务配置、每日数据等键仍通过 cache-tables 读结构化业务表与 hp_kv_state；
+ *   - 每日数据直连 hp_daily_data，其余杂项状态键走 hp_kv_state；
  *   - 原 api_responses/ 下的「API 原始响应归档」已随 11 张 hp_cache_res_* 分类表下线，
  *     这里改为读外部数据最终结构层 hp_external_batch / hp_external_item：
  *     每个抓取批次映射为一个「文件」，正文是该批次的最终条目，时间取 fetched_at；
@@ -18,6 +18,37 @@ const API_PREFIX = 'api_responses/';
 const DAILY_PREFIX = 'daily_data_';
 /** 单次最多列出的抓取批次，避免清单模式撑爆上下文 */
 const MAX_BATCHES = 200;
+
+/**
+ * 读取指定日期的每日数据（直连 hp_daily_data）
+ * @param {string} date - YYYY-MM-DD
+ * @returns {Promise<Record<string, string> | null>} 每日数据对象，不存在返回 null
+ */
+export const readDailyData = async (date: string): Promise<Record<string, string> | null> => {
+  const rows = (await getPool().query<RowDataPacket[]>(
+    `SELECT DATE_FORMAT(date, '%Y-%m-%d') AS date_text,
+       DATE_FORMAT(fetch_time, '%Y-%m-%d %H:%i:%S') AS fetch_time,
+       weather, history, almanac, horoscope, inspirational_quote
+     FROM hp_daily_data WHERE date = ?`,
+    [date],
+  ))[0];
+  if (rows.length === 0) return null;
+  const row = rows[0];
+  return {
+    date: String(row.date_text ?? ''), fetch_time: String(row.fetch_time ?? ''),
+    weather: String(row.weather ?? ''), history: String(row.history ?? ''),
+    almanac: String(row.almanac ?? ''), horoscope: String(row.horoscope ?? ''),
+    inspirational_quote: String(row.inspirational_quote ?? ''),
+  };
+};
+
+/** 列出全部每日数据键（daily_data_YYYY-MM-DD.json） */
+export const listDailyDataKeys = async (): Promise<string[]> => {
+  const rows = (await getPool().query<RowDataPacket[]>(
+    "SELECT DATE_FORMAT(date, '%Y-%m-%d') AS date_text FROM hp_daily_data ORDER BY date",
+  ))[0];
+  return rows.map((row) => `${DAILY_PREFIX}${String(row.date_text)}.json`);
+};
 
 /** 抓取批次行 */
 interface BatchRow extends RowDataPacket {
@@ -149,6 +180,9 @@ const readExternalEntries = async (): Promise<ExternalEntry[]> => {
  * @returns {Promise<unknown | null>} 解析结果，键不存在或解析失败时返回 null
  */
 export const readCalendarCacheJson = async (key: string): Promise<unknown | null> => {
+  if (key.startsWith(DAILY_PREFIX)) {
+    return await readDailyData(key.slice(DAILY_PREFIX.length, -5));
+  }
   if (key.startsWith(API_PREFIX)) {
     const wanted = key.slice(API_PREFIX.length);
     const found = (await readExternalEntries()).find((entry) => entry.filename === wanted);
@@ -175,6 +209,9 @@ export const listCalendarCacheKeys = async (prefix: string): Promise<string[]> =
       .map((file) => `${API_PREFIX}${file}`)
       .sort();
   }
+  if (prefix.startsWith(DAILY_PREFIX)) {
+    return (await listDailyDataKeys()).filter((key) => key.startsWith(prefix)).sort();
+  }
   return listCacheKeys(prefix);
 };
 
@@ -190,7 +227,7 @@ export const listApiResponseFilesFromDb = async (): Promise<string[]> =>
  * @returns {Promise<string[]>} 排序后的文件名列表
  */
 export const listDailyDataFilesFromDb = async (): Promise<string[]> =>
-  listCacheKeys(DAILY_PREFIX);
+  listDailyDataKeys();
 
 /**
  * 一次读出全部外部数据批次条目（供清单模式计算大小与时间）

@@ -20,6 +20,12 @@
  *   npm run test:tools -- --filter=query_logs # 只跑名字含该串的用例
  */
 
+import dotenv from 'dotenv';
+import path from 'path';
+
+// 加载环境变量（必须在所有业务 import 之前）：技能说明书真源已改为数据库，单测需要先载入技能快照
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
+
 import assert from 'node:assert/strict';
 import { checkConsent } from '@/utils/ai-chat/tools/_consent-guard';
 import { ALL_TOOLS, getAvailableTools, buildToolDefinitions } from '@/utils/ai-chat/tools';
@@ -36,14 +42,25 @@ import {
   findSkillDoc,
   findSkillDocByTool,
   parseSkillFrontmatter,
+  initAiSkillDocs,
 } from '@/utils/ai-chat/skill-docs';
 import type { ToolContext, ToolImpl, ToolResult } from '@/types/ai-chat';
 
-/** 评测用「全权限」集合：由工具与技能文档声明的权限码推导，不再依赖本地枚举 */
-const ALL_PERMISSION_CODES: string[] = Array.from(new Set([
-  ...ALL_TOOLS.flatMap((tool) => tool.requiredPermissions ?? []),
-  ...listSkillDocs().flatMap((doc) => doc.permissions ?? []),
-]));
+/**
+ * 评测用「全权限」集合：由工具与技能文档声明的权限码推导，不再依赖本地枚举
+ * @description 技能真源已改为 hp_ai_skill_docs，快照在 main() 里异步载入后才补齐技能侧权限码
+ */
+let ALL_PERMISSION_CODES: string[] = Array.from(new Set(
+  ALL_TOOLS.flatMap((tool) => tool.requiredPermissions ?? []),
+));
+
+/** 载入技能快照后，把技能声明的权限码并入全权限集合 */
+const refreshPermissionCodes = (): void => {
+  ALL_PERMISSION_CODES = Array.from(new Set([
+    ...ALL_TOOLS.flatMap((tool) => tool.requiredPermissions ?? []),
+    ...listSkillDocs().flatMap((doc) => doc.permissions ?? []),
+  ]));
+};
 
 // ──────────────────────────
 // mini 测试框架
@@ -339,7 +356,7 @@ test('skill-docs/frontmatter 解析与无 frontmatter 兜底', () => {
 
 test('skill-docs/技能索引合法且按权限过滤', () => {
   const docs = listSkillDocs();
-  if (docs.length === 0) skip('尚未配置任何 md 技能（web/skills/ 为空）');
+  if (docs.length === 0) skip('数据库里尚未配置任何 md 技能');
 
   docs.forEach((d) => {
     assert.ok(d.name.length > 0, '技能名不能为空');
@@ -364,7 +381,7 @@ test('load_skill/不传 name 返回清单', async () => {
 
 test('load_skill/未知技能名回吐可用清单', async () => {
   const result = await invoke(loadSkillTool, { name: 'no-such-skill' });
-  const text = expectFailureWithHint(result, '未找到技能');
+  const text = expectFailureWithHint(result, '未找到可加载的技能');
   if (listSkillDocs().length > 0) {
     assert.ok(text.includes('可用'), '未命中时应列出可用技能名，便于自我纠正');
   }
@@ -416,9 +433,11 @@ test('skill-docs/按工具名反查技能', () => {
   assert.ok(rule, 'create_rule 应能反查到 reminder-rules 技能');
   assert.equal(rule.name, 'reminder-rules');
 
+  // 收敛后每个工具只在一个技能里声明；反查契约是「返回的技能确实声明了该工具」，
+  // 而不是绑定某一个技能名
   const push = findSkillDocByTool('send_wecom_message');
-  assert.ok(push, 'send_wecom_message 应能反查到 wecom-push 技能');
-  assert.equal(push.name, 'wecom-push');
+  assert.ok(push, 'send_wecom_message 应能反查到声明它的技能');
+  assert.ok(push.tools.includes('send_wecom_message'), '反查结果必须声明该工具');
 
   assert.equal(findSkillDocByTool('no_such_tool'), undefined, '未声明的工具不应反查到技能');
 });
@@ -589,6 +608,15 @@ test('amap_static_map/图片地址走本站代理且不泄露 Key', async () => 
 const main = async (): Promise<void> => {
   const filterArg = process.argv.slice(2).find((a) => a.startsWith('--filter='));
   const filter = filterArg ? filterArg.slice('--filter='.length) : '';
+
+  // md 技能说明书已改为数据库真源，先载入快照，否则技能相关用例会读到空清单
+  try {
+    const count = await initAiSkillDocs();
+    refreshPermissionCodes();
+    console.log(`技能快照：已载入 ${count} 个 md 技能\n`);
+  } catch (err) {
+    console.warn(`技能快照载入失败，技能相关用例可能失败：${(err as Error).message}\n`);
+  }
 
   console.log(`工具层单测：共 ${registry.length} 个用例${filter ? `（过滤：${filter}）` : ''}\n`);
   const results = await runAll(filter);

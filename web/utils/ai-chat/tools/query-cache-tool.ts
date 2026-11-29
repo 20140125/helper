@@ -13,6 +13,8 @@ import {
 } from '@/utils/database/calendar-cache';
 import { readPermissionMetas, readRbacConfig } from '@/utils/rbac';
 import { readUsers } from '@/utils/auth';
+import { getPool } from '@/utils/database/connection';
+import type { RowDataPacket } from 'mysql2';
 import type { ToolImpl, ToolResult } from '@/types/ai-chat';
 
 // ──────────────────────────
@@ -52,16 +54,6 @@ const CACHE_TARGETS = [
 
 type CacheTarget = (typeof CACHE_TARGETS)[number];
 
-/** 直接按缓存键查库的 target → 文件名映射 */
-const SIMPLE_CACHE_FILE_MAP: Record<string, string> = {
-  holiday: 'holiday_data.json',
-  permission_metas: 'permission_metas.json',
-  rbac: 'rbac.json',
-  month_config: 'month_config.json',
-  users: 'users.json',
-  daemon_sent_state: 'daemon_sent_state.json',
-};
-
 /** 构建 list 模式的返回结果 */
 const buildCacheListResult = (): ToolResult => ({
   ok: true,
@@ -85,18 +77,10 @@ const buildCacheListResult = (): ToolResult => ({
   summary: `当前支持 ${CACHE_TARGETS.length} 种缓存查询`,
 });
 
-/**
- * 处理日历/状态类缓存：直接读缓存分表，不再回退文件
- * @param {string} fileName - 缓存键（如 holiday_data.json）
- * @returns {Promise<ToolResult>} 查询结果
- * @description 数据库不可用或条目缺失时返回明确错误，不再读 .cache 文件
- */
-const handleCalendarCacheTarget = async (fileName: string): Promise<ToolResult> => {
-  const data = await readCalendarCacheJson(fileName);
-  if (data === null) {
-    return { ok: false, data: `缓存 ${fileName} 不存在或数据库不可用` };
-  }
-  return { ok: true, data, summary: '数据来自数据库' };
+/** 处理已改为直连业务表的 target：按表查询，不再经缓存键 */
+const handleTableTarget = async (label: string, sql: string): Promise<ToolResult> => {
+  const rows = (await getPool().query<RowDataPacket[]>(sql))[0];
+  return { ok: true, data: rows, summary: `${label}：数据来自业务表` };
 };
 
 /** 处理已迁库的 target：直接读数据库，不再读 .cache 下的 JSON 文件 */
@@ -191,15 +175,18 @@ const handleApiResponse = async (filenameArg: unknown): Promise<ToolResult> => {
 /** target → handler 映射表（消除 if-else 分支） */
 const CACHE_HANDLER_MAP: Record<string, (args: Record<string, unknown>, keyword: string, limitNum: number) => ToolResult | Promise<ToolResult>> = {
   // 简单缓存键读取（直接读数据库）
-  holiday: () => handleCalendarCacheTarget(SIMPLE_CACHE_FILE_MAP.holiday),
+  holiday: () => handleTableTarget('节假日数据',
+    "SELECT date_key, DATE_FORMAT(date, '%Y-%m-%d') AS date, name, is_holiday, wage, rest, is_after, target, year FROM hp_holiday_data ORDER BY date_key"),
   permission_metas: () => handleDbCacheTarget('permission_metas'),
   permission_requests: () => handleDbCacheTarget('permission_requests'),
   rbac: () => handleDbCacheTarget('rbac'),
   api_categories: () => handleDbCacheTarget('api_categories'),
   message_templates: () => handleDbCacheTarget('message_templates'),
-  month_config: () => handleCalendarCacheTarget(SIMPLE_CACHE_FILE_MAP.month_config),
+  month_config: () => handleTableTarget('月份配置',
+    'SELECT month, name, name_cn, days, description, is_leap_year, year FROM hp_month_config ORDER BY month'),
   users: () => handleDbCacheTarget('users'),
-  daemon_sent_state: () => handleCalendarCacheTarget(SIMPLE_CACHE_FILE_MAP.daemon_sent_state),
+  daemon_sent_state: () => handleTableTarget('守护进程发送状态',
+    'SELECT state_key, state_value, updated_at FROM hp_daemon_sent_state ORDER BY state_key'),
   // 特殊处理逻辑
   greetings: (_args, keyword, limitNum) => handleGreetings(keyword, limitNum),
   daily_data: (args) => handleDailyData(args.date),

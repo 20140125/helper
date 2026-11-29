@@ -12,6 +12,16 @@
           {{ t.database.refreshAll }}
         </t-button>
         <t-button
+          v-if="authStore.isAdmin"
+          variant="outline"
+          size="large"
+          :loading="backupLoading"
+          @click="downloadBackup"
+        >
+          <template #icon><t-icon name="download" /></template>
+          {{ t.database.backupBtn }}
+        </t-button>
+        <t-button
           v-if="canEdit()"
           theme="danger"
           variant="outline"
@@ -94,8 +104,10 @@ import DatabaseInitDrawer from '@/components/database/database-init-drawer.vue';
 
 const {
   t,
+  authStore,
   pageLoading,
   isMobile,
+  backupLoading,
   status,
   tables,
   filteredTables,
@@ -133,6 +145,7 @@ const {
   selectScript,
   openInitDrawer,
   submitInit,
+  downloadBackup,
   refreshAll,
 } = useDatabaseModel();
 </script>

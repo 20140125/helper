@@ -35,6 +35,9 @@ web/public/
 # IDE / 插件运行时日志
 .codebuddy/logs/
 
+# CodeBuddy 工具包副本（外部生成，不属于 helper 项目）
+codebuddy-kit/
+
 
 # 历史日志文件（改造前产物，现已全量入库；保留忽略规则兼容残留文件）
 web/.runtime/web_server.jsonl

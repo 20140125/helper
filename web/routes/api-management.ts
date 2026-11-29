@@ -7,12 +7,17 @@ import {
   readApiCategories,
   readApiItems,
   writeApiItems,
+  updateApiItemDoc,
   executeProxyRequest,
+  generateAiApiDoc,
+  resolveDocOnCreate,
+  resolveDocOnUpdate,
 } from './utils';
 import type {
   ApiItem,
   CreateApiItemBody,
   UpdateApiItemBody,
+  GenerateApiDocBody,
   ExecuteApiBody,
 } from '@/types/api-management';
 
@@ -37,6 +42,45 @@ router.get('/', async (req: Request, res: Response) => {
 });
 
 /**
+ * AI 生成接口使用说明并写回数据库
+ * @route POST /:id/generate-doc
+ * @body {GenerateApiDocBody}
+ * @description 依据接口元数据与后端源码由 LLM 生成 Markdown，直接更新 hp_api_items.doc_markdown
+ */
+router.post('/:id/generate-doc', async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { overwrite = false, model } = (req.body ?? {}) as GenerateApiDocBody;
+    const items = await readApiItems();
+    const item = items.find((entry) => entry.item_key === id);
+    if (!item) {
+      return returnResponse(res, ErrorCode.NOT_FOUND, {}, 'API 条目不存在');
+    }
+    if (item.doc_markdown.trim() && !overwrite) {
+      return returnResponse(
+        res,
+        ErrorCode.BAD_REQUEST,
+        { requiresOverwrite: true },
+        '已有使用说明文档，请确认覆盖后再生成',
+      );
+    }
+    const categories = await readApiCategories();
+    const category = categories.find((c) => c.category_key === item.category_id);
+    const now = formatDate();
+    const doc = await generateAiApiDoc(item, category?.name ?? '', now, model);
+    const updated = await updateApiItemDoc(id, doc, now);
+    if (!updated) {
+      return returnResponse(res, ErrorCode.NOT_FOUND, {}, 'API 条目不存在');
+    }
+    const result: ApiItem = { ...item, doc_markdown: doc, updated_at: now };
+    return returnResponse(res, ErrorCode.SUCCESS, { item: result } as Record<string, unknown>, 'AI 文档已生成并更新');
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'AI 文档生成失败';
+    return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, message);
+  }
+});
+
+/**
  * 创建 API 条目
  * @route POST /
  * @body {CreateApiItemBody}
@@ -47,7 +91,8 @@ router.post('/', async (req: Request, res: Response) => {
     return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '缺少必填字段：category_id、name、method、path、item_key');
   }
   const categories = await readApiCategories();
-  if (!categories.find((c) => c.category_key === category_id)) {
+  const category = categories.find((c) => c.category_key === category_id);
+  if (!category) {
     return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '指定的分类不存在');
   }
   const items = await readApiItems();
@@ -59,11 +104,12 @@ router.post('/', async (req: Request, res: Response) => {
     method,
     path: apiPath.trim(),
     description,
-    doc_markdown,
+    doc_markdown: '',
     enabled,
     created_at: now,
     updated_at: now,
   };
+  newItem.doc_markdown = resolveDocOnCreate(doc_markdown, newItem, category.name, now);
   items.push(newItem);
   await writeApiItems(items);
   return returnResponse(res, ErrorCode.SUCCESS, { item: newItem } as Record<string, unknown>, '创建成功');
@@ -77,13 +123,13 @@ router.post('/', async (req: Request, res: Response) => {
 router.put('/:id', async (req: Request, res: Response) => {
   const { id } = req.params;
   const { category_id, name, method, path: apiPath, description, doc_markdown, enabled } = req.body as UpdateApiItemBody;
+  const categories = await readApiCategories();
   const items = await readApiItems();
   const index = items.findIndex((item) => item.item_key === id);
   if (index === -1) {
     return returnResponse(res, ErrorCode.NOT_FOUND, {}, 'API 条目不存在');
   }
   if (category_id !== undefined) {
-    const categories = await readApiCategories();
     if (!categories.find((c) => c.category_key === category_id)) {
       return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '指定的分类不存在');
     }
@@ -93,9 +139,18 @@ router.put('/:id', async (req: Request, res: Response) => {
   if (method !== undefined) items[index].method = method;
   if (apiPath !== undefined) items[index].path = apiPath.trim();
   if (description !== undefined) items[index].description = description;
-  if (doc_markdown !== undefined) items[index].doc_markdown = doc_markdown;
   if (enabled !== undefined) items[index].enabled = enabled;
-  items[index].updated_at = formatDate();
+  const now = formatDate();
+  items[index].updated_at = now;
+  // 文档随最新的接口元数据同步；人工/种子文档不会被覆盖
+  const category = categories.find((c) => c.category_key === items[index].category_id);
+  items[index].doc_markdown = resolveDocOnUpdate(
+    items[index].doc_markdown,
+    doc_markdown,
+    items[index],
+    category?.name ?? '',
+    now,
+  );
   await writeApiItems(items);
   return returnResponse(res, ErrorCode.SUCCESS, { item: items[index] } as Record<string, unknown>, '更新成功');
 });

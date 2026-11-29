@@ -2163,7 +2163,7 @@ curl -X GET \'http://localhost:9527/api/auth/admin-contact\' \\
 '
 WHERE `item_key` = 'api_auth_admin_contact' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
-UPDATE `hp_api_items` SET `doc_markdown` = '# 读取缓存文件
+UPDATE `hp_api_items` SET `doc_markdown` = '# 读取状态键
 
 `GET /api/cache/:filename(*)`
 
@@ -2172,7 +2172,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 读取缓存文件
 
 ## 用途
 
-读取指定缓存键的内容（键可含子目录，如 api_responses/foo.json）
+读取指定状态键的内容（键可含子目录，如 api_responses/foo.json）
 
 ## 鉴权与权限
 
@@ -2183,7 +2183,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 读取缓存文件
 
 | 占位符 | 说明 |
 | --- | --- |
-| `:filename` | 缓存键（Express 通配参数 :filename(*)），可包含子目录，如 ai-conversations/user/id.json；必须以 .json 结尾 |
+| `:filename` | 状态键（Express 通配参数 :filename(*)），可包含子目录，如 ai-conversations/user/id.json；必须以 .json 结尾 |
 
 ## 请求参数
 
@@ -2203,7 +2203,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 读取缓存文件
 { "code": 0, "data": { ... }, "message": "" }
 ```
 
-- `data`：{ content } 缓存条目的内容字符串；不存在返回 404「条目不存在」，非法键返回 400「非法文件名」
+- `data`：{ content } 状态键的内容字符串；不存在返回 404「条目不存在」，非法键返回 400「非法文件名」
 
 ## 调用示例
 
@@ -2219,7 +2219,7 @@ curl -X GET \'http://localhost:9527/api/cache/<filename>(*)\' \\
 '
 WHERE `item_key` = 'api_cache_read' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
-UPDATE `hp_api_items` SET `doc_markdown` = '# 写入缓存文件
+UPDATE `hp_api_items` SET `doc_markdown` = '# 写入状态键
 
 `PUT /api/cache/:filename(*)`
 
@@ -2228,7 +2228,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 写入缓存文件
 
 ## 用途
 
-保存指定缓存键的内容（仅接受合法 JSON 字符串）
+保存指定状态键的内容（仅接受合法 JSON 字符串）
 
 ## 鉴权与权限
 
@@ -2239,7 +2239,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 写入缓存文件
 
 | 占位符 | 说明 |
 | --- | --- |
-| `:filename` | 缓存键（Express 通配参数 :filename(*)），可包含子目录，须通过 isValidFilename 校验 |
+| `:filename` | 状态键（Express 通配参数 :filename(*)），可包含子目录，须通过 isValidFilename 校验 |
 
 ## 请求参数
 
@@ -2274,12 +2274,12 @@ curl -X PUT \'http://localhost:9527/api/cache/<filename>(*)\' \\
 
 ## 备注
 
-- 写入由权限校验保护；RESERVED_CACHE_FILES（webhooks.json）等由专用模块维护的键禁止通过缓存接口直接覆盖，返回 403「该条目由专用模块维护，禁止直接覆盖」
+- 写入由权限校验保护；该接口只服务 hp_kv_state 里的状态键；业务数据由各领域模块直连对应表
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_cache_write' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
-UPDATE `hp_api_items` SET `doc_markdown` = '# 缓存条目列表
+UPDATE `hp_api_items` SET `doc_markdown` = '# 状态键列表
 
 `GET /api/cache`
 
@@ -2288,7 +2288,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 缓存条目列表
 
 ## 用途
 
-列出数据库中的缓存条目（缓存键）
+列出 hp_kv_state 里的状态键
 
 ## 鉴权与权限
 
@@ -2317,7 +2317,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 缓存条目列表
 { "code": 0, "data": { ... }, "message": "" }
 ```
 
-- `data`：{ files: CacheFileInfo[] } 缓存条目列表（name、size、mtime），按更新时间降序，仅 .json 键并过滤保留键 RESERVED_CACHE_FILES
+- `data`：{ files: CacheFileInfo[] } 缓存条目列表（name、size、mtime），按更新时间降序，仅列出 hp_kv_state 里的 .json 状态键
 
 ## 调用示例
 
@@ -2328,7 +2328,7 @@ curl -X GET \'http://localhost:9527/api/cache\' \\
 
 ## 备注
 
-- 经 withPermission 校验缓存相关权限；RESERVED_CACHE_FILES = [\'webhooks.json\'] 由专用模块维护，不对外展示
+- 经 withPermission 校验缓存相关权限；状态键均在 hp_kv_state 中维护
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_cache_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
@@ -4593,7 +4593,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 知识库概览
 
 ## 用途
 
-获取知识文档列表与索引目录配置
+获取全部知识文档列表
 
 ## 鉴权与权限
 
@@ -4622,7 +4622,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 知识库概览
 { "code": 0, "data": { ... }, "message": "" }
 ```
 
-- `data`：data = { docs, config }：知识文档列表 KnowledgeDoc[]（name / path / source_dir / readonly / size / updated_at）与索引目录配置 KnowledgeConfig（dirs / updated_at）
+- `data`：data = { docs }：知识文档列表 KnowledgeDoc[]（name / path / source_dir / readonly / size / updated_at）
 
 ## 调用示例
 
@@ -4878,7 +4878,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 重建索引
 
 ## 用途
 
-清空索引缓存并立即重新扫描所有索引目录
+刷新数据库快照并全量重建内存索引
 
 ## 鉴权与权限
 
@@ -4920,7 +4920,7 @@ curl -X POST \'http://localhost:9527/api/knowledge/reindex\' \\
 
 ## 备注
 
-- 刷新数据库快照、清空内存缓存并立即重新扫描；文档维护与索引重建按 edit 权限校验
+- 刷新数据库快照、清空内存缓存并全量重建索引；文档维护与索引重建按 edit 权限校验
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_knowledge_base_reindex' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
@@ -4983,64 +4983,6 @@ curl -X POST \'http://localhost:9527/api/knowledge/search\' \\
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_knowledge_base_search' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
-
-UPDATE `hp_api_items` SET `doc_markdown` = '# 更新索引目录
-
-`PUT /api/knowledge/dirs`
-
-- 接口标识：`api_knowledge_base_update_dirs`
-- 分类：`cat_knowledge_base`
-
-## 用途
-
-更新参与检索的目录列表并重建索引
-
-## 鉴权与权限
-
-- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
-- 前缀 `/api/knowledge` → `knowledge-base:edit`（写方法取 write_permission_code）；由 `withPermission` 中间件按 `hp_api_permissions` 校验。
-
-## 路径参数
-
-无
-
-## 请求参数
-
-### Query 参数
-
-无
-
-### 请求体（application/json）
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `dirs` | `string[]` | 是 | 索引目录列表（UpdateKnowledgeDirsBody.dirs），须为项目根内的相对路径且至少保留一个目录 |
-
-## 响应
-
-统一由 `returnResponse` 包装：
-
-```json
-{ "code": 0, "data": { ... }, "message": "" }
-```
-
-- `data`：data = { config }：更新后的索引目录配置
-
-## 调用示例
-
-```bash
-curl -X PUT \'http://localhost:9527/api/knowledge/dirs\' \\
-  -H \'Authorization: Bearer <JWT>\' \\
-  -H \'Content-Type: application/json\' \\
-  -d \'{ "dirs": "<dirs>" }\'
-```
-
-## 备注
-
-- 目录列表不合法返回 400；新目录里的文档会先同步入库再刷新索引
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
-'
-WHERE `item_key` = 'api_knowledge_base_update_dirs' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
 UPDATE `hp_api_items` SET `doc_markdown` = '# 导入系统文档
 
@@ -6984,7 +6926,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 获取系统状态
 
 ## 用途
 
-获取守护进程状态、缓存文件数量、服务器时间及基础硬件信息
+获取守护进程状态、状态键数量、服务器时间及基础硬件信息
 
 ## 鉴权与权限
 
@@ -8429,3 +8371,486 @@ curl -X DELETE \'http://localhost:9527/api/webhooks/<item_key>\' \\
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_webhooks_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+-- ── md 技能说明书系列接口（补齐 8 条空文档）──
+-- 结构与上方种子一致，由 web/utils/api-management/doc-generator.ts 按接口元数据生成
+UPDATE `hp_api_items` SET `doc_markdown` = '# 技能说明书列表
+
+`GET /api/ai-skill-docs`
+
+- 接口标识：`api_ai_skill_docs_list`
+- 分类：`cat_ai_skill_docs`（技能说明书）
+- 状态：已启用
+
+## 用途
+
+读取全部 md 技能文档（含停用项）与变更签名
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录 / 验证码 / Webhook 等公开端点除外）。
+- `withPermission` 按 `hp_api_permissions` 的路径前缀映射校验，GET 方法取 `read_permission_code`。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+- 接口元数据未登记具体字段，如支持 query 参数请以后端路由实现为准。
+
+### 请求体（application/json）
+
+无（GET / DELETE 通常不发送请求体）
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": {}, "message": "" }
+```
+
+- `code`：0 表示成功，非 0 为业务错误码；`data` 为业务数据；`message` 为提示信息。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/ai-skill-docs\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
+- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 最近同步：2026-11-29 00:00:00
+
+<!-- api-doc:auto-generated -->
+'
+WHERE `item_key` = 'api_ai_skill_docs_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 技能说明书详情
+
+`GET /api/ai-skill-docs/:name`
+
+- 接口标识：`api_ai_skill_docs_detail`
+- 分类：`cat_ai_skill_docs`（技能说明书）
+- 状态：已启用
+
+## 用途
+
+按技能名读取单条文档全文与元数据
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录 / 验证码 / Webhook 等公开端点除外）。
+- `withPermission` 按 `hp_api_permissions` 的路径前缀映射校验，GET 方法取 `read_permission_code`。
+
+## 路径参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `:name` | 路径占位参数，具体含义以后端路由实现为准 |
+
+## 请求参数
+
+### Query 参数
+
+- 接口元数据未登记具体字段，如支持 query 参数请以后端路由实现为准。
+
+### 请求体（application/json）
+
+无（GET / DELETE 通常不发送请求体）
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": {}, "message": "" }
+```
+
+- `code`：0 表示成功，非 0 为业务错误码；`data` 为业务数据；`message` 为提示信息。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/ai-skill-docs/:name\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
+- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 最近同步：2026-11-29 00:00:00
+
+<!-- api-doc:auto-generated -->
+'
+WHERE `item_key` = 'api_ai_skill_docs_detail' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 新建技能说明书
+
+`POST /api/ai-skill-docs`
+
+- 接口标识：`api_ai_skill_docs_create`
+- 分类：`cat_ai_skill_docs`（技能说明书）
+- 状态：已启用
+
+## 用途
+
+校验并写入新技能，保存后立即刷新贾维斯内存快照
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录 / 验证码 / Webhook 等公开端点除外）。
+- `withPermission` 按 `hp_api_permissions` 的路径前缀映射校验，POST 方法取 `write_permission_code`。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+- 接口元数据未登记具体字段，如支持 query 参数请以后端路由实现为准。
+
+### 请求体（application/json）
+
+- `Content-Type: application/json`；请求字段以后端路由的参数校验为准。
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": {}, "message": "" }
+```
+
+- `code`：0 表示成功，非 0 为业务错误码；`data` 为业务数据；`message` 为提示信息。
+
+## 调用示例
+
+```bash
+curl -X POST \'http://localhost:9527/api/ai-skill-docs\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -H \'Content-Type: application/json\' \\
+  -d \'{}\'
+```
+
+## 备注
+
+- 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
+- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 最近同步：2026-11-29 00:00:00
+
+<!-- api-doc:auto-generated -->
+'
+WHERE `item_key` = 'api_ai_skill_docs_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 编辑技能说明书
+
+`PUT /api/ai-skill-docs/:name`
+
+- 接口标识：`api_ai_skill_docs_update`
+- 分类：`cat_ai_skill_docs`（技能说明书）
+- 状态：已启用
+
+## 用途
+
+按技能名覆盖正文与元数据（技能名不可改），保存后立即生效
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录 / 验证码 / Webhook 等公开端点除外）。
+- `withPermission` 按 `hp_api_permissions` 的路径前缀映射校验，PUT 方法取 `write_permission_code`。
+
+## 路径参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `:name` | 路径占位参数，具体含义以后端路由实现为准 |
+
+## 请求参数
+
+### Query 参数
+
+- 接口元数据未登记具体字段，如支持 query 参数请以后端路由实现为准。
+
+### 请求体（application/json）
+
+- `Content-Type: application/json`；请求字段以后端路由的参数校验为准。
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": {}, "message": "" }
+```
+
+- `code`：0 表示成功，非 0 为业务错误码；`data` 为业务数据；`message` 为提示信息。
+
+## 调用示例
+
+```bash
+curl -X PUT \'http://localhost:9527/api/ai-skill-docs/:name\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -H \'Content-Type: application/json\' \\
+  -d \'{}\'
+```
+
+## 备注
+
+- 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
+- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 最近同步：2026-11-29 00:00:00
+
+<!-- api-doc:auto-generated -->
+'
+WHERE `item_key` = 'api_ai_skill_docs_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 删除技能说明书
+
+`DELETE /api/ai-skill-docs/:name`
+
+- 接口标识：`api_ai_skill_docs_delete`
+- 分类：`cat_ai_skill_docs`（技能说明书）
+- 状态：已启用
+
+## 用途
+
+删除指定技能并刷新内存快照
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录 / 验证码 / Webhook 等公开端点除外）。
+- `withPermission` 按 `hp_api_permissions` 的路径前缀映射校验，DELETE 方法取 `write_permission_code`。
+
+## 路径参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `:name` | 路径占位参数，具体含义以后端路由实现为准 |
+
+## 请求参数
+
+### Query 参数
+
+- 接口元数据未登记具体字段，如支持 query 参数请以后端路由实现为准。
+
+### 请求体（application/json）
+
+无（GET / DELETE 通常不发送请求体）
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": {}, "message": "" }
+```
+
+- `code`：0 表示成功，非 0 为业务错误码；`data` 为业务数据；`message` 为提示信息。
+
+## 调用示例
+
+```bash
+curl -X DELETE \'http://localhost:9527/api/ai-skill-docs/:name\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
+- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 最近同步：2026-11-29 00:00:00
+
+<!-- api-doc:auto-generated -->
+'
+WHERE `item_key` = 'api_ai_skill_docs_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 重载技能快照
+
+`POST /api/ai-skill-docs/reload`
+
+- 接口标识：`api_ai_skill_docs_reload`
+- 分类：`cat_ai_skill_docs`（技能说明书）
+- 状态：已启用
+
+## 用途
+
+外部直连改库后手动重载贾维斯内存快照
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录 / 验证码 / Webhook 等公开端点除外）。
+- `withPermission` 按 `hp_api_permissions` 的路径前缀映射校验，POST 方法取 `write_permission_code`。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+- 接口元数据未登记具体字段，如支持 query 参数请以后端路由实现为准。
+
+### 请求体（application/json）
+
+- `Content-Type: application/json`；请求字段以后端路由的参数校验为准。
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": {}, "message": "" }
+```
+
+- `code`：0 表示成功，非 0 为业务错误码；`data` 为业务数据；`message` 为提示信息。
+
+## 调用示例
+
+```bash
+curl -X POST \'http://localhost:9527/api/ai-skill-docs/reload\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -H \'Content-Type: application/json\' \\
+  -d \'{}\'
+```
+
+## 备注
+
+- 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
+- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 最近同步：2026-11-29 00:00:00
+
+<!-- api-doc:auto-generated -->
+'
+WHERE `item_key` = 'api_ai_skill_docs_reload' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 技能表单下拉选项
+
+`GET /api/ai-skill-docs/options`
+
+- 接口标识：`api_ai_skill_docs_options`
+- 分类：`cat_ai_skill_docs`（技能说明书）
+- 状态：已启用
+
+## 用途
+
+从 hp_ai_skill_dict / hp_permissions / hp_ai_tools 读取技能表单下拉选项
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录 / 验证码 / Webhook 等公开端点除外）。
+- `withPermission` 按 `hp_api_permissions` 的路径前缀映射校验，GET 方法取 `read_permission_code`。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+- 接口元数据未登记具体字段，如支持 query 参数请以后端路由实现为准。
+
+### 请求体（application/json）
+
+无（GET / DELETE 通常不发送请求体）
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": {}, "message": "" }
+```
+
+- `code`：0 表示成功，非 0 为业务错误码；`data` 为业务数据；`message` 为提示信息。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/ai-skill-docs/options\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
+- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 最近同步：2026-11-29 00:00:00
+
+<!-- api-doc:auto-generated -->
+'
+WHERE `item_key` = 'api_ai_skill_docs_options' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+-- ── AI 生成接口使用说明接口文档（幂等补充）──
+UPDATE `hp_api_items` SET `doc_markdown` = '# AI 生成接口使用说明
+
+`POST /api/api-management/items/:item_key/generate-doc`
+
+- 接口标识：`api_api_items_generate_doc`
+- 分类：`cat_api_management`（接口管理）
+- 状态：已启用
+
+## 用途
+
+依据接口元数据与后端源码由 LLM 生成使用说明，并写回 hp_api_items.doc_markdown
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录 / 验证码 / Webhook 等公开端点除外）。
+- `withPermission` 按 `hp_api_permissions` 的路径前缀映射校验，POST 方法取 `write_permission_code`。
+
+## 路径参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `:item_key` | 路径占位参数，具体含义以后端路由实现为准 |
+
+## 请求参数
+
+### Query 参数
+
+- 接口元数据未登记具体字段，如支持 query 参数请以后端路由实现为准。
+
+### 请求体（application/json）
+
+- `Content-Type: application/json`；请求字段以后端路由的参数校验为准。
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": {}, "message": "" }
+```
+
+- `code`：0 表示成功，非 0 为业务错误码；`data` 为业务数据；`message` 为提示信息。
+
+## 调用示例
+
+```bash
+curl -X POST \'http://localhost:9527/api/api-management/items/:item_key/generate-doc\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -H \'Content-Type: application/json\' \\
+  -d \'{}\'
+```
+
+## 备注
+
+- 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
+- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 最近同步：2026-11-29 00:00:00
+
+<!-- api-doc:auto-generated -->
+'
+WHERE `item_key` = 'api_api_items_generate_doc' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');

@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2';
 import {
   type AiModelGroup,
   type AiModelEntry,
@@ -7,10 +8,26 @@ import {
 } from '@/types/ai-model-config';
 import { DEFAULT_MAX_TOKENS } from '@/types/ai-chat';
 import { formatDate } from '@/utils/script';
-import { readCacheJson, writeCacheJson } from '@/utils/database/cache-tables';
+import { getPool } from '@/utils/database/connection';
 
-/** 模型配置缓存键（真源为 已有业务表） */
-const AI_MODEL_CONFIGS_KEY = 'ai-model-configs.json';
+/** hp_ai_model_configs 写入列（顺序与批量 INSERT 对应） */
+const AI_MODEL_CONFIG_COLUMNS = [
+  'id', 'name', 'base_url', 'api_key', 'max_tokens',
+  'models', 'memory_enabled', 'pricing', 'created_at', 'updated_at',
+] as const;
+
+/** 单批写入的配置组条数 */
+const CONFIG_BATCH = 40;
+
+/** 安全解析 JSON 文本列，脏数据按空值处理 */
+const parseJsonText = <T>(raw: unknown, fallback: T): T => {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(String(raw)) as T;
+  } catch {
+    return fallback;
+  }
+};
 
 /** 模型 ID 允许的字符集 */
 const MODEL_ID_PATTERN = /^[A-Za-z0-9._:-]+$/;
@@ -216,12 +233,25 @@ const parseGroupsFromRaw = (raw: unknown): AiModelGroup[] => {
 
 /**
  * 读取模型配置组
- * @returns {Promise<AiModelGroup[]>} 配置组列表；缓存缺失或内容损坏时返回空数组
- * @description 纯读取、无副作用；真源为缓存 KV，所有组一律平等，由配置页增删改
+ * @returns {Promise<AiModelGroup[]>} 配置组列表；表为空或内容损坏时返回空数组
+ * @description 纯读取、无副作用；真源为 hp_ai_model_configs，所有组一律平等，由配置页增删改
  */
 export const readAiModelGroups = async (): Promise<AiModelGroup[]> => {
-  const raw = await readCacheJson<unknown>(AI_MODEL_CONFIGS_KEY);
-  return parseGroupsFromRaw(raw);
+  const rows = (await getPool().query<RowDataPacket[]>(
+    'SELECT * FROM hp_ai_model_configs ORDER BY id',
+  ))[0];
+  return parseGroupsFromRaw(rows.map((row) => ({
+    id: String(row.id),
+    name: String(row.name ?? ''),
+    baseUrl: String(row.base_url ?? ''),
+    apiKey: String(row.api_key ?? ''),
+    maxTokens: Number(row.max_tokens ?? 0),
+    models: parseJsonText(row.models, [] as AiModelEntry[]),
+    memoryEnabled: Number(row.memory_enabled) === 1,
+    pricing: parseJsonText(row.pricing, {} as AiModelPricing),
+    created_at: String(row.created_at ?? ''),
+    updated_at: String(row.updated_at ?? ''),
+  })));
 };
 
 /**
@@ -236,13 +266,47 @@ export const findAiModelGroupByModel = async (modelId?: string): Promise<AiModel
 };
 
 /**
- * 写入模型配置组（UPSERT 原子替换）
+ * 写入模型配置组（事务内整表替换）
  * @param {AiModelGroup[]} groups - 完整配置组列表
  * @returns {Promise<void>}
- * @description 序列化格式与旧版一致（2 空格缩进），不再写磁盘临时文件
+ * @description 与旧版一致：整表覆盖并保留全局唯一默认模型，不再写磁盘临时文件
  */
 export const writeAiModelGroups = async (groups: AiModelGroup[]): Promise<void> => {
-  await writeCacheJson(AI_MODEL_CONFIGS_KEY, ensureSingleDefaultModel(groups));
+  const rows: Array<Record<string, unknown>> = ensureSingleDefaultModel(groups).map((cfg) => ({
+    id: String(cfg.id ?? ''),
+    name: String(cfg.name ?? ''),
+    base_url: String(cfg.baseUrl ?? ''),
+    api_key: String(cfg.apiKey ?? ''),
+    max_tokens: Number(cfg.maxTokens ?? 0),
+    models: JSON.stringify(cfg.models ?? []),
+    memory_enabled: cfg.memoryEnabled ? 1 : 0,
+    pricing: JSON.stringify(cfg.pricing ?? {}),
+    created_at: cfg.created_at ?? '',
+    updated_at: cfg.updated_at ?? '',
+  }));
+  const conn = await getPool().getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.execute('DELETE FROM hp_ai_model_configs');
+    for (let index = 0; index < rows.length; index += CONFIG_BATCH) {
+      const chunk = rows.slice(index, index + CONFIG_BATCH);
+      const placeholders = chunk.map(() => `(${AI_MODEL_CONFIG_COLUMNS.map(() => '?').join(', ')})`).join(', ');
+      const values = chunk.flatMap((row) => AI_MODEL_CONFIG_COLUMNS.map(
+        (column) => (row[column] ?? null) as string | number | null,
+      ));
+      await conn.execute(
+        `INSERT INTO hp_ai_model_configs (${AI_MODEL_CONFIG_COLUMNS.map((c) => `\`${c}\``).join(', ')})
+         VALUES ${placeholders}`,
+        values,
+      );
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
 };
 
 /**

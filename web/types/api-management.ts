@@ -64,6 +64,14 @@ export interface UpdateApiItemBody {
   enabled?: boolean;
 }
 
+/** AI 生成接口使用说明请求体 */
+export interface GenerateApiDocBody {
+  /** 是否覆盖已有的使用说明文档 */
+  overwrite?: boolean;
+  /** 可选模型 ID，不传时使用默认模型 */
+  model?: string;
+}
+
 // ── 代理执行（/execute） ──
 
 export interface ExecuteApiBody {

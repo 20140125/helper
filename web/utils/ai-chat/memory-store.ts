@@ -1,38 +1,16 @@
+/**
+ * 长期记忆读写（直连业务表）
+ * @description 真源为 hp_ai_memory_items，不再经由缓存键 JSON 适配层；
+ *   一个用户一组条目、按用户整体覆盖，UserMemory.updated_at 由条目最大值还原。
+ */
+import type { RowDataPacket } from 'mysql2';
 import {
-  AI_MEMORY_PREFIX,
   MAX_MEMORY_ITEMS,
   type MemoryItem,
   type UserMemory,
 } from '@/types/ai-chat';
-import {
-  cacheKeyExists,
-  deleteCacheKey,
-  readCacheJson,
-  writeCacheJson,
-} from '@/utils/database/cache-tables';
+import { getPool } from '@/utils/database/connection';
 import { planMemoryRecall } from './memory-recall';
-
-/**
- * 长期记忆读写
- * @description 一个用户一个缓存键（ai-memory/<email>.json），真源为 已有业务表。
- *   体量小（≤50 条/人）、单机、按用户整体读写，故用 KV 存整个 JSON。
- */
-
-/**
- * 清洗用户邮箱，生成安全的缓存键片段
- * @param {string} userEmail - 用户邮箱
- * @returns {string} 不含路径分隔符与连续点的键片段
- */
-const safeUser = (userEmail: string): string =>
-  userEmail.replace(/[^a-zA-Z0-9_.@-]/g, '_').replace(/\.{2,}/g, '.');
-
-/**
- * 用户记忆缓存键
- * @param {string} userEmail - 用户邮箱
- * @returns {string} 形如 ai-memory/<email>.json 的缓存键
- */
-const memoryKey = (userEmail: string): string =>
-  `${AI_MEMORY_PREFIX}${safeUser(userEmail)}.json`;
 
 /**
  * 读取用户长期记忆（无记录时返回空集合）
@@ -42,9 +20,24 @@ const memoryKey = (userEmail: string): string =>
 export const readMemory = async (userEmail: string): Promise<UserMemory> => {
   const empty = (): UserMemory => ({ user: userEmail, items: [], updated_at: 0 });
   try {
-    const memory = await readCacheJson<UserMemory>(memoryKey(userEmail));
-    if (!memory || !Array.isArray(memory.items)) return empty();
-    return memory;
+    const rows = (await getPool().query<RowDataPacket[]>(
+      'SELECT memory_id, content, source, created_at, updated_at, hits FROM hp_ai_memory_items WHERE `user` = ? ORDER BY id',
+      [userEmail],
+    ))[0];
+    if (rows.length === 0) return empty();
+    const items: MemoryItem[] = rows.map((row) => ({
+      id: String(row.memory_id),
+      content: String(row.content ?? ''),
+      source: String(row.source ?? ''),
+      created_at: Number(row.created_at ?? 0),
+      updated_at: Number(row.updated_at ?? 0),
+      hits: Number(row.hits ?? 0),
+    }));
+    return {
+      user: userEmail,
+      items,
+      updated_at: Math.max(...items.map((item) => item.updated_at)),
+    };
   } catch (err) {
     console.warn(`[ai-memory] 读取失败：${(err as Error).message}`);
     return empty();
@@ -55,11 +48,31 @@ export const readMemory = async (userEmail: string): Promise<UserMemory> => {
  * 写入用户长期记忆
  * @param {UserMemory} memory - 记忆集合
  * @returns {Promise<void>}
+ * @description 事务内按用户整组覆盖；memory.updated_at 由各条目的 updated_at 还原，不单独落列
  */
 export const writeMemory = async (memory: UserMemory): Promise<void> => {
   try {
     memory.updated_at = Date.now();
-    await writeCacheJson(memoryKey(memory.user), memory);
+    const conn = await getPool().getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.execute('DELETE FROM hp_ai_memory_items WHERE `user` = ?', [memory.user]);
+      for (const item of memory.items) {
+        await conn.execute(
+          `INSERT INTO hp_ai_memory_items
+           (memory_id, \`user\`, content, source, created_at, updated_at, hits)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [item.id, memory.user, item.content, item.source,
+            item.created_at, item.updated_at, item.hits],
+        );
+      }
+      await conn.commit();
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
   } catch (err) {
     console.warn(`[ai-memory] 写入失败：${(err as Error).message}`);
   }
@@ -127,9 +140,13 @@ export const addMemoryItems = async (
  * @returns {Promise<boolean>} 是否删除成功（原本没有记忆记录返回 false）
  */
 export const clearMemory = async (userEmail: string): Promise<boolean> => {
-  const key = memoryKey(userEmail);
-  if (!(await cacheKeyExists(key))) return false;
-  await deleteCacheKey(key);
+  const pool = getPool();
+  const rows = (await pool.query<RowDataPacket[]>(
+    'SELECT memory_id FROM hp_ai_memory_items WHERE `user` = ? LIMIT 1',
+    [userEmail],
+  ))[0];
+  if (rows.length === 0) return false;
+  await pool.execute('DELETE FROM hp_ai_memory_items WHERE `user` = ?', [userEmail]);
   return true;
 };
 

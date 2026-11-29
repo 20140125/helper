@@ -16,8 +16,8 @@
 #   - temperature=0.2，只做排版不做创作
 #   - 原始数据超长时截断，避免上下文爆炸
 #
-# 配置（ai-model-configs.json 对应的已有业务表，唯一来源）：
-#   第一个配置组的 baseUrl / apiKey / models[0].id，复用 AI 对话的同一套配置
+# 配置（唯一来源 hp_ai_model_configs 业务表，直连查询）：
+#   第一个配置组的 base_url / api_key / models[0].id，复用 AI 对话的同一套配置
 #   SKILL_TEXT_LLM   false 时整体关闭本路径（默认开启，见 skill_text.sh）
 #
 # 作者：智能提醒系统
@@ -37,15 +37,15 @@ source "${PROJECT_DIR}/cache_db.sh"
 
 # 优先使用配置页标记的「默认模型」及其所属配置组；未标记时回退到第一个配置组。
 # 回退链按「默认模型 → 同组其它模型」排列，被限流/余额不足时依次降级。
-AI_MODEL_CONFIG_KEY='ai-model-configs.json'
-cache_db_exists "$AI_MODEL_CONFIG_KEY" && command -v jq >/dev/null 2>&1 || exit 1
-_llm_values=$(cache_db_read "$AI_MODEL_CONFIG_KEY" | jq -r '
-    (if type == "array" then . else (.groups // []) end) as $groups
+# 直连业务表：db_query 返回平表行数组，models 列是模型列表的 JSON 文本，需先 fromjson。
+command -v jq >/dev/null 2>&1 || exit 1
+_llm_values=$(db_query "SELECT base_url, api_key, models FROM hp_ai_model_configs ORDER BY id" | jq -r '
+    map({base_url, api_key, models: (try (.models | fromjson) catch [])}) as $groups
     | ((($groups | map(select(any(.models[]?; .isDefault == true))) | .[0]) // ($groups[0] // {}))) as $group
     | ($group.models // []) as $models
     | [
-        ($group.baseUrl // ""),
-        ($group.apiKey // ""),
+        ($group.base_url // ""),
+        ($group.api_key // ""),
         ((($models | map(select(.isDefault == true) | .id)) + ($models | map(select(.isDefault != true) | .id))) | join(","))
       ]
     | @tsv' 2>/dev/null)
@@ -64,9 +64,10 @@ raw=$(bash "${SCRIPT_DIR}/tools/${key}.sh" data 2>/dev/null)
 
 # 标题：优先模板库登记的中文名
 title=""
-tpl_key='message_templates.json'
-if cache_db_exists "$tpl_key" && command -v jq >/dev/null 2>&1; then
-    title=$(cache_db_read "$tpl_key" | jq -r --arg k "$key" '.template_names[$k] // ""' 2>/dev/null | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+if command -v jq >/dev/null 2>&1; then
+    title=$(db_query "SELECT template_key, display_name FROM hp_template_names ORDER BY id" \
+        | jq -r --arg k "$key" '[.[] | select(.template_key == $k) | .display_name][0] // ""' 2>/dev/null \
+        | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
 fi
 [ -n "$title" ] || title="$key"
 

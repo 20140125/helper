@@ -8,7 +8,7 @@
 
 完整「从 0 到 1」教程（14 章 + AI Agent 开发系列 11 篇 + 贾维斯使用说明）已全量入库 `hp_knowledge_docs`，在 Web 管理界面「知识库管理」页查看，或直接问贾维斯；项目根不再保留 `docs/` / `knowledge/` Markdown 镜像。
 
-> 全库初始化由 `sql/knowledge/38_knowledge_docs.sql` 导入（一个文档一条 INSERT）；该种子是初始化快照，管理页 / 贾维斯编辑的文档由每日全库备份（`scripts/backup_mysql.sh`）保护。
+> 全库初始化由 `sql/knowledge/38_knowledge_docs.sql` 导入（一个文档一条 INSERT）；该种子是初始化快照。服务器落盘备份默认不执行，如需自动备份请在「系统配置 → 定时任务调度」设置服务器落盘备份时间；也可在「数据库管理」页点「备份数据库」直接下载全库备份（不落盘）。
 
 ---
 
@@ -113,8 +113,7 @@ bash scripts/start_web.sh status    # 查看状态
 | 运行日志 | 按记录查看 `hp_run_logs`：来源类型 / 级别 / 关键词筛选、分页、展开详情；列表直接显示请求地址 |
 | 自定义规则 | 规则 CRUD 与测试 |
 | AI 审批 | 贾维斯增删改审批单：通过执行 / 驳回（仅超级管理员） |
-| 缓存文件 | 按缓存键查看/编辑数据库缓存条目 |
-| 缓存数据管理 | 按表 / 粒度 / 关键字检索 13 张 `hp_cache_*` 表并编辑单条缓存行 |
+| 缓存文件 | 查看/编辑 `hp_kv_state` 里的杂项状态键与模板全文（原 13 张 `hp_cache_*` 分类表已下线） |
 | 导航数据管理 | 维护侧边栏分组、页面入口与贾维斯页面注册表（数据库唯一真源） |
 | 数据库管理 | MySQL 连接状态、库表结构与数据预览、SQL 执行、建表脚本初始化（仅超级管理员） |
 
@@ -174,6 +173,6 @@ helper/
 └── sql/                       # 模块化建表 SQL（按业务模块分目录；知识库文档全文种子一个文档一条 INSERT）
 ```
 
-> 运行时缓存、规则、RBAC 等数据全部以 MySQL 为唯一真源，全新安装由 `sql/cache_data/*.sql` 种子初始化，项目不再有 `.cache/` 缓存文件。
+> 运行时业务数据全部以 MySQL 业务表为唯一真源，由各领域模块直连读写；`sql/` 下的建表与种子脚本用于全新安装初始化，项目不再有 `.cache/` 缓存文件。
 
 > **开发规范**：见 `.codebuddy/skills/` 下的 [Shell 脚本规范](/.codebuddy/skills/helper-scripts-spec/SKILL.md) 和 [全栈开发规范](/.codebuddy/skills/helper-web-spec/SKILL.md)。

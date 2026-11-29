@@ -215,4 +215,12 @@ export interface ExternalDataMessages {
   backBtn: string;
   /** 封面图列 */
   colImage: string;
+  /** 原生字段 JSON 源码标签 */
+  tabJson: string;
+  /** 原生字段 Markdown 预览标签 */
+  tabMarkdown: string;
+  /** 原生字段非法 JSON 提示 */
+  previewNotJson: string;
+  /** Markdown 预览内容截断提示 */
+  truncatedHint: string;
 }

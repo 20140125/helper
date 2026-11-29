@@ -2,19 +2,16 @@ import { computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef, ref }
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { KnowledgeService } from '@/services/knowledge-service';
-import type { AutoFormField } from '@/types/auto-form';
 import { FormMode } from '@/constants/form';
 import type {
   KnowledgeDoc,
-  KnowledgeConfig,
   KnowledgeHit,
   KnowledgeDocFormData,
-  KnowledgeDirsFormData,
 } from '@/types/knowledge';
 
 /**
  * 知识库管理页面数据模型类
- * @description 管理知识文档的列表/新建/编辑/删除、索引重建、检索测试与索引目录配置
+ * @description 管理知识文档的列表/新建/编辑/删除、索引重建与检索测试
  */
 export class KnowledgeModel extends BaseModel {
   // ==============================
@@ -33,18 +30,11 @@ export class KnowledgeModel extends BaseModel {
   // ==============================
 
   /**
-   * 用户维护的知识文档列表
+   * 知识文档列表
    * @type {Ref<KnowledgeDoc[]>}
-   * @description 来自 knowledge/ 目录下的 Markdown 文件元信息
+   * @description 来自 hp_knowledge_docs 快照的全部文档元信息
    */
   docs: Ref<KnowledgeDoc[]> = ref([]);
-
-  /**
-   * 索引目录配置
-   * @type {Ref<KnowledgeConfig>}
-   * @description 控制检索时扫描哪些项目根相对目录
-   */
-  config: Ref<KnowledgeConfig> = ref({ dirs: [], updated_at: '' });
 
   /**
    * 文档编辑抽屉显隐状态
@@ -66,20 +56,6 @@ export class KnowledgeModel extends BaseModel {
    * @description 抽屉内 AutoForm 的 v-model 绑定值
    */
   docFormData: Ref<KnowledgeDocFormData> = ref({ name: '', content: '' });
-
-  /**
-   * 索引目录抽屉显隐状态
-   * @type {Ref<boolean>}
-   * @description 控制索引目录配置抽屉的展开
-   */
-  dirsDrawerVisible: Ref<boolean> = ref(false);
-
-  /**
-   * 索引目录表单数据
-   * @type {Ref<KnowledgeDirsFormData>}
-   * @description 以逗号分隔文本承载目录列表，提交时拆分为数组
-   */
-  dirsFormData: Ref<KnowledgeDirsFormData> = ref({ dirsText: '' });
 
   /**
    * 检索关键词
@@ -146,39 +122,12 @@ export class KnowledgeModel extends BaseModel {
     return computed(() => (this.editingDoc.value ? FormMode.Edit : FormMode.Create));
   }
 
-  /**
-   * 索引目录抽屉表单模式
-   * @returns {ComputedRef<FormMode>} 固定为 Edit，仅复用表单外观
-   */
-  get dirsFormMode(): ComputedRef<FormMode> {
-    return computed(() => FormMode.Edit);
-  }
-
-  /**
-   * 索引目录表单字段
-   * @returns {ComputedRef<AutoFormField[]>} 表单字段配置
-   */
-  get dirsFormFields(): ComputedRef<AutoFormField[]> {
-    return computed(() => {
-      const { t } = this.localeStore;
-      return [{
-        name: 'dirsText',
-        label: t.knowledgeBase.fieldDirs,
-        type: 'textarea',
-        placeholder: t.knowledgeBase.fieldDirsPlaceholder,
-        help: t.knowledgeBase.fieldDirsHelp,
-        autosize: { minRows: 4, maxRows: 10 },
-        rules: [{ required: true, message: t.common.required }],
-      }];
-    });
-  }
-
   // ==============================
   // 公共方法
   // ==============================
 
   /**
-   * 加载知识库概览（文档列表 + 索引目录配置）
+   * 加载知识库概览（全部知识文档列表）
    * @param {boolean} [silent] - 静默加载，不显示页面级 loading
    * @description 同时预处理类型标签与大小文本，供表格直接展示
    */
@@ -192,7 +141,6 @@ export class KnowledgeModel extends BaseModel {
         typeLabel: doc.readonly ? t.knowledgeBase.typeSystem : t.knowledgeBase.typeUser,
         sizeText: this.formatSize(doc.size),
       }));
-      this.config.value = res.data.config;
     } catch {
       MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
     } finally {
@@ -293,51 +241,6 @@ export class KnowledgeModel extends BaseModel {
   };
 
   /**
-   * 打开索引目录配置抽屉
-   */
-  openDirsDrawer = (): void => {
-    this.dirsFormData.value = { dirsText: this.config.value.dirs.join(',') };
-    this.dirsDrawerVisible.value = true;
-  };
-
-  /**
-   * 关闭索引目录配置抽屉
-   */
-  closeDirsDrawer = (): void => {
-    this.dirsDrawerVisible.value = false;
-    this.dirsFormData.value = { dirsText: '' };
-  };
-
-  /**
-   * 提交索引目录配置
-   * @description 将逗号分隔文本拆分为目录数组，提交后刷新概览并重置索引统计
-   */
-  submitDirsForm = async (): Promise<void> => {
-    const dirs = this.dirsFormData.value.dirsText
-      .split(',')
-      .map((d) => d.trim())
-      .filter(Boolean);
-    if (dirs.length === 0) {
-      MessagePlugin.warning(this.localeStore.t.common.required);
-      return;
-    }
-    this.pageLoading.value = true;
-    try {
-      const res = await this.service.updateDirs(dirs);
-      this.config.value = res.data.config;
-      this.reindexInfo.value = null;
-      this.searchHits.value = [];
-      this.searchPerformed.value = false;
-      MessagePlugin.success(this.localeStore.t.common.updateSuccess);
-      this.closeDirsDrawer();
-    } catch {
-      MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
-    } finally {
-      this.pageLoading.value = false;
-    }
-  };
-
-  /**
    * 重建知识索引
    * @description 重建后更新统计信息并清空旧的检索结果
    */
@@ -422,7 +325,5 @@ export const useKnowledgeModel = () => {
     ...model,
     docColumns: model.docColumns,
     docFormMode: model.docFormMode,
-    dirsFormMode: model.dirsFormMode,
-    dirsFormFields: model.dirsFormFields,
   };
 };

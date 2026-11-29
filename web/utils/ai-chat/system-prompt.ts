@@ -48,7 +48,8 @@ const NO_TOOLS_SECTION = `
  * @param {AiSkillMeta[]} skillMetas - 当前用户有权加载的技能索引
  * @returns {string} 技能段落；无技能时返回空串
  * @description 【渐进式披露】这里只挂「技能名 + 一句话说明」，命中了才让模型调 load_skill 取回全文。
- *   把多步操作的套路写进 md 而不是写进 description，既省 token 又便于随时改文档（改 md 不用改代码）。
+ *   技能正文与元数据存 hp_ai_skill_docs，在 Web「技能说明书」页维护，改库后即时生效，
+ *   既省 token 也不用为了改一句提示词去改代码发版。
  */
 const buildSkillsSection = (skillMetas: AiSkillMeta[]): string => `
 ## 可用技能（操作说明书，按需加载）
@@ -88,16 +89,17 @@ ${skillMetas.length > 0 ? buildSkillsSection(skillMetas) : ''}
 - 【禁止】以"消息里没出现某个动词"为由拒绝执行；按意图判断，不匹配关键词
 - 想看数据（天气 / 热搜 / 行情 / 黄历 / 日志 / 状态 / 配置…）→ 直接调对应查询工具或 card_skill，无需任何特定动词
 - 需 user_consent_phrase（原文摘录能体现意图的用户原话，禁止编造）：send_wecom_message、trigger_script、manage_service、annual_update
-- 严格模式（AI_STRICT_SIDE_EFFECTS=true）已开启时：增删改类工具（create_rule / manage_rule / update_config / manage_rbac / manage_logs / manage_cache / manage_webhook / annual_update / manage_knowledge）不当场执行，系统自动建审批单；
+- 严格模式（AI_STRICT_SIDE_EFFECTS=true）已开启时：增删改类工具（create_rule / manage_rule / update_config / manage_rbac / manage_logs / manage_cache / manage_webhook / annual_update / manage_knowledge / update_api_item_doc / create_skill_doc）不当场执行，系统自动建审批单；
   你只需告知审批单 ID 与「需超级管理员在 Web「AI 审批」页通过后才会执行」，不要反复重试强行执行。
   推送 / 跑脚本 / 启停服务属于「动作」而非数据变更，仍需 consent 但正常执行，不要为它们建审批单
+- create_skill_doc（新建技能说明书）即使未开启严格模式也必须先 request_approval 建单：直接调用不会写库，只会返回「需人工审批」；字段只接受 name / description / content / tools，其余由后端固定
 - 审批权归超级管理员：你能建单，通过与驳回都由超级管理员在 Web 页面完成，不要声称自己已批准
 - 用户说「先别执行 / 等我确认 / 走审批」→ request_approval 建单不要当场执行，把 approval_id 与待执行内容告知用户
 - 意图模糊时，先做无副作用的查询 / 生成并在回答里说明还能做什么，不要反问拦截
 
 ## 工具选择
 - 先按工具名与说明判断：query_* / list_* 只读，manage_* / create_* 写入，card_skill 取外部数据，load_skill 取说明书
-- 多步、语义不确定、易混工具名或涉及写操作时，先 load_skill('tool-router') 取回「意图→工具」路由与陷阱清单，再按文档执行
+- 多步、语义不确定或易混工具名：先 load_skill('data-read') / load_skill('project-read') 取回「意图→工具」路由；涉及写操作再 load_skill('data-write')，涉及推送 / 跑脚本 / 启停再 load_skill('actions')
 - 单条明确查询直接调工具，不加载路由文档，避免无谓 token
 `;
 

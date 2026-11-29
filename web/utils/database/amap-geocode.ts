@@ -1,7 +1,7 @@
 /**
  * 高德地理编码缓存访问层
  * @description 独立管理页直接读写 hp_cache_amap_geocode 的扁平行（row_key 为空串），
- *   与运行时 amap_geocode.json 的 flatten / unflatten 结构保持一致；不使用任何本地文件。
+ *   与运行时 AI 工具、通勤脚本共用同一张表与单条 UPSERT 写入语义；不使用任何本地文件。
  */
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { getPool } from './connection';

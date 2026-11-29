@@ -18,7 +18,7 @@ CREATE TABLE `hp_holiday_data` (
   KEY `idx_year_holiday` (`year`, `is_holiday`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='节假日配置表';
 
--- 数据以 .cache/holiday_data.json 为准（自动同步）
+-- 数据以本表为唯一真源，由领域模块直连读写
 INSERT INTO `hp_holiday_data` (`date_key`, `date`, `name`, `is_holiday`, `wage`, `rest`, `is_after`, `target`) VALUES
   ('01-01', '2026-01-01', '元旦', 1, 3, 65, NULL, NULL) ,
   ('01-02', '2026-01-02', '元旦', 1, 2, 1, NULL, NULL) ,

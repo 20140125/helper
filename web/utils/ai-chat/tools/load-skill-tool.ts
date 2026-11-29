@@ -12,8 +12,8 @@ const MAX_BODY_CHARS = 8000;
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
  *   - "都有哪几个技能可以用？"                         → {}
- *   - "系统里配了哪些规则"                              → { name: 'business-query' }
- *   - "9527 服务起不来了，帮我排查"                     → { name: 'ops-troubleshoot' }
+ *   - "系统里配了哪些规则"                              → { name: 'data-read' }
+ *   - "9527 服务起不来了，帮我排查"                     → { name: 'data-read' }
  */
 export const loadSkillTool: ToolImpl = {
   name: 'load_skill',
@@ -21,14 +21,14 @@ export const loadSkillTool: ToolImpl = {
     '列出或加载「md 技能」说明书（SKILL.md）：问「有哪些技能 / 都有哪几个技能可以用」时用本工具；'
     + '不传 name 返回可用技能清单（名称 + 一句话说明）；'
     + '传 name 返回该技能的完整操作步骤，按文档里写的工具与顺序执行。'
-    + '适用多步套路（业务查询汇总 / 排障 / 建规则 / 出卡片 / 推企微），单条查询不必加载。'
-    + '与 card_skill 区分：card_skill 跑脚本取外部数据/出图，本工具只取回本地 Markdown，无副作用。',
+    + '说明书按能力方向收敛：data-read / data-write / project-read / actions，另有 amap / card-skill / reminder-rules 等专题卡；适用多步套路与易混场景，单条查询不必加载。'
+    + '与 card_skill 区分：card_skill 跑脚本取外部数据/出图，本工具只取回 hp_ai_skill_docs 里的说明书正文，无副作用。',
   parameters: {
     type: 'object',
     properties: {
       name: {
         type: 'string',
-        description: '技能名（清单里的 name，如 business-query）；不传则返回技能清单',
+        description: '技能名（清单里的 name，如 data-read）；不传则返回技能清单',
       },
     },
   },

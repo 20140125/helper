@@ -6,7 +6,7 @@ export interface KnowledgeDoc {
   name: string;
   /** 相对项目根的路径（唯一标识） */
   path: string;
-  /** 所属索引目录 */
+  /** 文档分组（source_dir） */
   source_dir: string;
   /** 是否为只读系统文档 */
   readonly: boolean;
@@ -18,16 +18,6 @@ export interface KnowledgeDoc {
   typeLabel?: string;
   /** 文件大小显示文本（Model 预处理） */
   sizeText?: string;
-}
-
-/**
- * 知识库索引配置
- */
-export interface KnowledgeConfig {
-  /** 索引目录列表（相对项目根） */
-  dirs: string[];
-  /** 最近更新时间 */
-  updated_at: string;
 }
 
 /**
@@ -49,7 +39,7 @@ export interface KnowledgeHit {
  */
 export interface KnowledgeOverviewResponse {
   code: number;
-  data: { docs: KnowledgeDoc[]; config: KnowledgeConfig };
+  data: { docs: KnowledgeDoc[] };
   message: string;
 }
 
@@ -99,15 +89,6 @@ export interface KnowledgeSearchResponse {
 }
 
 /**
- * 索引目录更新响应
- */
-export interface KnowledgeDirsResponse {
-  code: number;
-  data: { config: KnowledgeConfig };
-  message: string;
-}
-
-/**
  * 文档编辑表单数据
  */
 export interface KnowledgeDocFormData {
@@ -117,14 +98,4 @@ export interface KnowledgeDocFormData {
   name: string;
   /** Markdown 正文 */
   content: string;
-}
-
-/**
- * 索引目录编辑表单数据
- */
-export interface KnowledgeDirsFormData {
-  /** AutoForm v-model 所需的索引签名 */
-  [key: string]: unknown;
-  /** 逗号分隔的目录文本 */
-  dirsText: string;
 }

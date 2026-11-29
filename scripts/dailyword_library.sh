@@ -64,8 +64,45 @@ if ! declare -F cache_db_read >/dev/null 2>&1; then
     source "${PROJECT_DIR}/cache_db.sh"
 fi
 
-# 缓存键：库内 JSON 走 stdin / fd 3 交给 Python，输出全文直接写回数据库，不物化文件
-DAILYWORD_LIBRARY_KEY='dailyword_library.json'
+# 业务表数据走 stdin / fd 3 交给 Python，输出 db_exec payload，不物化文件
+# 平表行 → 旧版文档 JSON（供 _DAILYWORD_PERSIST_PY / _DAILYWORD_FALLBACK_PY 原样复用）
+get_dailyword_json() {
+    db_query "SELECT section, row_key, data FROM hp_cache_dailyword_library" | python3 -c '
+import json, sys
+doc = {}
+for r in json.load(sys.stdin):
+    try: value = json.loads(r["data"])
+    except Exception: value = r["data"]
+    key = r["row_key"]
+    if key:
+        doc.setdefault(r["section"], {})[key] = value
+    else:
+        doc[r["section"]] = value
+print(json.dumps(doc, ensure_ascii=False))
+'
+}
+
+# 文档 JSON → db_exec payload（展开成 section/row_key/data 行，事务内整表替换）
+put_dailyword_json() {
+    python3 -c '
+import json, sys, time
+doc = json.load(sys.stdin)
+rows = []
+for section, value in doc.items():
+    if isinstance(value, dict):
+        for k, v in value.items():
+            rows.append([section, k, v if isinstance(v, str) else json.dumps(v, ensure_ascii=False, separators=(",", ":"))])
+    else:
+        rows.append([section, "", value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, separators=(",", ":"))])
+now = int(time.time() * 1000)
+params = [x for r in rows for x in (r[0], r[1], r[2], now)]
+ph = ",".join(["(?,?,?,?)"] * len(rows))
+print(json.dumps([
+    {"sql": "DELETE FROM hp_cache_dailyword_library", "params": []},
+    {"sql": "INSERT INTO hp_cache_dailyword_library (section, row_key, data, cache_updated_at) VALUES " + ph, "params": params}
+]))
+'
+}
 REMINDER_QUOTES_KEY='reminder_quotes.json'
 
 # -----------------------------------------
@@ -160,9 +197,9 @@ PYEOF
 # -----------------------------------------
 # 追加写入器（Python 源码，供 append_dailyword_quote 用 python3 -c 调用）
 # -----------------------------------------
-# 把每日一词的中文名言追加进 reminder_quotes.json → quotes.quotes
-# 响应体走 stdin、库内全文走 fd 3，合并后的全文走 stdout（不落任何文件）
-# 退出码：0 输出新全文或无需变更（空输出）；2 内容不合规范（调用方静默跳过）；1 解析异常
+# 把每日一词的中文名言以单条 INSERT 追加进 hp_reminder_quotes 的 quotes 桶
+# 响应体走 stdin、quotes 桶平表行走 fd 3，db_exec payload 走 stdout（不落任何文件）
+# 退出码：0 输出 payload 或无需变更（空输出）；2 内容不合规范（调用方静默跳过）；1 解析异常
 # -----------------------------------------
 _DAILYWORD_QUOTES_PY="$(cat <<'PYEOF'
 import json, os, sys
@@ -193,24 +230,24 @@ if not (8 <= len(quote) <= 80):
 if any(word in quote for word in NEGATIVE):
     sys.exit(2)
 
-# 语录库由 Web 管理端共同维护：读不出来就放弃本次追加，绝不重建（重建等于清空人工维护内容）
+# 语录库由 Web 管理端共同维护：读不出 quotes 桶就放弃，绝不重建
 try:
-    doc = json.loads(quotes_raw)
-    bucket = doc.get('quotes')
+    rows = json.loads(quotes_raw)
 except Exception:
     sys.exit(1)
-if not isinstance(bucket, dict) or not isinstance(bucket.get('quotes'), list):
+if not isinstance(rows, list) or not rows:
     sys.exit(1)
 
 target = normalize(quote)
-for existing in bucket['quotes']:
-    if isinstance(existing, str) and normalize(existing) == target:
+for r in rows:
+    if isinstance(r, dict) and isinstance(r.get('content'), str) and normalize(r['content']) == target:
         sys.exit(0)
 
-bucket['quotes'].append(quote)
-
-# 输出合并后的全文，由 shell 交给 cache_db_write 入库
-print(json.dumps(doc, ensure_ascii=False, indent=2))
+# 单条 INSERT：自增 id 保证追加后排在既有 quotes 行之后
+print(json.dumps([{
+    "sql": "INSERT INTO hp_reminder_quotes (category, weekday, content) VALUES (?, ?, ?)",
+    "params": ["quotes", "", quote]
+}], ensure_ascii=False))
 PYEOF
 )"
 
@@ -225,23 +262,23 @@ append_dailyword_quote() {
     # ${1:-}：调用方可能是 set -u 环境（如 daily_word.sh），不传参时不能让脚本崩
     local items_json="${1:-}"
 
-    # reminder_quotes.json 不存在则放弃追加（绝不重建，避免清空 Web 端人工维护内容）
-    if [ -z "${items_json}" ] || ! cache_db_exists "${REMINDER_QUOTES_KEY}"; then
+    # hp_reminder_quotes 为空则放弃追加（绝不重建，避免清空 Web 端人工维护内容）
+    if [ -z "${items_json}" ] || [ "$(db_query "SELECT id FROM hp_reminder_quotes LIMIT 1")" = "[]" ]; then
         return 0
     fi
 
     local rc=0 updated=''
     updated="$(printf '%s' "${items_json}" | python3 -c "${_DAILYWORD_QUOTES_PY}" \
-        3< <(cache_db_read "${REMINDER_QUOTES_KEY}") 2>/dev/null)" || rc=$?
+        3< <(db_query "SELECT content FROM hp_reminder_quotes WHERE category = 'quotes' ORDER BY id") 2>/dev/null)" || rc=$?
     # Python 输出空表示句子已存在，无需写库
     if [ "$rc" -eq 0 ] && [ -n "$updated" ]; then
-        cache_db_write "${REMINDER_QUOTES_KEY}" "${updated}" 2>/dev/null || rc=$?
+        printf '%s' "${updated}" | db_exec >/dev/null 2>&1 || rc=$?
     fi
 
     # rc=2：句子太长/太短或命中消极词，属正常跳过，不打警告
     case "${rc}" in
         0|2) return 0 ;;
-        *)   echo "⚠️  每日一词未能追加进励志语录库（${REMINDER_QUOTES_KEY} 读写异常），不影响展示" >&2
+        *)   echo "⚠️  每日一词未能追加进励志语录库（hp_reminder_quotes 读写异常），不影响展示" >&2
              return 0 ;;
     esac
 }
@@ -266,10 +303,10 @@ persist_dailyword() {
 
     local rc=0 updated=''
     updated="$(printf '%s' "${items_json}" | python3 -c "${_DAILYWORD_PERSIST_PY}" \
-        3< <(cache_db_read "${DAILYWORD_LIBRARY_KEY}") 2>/dev/null)" || rc=$?
+        3< <(get_dailyword_json) 2>/dev/null)" || rc=$?
     # Python 输出空表示当天条目已存在且无需补全，不写库
     if [ "$rc" -eq 0 ] && [ -n "$updated" ]; then
-        cache_db_write "${DAILYWORD_LIBRARY_KEY}" "${updated}" 2>/dev/null || rc=$?
+        printf '%s' "${updated}" | put_dailyword_json | db_exec >/dev/null 2>&1 || rc=$?
     fi
 
     if [ "$rc" -eq 0 ]; then
@@ -320,6 +357,6 @@ PYEOF
 
 dailyword_fallback_english() {
     local body=''
-    body="$(cache_db_read "${DAILYWORD_LIBRARY_KEY}" 2>/dev/null || printf '')"
+    body="$(get_dailyword_json 2>/dev/null || printf '')"
     printf '%s' "$body" | python3 -c "${_DAILYWORD_FALLBACK_PY}" 2>/dev/null
 }

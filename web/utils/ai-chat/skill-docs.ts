@@ -1,53 +1,34 @@
-import fs from 'fs';
-import path from 'path';
-import { PROJECT_DIR, WEB_DIR } from '@/utils/paths';
+/**
+ * md 技能（SKILL.md）加载器
+ * @description 技能正文与 frontmatter 元数据的唯一真源是 `hp_ai_skill_docs`：
+ *   启动时从库载入内存快照，管理页写库后主动刷新，轮询兜底外部直改库。
+ *   对外产出「索引（name/description）」供提示词常驻，以及「全文」供 load_skill 按需取回。
+ *
+ * @note 技能正文与元数据全部入库，仓库里不再保留 SKILL.md 副本，运行时零文件依赖，
+ *   因此改技能无需改代码、无需发版、无需重启服务。
+ * @note 保持同步 getter 是有意为之：巡检 / 子 Agent / 群消息 / 单测都在同步上下文里构建提示词，
+ *   异步刷新只在启动、管理页写入与后台轮询发生，避免把整条调用链改成 async。
+ */
 import type {
   AiSkillDoc,
   AiSkillEffect,
   AiSkillFrontmatter,
   AiSkillMeta,
 } from '@/types/ai-chat-skill';
-
-/**
- * md 技能（SKILL.md）加载器
- * @description 扫描技能目录，解析 frontmatter，产出「索引（name/description）」供提示词常驻，
- *   以及「全文」供 load_skill 按需取回。
- *
- * 目录约定：`web/skills/<技能名>/SKILL.md`，可用 `AI_SKILLS_DIR` 覆盖（相对项目根）。
- *   不放 docs/ 是为了不被知识库（BM25）重复索引——那套是给用户查文档的，这套是给 Agent 照着做的。
- */
-
-/** 技能文件名（大小写不敏感匹配，兼容 Skill.md） */
-const SKILL_FILE_NAMES = ['SKILL.md', 'Skill.md', 'skill.md'];
-
-/** 合法的副作用等级 */
-const EFFECTS: AiSkillEffect[] = ['read', 'action', 'mutation'];
+import {
+  ensureAiSkillDocSchema,
+  getAiSkillDocRevision,
+  listAiSkillDocRows,
+} from '@/utils/database/ai-skill-docs';
 
 /** 单个技能描述的最大长度（字符），防止写得太长把提示词撑爆 */
 const MAX_DESCRIPTION_CHARS = 200;
 
-/**
- * 在技能目录里定位 SKILL.md
- * @param {string} dir - 技能目录
- * @returns {string | null} 文件路径，不存在返回 null
- */
-const findSkillFile = (dir: string): string | null => {
-  for (const name of SKILL_FILE_NAMES) {
-    const file = path.join(dir, name);
-    if (fs.existsSync(file)) return file;
-  }
-  return null;
-};
+/** 轮询间隔下限（毫秒），避免配置过小打爆数据库 */
+const MIN_REFRESH_INTERVAL_MS = 2000;
 
-/**
- * 解析技能根目录
- * @returns {string} 技能根目录绝对路径
- * @description 默认 `web/skills`；`AI_SKILLS_DIR` 可指向项目根下的任意目录。
- */
-export const resolveSkillsDir = (): string => {
-  const raw = (process.env.AI_SKILLS_DIR ?? '').trim();
-  return raw ? path.resolve(PROJECT_DIR, raw) : path.join(WEB_DIR, 'skills');
-};
+/** 默认轮询间隔（毫秒） */
+const DEFAULT_REFRESH_INTERVAL_MS = 10000;
 
 /**
  * 解析 SKILL.md 的 frontmatter
@@ -55,6 +36,7 @@ export const resolveSkillsDir = (): string => {
  * @returns {{ front: AiSkillFrontmatter; body: string }} frontmatter 与正文
  * @description 只支持两种写法：`key: value` 与 `key:` 换行后 `- item` 列表。
  *   没有 frontmatter 或格式不合法时，整篇当正文，不报错——技能文档写错了不该让 Agent 挂掉。
+ *   运行时已从数据库读结构化字段，此函数用于「粘贴 SKILL.md 导入」与兼容单测。
  */
 export const parseSkillFrontmatter = (
   raw: string,
@@ -79,7 +61,6 @@ export const parseSkillFrontmatter = (
     const kv = line.match(/^([A-Za-z_][\w-]*)\s*:\s*(.*)$/);
     if (!kv) continue;
     currentKey = kv[1];
-    // 值为空表示接下来是 `- item` 列表，先占位成空数组
     fields[currentKey] = kv[2].trim() ? kv[2].trim() : [];
   }
 
@@ -103,79 +84,110 @@ export const parseSkillFrontmatter = (
   };
 };
 
-/** 索引缓存（签名 = 目录名:文件 mtime，改 md 无需重启 Web） */
-let cached: { signature: string; docs: AiSkillDoc[] } | null = null;
+/** 内存快照（只保留启用技能，由数据库全量刷新时原子替换） */
+let cached: AiSkillDoc[] = [];
+
+/** 当前快照对应的数据库变更签名 */
+let revision = '';
+
+/** 后台轮询定时器 */
+let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
+
+/** 进行中的刷新 Promise（并发合并，避免同一时刻重复全量拉取） */
+let refreshPromise: Promise<number> | null = null;
 
 /**
- * 读取全部技能全文（带缓存）
- * @returns {AiSkillDoc[]} 按技能名排序的技能全文列表
- * @description 每次调用只 stat 文件比对 mtime，内容不变复用缓存；
- *   单个技能解析失败只跳过并打日志，不影响其他技能。
+ * 把数据库记录转换为运行时技能文档
+ * @param {import('@/types/ai-skill-doc').AiSkillDocRecord} row - 数据库记录
+ * @returns {AiSkillDoc} 技能全文
  */
-export const listSkillDocs = (): AiSkillDoc[] => {
-  const dir = resolveSkillsDir();
-  if (!fs.existsSync(dir)) return [];
+const toSkillDoc = (row: import('@/types/ai-skill-doc').AiSkillDocRecord): AiSkillDoc => ({
+  name: row.name,
+  description: row.description.slice(0, MAX_DESCRIPTION_CHARS),
+  effect: row.effect,
+  permissions: row.permissions,
+  tools: row.tools,
+  source: `db:hp_ai_skill_docs/${row.name}`,
+  body: row.content.trim(),
+});
 
-  const entries = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory());
-  const signature = entries
-    .map((e) => {
-      const file = findSkillFile(path.join(dir, e.name));
-      const mtime = file ? fs.statSync(file).mtimeMs : 0;
-      return `${e.name}:${mtime}`;
-    })
-    .sort()
-    .join('|');
-  if (cached && cached.signature === signature) return cached.docs;
-
-  const docs: AiSkillDoc[] = [];
-  const seen = new Set<string>();
-  for (const entry of entries) {
-    const file = findSkillFile(path.join(dir, entry.name));
-    if (!file) continue;
-    let raw: string;
-    try {
-      raw = fs.readFileSync(file, 'utf-8');
-    } catch (err) {
-      console.error(`[ai-chat] 技能读取失败 ${file}：${(err as Error).message}`);
-      continue;
-    }
-
-    const { front, body } = parseSkillFrontmatter(raw);
-    const name = (front.name ?? entry.name).trim();
-    if (!name) continue;
-    if (seen.has(name)) {
-      console.warn(`[ai-chat] 技能名 ${name} 重复，已忽略 ${file}`);
-      continue;
-    }
-    if (!body) {
-      console.warn(`[ai-chat] 技能 ${name} 正文为空，已忽略 ${file}`);
-      continue;
-    }
-    seen.add(name);
-
-    const rawEffect = (front.effect ?? 'read').trim().toLowerCase();
-    const effect: AiSkillEffect = EFFECTS.includes(rawEffect as AiSkillEffect)
-      ? (rawEffect as AiSkillEffect)
-      : 'read';
-    if (front.effect && !EFFECTS.includes(rawEffect as AiSkillEffect)) {
-      console.warn(`[ai-chat] 技能 ${name} 的 effect="${front.effect}" 不合法，已按 read 处理`);
-    }
-
-    docs.push({
-      name,
-      description: (front.description ?? '').slice(0, MAX_DESCRIPTION_CHARS),
-      effect,
-      permissions: front.permissions ?? [],
-      tools: front.tools ?? [],
-      file,
-      body,
-    });
-  }
-
-  docs.sort((a, b) => a.name.localeCompare(b.name));
-  cached = { signature, docs };
-  return docs;
+/**
+ * 从数据库全量刷新内存快照
+ * @returns {Promise<number>} 启用技能数量
+ * @description 原子替换快照：库不可用时保留上一份可用快照并抛错，不让 Agent 因一次查询失败失去全部技能
+ */
+export const refreshAiSkillDocs = async (): Promise<number> => {
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = (async () => {
+    const nextRevision = await getAiSkillDocRevision();
+    const rows = await listAiSkillDocRows();
+    cached = rows
+      .filter((row) => row.enabled && row.content.trim())
+      .map(toSkillDoc)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    revision = nextRevision;
+    return cached.length;
+  })().finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
 };
+
+/**
+ * 初始化技能文档（服务启动时调用）
+ * @returns {Promise<number>} 启用技能数量
+ * @description 幂等建表后全量载入；表为空时技能索引不注入，Agent 仍可正常对话
+ */
+export const initAiSkillDocs = async (): Promise<number> => {
+  await ensureAiSkillDocSchema();
+  return refreshAiSkillDocs();
+};
+
+/**
+ * 启动后台轮询（兜底其它进程 / 直连数据库改动）
+ * @param {number} [intervalMs] - 轮询间隔，默认 10 秒，最小 2 秒
+ * @returns {void}
+ * @description 先比对轻量变更签名，变化才拉全量；定时器 unref，不阻塞进程退出
+ */
+export const startAiSkillDocsAutoRefresh = (intervalMs: number = DEFAULT_REFRESH_INTERVAL_MS): void => {
+  if (autoRefreshTimer) return;
+  autoRefreshTimer = setInterval(() => {
+    void (async () => {
+      try {
+        const next = await getAiSkillDocRevision();
+        if (next !== revision) await refreshAiSkillDocs();
+      } catch (err) {
+        console.warn('[ai-chat] 技能文档轮询失败，沿用上一次快照：', (err as Error).message);
+      }
+    })();
+  }, Math.max(MIN_REFRESH_INTERVAL_MS, intervalMs));
+  autoRefreshTimer.unref();
+};
+
+/**
+ * 停止后台轮询
+ * @returns {void}
+ */
+export const stopAiSkillDocsAutoRefresh = (): void => {
+  if (!autoRefreshTimer) return;
+  clearInterval(autoRefreshTimer);
+  autoRefreshTimer = null;
+};
+
+/**
+ * 标记快照过期（兼容旧调用方）
+ * @returns {void}
+ * @description 不清空当前快照，只让下一轮轮询强制重拉；管理页写入会直接调用 refreshAiSkillDocs
+ */
+export const resetSkillDocsCache = (): void => {
+  revision = '';
+};
+
+/**
+ * 读取全部启用技能全文
+ * @returns {AiSkillDoc[]} 按技能名排序的技能全文列表
+ */
+export const listSkillDocs = (): AiSkillDoc[] => cached;
 
 /**
  * 列出可注入提示词的技能索引
@@ -196,7 +208,7 @@ export const listSkillMetas = (permissions?: string[], effect?: AiSkillEffect): 
  * 按名字查找技能全文
  * @param {string} name - 技能名
  * @returns {AiSkillDoc | undefined} 技能全文，找不到返回 undefined
- * @description 名称匹配大小写不敏感、忽略连字符差异，避免模型直译出 `Business_Query` 这类变体查不到。
+ * @description 名称匹配大小写不敏感、忽略连字符差异，避免模型直译出 `Business_Query` 这类变体查不到
  */
 export const findSkillDoc = (name: string): AiSkillDoc | undefined => {
   const target = name.trim().toLowerCase().replace(/[\s_-]/g, '');
@@ -209,18 +221,10 @@ export const findSkillDoc = (name: string): AiSkillDoc | undefined => {
  * @param {string} toolName - 工具名（如 create_rule）
  * @returns {AiSkillDoc | undefined} 技能全文，没有技能声明该工具时返回 undefined
  * @description 用于工具 description 精简后的兜底：锁定单个工具、或模型拿不到 load_skill 时，
- *   由调用方把这份正文直接拼进提示词。
+ *   由调用方把这份正文直接拼进提示词
  */
 export const findSkillDocByTool = (toolName: string): AiSkillDoc | undefined => {
   const target = toolName.trim();
   if (!target) return undefined;
   return listSkillDocs().find((d) => d.tools.includes(target));
-};
-
-/**
- * 清空技能缓存（修改技能目录后手动刷新）
- * @returns {void}
- */
-export const resetSkillDocsCache = (): void => {
-  cached = null;
 };
