@@ -11,7 +11,7 @@ export const AI_CHAT_SKIN_IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/
 /** 自定义背景图大小上限（字节） */
 export const AI_CHAT_SKIN_MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
-/** data URL 字符串上限（5MB 图片 base64 后约 6.7MB，留少量余量） */
+/** 背景地址字符串上限（历史常量名：旧版需容纳 5MB 图片 base64，现只存短地址） */
 export const AI_CHAT_SKIN_MAX_DATA_URL_CHARS = 7 * 1024 * 1024;
 
 /** 皮肤配置接口的 JSON 请求体上限（需容纳背景图本体，必须大于 data URL 上限） */
@@ -27,7 +27,7 @@ export const DEFAULT_AI_CHAT_SKIN: AiChatSkin = {
 export interface AiChatSkin {
   /** 皮肤预设 ID（对应 hp_ai_chat_skin_presets.skin_key） */
   skinId: string;
-  /** 自定义背景图本体（data:image/...;base64,...，空串表示未设置） */
+  /** 自定义背景图短地址（/card-images/<asset>?v=<md5>，空串表示未设置；图片本体存 hp_card_images） */
   backgroundUrl: string;
 }
 
@@ -35,7 +35,7 @@ export interface AiChatSkin {
 export interface AiChatSkinBody {
   /** 皮肤预设 ID */
   skinId?: unknown;
-  /** 自定义背景图 data URL */
+  /** 自定义背景图站内短地址 */
   backgroundUrl?: unknown;
 }
 

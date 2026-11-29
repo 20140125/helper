@@ -54,7 +54,7 @@
       :group="group"
       :columns="columns"
       :can-edit="canEdit"
-      :view-permission="Permission.REMINDER_QUOTES_VIEW"
+      :view-permission="'reminder-quotes:view'"
       :get-bucket-label="getBucketLabel"
       :get-row-preview="getRowPreview"
       @edit="openEdit"
@@ -134,6 +134,5 @@ const {
   getBucketLabel,
   getRowPreview,
 
-  Permission,
 } = useReminderQuotesModel();
 </script>

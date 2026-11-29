@@ -1,10 +1,10 @@
-import { SCRIPT_METAS } from '@/types/trigger';
+import { listTriggerScripts } from '@/routes/utils';
 import type { ToolImpl, ToolContext, ToolResult } from '@/types/ai-chat';
 
 /**
  * list_scripts 工具实现
  * @description 列出「脚本触发」页中当前用户可见/可执行的脚本清单（key、脚本名、分类、是否有执行权限）。
- *              只读清单，不执行任何脚本；真正执行用 trigger_script。
+ *              只读清单，不执行任何脚本；真正执行用 trigger_script。清单来自 hp_trigger_scripts。
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
  *   - "系统里都能手动触发哪些脚本？"                    → {}
@@ -28,8 +28,9 @@ export const listScriptsTool: ToolImpl = {
   invoke: async (args, ctx: ToolContext): Promise<ToolResult> => {
     const kw = typeof args.keyword === 'string' ? args.keyword.toLowerCase().trim() : '';
     const permissions = ctx.userPermissions ?? [];
+    const metas = await listTriggerScripts();
 
-    const list = SCRIPT_METAS
+    const list = metas
       .filter((m) => permissions.includes(m.viewPermission))
       .filter((m) => {
         if (!kw) return true;

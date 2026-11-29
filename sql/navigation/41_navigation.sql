@@ -60,7 +60,7 @@ INSERT IGNORE INTO `hp_nav_items` (route_name, path, label_key, label_zh, icon, 
   ('knowledge', '/knowledge', 'menu.knowledgeBase', '知识库管理', 'book', 'features', 1, 150, 'knowledge-base:view', 0, '', '[]', 1),
   ('database', '/database', 'menu.database', '数据库管理', 'server', 'operations', 1, 160, 'database:view', 1, '查看 MySQL 连接状态、库表结构与数据预览，执行 SQL，并用 helper_database.sql 重建全库（仅超级管理员）', '[]', 1),
   ('i18n-messages', '/i18n-messages', 'menu.i18nMessages', '语言包管理', 'file-code', 'operations', 1, 170, '', 0, '浏览 hp_i18n_messages 中的中英文案（所有登录用户可查看），超管可编辑并让前端语言包立即生效', '[]', 1),
-  ('cache-admin', '/cache-admin', 'menu.cacheAdmin', '缓存数据管理', 'folder', 'operations', 1, 180, 'cache:view', 0, '按 13 张 hp_cache_* 表浏览缓存条目，按表 / 时间粒度 / 关键字筛选，可查看、编辑与删除单条缓存数据', '[]', 1),
+  ('external-data', '/external-data', 'menu.externalData', '外部数据', 'server', 'operations', 1, 180, 'cache:view', 0, '浏览定时抓取写入的最终结果：按数据源 / 榜单 / 时间槽查看批次与条目，可删除整批', '[]', 1),
   ('amap-geocode', '/amap-geocode', 'menu.amapGeocode', '高德地理编码', 'location', 'operations', 1, 190, 'cache:view', 0, '独立管理 hp_cache_amap_geocode 表中的地址与经纬度映射，支持新增、编辑与删除', '[]', 1),
   ('auto-form-playground', '/auto-form-playground', 'menu.playground', '表单配置器', 'form', 'devtools', 0, 200, 'playground:view', 0, 'auto-form 表单配置调试（开发用）', '[]', 1),
   ('rbac-roles', '/rbac/roles', 'menu.rbacRoles', '角色管理', 'user-setting', 'rbac', 0, 210, 'rbac:roles:view', 0, '新建角色、勾选权限码', '[\"query_rbac\",\"manage_rbac\"]', 1),
@@ -68,3 +68,7 @@ INSERT IGNORE INTO `hp_nav_items` (route_name, path, label_key, label_zh, icon, 
   ('rbac-permissions', '/rbac/permissions', 'menu.rbacPermissions', '权限列表', 'lock-on', 'rbac', 0, 230, 'rbac:permissions:view', 0, '查看权限码元数据', '[\"query_rbac\"]', 1),
   ('permission-requests', '/rbac/requests', 'menu.permissionRequests', '权限申请', 'user-add', 'rbac', 0, 240, 'rbac:requests:view', 0, '审批用户提交的权限申请单', '[\"query_permission_requests\"]', 1),
   ('navigation-admin', '/navigation-admin', 'menu.navigationAdmin', '导航数据管理', 'menu', 'operations', 1, 250, 'config:view', 0, '维护侧边栏分组、页面入口与贾维斯页面注册表', '[]', 1);
+
+-- ── AI 记忆管理页入口（幂等补充）──────────────────────────
+INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
+  ('ai-memory', '/ai-memory', 'menu.aiMemory', 'AI 记忆管理', 'history', 'features', 1, 155, 'ai-memory:view', 0, '查看贾维斯在对话中自动沉淀的长期记忆，支持删除与清空、验证按提问的相关性召回', '[]', 1);

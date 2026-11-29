@@ -56,13 +56,34 @@ export const getPool = (): ReturnType<typeof mysql.createPool> => {
 };
 
 /**
+ * 把二进制单元格转成可读占位
+ * @param {Buffer} value - mysql2 返回的 LONGBLOB / BLOB 值
+ * @returns {string} 形如「[图片 JPEG · 922 KB]」
+ * @description 二进制按 utf8 解码只会得到乱码，还会把 MB 级内容塞进接口响应；
+ *   数据预览只需知道类型与体积，不传输本体
+ */
+const describeBinaryCell = (value: Buffer): string => {
+  const head = value.subarray(0, 12);
+  let label = '二进制数据';
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) label = '图片 JPEG';
+  else if (head.subarray(1, 4).toString('ascii') === 'PNG') label = '图片 PNG';
+  else if (head.subarray(0, 3).toString('ascii') === 'GIF') label = '图片 GIF';
+  else if (head.subarray(0, 4).toString('ascii') === 'RIFF'
+    && head.subarray(8, 12).toString('ascii') === 'WEBP') label = '图片 WEBP';
+  const size = value.length >= 1024 * 1024
+    ? `${(value.length / 1024 / 1024).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(value.length / 1024))} KB`;
+  return `[${label} · ${size}]`;
+};
+
+/**
  * 把数据库单元格序列化为可安全 JSON 化的文本
  * @description 覆盖 Buffer / Date / BigInt / JSON 等 mysql2 特殊返回类型
  */
 const serializeCell = (value: unknown): string | null => {
   if (value === null || value === undefined) return null;
   if (value instanceof Date) return value.toISOString();
-  if (Buffer.isBuffer(value)) return value.toString('utf8');
+  if (Buffer.isBuffer(value)) return describeBinaryCell(value);
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 };

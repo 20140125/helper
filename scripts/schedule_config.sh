@@ -29,6 +29,7 @@
 #   SCHED_ANNUAL_UPDATE_TIME=23:59
 #   SCHED_LOG_CLEAN_DAYS=01,15       日志保留期清理（每月哪几号，逗号分隔）
 #   SCHED_LOG_CLEAN_TIME=00:01
+#   SCHED_BACKUP_TIME=03:00          MySQL 全库每日备份（annual_scheduler 触发，留空停用）
 #   LOG_RETENTION_DAYS=15            日志保留天数（由 log_db.sh 读取，非 SCHED_ 前缀）
 #
 # 使用方式（需先 source project_config.sh 拿到 ENV_FILE）：

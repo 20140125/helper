@@ -148,7 +148,6 @@ const {
 .trigger-icon--festival { background: rgba(var(--accent-amber-rgb, 245, 158, 11), 0.12) !important; }
 .trigger-icon--prefetch { background: rgba(var(--accent-cyan-rgb, 34, 211, 238), 0.12) !important; }
 .trigger-icon--holiday_countdown { background: rgba(var(--accent-secondary-rgb, 139, 92, 246), 0.12) !important; }
-.trigger-icon--clear_logs { background: rgba(var(--accent-red-rgb, 244, 63, 94), 0.12) !important; }
 .trigger-icon--custom_rules { background: rgba(var(--text-muted-rgb, 107, 114, 128), 0.12) !important; }
 .trigger-icon--annual_update { background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.12) !important; }
 

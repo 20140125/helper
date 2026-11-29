@@ -5,7 +5,6 @@ import { BaseModel } from '@/models/base-model';
 import { I18nService } from '@/services/i18n-service';
 import { I18N_PAIRS_PAGE_SIZE } from '@/constants/i18n-messages';
 import type { I18nPair } from '@/types/i18n';
-import { Permission } from '@/types/permission';
 
 /**
  * 语言包管理页面数据模型类
@@ -68,7 +67,7 @@ export class I18nMessagesModel extends BaseModel {
   });
 
   /** 是否允许编辑文案（页面查看对所有登录用户开放，编辑需 database:edit） */
-  canEditMessages = (): boolean => this.canEdit(Permission.DATABASE_VIEW);
+  canEditMessages = (): boolean => this.canEdit('database:view');
 
   /**
    * 判断某行中英文是否被改动

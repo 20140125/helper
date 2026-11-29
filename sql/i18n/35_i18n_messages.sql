@@ -1,9 +1,9 @@
 -- ============================================================
 -- 35. 前端 i18n 语言包表 (hp_i18n_messages)
 -- ============================================================
--- 来源：hp_i18n_messages（由 npm run i18n:sql 从数据库导出）
+-- 来源：hp_i18n_messages 初始化种子（新增文案时手工补 INSERT）
 -- 由 helper_database.sql 统一加载；也可单独执行本文件
--- 同时生成 web/frontend/src/types/locale.ts（静态 Locale 类型）
+-- 静态 Locale 类型由 npm run i18n:types 从库生成（web/frontend/src/types/locale.ts）
 -- 注意：本脚本不 DROP 表，只建表并补齐缺失 key；已存在条目的 value / value_type 保持不变。
 -- ============================================================
 SET NAMES utf8mb4;
@@ -153,6 +153,7 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'dashboard.projectDir', 'dashboard', '[\"dashboard\",\"projectDir\"]', 'Project Directory', 'text', 127),
   ('en', 'dashboard.serverInfo', 'dashboard', '[\"dashboard\",\"serverInfo\"]', 'Server Info', 'text', 128),
   ('en', 'dashboard.shortcuts', 'dashboard', '[\"dashboard\",\"shortcuts\"]', 'Quick Actions', 'text', 129),
+  ('en', 'dashboard.shortcutTrigger', 'dashboard', '[\"dashboard\",\"shortcutTrigger\"]', 'Manual Trigger', 'text', 130),
   ('en', 'dashboard.shortcutLogs', 'dashboard', '[\"dashboard\",\"shortcutLogs\"]', 'View Run Logs', 'text', 130),
   ('en', 'dashboard.ruleStats', 'dashboard', '[\"dashboard\",\"ruleStats\"]', 'Rule Stats', 'text', 131),
   ('en', 'dashboard.daemonLogs', 'dashboard', '[\"dashboard\",\"daemonLogs\"]', 'Daemon Logs', 'text', 132),
@@ -1583,8 +1584,6 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'trigger.scripts.festival.desc', 'trigger', '[\"trigger\",\"scripts\",\"festival\",\"desc\"]', 'Check holidays, lunar festivals, and the 24 solar terms, then send reminders', 'text', 1519),
   ('en', 'trigger.scripts.holiday_countdown.label', 'trigger', '[\"trigger\",\"scripts\",\"holiday_countdown\",\"label\"]', 'Holiday Countdown', 'text', 1520),
   ('en', 'trigger.scripts.holiday_countdown.desc', 'trigger', '[\"trigger\",\"scripts\",\"holiday_countdown\",\"desc\"]', 'Send holiday countdown reminders, starting 3 days before the holiday', 'text', 1521),
-  ('en', 'trigger.scripts.clear_logs.label', 'trigger', '[\"trigger\",\"scripts\",\"clear_logs\",\"label\"]', 'Clear All Logs', 'text', 1522),
-  ('en', 'trigger.scripts.clear_logs.desc', 'trigger', '[\"trigger\",\"scripts\",\"clear_logs\",\"desc\"]', 'Clear log files of all scripts', 'text', 1523),
   ('en', 'trigger.scripts.custom_rules.label', 'trigger', '[\"trigger\",\"scripts\",\"custom_rules\",\"label\"]', 'Custom Rules', 'text', 1524),
   ('en', 'trigger.scripts.custom_rules.desc', 'trigger', '[\"trigger\",\"scripts\",\"custom_rules\",\"desc\"]', 'Run all enabled custom reminder rules', 'text', 1525),
   ('en', 'trigger.scripts.annual_update.label', 'trigger', '[\"trigger\",\"scripts\",\"annual_update\",\"label\"]', 'Annual Data Update', 'text', 1526),
@@ -1650,13 +1649,13 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'cacheAdmin.formatSuccess', 'cacheAdmin', '[\"cacheAdmin\",\"formatSuccess\"]', 'JSON formatted', 'text', 5039),
   ('en', 'cacheAdmin.formatFailed', 'cacheAdmin', '[\"cacheAdmin\",\"formatFailed\"]', 'Invalid JSON, cannot format', 'text', 5040),
   ('en', 'cacheAdmin.previewNotJson', 'cacheAdmin', '[\"cacheAdmin\",\"previewNotJson\"]', 'Body is not valid JSON; shown as plain text', 'text', 5041),
-  ('en', 'cacheAdmin.truncatedHint', 'cacheAdmin', '[\"cacheAdmin\",\"truncatedHint\"]', 'Content truncated', 'text', 5042)
+  ('en', 'cacheAdmin.truncatedHint', 'cacheAdmin', '[\"cacheAdmin\",\"truncatedHint\"]', 'Content truncated', 'text', 5042),
+  ('en', 'menu.amapGeocode', 'menu', '[\"menu\",\"amapGeocode\"]', 'Amap Geocode', 'text', 5100),
+  ('en', 'amapGeocode.pageTitle', 'amapGeocode', '[\"amapGeocode\",\"pageTitle\"]', 'Amap Geocode', 'text', 5101)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`),
     `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
 INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
-  ('en', 'menu.amapGeocode', 'menu', '[\"menu\",\"amapGeocode\"]', 'Amap Geocode', 'text', 5100),
-  ('en', 'amapGeocode.pageTitle', 'amapGeocode', '[\"amapGeocode\",\"pageTitle\"]', 'Amap Geocode', 'text', 5101),
   ('en', 'amapGeocode.subtitle', 'amapGeocode', '[\"amapGeocode\",\"subtitle\"]', 'Manage cached address-to-coordinate mappings used by commute cards and geocoding tools', 'text', 5102),
   ('en', 'amapGeocode.listTitle', 'amapGeocode', '[\"amapGeocode\",\"listTitle\"]', 'Address Coordinates', 'text', 5103),
   ('en', 'amapGeocode.keywordPlaceholder', 'amapGeocode', '[\"amapGeocode\",\"keywordPlaceholder\"]', 'Search address', 'text', 5104),
@@ -1854,13 +1853,13 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'menu.forbidden', 'menu', '[\"menu\",\"forbidden\"]', '无权限', 'text', 66),
   ('zh', 'menu.overview', 'menu', '[\"menu\",\"overview\"]', '概览', 'text', 67),
   ('zh', 'menu.features', 'menu', '[\"menu\",\"features\"]', '功能管理', 'text', 68),
-  ('zh', 'menu.operations', 'menu', '[\"menu\",\"operations\"]', '系统运维', 'text', 69)
+  ('zh', 'menu.operations', 'menu', '[\"menu\",\"operations\"]', '系统运维', 'text', 69),
+  ('zh', 'menu.devtools', 'menu', '[\"menu\",\"devtools\"]', '开发工具', 'text', 70),
+  ('zh', 'menu.rbac', 'menu', '[\"menu\",\"rbac\"]', '权限管理', 'text', 71)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`),
     `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
 INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
-  ('zh', 'menu.devtools', 'menu', '[\"menu\",\"devtools\"]', '开发工具', 'text', 70),
-  ('zh', 'menu.rbac', 'menu', '[\"menu\",\"rbac\"]', '权限管理', 'text', 71),
   ('zh', 'topbar.daemonRunning', 'topbar', '[\"topbar\",\"daemonRunning\"]', '守护进程运行中', 'text', 72),
   ('zh', 'topbar.daemonStopped', 'topbar', '[\"topbar\",\"daemonStopped\"]', '守护进程未运行', 'text', 73),
   ('zh', 'topbar.logout', 'topbar', '[\"topbar\",\"logout\"]', '退出登录', 'text', 74),
@@ -1919,6 +1918,7 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'dashboard.projectDir', 'dashboard', '[\"dashboard\",\"projectDir\"]', '项目目录', 'text', 127),
   ('zh', 'dashboard.serverInfo', 'dashboard', '[\"dashboard\",\"serverInfo\"]', '服务器信息', 'text', 128),
   ('zh', 'dashboard.shortcuts', 'dashboard', '[\"dashboard\",\"shortcuts\"]', '快捷操作', 'text', 129),
+  ('zh', 'dashboard.shortcutTrigger', 'dashboard', '[\"dashboard\",\"shortcutTrigger\"]', '手动触发', 'text', 130),
   ('zh', 'dashboard.shortcutLogs', 'dashboard', '[\"dashboard\",\"shortcutLogs\"]', '查看运行日志', 'text', 130),
   ('zh', 'dashboard.ruleStats', 'dashboard', '[\"dashboard\",\"ruleStats\"]', '规则统计', 'text', 131),
   ('zh', 'dashboard.daemonLogs', 'dashboard', '[\"dashboard\",\"daemonLogs\"]', '守护进程日志', 'text', 132),
@@ -2058,13 +2058,13 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'database.pageTitle', 'database', '[\"database\",\"pageTitle\"]', '数据库管理', 'text', 256),
   ('zh', 'database.subtitle', 'database', '[\"database\",\"subtitle\"]', '查看 MySQL 连接、库表结构与数据，执行 SQL 并用项目建表脚本重建全库（仅超级管理员）', 'text', 257),
   ('zh', 'database.refreshAll', 'database', '[\"database\",\"refreshAll\"]', '刷新全部', 'text', 258),
-  ('zh', 'database.initBtn', 'database', '[\"database\",\"initBtn\"]', '初始化数据库', 'text', 259)
+  ('zh', 'database.initBtn', 'database', '[\"database\",\"initBtn\"]', '初始化数据库', 'text', 259),
+  ('zh', 'database.statusTitle', 'database', '[\"database\",\"statusTitle\"]', '连接状态', 'text', 260),
+  ('zh', 'database.statusConnected', 'database', '[\"database\",\"statusConnected\"]', '已连接', 'text', 261)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`),
     `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
 INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
-  ('zh', 'database.statusTitle', 'database', '[\"database\",\"statusTitle\"]', '连接状态', 'text', 260),
-  ('zh', 'database.statusConnected', 'database', '[\"database\",\"statusConnected\"]', '已连接', 'text', 261),
   ('zh', 'database.statusDisconnected', 'database', '[\"database\",\"statusDisconnected\"]', '连接失败', 'text', 262),
   ('zh', 'database.statusNotConfigured', 'database', '[\"database\",\"statusNotConfigured\"]', '未配置', 'text', 263),
   ('zh', 'database.statusUnknown', 'database', '[\"database\",\"statusUnknown\"]', '检测中', 'text', 264),
@@ -2262,13 +2262,13 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'logs.clearBtn', 'logs', '[\"logs\",\"clearBtn\"]', '清空', 'text', 456),
   ('zh', 'logs.emptyHint', 'logs', '[\"logs\",\"emptyHint\"]', '暂无日志记录', 'text', 457),
   ('zh', 'logs.fileEmpty', 'logs', '[\"logs\",\"fileEmpty\"]', '日志文件为空或尚未生成', 'text', 458),
-  ('zh', 'logs.accessLogEmpty', 'logs', '[\"logs\",\"accessLogEmpty\"]', '日志文件为空或尚未生成', 'text', 459)
+  ('zh', 'logs.accessLogEmpty', 'logs', '[\"logs\",\"accessLogEmpty\"]', '日志文件为空或尚未生成', 'text', 459),
+  ('zh', 'logs.accessLogBody', 'logs', '[\"logs\",\"accessLogBody\"]', '响应', 'text', 460),
+  ('zh', 'logs.lines', 'logs', '[\"logs\",\"lines\"]', '(n) => `${n} 行`', 'function', 461)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`),
     `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
 INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
-  ('zh', 'logs.accessLogBody', 'logs', '[\"logs\",\"accessLogBody\"]', '响应', 'text', 460),
-  ('zh', 'logs.lines', 'logs', '[\"logs\",\"lines\"]', '(n) => `${n} 行`', 'function', 461),
   ('zh', 'logs.clearSuccess', 'logs', '[\"logs\",\"clearSuccess\"]', '日志已清空', 'text', 462),
   ('zh', 'logs.labels.daemon', 'logs', '[\"logs\",\"labels\",\"daemon\"]', '守护进程', 'text', 463),
   ('zh', 'logs.labels.workday', 'logs', '[\"logs\",\"labels\",\"workday\"]', '工作日提醒', 'text', 464),
@@ -2466,13 +2466,13 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'playground.schema.birthdayAdvanceDaysPlaceholder', 'playground', '[\"playground\",\"schema\",\"birthdayAdvanceDaysPlaceholder\"]', '选择提前天数', 'text', 656),
   ('zh', 'playground.schema.birthdayAdvanceDaysRequired', 'playground', '[\"playground\",\"schema\",\"birthdayAdvanceDaysRequired\"]', '提前通知天数不能为空', 'text', 657),
   ('zh', 'playground.schema.birthdayReminderTimeLabel', 'playground', '[\"playground\",\"schema\",\"birthdayReminderTimeLabel\"]', '发送时间', 'text', 658),
-  ('zh', 'playground.schema.birthdayReminderTimePlaceholder', 'playground', '[\"playground\",\"schema\",\"birthdayReminderTimePlaceholder\"]', '选择发送时间', 'text', 659)
+  ('zh', 'playground.schema.birthdayReminderTimePlaceholder', 'playground', '[\"playground\",\"schema\",\"birthdayReminderTimePlaceholder\"]', '选择发送时间', 'text', 659),
+  ('zh', 'playground.schema.birthdayReminderTimeRequired', 'playground', '[\"playground\",\"schema\",\"birthdayReminderTimeRequired\"]', '发送时间不能为空', 'text', 660),
+  ('zh', 'playground.schema.birthdaySendOnBirthdayLabel', 'playground', '[\"playground\",\"schema\",\"birthdaySendOnBirthdayLabel\"]', '生日当天发送', 'text', 661)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`),
     `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
 INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
-  ('zh', 'playground.schema.birthdayReminderTimeRequired', 'playground', '[\"playground\",\"schema\",\"birthdayReminderTimeRequired\"]', '发送时间不能为空', 'text', 660),
-  ('zh', 'playground.schema.birthdaySendOnBirthdayLabel', 'playground', '[\"playground\",\"schema\",\"birthdaySendOnBirthdayLabel\"]', '生日当天发送', 'text', 661),
   ('zh', 'playground.schema.birthdaySendOnBirthdayRequired', 'playground', '[\"playground\",\"schema\",\"birthdaySendOnBirthdayRequired\"]', '生日当天发送不能为空', 'text', 662),
   ('zh', 'playground.schema.configSkillsMapLabel', 'playground', '[\"playground\",\"schema\",\"configSkillsMapLabel\"]', '卡片全局配置', 'text', 663),
   ('zh', 'playground.schema.skillCardSendToWechat', 'playground', '[\"playground\",\"schema\",\"skillCardSendToWechat\"]', '发送到企业微信', 'text', 664),
@@ -2670,13 +2670,13 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'playground.schema.ruleMessagePlaceholder', 'playground', '[\"playground\",\"schema\",\"ruleMessagePlaceholder\"]', '发送到企业微信的提醒内容，支持换行', 'text', 856),
   ('zh', 'playground.schema.ruleMessageRequired', 'playground', '[\"playground\",\"schema\",\"ruleMessageRequired\"]', '提醒内容不能为空', 'text', 857),
   ('zh', 'playground.schema.ruleCustomContentLabel', 'playground', '[\"playground\",\"schema\",\"ruleCustomContentLabel\"]', '自定义内容', 'text', 858),
-  ('zh', 'playground.schema.ruleCustomContentHelp', 'playground', '[\"playground\",\"schema\",\"ruleCustomContentHelp\"]', '开启后使用「提醒内容」手动填写；关闭后使用「消息模板」渲染', 'text', 859)
+  ('zh', 'playground.schema.ruleCustomContentHelp', 'playground', '[\"playground\",\"schema\",\"ruleCustomContentHelp\"]', '开启后使用「提醒内容」手动填写；关闭后使用「消息模板」渲染', 'text', 859),
+  ('zh', 'playground.schema.ruleTemplateIdLabel', 'playground', '[\"playground\",\"schema\",\"ruleTemplateIdLabel\"]', '模板类型', 'text', 860),
+  ('zh', 'playground.schema.ruleTemplateIdPlaceholder', 'playground', '[\"playground\",\"schema\",\"ruleTemplateIdPlaceholder\"]', '选择模板', 'text', 861)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`),
     `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
 INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
-  ('zh', 'playground.schema.ruleTemplateIdLabel', 'playground', '[\"playground\",\"schema\",\"ruleTemplateIdLabel\"]', '模板类型', 'text', 860),
-  ('zh', 'playground.schema.ruleTemplateIdPlaceholder', 'playground', '[\"playground\",\"schema\",\"ruleTemplateIdPlaceholder\"]', '选择模板', 'text', 861),
   ('zh', 'playground.schema.ruleTemplateIdHelp', 'playground', '[\"playground\",\"schema\",\"ruleTemplateIdHelp\"]', '关闭「自定义内容」时生效，用于渲染提醒文案', 'text', 862),
   ('zh', 'playground.schema.ruleTemplateIdRequired', 'playground', '[\"playground\",\"schema\",\"ruleTemplateIdRequired\"]', '请选择模板类型', 'text', 863),
   ('zh', 'playground.schema.ruleWebhooksLabel', 'playground', '[\"playground\",\"schema\",\"ruleWebhooksLabel\"]', '通知群', 'text', 864),
@@ -2874,13 +2874,13 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'greetings.pageTitle', 'greetings', '[\"greetings\",\"pageTitle\"]', '节日祝福语', 'text', 1056),
   ('zh', 'greetings.subtitle', 'greetings', '[\"greetings\",\"subtitle\"]', '管理节气、节日、生日等祝福语模板', 'text', 1057),
   ('zh', 'greetings.createBtn', 'greetings', '[\"greetings\",\"createBtn\"]', '新增祝福语', 'text', 1058),
-  ('zh', 'greetings.createHeader', 'greetings', '[\"greetings\",\"createHeader\"]', '新增祝福语', 'text', 1059)
+  ('zh', 'greetings.createHeader', 'greetings', '[\"greetings\",\"createHeader\"]', '新增祝福语', 'text', 1059),
+  ('zh', 'greetings.editHeader', 'greetings', '[\"greetings\",\"editHeader\"]', '编辑祝福语', 'text', 1060),
+  ('zh', 'greetings.listTitle', 'greetings', '[\"greetings\",\"listTitle\"]', '祝福语列表', 'text', 1061)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`),
     `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
 INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
-  ('zh', 'greetings.editHeader', 'greetings', '[\"greetings\",\"editHeader\"]', '编辑祝福语', 'text', 1060),
-  ('zh', 'greetings.listTitle', 'greetings', '[\"greetings\",\"listTitle\"]', '祝福语列表', 'text', 1061),
   ('zh', 'greetings.filterAll', 'greetings', '[\"greetings\",\"filterAll\"]', '全部分组', 'text', 1062),
   ('zh', 'greetings.filterGroupPlaceholder', 'greetings', '[\"greetings\",\"filterGroupPlaceholder\"]', '按分组筛选', 'text', 1063),
   ('zh', 'greetings.keywordPlaceholder', 'greetings', '[\"greetings\",\"keywordPlaceholder\"]', '搜索名称或内容', 'text', 1064),
@@ -3078,13 +3078,13 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'skillMap.skills.daily_word.desc', 'skillMap', '[\"skillMap\",\"skills\",\"daily_word\",\"desc\"]', '金山词霸每日英语，中英双语美句', 'text', 1256),
   ('zh', 'skillMap.skills.history_today.label', 'skillMap', '[\"skillMap\",\"skills\",\"history_today\",\"label\"]', '历史上的今天', 'text', 1257),
   ('zh', 'skillMap.skills.history_today.desc', 'skillMap', '[\"skillMap\",\"skills\",\"history_today\",\"desc\"]', '维基百科当日历史事件 Top10', 'text', 1258),
-  ('zh', 'skillMap.skills.daily_wallpaper.label', 'skillMap', '[\"skillMap\",\"skills\",\"daily_wallpaper\",\"label\"]', '必应壁纸', 'text', 1259)
+  ('zh', 'skillMap.skills.daily_wallpaper.label', 'skillMap', '[\"skillMap\",\"skills\",\"daily_wallpaper\",\"label\"]', '必应壁纸', 'text', 1259),
+  ('zh', 'skillMap.skills.daily_wallpaper.desc', 'skillMap', '[\"skillMap\",\"skills\",\"daily_wallpaper\",\"desc\"]', '必应每日一图原图', 'text', 1260),
+  ('zh', 'skillMap.skills.holiday_nager.label', 'skillMap', '[\"skillMap\",\"skills\",\"holiday_nager\",\"label\"]', '公共假期', 'text', 1261)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`),
     `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
 INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
-  ('zh', 'skillMap.skills.daily_wallpaper.desc', 'skillMap', '[\"skillMap\",\"skills\",\"daily_wallpaper\",\"desc\"]', '必应每日一图原图', 'text', 1260),
-  ('zh', 'skillMap.skills.holiday_nager.label', 'skillMap', '[\"skillMap\",\"skills\",\"holiday_nager\",\"label\"]', '公共假期', 'text', 1261),
   ('zh', 'skillMap.skills.holiday_nager.desc', 'skillMap', '[\"skillMap\",\"skills\",\"holiday_nager\",\"desc\"]', '各国公共假期列表（默认中国，支持 US/JP 等）', 'text', 1262),
   ('zh', 'skillMap.skills.qrcode.label', 'skillMap', '[\"skillMap\",\"skills\",\"qrcode\",\"label\"]', '二维码', 'text', 1263),
   ('zh', 'skillMap.skills.qrcode.desc', 'skillMap', '[\"skillMap\",\"skills\",\"qrcode\",\"desc\"]', '把文本或链接生成二维码图片', 'text', 1264),
@@ -3282,13 +3282,13 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'aiChat.skinPresetMint', 'aiChat', '[\"aiChat\",\"skinPresetMint\"]', '薄荷', 'text', 1456),
   ('zh', 'aiChat.skinCustomTitle', 'aiChat', '[\"aiChat\",\"skinCustomTitle\"]', '自定义背景', 'text', 1457),
   ('zh', 'aiChat.skinUpload', 'aiChat', '[\"aiChat\",\"skinUpload\"]', '上传图片', 'text', 1458),
-  ('zh', 'aiChat.skinRemoveBackground', 'aiChat', '[\"aiChat\",\"skinRemoveBackground\"]', '移除背景图', 'text', 1459)
+  ('zh', 'aiChat.skinRemoveBackground', 'aiChat', '[\"aiChat\",\"skinRemoveBackground\"]', '移除背景图', 'text', 1459),
+  ('zh', 'aiChat.skinUploadHint', 'aiChat', '[\"aiChat\",\"skinUploadHint\"]', '支持 JPG / PNG / WEBP / GIF，最大 5MB', 'text', 1460),
+  ('zh', 'aiChat.skinImageTypeInvalid', 'aiChat', '[\"aiChat\",\"skinImageTypeInvalid\"]', '请选择 JPG / PNG / WEBP / GIF 图片', 'text', 1461)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`),
     `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
 INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
-  ('zh', 'aiChat.skinUploadHint', 'aiChat', '[\"aiChat\",\"skinUploadHint\"]', '支持 JPG / PNG / WEBP / GIF，最大 5MB', 'text', 1460),
-  ('zh', 'aiChat.skinImageTypeInvalid', 'aiChat', '[\"aiChat\",\"skinImageTypeInvalid\"]', '请选择 JPG / PNG / WEBP / GIF 图片', 'text', 1461),
   ('zh', 'aiChat.skinImageTooLarge', 'aiChat', '[\"aiChat\",\"skinImageTooLarge\"]', '图片不能超过 5MB', 'text', 1462),
   ('zh', 'aiChat.skinUploadFailed', 'aiChat', '[\"aiChat\",\"skinUploadFailed\"]', '图片上传失败', 'text', 1463),
   ('zh', 'aiChat.skinSaveFailed', 'aiChat', '[\"aiChat\",\"skinSaveFailed\"]', '皮肤保存失败', 'text', 1464),
@@ -3327,8 +3327,6 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'trigger.scripts.festival.desc', 'trigger', '[\"trigger\",\"scripts\",\"festival\",\"desc\"]', '检查节假日、农历节日、二十四节气并发送提醒', 'text', 1497),
   ('zh', 'trigger.scripts.holiday_countdown.label', 'trigger', '[\"trigger\",\"scripts\",\"holiday_countdown\",\"label\"]', '假期倒计时', 'text', 1498),
   ('zh', 'trigger.scripts.holiday_countdown.desc', 'trigger', '[\"trigger\",\"scripts\",\"holiday_countdown\",\"desc\"]', '发送假期倒计时提醒，假期前3天起逐日提醒', 'text', 1499),
-  ('zh', 'trigger.scripts.clear_logs.label', 'trigger', '[\"trigger\",\"scripts\",\"clear_logs\",\"label\"]', '清除所有日志', 'text', 1500),
-  ('zh', 'trigger.scripts.clear_logs.desc', 'trigger', '[\"trigger\",\"scripts\",\"clear_logs\",\"desc\"]', '清空所有脚本的日志记录文件', 'text', 1501),
   ('zh', 'trigger.scripts.custom_rules.label', 'trigger', '[\"trigger\",\"scripts\",\"custom_rules\",\"label\"]', '自定义规则', 'text', 1502),
   ('zh', 'trigger.scripts.custom_rules.desc', 'trigger', '[\"trigger\",\"scripts\",\"custom_rules\",\"desc\"]', '执行所有已启用的自定义提醒规则', 'text', 1503),
   ('zh', 'trigger.scripts.annual_update.label', 'trigger', '[\"trigger\",\"scripts\",\"annual_update\",\"label\"]', '年度数据更新', 'text', 1504),
@@ -3486,15 +3484,15 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'aiChatAdmin.stepTitle', 'aiChatAdmin', '[\"aiChatAdmin\",\"stepTitle\"]', '(n) => `第 ${n} 轮`', 'function', 5258),
   ('zh', 'aiChatAdmin.stepArgsChars', 'aiChatAdmin', '[\"aiChatAdmin\",\"stepArgsChars\"]', '(n) => `参数 ${n} 字符`', 'function', 5260),
   ('zh', 'aiChatAdmin.messageTokens', 'aiChatAdmin', '[\"aiChatAdmin\",\"messageTokens\"]', '(n) => `${n} tokens`', 'function', 5262),
-  ('zh', 'menu.aiChatAdmin', 'menu', '[\"menu\",\"aiChatAdmin\"]', 'AI 回话分析', 'text', 5264)
+  ('zh', 'menu.aiChatAdmin', 'menu', '[\"menu\",\"aiChatAdmin\"]', 'AI 回话分析', 'text', 5264),
+  ('zh', 'aiChatAdmin.messageContent', 'aiChatAdmin', '[\"aiChatAdmin\",\"messageContent\"]', '消息正文', 'text', 5266),
+  ('zh', 'aiChatAdmin.messageScopeConversation', 'aiChatAdmin', '[\"aiChatAdmin\",\"messageScopeConversation\"]', '完整会话', 'text', 5268),
+  ('zh', 'aiChatAdmin.messageCount', 'aiChatAdmin', '[\"aiChatAdmin\",\"messageCount\"]', '(n) => `${n} 条消息`', 'function', 5270),
+  ('zh', 'aiChatAdmin.messagesEmpty', 'aiChatAdmin', '[\"aiChatAdmin\",\"messagesEmpty\"]', '暂无回话内容', 'text', 5272)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`),
     `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
 INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
-  ('zh', 'aiChatAdmin.messageContent', 'aiChatAdmin', '[\"aiChatAdmin\",\"messageContent\"]', '消息正文', 'text', 5266),
-  ('zh', 'aiChatAdmin.messageScopeConversation', 'aiChatAdmin', '[\"aiChatAdmin\",\"messageScopeConversation\"]', '完整会话', 'text', 5268),
-  ('zh', 'aiChatAdmin.messageCount', 'aiChatAdmin', '[\"aiChatAdmin\",\"messageCount\"]', '(n) => `${n} 条消息`', 'function', 5270),
-  ('zh', 'aiChatAdmin.messagesEmpty', 'aiChatAdmin', '[\"aiChatAdmin\",\"messagesEmpty\"]', '暂无回话内容', 'text', 5272),
   ('zh', 'menu.navigationAdmin', 'menu', '[\"menu\",\"navigationAdmin\"]', '导航数据管理', 'text', 5274),
   ('zh', 'navigationAdmin.pageTitle', 'navigationAdmin', '[\"navigationAdmin\",\"pageTitle\"]', '导航数据管理', 'text', 5275),
   ('zh', 'navigationAdmin.subtitle', 'navigationAdmin', '[\"navigationAdmin\",\"subtitle\"]', '侧边栏分组、页面入口与贾维斯页面注册表的唯一真源', 'text', 5276),
@@ -3531,3 +3529,135 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'aiChat.loadHistoryFailed', 'aiChat', '[\"aiChat\",\"loadHistoryFailed\"]', '历史消息加载失败', 'text', 5311)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`),
     `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── AI 长期记忆管理页（zh/en 双语；重复初始化不覆盖已编辑文案）──────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'menu.aiMemory', 'menu', '["menu","aiMemory"]', 'AI Memory', 'text', 6000),
+  ('zh', 'menu.aiMemory', 'menu', '["menu","aiMemory"]', 'AI 记忆', 'text', 6000),
+  ('en', 'aiMemory.pageTitle', 'aiMemory', '["aiMemory","pageTitle"]', 'AI Memory', 'text', 6001),
+  ('zh', 'aiMemory.pageTitle', 'aiMemory', '["aiMemory","pageTitle"]', 'AI 记忆管理', 'text', 6001),
+  ('en', 'aiMemory.subtitle', 'aiMemory', '["aiMemory","subtitle"]', 'Review the long-term memories Jarvis automatically accumulates from chats and test query-based recall', 'text', 6002),
+  ('zh', 'aiMemory.subtitle', 'aiMemory', '["aiMemory","subtitle"]', '查看贾维斯在对话中自动沉淀的长期记忆，验证按提问的相关性召回', 'text', 6002),
+  ('en', 'aiMemory.listTitle', 'aiMemory', '["aiMemory","listTitle"]', 'Memory Items', 'text', 6003),
+  ('zh', 'aiMemory.listTitle', 'aiMemory', '["aiMemory","listTitle"]', '记忆条目', 'text', 6003),
+  ('en', 'aiMemory.userPlaceholder', 'aiMemory', '["aiMemory","userPlaceholder"]', 'Select user', 'text', 6004),
+  ('zh', 'aiMemory.userPlaceholder', 'aiMemory', '["aiMemory","userPlaceholder"]', '选择用户', 'text', 6004),
+  ('en', 'aiMemory.keywordPlaceholder', 'aiMemory', '["aiMemory","keywordPlaceholder"]', 'Search memory content or source', 'text', 6005),
+  ('zh', 'aiMemory.keywordPlaceholder', 'aiMemory', '["aiMemory","keywordPlaceholder"]', '搜索记忆内容或来源', 'text', 6005),
+  ('en', 'aiMemory.colContent', 'aiMemory', '["aiMemory","colContent"]', 'Content', 'text', 6006),
+  ('zh', 'aiMemory.colContent', 'aiMemory', '["aiMemory","colContent"]', '记忆内容', 'text', 6006),
+  ('en', 'aiMemory.colSource', 'aiMemory', '["aiMemory","colSource"]', 'Source chat', 'text', 6007),
+  ('zh', 'aiMemory.colSource', 'aiMemory', '["aiMemory","colSource"]', '来源会话', 'text', 6007),
+  ('en', 'aiMemory.colHits', 'aiMemory', '["aiMemory","colHits"]', 'Hits', 'text', 6008),
+  ('zh', 'aiMemory.colHits', 'aiMemory', '["aiMemory","colHits"]', '命中次数', 'text', 6008),
+  ('en', 'aiMemory.colUpdated', 'aiMemory', '["aiMemory","colUpdated"]', 'Last hit', 'text', 6009),
+  ('zh', 'aiMemory.colUpdated', 'aiMemory', '["aiMemory","colUpdated"]', '最近命中', 'text', 6009),
+  ('en', 'aiMemory.colActions', 'aiMemory', '["aiMemory","colActions"]', 'Actions', 'text', 6010),
+  ('zh', 'aiMemory.colActions', 'aiMemory', '["aiMemory","colActions"]', '操作', 'text', 6010),
+  ('en', 'aiMemory.noItems', 'aiMemory', '["aiMemory","noItems"]', 'No memories yet', 'text', 6011),
+  ('zh', 'aiMemory.noItems', 'aiMemory', '["aiMemory","noItems"]', '暂无记忆', 'text', 6011),
+  ('en', 'aiMemory.clearBtn', 'aiMemory', '["aiMemory","clearBtn"]', 'Clear all', 'text', 6013),
+  ('zh', 'aiMemory.clearBtn', 'aiMemory', '["aiMemory","clearBtn"]', '清空全部', 'text', 6013),
+  ('en', 'aiMemory.clearConfirm', 'aiMemory', '["aiMemory","clearConfirm"]', 'Clear all memories for this user? This cannot be undone.', 'text', 6014),
+  ('zh', 'aiMemory.clearConfirm', 'aiMemory', '["aiMemory","clearConfirm"]', '确定清空当前用户的全部记忆吗？此操作不可撤销。', 'text', 6014),
+  ('en', 'aiMemory.deleteConfirm', 'aiMemory', '["aiMemory","deleteConfirm"]', 'Delete this memory?', 'text', 6015),
+  ('zh', 'aiMemory.deleteConfirm', 'aiMemory', '["aiMemory","deleteConfirm"]', '确定删除这条记忆吗？', 'text', 6015),
+  ('en', 'aiMemory.recallTitle', 'aiMemory', '["aiMemory","recallTitle"]', 'Recall Test', 'text', 6020),
+  ('zh', 'aiMemory.recallTitle', 'aiMemory', '["aiMemory","recallTitle"]', '召回验证', 'text', 6020),
+  ('en', 'aiMemory.recallSubtitle', 'aiMemory', '["aiMemory","recallSubtitle"]', 'Enter a question to see which memories would be injected into the system prompt', 'text', 6021),
+  ('zh', 'aiMemory.recallSubtitle', 'aiMemory', '["aiMemory","recallSubtitle"]', '输入一个问题，查看哪些记忆会被注入 system prompt', 'text', 6021),
+  ('en', 'aiMemory.recallPlaceholder', 'aiMemory', '["aiMemory","recallPlaceholder"]', 'Enter a question to test recall', 'text', 6022),
+  ('zh', 'aiMemory.recallPlaceholder', 'aiMemory', '["aiMemory","recallPlaceholder"]', '输入问题验证召回效果', 'text', 6022),
+  ('en', 'aiMemory.recallBtn', 'aiMemory', '["aiMemory","recallBtn"]', 'Test recall', 'text', 6023),
+  ('zh', 'aiMemory.recallBtn', 'aiMemory', '["aiMemory","recallBtn"]', '验证召回', 'text', 6023),
+  ('en', 'aiMemory.recallIdle', 'aiMemory', '["aiMemory","recallIdle"]', 'No test yet — enter a question to start', 'text', 6024),
+  ('zh', 'aiMemory.recallIdle', 'aiMemory', '["aiMemory","recallIdle"]', '尚未验证，输入一个问题开始', 'text', 6024),
+  ('en', 'aiMemory.recallEmpty', 'aiMemory', '["aiMemory","recallEmpty"]', 'No memories would be recalled', 'text', 6025),
+  ('zh', 'aiMemory.recallEmpty', 'aiMemory', '["aiMemory","recallEmpty"]', '没有记忆会被召回', 'text', 6025),
+  ('en', 'aiMemory.scoreLabel', 'aiMemory', '["aiMemory","scoreLabel"]', 'Relevance', 'text', 6026),
+  ('zh', 'aiMemory.scoreLabel', 'aiMemory', '["aiMemory","scoreLabel"]', '相关度', 'text', 6026),
+  ('en', 'aiMemory.fallbackTag', 'aiMemory', '["aiMemory","fallbackTag"]', 'Always-on', 'text', 6027),
+  ('zh', 'aiMemory.fallbackTag', 'aiMemory', '["aiMemory","fallbackTag"]', '常驻兜底', 'text', 6027)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 外部数据管理页（替代已下线的缓存数据管理页） ──────────────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'menu.externalData', 'menu', '["menu","externalData"]', 'External Data', 'text', 6100),
+  ('zh', 'menu.externalData', 'menu', '["menu","externalData"]', '外部数据', 'text', 6100),
+  ('en', 'externalData.pageTitle', 'externalData', '["externalData","pageTitle"]', 'External Data', 'text', 6101),
+  ('zh', 'externalData.pageTitle', 'externalData', '["externalData","pageTitle"]', '外部数据', 'text', 6101),
+  ('en', 'externalData.subtitle', 'externalData', '["externalData","subtitle"]', 'Final results written by scheduled collectors; cards and AI read only from here', 'text', 6102),
+  ('zh', 'externalData.subtitle', 'externalData', '["externalData","subtitle"]', '定时抓取写入的最终结果，卡片与 AI 只读这里', 'text', 6102),
+  ('en', 'externalData.listTitle', 'externalData', '["externalData","listTitle"]', 'Fetch Batches', 'text', 6103),
+  ('zh', 'externalData.listTitle', 'externalData', '["externalData","listTitle"]', '抓取批次', 'text', 6103),
+  ('en', 'externalData.totalLabel', 'externalData', '["externalData","totalLabel"]', 'Total', 'text', 6104),
+  ('zh', 'externalData.totalLabel', 'externalData', '["externalData","totalLabel"]', '共', 'text', 6104),
+  ('en', 'externalData.filterSource', 'externalData', '["externalData","filterSource"]', 'Source', 'text', 6105),
+  ('zh', 'externalData.filterSource', 'externalData', '["externalData","filterSource"]', '数据源', 'text', 6105),
+  ('en', 'externalData.filterChannel', 'externalData', '["externalData","filterChannel"]', 'Channel', 'text', 6106),
+  ('zh', 'externalData.filterChannel', 'externalData', '["externalData","filterChannel"]', '榜单', 'text', 6106),
+  ('en', 'externalData.filterKeyword', 'externalData', '["externalData","filterKeyword"]', 'Keyword', 'text', 6107),
+  ('zh', 'externalData.filterKeyword', 'externalData', '["externalData","filterKeyword"]', '关键字', 'text', 6107),
+  ('en', 'externalData.keywordPlaceholder', 'externalData', '["externalData","keywordPlaceholder"]', 'Search source, channel or slot', 'text', 6108),
+  ('zh', 'externalData.keywordPlaceholder', 'externalData', '["externalData","keywordPlaceholder"]', '搜索数据源 / 榜单 / 时间槽', 'text', 6108),
+  ('en', 'externalData.searchBtn', 'externalData', '["externalData","searchBtn"]', 'Search', 'text', 6109),
+  ('zh', 'externalData.searchBtn', 'externalData', '["externalData","searchBtn"]', '搜索', 'text', 6109),
+  ('en', 'externalData.resetBtn', 'externalData', '["externalData","resetBtn"]', 'Reset', 'text', 6110),
+  ('zh', 'externalData.resetBtn', 'externalData', '["externalData","resetBtn"]', '重置', 'text', 6110),
+  ('en', 'externalData.colSource', 'externalData', '["externalData","colSource"]', 'Source', 'text', 6111),
+  ('zh', 'externalData.colSource', 'externalData', '["externalData","colSource"]', '数据源', 'text', 6111),
+  ('en', 'externalData.colChannel', 'externalData', '["externalData","colChannel"]', 'Channel', 'text', 6112),
+  ('zh', 'externalData.colChannel', 'externalData', '["externalData","colChannel"]', '榜单', 'text', 6112),
+  ('en', 'externalData.colSlot', 'externalData', '["externalData","colSlot"]', 'Slot', 'text', 6113),
+  ('zh', 'externalData.colSlot', 'externalData', '["externalData","colSlot"]', '时间槽', 'text', 6113),
+  ('en', 'externalData.colFetchedAt', 'externalData', '["externalData","colFetchedAt"]', 'Fetched At', 'text', 6114),
+  ('zh', 'externalData.colFetchedAt', 'externalData', '["externalData","colFetchedAt"]', '抓取时间', 'text', 6114),
+  ('en', 'externalData.colItemCount', 'externalData', '["externalData","colItemCount"]', 'Items', 'text', 6115),
+  ('zh', 'externalData.colItemCount', 'externalData', '["externalData","colItemCount"]', '条目数', 'text', 6115),
+  ('en', 'externalData.colRank', 'externalData', '["externalData","colRank"]', 'Rank', 'text', 6116),
+  ('zh', 'externalData.colRank', 'externalData', '["externalData","colRank"]', '名次', 'text', 6116),
+  ('en', 'externalData.colTitle', 'externalData', '["externalData","colTitle"]', 'Title', 'text', 6117),
+  ('zh', 'externalData.colTitle', 'externalData', '["externalData","colTitle"]', '标题', 'text', 6117),
+  ('en', 'externalData.colSubtitle', 'externalData', '["externalData","colSubtitle"]', 'Subtitle', 'text', 6118),
+  ('zh', 'externalData.colSubtitle', 'externalData', '["externalData","colSubtitle"]', '副标题', 'text', 6118),
+  ('en', 'externalData.colValue', 'externalData', '["externalData","colValue"]', 'Value', 'text', 6119),
+  ('zh', 'externalData.colValue', 'externalData', '["externalData","colValue"]', '数值', 'text', 6119),
+  ('en', 'externalData.colTrend', 'externalData', '["externalData","colTrend"]', 'Trend', 'text', 6120),
+  ('zh', 'externalData.colTrend', 'externalData', '["externalData","colTrend"]', '趋势', 'text', 6120),
+  ('en', 'externalData.colActions', 'externalData', '["externalData","colActions"]', 'Actions', 'text', 6121),
+  ('zh', 'externalData.colActions', 'externalData', '["externalData","colActions"]', '操作', 'text', 6121),
+  ('en', 'externalData.viewBtn', 'externalData', '["externalData","viewBtn"]', 'View', 'text', 6122),
+  ('zh', 'externalData.viewBtn', 'externalData', '["externalData","viewBtn"]', '查看', 'text', 6122),
+  ('en', 'externalData.deleteBtn', 'externalData', '["externalData","deleteBtn"]', 'Delete', 'text', 6123),
+  ('zh', 'externalData.deleteBtn', 'externalData', '["externalData","deleteBtn"]', '删除', 'text', 6123),
+  ('en', 'externalData.deleteConfirm', 'externalData', '["externalData","deleteConfirm"]', 'Delete this batch?', 'text', 6124),
+  ('zh', 'externalData.deleteConfirm', 'externalData', '["externalData","deleteConfirm"]', '确定删除该批次吗？', 'text', 6124),
+  ('en', 'externalData.deleteSuccess', 'externalData', '["externalData","deleteSuccess"]', 'Deleted', 'text', 6125),
+  ('zh', 'externalData.deleteSuccess', 'externalData', '["externalData","deleteSuccess"]', '删除成功', 'text', 6125),
+  ('en', 'externalData.empty', 'externalData', '["externalData","empty"]', 'No data', 'text', 6126),
+  ('zh', 'externalData.empty', 'externalData', '["externalData","empty"]', '暂无数据', 'text', 6126),
+  ('en', 'externalData.itemListTitle', 'externalData', '["externalData","itemListTitle"]', 'Batch Items', 'text', 6127),
+  ('zh', 'externalData.itemListTitle', 'externalData', '["externalData","itemListTitle"]', '批次条目', 'text', 6127),
+  ('en', 'externalData.detailTitle', 'externalData', '["externalData","detailTitle"]', 'Batch Detail', 'text', 6128),
+  ('zh', 'externalData.detailTitle', 'externalData', '["externalData","detailTitle"]', '批次详情', 'text', 6128),
+  ('en', 'externalData.extraJsonLabel', 'externalData', '["externalData","extraJsonLabel"]', 'Raw Fields', 'text', 6129),
+  ('zh', 'externalData.extraJsonLabel', 'externalData', '["externalData","extraJsonLabel"]', '原生字段', 'text', 6129),
+  ('en', 'externalData.backBtn', 'externalData', '["externalData","backBtn"]', 'Back', 'text', 6130),
+  ('zh', 'externalData.backBtn', 'externalData', '["externalData","backBtn"]', '返回', 'text', 6130),
+  ('en', 'externalData.colImage', 'externalData', '["externalData","colImage"]', 'Cover', 'text', 6131),
+  ('zh', 'externalData.colImage', 'externalData', '["externalData","colImage"]', '封面', 'text', 6131)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 接口管理：Markdown 使用说明文档 ──
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'apiManagement.docBtn', 'apiManagement', '["apiManagement","docBtn"]', 'Doc', 'text', 6132),
+  ('zh', 'apiManagement.docBtn', 'apiManagement', '["apiManagement","docBtn"]', '文档', 'text', 6132),
+  ('en', 'apiManagement.docDrawerTitle', 'apiManagement', '["apiManagement","docDrawerTitle"]', 'API Documentation', 'text', 6133),
+  ('zh', 'apiManagement.docDrawerTitle', 'apiManagement', '["apiManagement","docDrawerTitle"]', '接口文档', 'text', 6133),
+  ('en', 'apiManagement.docEmpty', 'apiManagement', '["apiManagement","docEmpty"]', 'No documentation yet. Edit this API to add one.', 'text', 6134),
+  ('zh', 'apiManagement.docEmpty', 'apiManagement', '["apiManagement","docEmpty"]', '暂无文档，可在编辑中补充', 'text', 6134),
+  ('en', 'apiManagement.docEditBtn', 'apiManagement', '["apiManagement","docEditBtn"]', 'Edit Doc', 'text', 6135),
+  ('zh', 'apiManagement.docEditBtn', 'apiManagement', '["apiManagement","docEditBtn"]', '编辑文档', 'text', 6135),
+  ('en', 'apiManagement.fieldDocMarkdown', 'apiManagement', '["apiManagement","fieldDocMarkdown"]', 'Usage (Markdown)', 'text', 6136),
+  ('zh', 'apiManagement.fieldDocMarkdown', 'apiManagement', '["apiManagement","fieldDocMarkdown"]', '使用说明（Markdown）', 'text', 6136)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);

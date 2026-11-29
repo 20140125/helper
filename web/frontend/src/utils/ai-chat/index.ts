@@ -27,11 +27,12 @@ export {
   MERMAID_PLACEHOLDER_CLASS,
 } from './chat-markdown';
 
-// 工具调用卡片：参数 / 结果 / 图片字段格式化
+// 工具调用卡片：参数 / 结果 / 图片字段格式化 + 工具说明解析
 export {
   formatToolArgs,
   formatToolResult,
   extractToolImageUrl,
+  extractToolParameterDocs,
 } from './tool-call-format';
 
 // 欢迎页相对时间格式化

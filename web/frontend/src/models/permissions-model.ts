@@ -6,7 +6,7 @@ import type { AutoFormField } from '@/types/auto-form';
 import { enhanceFields, type HandlerRegistry } from '@/utils/field-enhancer';
 import { createRbacHandlers } from '@/utils/handler-registry';
 import { FormMode } from '@/constants/form';
-import { BaseModel, Permission } from '@/models/base-model';
+import { BaseModel } from '@/models/base-model';
 import { MessagePlugin } from 'tdesign-vue-next';
 import type { PrimaryTableCol } from 'tdesign-vue-next';
 import { PermissionFormData } from '@/data/initiate-data';
@@ -331,7 +331,7 @@ export class PermissionsModel extends BaseModel {
     try {
       const res = editing
         ? await this.rbacService.updatePermission(code, baseData)
-        : await this.rbacService.createPermission({ code: code as Permission, ...baseData });
+        : await this.rbacService.createPermission({ code, ...baseData });
 
       if (res.code === 0) {
         MessagePlugin.success(editing ? this.localeStore.t.rbac.permUpdateSuccess : this.localeStore.t.rbac.permCreateSuccess);

@@ -9,7 +9,7 @@ export const DEFAULT_AI_CHAT_SKIN_SETTINGS: AiChatSkinSettings = {
 /** 自定义背景图大小上限（字节，与后端 AI_CHAT_SKIN_MAX_IMAGE_SIZE 一致） */
 export const AI_CHAT_SKIN_MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
-/** data URL 字符串上限（与后端 AI_CHAT_SKIN_MAX_DATA_URL_CHARS 一致） */
+/** 背景地址字符串上限（兼容历史 data URL，与后端 AI_CHAT_SKIN_MAX_DATA_URL_CHARS 一致） */
 export const AI_CHAT_SKIN_MAX_DATA_URL_CHARS = 7 * 1024 * 1024;
 
 /** 允许上传的图片 MIME 类型 */

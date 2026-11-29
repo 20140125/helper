@@ -22,6 +22,8 @@ export interface ApiItem {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
   path: string;
   description: string;
+  /** 接口使用说明（Markdown 全文） */
+  doc_markdown: string;
   enabled: boolean;
   created_at: string;
   updated_at: string;
@@ -47,6 +49,7 @@ export interface CreateApiItemBody {
   method: ApiItem['method'];
   path: string;
   description?: string;
+  doc_markdown?: string;
   enabled?: boolean;
   item_key: string;
 }
@@ -57,6 +60,7 @@ export interface UpdateApiItemBody {
   method?: ApiItem['method'];
   path?: string;
   description?: string;
+  doc_markdown?: string;
   enabled?: boolean;
 }
 

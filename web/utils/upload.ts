@@ -8,6 +8,7 @@ import {
   AI_CHAT_SKIN_IMAGE_MIME_TYPES,
   AI_CHAT_SKIN_MAX_IMAGE_SIZE,
 } from '@/types/ai-chat-skin';
+import { saveCardImageBuffer, buildSkinBackgroundAssetKey } from '@/utils/card-images';
 
 /** 通用上传目录：public/uploads（静态文件服务可直接访问） */
 const UPLOAD_DIR = path.join(__dirname, '../public/uploads');
@@ -106,7 +107,8 @@ export const skinImageUpload = multer({
  * 处理贾维斯皮肤背景图上传
  * @param {Request} req - Express 请求对象
  * @param {Response} res - Express 响应对象
- * @description 返回 data:image/...;base64,... 图片本体，由前端随配置 PUT 写进数据库
+ * @description 图片本体直接写入 hp_card_images，返回 /card-images/<asset>?v=<md5> 短地址，
+ *              由前端随配置 PUT 写进 hp_ai_chat_skins.background_url；不再返回 base64 data URL
  */
 export const handleSkinBackgroundUpload = (req: Request, res: Response): void => {
   skinImageUpload.single('file')(req, res, (err) => {
@@ -123,7 +125,15 @@ export const handleSkinBackgroundUpload = (req: Request, res: Response): void =>
     if (!(AI_CHAT_SKIN_IMAGE_MIME_TYPES as readonly string[]).includes(mime)) {
       return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '仅支持 JPG / PNG / WEBP / GIF 图片');
     }
-    const url = `data:${mime};base64,${req.file.buffer.toString('base64')}`;
-    return returnResponse(res, ErrorCode.SUCCESS, { url, name: req.file.originalname }, 'success');
+    const ext = mime === 'image/jpeg' ? 'jpg' : mime.replace('image/', '');
+    const assetKey = buildSkinBackgroundAssetKey(req.userEmail ?? 'anonymous', ext);
+    void saveCardImageBuffer(assetKey, req.file.buffer)
+      .then((url) => returnResponse(res, ErrorCode.SUCCESS, { url, name: req.file?.originalname }, 'success'))
+      .catch((saveErr: unknown) => returnResponse(
+        res,
+        ErrorCode.INTERNAL_SERVER_ERROR,
+        {},
+        `背景图入库失败：${saveErr instanceof Error ? saveErr.message : String(saveErr)}`,
+      ));
   });
 };

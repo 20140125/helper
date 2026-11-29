@@ -33,6 +33,7 @@ import {
   clearMemory,
   pickMemoryForPrompt,
   rememberFromTurn,
+  isMemoryEnabled,
   extractMessageText,
   listApprovals,
   updateApproval,
@@ -52,7 +53,6 @@ import {
   listAiChatSkinPresets,
   upsertAiChatSkinPreset,
 } from './utils';
-import { Permission } from '@/types/permission';
 import {
   DEFAULT_IMAGE_QUESTION,
   MAX_IMAGE_DATA_URL_CHARS,
@@ -312,13 +312,18 @@ router.get('/models', async (_req: Request, res: Response) => {
  * @route GET /tools
  * @description 与 /send 用同一套权限过滤（getAvailableTools + 用户权限码），
  *   保证「下拉里看得见的」就是「这一轮真能用的」；web_search 默认不收进下拉，
- *   它由输入框的联网搜索开关控制。
+ *   它由输入框的联网搜索开关控制。连工具说明与参数定义一起返回，
+ *   供「指定工具」下拉、工具调用卡片与 AI 回话分析的工具汇总展示。
  */
 router.get('/tools', (req: Request, res: Response) => {
   const { permissions } = getUser(req);
   const tools = getAvailableTools(permissions)
     .filter((t: { name: string }) => t.name !== 'web_search')
-    .map((t: { name: string; description: string }) => ({ name: t.name, description: t.description }));
+    .map((t) => ({
+      name: t.name,
+      description: t.description,
+      parameters: t.parameters,
+    }));
   return returnResponse(res, ErrorCode.SUCCESS, { tools } as Record<string, unknown>, '');
 });
 
@@ -384,7 +389,7 @@ router.post('/inspect', (req: Request, res: Response) => {
     focus?: string;
     model?: string;
   };
-  if (push && !permissions.includes(Permission.WEBHOOK_EDIT)) {
+  if (push && !permissions.includes('webhook:edit')) {
     return returnResponse(res, ErrorCode.FORBIDDEN, {}, '权限不足：推送到企微群需要 webhook:edit 权限');
   }
 
@@ -455,7 +460,7 @@ router.get('/approvals', async (req: Request, res: Response) => {
   if (!email) {
     return returnResponse(res, ErrorCode.UNAUTHORIZED, {}, '未识别到用户身份');
   }
-  if (!permissions.includes(Permission.AI_APPROVALS_VIEW)) {
+  if (!permissions.includes('ai-approvals:view')) {
     return returnResponse(res, ErrorCode.FORBIDDEN, {}, '权限不足：查看审批单需要 ai-approvals:view 权限');
   }
   const status = typeof req.query.status === 'string' ? req.query.status : '';
@@ -479,7 +484,7 @@ router.post('/approvals/:id/approve', async (req: Request, res: Response) => {
   if (!email) {
     return returnResponse(res, ErrorCode.UNAUTHORIZED, {}, '未识别到用户身份');
   }
-  if (!permissions.includes(Permission.AI_APPROVALS_EDIT)) {
+  if (!permissions.includes('ai-approvals:edit')) {
     return returnResponse(res, ErrorCode.FORBIDDEN, {}, '权限不足：审批操作需要 ai-approvals:edit 权限');
   }
   // 审批权只给超级管理员：普通管理员可以建单，但拍板必须由超级管理员完成
@@ -507,7 +512,7 @@ router.post('/approvals/:id/reject', async (req: Request, res: Response) => {
   if (!email) {
     return returnResponse(res, ErrorCode.UNAUTHORIZED, {}, '未识别到用户身份');
   }
-  if (!permissions.includes(Permission.AI_APPROVALS_EDIT)) {
+  if (!permissions.includes('ai-approvals:edit')) {
     return returnResponse(res, ErrorCode.FORBIDDEN, {}, '权限不足：审批操作需要 ai-approvals:edit 权限');
   }
   // 驳回同样属于审批决策，权限口径与通过保持一致
@@ -821,8 +826,11 @@ router.post('/send', async (req: Request, res: Response) => {
     : selectToolsByScenario(finalTools, conv.messages);
   const scopedTools = toolScope.tools;
 
-  // 长期记忆：取本用户热度最高的若干条注入 system prompt（内部会计一次命中）
-  const memories = await pickMemoryForPrompt(email);
+  // 长期记忆：按本轮提问的相关度召回并注入 system prompt（内部会计一次命中）
+  // 记忆开关同时管「沉淀」与「注入」，关闭后不再把历史记忆带进上下文
+  const memories = (await isMemoryEnabled(model))
+    ? await pickMemoryForPrompt(email, userText)
+    : [];
   // md 技能索引：主会话按用户权限全量注入（含 action / mutation 类说明书）。
   // pinned 场景工具列表被裁到只剩一个，load_skill 已不在其中，此时不注入索引（否则模型会去调不存在的工具）
   const basePrompt = buildSystemPrompt(

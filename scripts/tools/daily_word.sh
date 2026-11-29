@@ -7,16 +7,19 @@
 #   1. 获取金山词霸每日英语（失效时降级复用历史沉淀句子）
 #   2. 获取一言API的随机名言（失效时用内置兜底语录）
 #   3. 生成每日一言卡片
+#   4. collect 模式：直接抓接口 → 最终结果写入 hp_external_*（不写 api_responses 归档）
+#      card / data 优先读 hp_external_item，读不到才直接 curl -f 回退
 #
 # 使用方式：
-#   bash scripts/tools/daily_word.sh     # 出卡片
-#   source scripts/tools/daily_word.sh   # 只复用 fetch_data（凌晨预取）
+#   bash scripts/tools/daily_word.sh          # 出卡片
+#   bash scripts/tools/daily_word.sh collect  # 定时抓取写入新结构化表
+#   source scripts/tools/daily_word.sh        # 只复用 fetch_data（凌晨预取）
 #
-# 注：open.iciba.com/dsapi/ 自 2026-10-28 起不可用。本脚本的 fetch_data 是
-#     卡片与凌晨预取共用的唯一取数入口，缺一路数据不再让整个流程失败。
+# 注：open.iciba.com/dsapi/ 自 2026-10-28 起不可用。fetch_data 是卡片与凌晨预取
+#     共用的唯一取数入口，缺一路数据不再让整个流程失败。
 #
 # 作者：智能提醒系统
-# 更新：2026-11-06
+# 更新：2026-11-28
 # ======================================
 
 set -euo pipefail
@@ -26,38 +29,29 @@ source "${SCRIPT_DIR}/../project_config.sh"
 LOG_FILE="${SCRIPT_DIR}/tools.log"
 source "${PROJECT_DIR}/log_utils.sh"
 source "${SCRIPT_DIR}/card_utils.sh"
-# 归档公共库（一月一文件，entries 按日聚合）
-source "${PROJECT_DIR}/api_archive.sh"
-# 每日一词历史库（只增不删；月归档会被清理，句子沉淀到这里长久保存）
+# 每日一词历史库（业务 KV，仅用于英文降级 / 留档；与 api_responses 归档无关）
 source "${PROJECT_DIR}/dailyword_library.sh"
 
 OUTPUT_FILE="${CARD_OUTPUT_DIR}/daily_word_card.png"
 SVG_FILE="/tmp/daily_word_card.svg"
+EXTERNAL_SOURCE="daily_word"
 
-fetch_data() {
-    # 先尝试读取今日归档（金山词霸 + 一言 聚合后的 items_json）
-    local cache_file
-    cache_file=$(api_cache_path dailyword)
-    local cached_items
-    if cached_items=$(read_cached_api_response "${cache_file}"); then
-        # 缓存必须完整：iciba 失效期曾把只有 quote 的残缺 JSON 归档，
-        # 只校验 .quote 会让卡片整天复用空英文，这里三个正文字段都要非空
-        if [ -n "${cached_items}" ] && echo "${cached_items}" | jq -e \
-            '(((.quote // "") | length) > 0) and (((.english // "") | length) > 0) and (((.chinese // "") | length) > 0)' \
-            >/dev/null 2>&1; then
-            log_info "🗂  命中今日归档缓存: ${cache_file}（bytes=${#cached_items}），跳过 API 请求"
-            # 沉淀（幂等：同一天已存在则跳过，残缺条目会被补全）
-            persist_dailyword "${cached_items}"
-            echo "${cached_items}"
-            return 0
-        fi
-        log_warning "⚠️  今日归档缓存不完整（缺英文/中文/名言），重新取数: ${cache_file}"
-    fi
+# store.sh 自带 set -euo pipefail：统一放进子 shell 调用，避免改变本脚本运行环境
+_external_data_call() {
+    local fn="$1"; shift
+    ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )
+}
 
-    # 两路都允许失败：iciba 挂了用历史沉淀降级，一言挂了用内置兜底句
+# -----------------------------------------
+# 直接抓两路接口（collect 与 card / data 回退共用）
+# 不再调用 fetch_url（其内部走缓存辅助）/ 不写 api_responses 归档
+# -----------------------------------------
+_fetch_direct_data() {
     local iciba hitokoto
-    iciba=$(fetch_url "https://open.iciba.com/dsapi/" 8)
-    hitokoto=$(fetch_url "https://v1.hitokoto.cn/?c=d&c=h&c=i&c=k" 8)
+    iciba=$(curl -fsS --max-time 8 "https://open.iciba.com/dsapi/" \
+        -H "User-Agent: Mozilla/5.0" 2>/dev/null) || iciba=""
+    hitokoto=$(curl -fsS --max-time 8 "https://v1.hitokoto.cn/?c=d&c=h&c=i&c=k" \
+        -H "User-Agent: Mozilla/5.0" 2>/dev/null) || hitokoto=""
 
     # jq 的 // 只对 null/false 兜底，空字符串 "" 是 truthy 会被原样带出；
     # 接口返回空 body 时 jq 无输入也直接输出空 —— 用 select(length>0) 统一过滤
@@ -90,24 +84,122 @@ fetch_data() {
     fi
     [ -n "${english_source}" ] || english_source="static"
 
-    local items_json
-    items_json=$(jq -n \
+    jq -n \
         --arg eng "${eng}" --arg chn "${chn}" \
         --arg quote "${quote}" --arg from "${from}" \
         --arg src "${english_source}" \
-        '{english:$eng, chinese:$chn, quote:$quote, from:$from, english_source:$src}')
+        '{english:$eng, chinese:$chn, quote:$quote, from:$from, english_source:$src}'
+}
 
-    # 归档聚合后的 items_json（失败不阻断主流程）
-    if archive_api_response "${cache_file}" "${items_json}"; then
-        log_info "🗂  每日一言原始 JSON 已归档: ${cache_file}"
-    else
-        log_warning "⚠️  每日一言归档失败（${cache_file}），不影响本次展示"
+# -----------------------------------------
+# 读新结构化表：只要今天 slot 的完整结果，读不到返回非 0
+# -----------------------------------------
+read_from_db() {
+    local rows
+    rows="$(_external_data_call external_data_read "$EXTERNAL_SOURCE" "")" || return 1
+    printf '%s' "$rows" | python3 -c '
+import json, sys
+from datetime import datetime, timezone, timedelta
+try:
+    rows = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+for row in rows:
+    if str(row.get("slot") or "")[:10] != today:
+        continue
+    extra = row.get("extra")
+    if not isinstance(extra, dict):
+        continue
+    if not (extra.get("english") and extra.get("chinese") and extra.get("quote")):
+        continue
+    print(json.dumps(extra, ensure_ascii=False))
+    sys.exit(0)
+sys.exit(1)
+'
+}
+
+# -----------------------------------------
+# collect 模式：强制直接抓接口 → 完整结果写入 hp_external_*
+# source=daily_word，channel 空，slot=YYYY-MM-DD
+# -----------------------------------------
+collect_to_db() {
+    local slot items_json tmp_file
+    slot="$(TZ=Asia/Shanghai date '+%Y-%m-%d')"
+    if ! items_json="$(_fetch_direct_data)" || [ -z "$items_json" ]; then
+        log_error "每日一言 collect 抓取失败"
+        return 1
     fi
+    if ! printf '%s' "$items_json" | jq -e \
+        '(((.quote // "") | length) > 0) and (((.english // "") | length) > 0) and (((.chinese // "") | length) > 0)' \
+        >/dev/null 2>&1; then
+        log_error "每日一言 collect 结果不完整"
+        return 1
+    fi
+    if ! tmp_file="$(mktemp "${TMPDIR:-/tmp}/daily_word.XXXXXX.json")"; then
+        log_error "每日一言 collect 创建临时文件失败"
+        return 1
+    fi
+    if ! printf '%s' "$items_json" | FULL_FIELDS="${FULL_FIELDS:-0}" python3 -c '
+import json, sys, os
+d = json.load(sys.stdin)
+# 默认（精简）：写库结构保持现状；FULL_FIELDS=1 时携带标准列 + raw + __compact。
+# extra 保持归一化 5 字段，read_from_db 原样 json.dumps(extra)，data 输出不变。
+compact = {
+    "rank_no": 1,
+    "title": d.get("quote"),
+    "subtitle": d.get("english"),
+    "value_text": d.get("english"),
+    "item_type": "daily_word",
+    "extra": d,
+}
+if os.environ.get("FULL_FIELDS") == "1":
+    item = dict(compact)
+    item.update({
+        "subtitle": d.get("english"),
+        "trend": None,
+        "item_id": str(d.get("english_source") or "daily_word"),
+        "item_url": "",
+        "image_url": "",
+        "item_type": "daily_word",
+        "value_text": d.get("english"),
+        "value_num": None,
+        "raw": d,
+        "__compact": compact,
+    })
+    compact = item
+print(json.dumps([compact], ensure_ascii=False))
+' > "$tmp_file"; then
+        rm -f "$tmp_file"
+        log_error "每日一言 collect 生成条目失败"
+        return 1
+    fi
+    if ! _external_data_call external_data_ingest "$EXTERNAL_SOURCE" "" "$slot" "$tmp_file"; then
+        rm -f "$tmp_file"
+        log_error "每日一言 collect 入库失败"
+        return 1
+    fi
+    rm -f "$tmp_file"
+    # 沉淀到业务历史库（只增不删，与 api_responses 归档无关）
+    persist_dailyword "$items_json"
+    printf 'source=%s slot=%s items=1\n' "$EXTERNAL_SOURCE" "$slot"
+}
 
-    # 沉淀到历史库（只增不删，与月归档的清理策略解耦）
+# -----------------------------------------
+# 卡片 / 预取共用取数入口：优先读新表，读不到才直接 curl -f
+# -----------------------------------------
+fetch_data() {
+    local items_json=""
+    if items_json="$(read_from_db)"; then
+        log_info "🗂  命中结构化表 hp_external_item（source=daily_word）"
+        printf '%s' "$items_json"
+        return 0
+    fi
+    log_warning "新表暂无今日数据，回退直接 curl -f 抓取"
+    items_json="$(_fetch_direct_data)" || return 1
+    # 沉淀到业务历史库（只增不删；失败不影响展示）
     persist_dailyword "${items_json}"
-
-    echo "$items_json"
+    printf '%s' "$items_json"
 }
 
 generate_card() {
@@ -181,19 +273,33 @@ console.log('__H__' + h);
 }
 
 main() {
+    # collect 模式：定时抓取写入新结构化表，不渲染卡片、不写 api_responses 归档
+    if [ "${1:-}" = "collect" ]; then
+        # collect 走全字段写入（标准列 + raw + __compact）；card / data 仍走精简读回
+        FULL_FIELDS=1 collect_to_db || exit 1
+        exit 0
+    fi
+
     log_info "======================================"
     log_info "每日一言卡片生成启动"
     log_info "当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
     log_info "======================================"
-    
+
     local date_str
     date_str=$(get_date_str)
-    
+
     local items_json
     items_json=$(fetch_data) || exit 1
-    
+
+    # data / json 模式：新表读取路径不经过 emit_raw，这里显式暂存完整结果
+    if [ "${CARD_OUTPUT_MODE:-card}" != "card" ]; then
+        printf '%s' "$items_json" > "$CARD_RAW_FILE"
+        printf 'json' > "${CARD_RAW_FILE}.fmt"
+        flush_raw_output
+    fi
+
     generate_card "$items_json" "$date_str"
-    
+
     log_success "卡片生成完成: $OUTPUT_FILE"
     log_info "======================================"
     echo "$OUTPUT_FILE"

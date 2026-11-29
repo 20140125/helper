@@ -22,7 +22,7 @@ export class AuthStore {
 
   /**
    * 是否为管理员
-   * @description 登录邮箱与 MAIL_USERNAME 一致时为 true
+   * @description 由服务端按 hp_users.is_admin 下发；MAIL_USERNAME 仅用于启动时对齐该字段
    */
   isAdmin = ref(false);
 

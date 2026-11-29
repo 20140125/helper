@@ -11,7 +11,7 @@ export type AiChatSkinId = string;
 export interface AiChatSkinSettings {
   /** 当前皮肤预设 ID */
   skinId: AiChatSkinId;
-  /** 自定义背景图本体（data:image/...;base64,...，空串表示未设置） */
+  /** 自定义背景图短地址（/card-images/<asset>?v=<md5>，空串表示未设置；兼容历史 data URL） */
   backgroundUrl: string;
 }
 

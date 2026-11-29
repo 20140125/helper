@@ -37,8 +37,13 @@ import {
   findSkillDocByTool,
   parseSkillFrontmatter,
 } from '@/utils/ai-chat/skill-docs';
-import { Permission } from '@/types/permission';
 import type { ToolContext, ToolImpl, ToolResult } from '@/types/ai-chat';
+
+/** 评测用「全权限」集合：由工具与技能文档声明的权限码推导，不再依赖本地枚举 */
+const ALL_PERMISSION_CODES: string[] = Array.from(new Set([
+  ...ALL_TOOLS.flatMap((tool) => tool.requiredPermissions ?? []),
+  ...listSkillDocs().flatMap((doc) => doc.permissions ?? []),
+]));
 
 // ──────────────────────────
 // mini 测试框架
@@ -99,7 +104,7 @@ const ctxWith = (permissions: string[]): ToolContext => ({
  * @returns {Promise<ToolResult>} 工具返回结果
  */
 const invoke = async (tool: ToolImpl, args: Record<string, unknown>, permissions?: string[]): Promise<ToolResult> => {
-  return tool.invoke(args, ctxWith(permissions ?? Object.values(Permission) as string[]));
+  return tool.invoke(args, ctxWith(permissions ?? ALL_PERMISSION_CODES));
 };
 
 /**
@@ -147,12 +152,12 @@ test('registry/schema 结构合法', () => {
   });
 });
 
-test('registry/权限码必须是已定义的 Permission 枚举值', () => {
-  // 拼错权限码不会报错，只会让这个工具对所有人永久不可见——静默故障最难查
-  const known = new Set<string>(Object.values(Permission) as string[]);
+test('registry/工具声明的权限码格式合法', () => {
+  // 权限码真源在 hp_permissions；这里只拦明显拼错，最终是否放行由运行时查库比对决定
+  const pattern = /^[a-z0-9-]+:[a-z0-9:-]+$/;
   ALL_TOOLS.forEach((t) => {
     (t.requiredPermissions ?? []).forEach((p) => {
-      assert.ok(known.has(p), `${t.name} 引用了未定义的权限码：${p}`);
+      assert.match(p, pattern, `${t.name} 引用了非法权限码：${p}`);
     });
   });
 });
@@ -343,7 +348,7 @@ test('skill-docs/技能索引合法且按权限过滤', () => {
     assert.ok(d.description.length > 0, `${d.name} 缺少 description，贾维斯无法判断何时加载`);
   });
 
-  const metas = listSkillMetas(Object.values(Permission) as string[]);
+  const metas = listSkillMetas(ALL_PERMISSION_CODES);
   assert.equal(metas.length, docs.length, '全权限应能看到全部技能');
   // 零权限用户只能看到免权限技能：技能文档也可能含操作流程，不能无条件开放
   const zero = listSkillMetas([]);

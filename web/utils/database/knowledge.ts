@@ -1,6 +1,6 @@
 // ==============================
 // 项目知识库文档读写（hp_knowledge_docs）
-// @description 数据库是知识库真源；系统文档由文件按 hash 回灌，用户文档由管理页 / 贾维斯写库
+// @description 数据库是知识库真源；文档全文由种子 SQL 导入，管理页 / 贾维斯写库
 // ==============================
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from './connection';
@@ -8,9 +8,7 @@ import {
   KNOWLEDGE_DOCS_COLUMNS,
   KNOWLEDGE_DOCS_DDL,
   KNOWLEDGE_DOCS_TABLE,
-  KNOWLEDGE_DOCS_UPSERT,
   type KnowledgeDocRecord,
-  type KnowledgeDocSeed,
 } from '@/types/knowledge';
 
 /** hp_knowledge_docs 查询结果行（时间列由 DATE_FORMAT 转为文本） */
@@ -35,18 +33,15 @@ interface KnowledgeDocDbRow extends RowDataPacket {
   updated_at: string;
 }
 
-/** 单批 UPSERT 的正文字节上限，避免长文档撑爆单条语句 */
-const BATCH_BYTES = 64 * 1024;
-
 /** 单条记录的占位符（doc_path 由 source_dir + name 派生，不入库） */
 const ROW_PLACEHOLDER = '(?, ?, ?, ?, ?, ?, ?)';
 
 /**
  * 把记录转换为参数数组
- * @param {KnowledgeDocSeed | KnowledgeDocRecord} row - 文档记录
+ * @param {KnowledgeDocRecord} row - 文档记录
  * @returns {Array<string | number | null>} 参数化查询的值
  */
-const toParams = (row: KnowledgeDocSeed | KnowledgeDocRecord): Array<string | number | null> => [
+const toParams = (row: KnowledgeDocRecord): Array<string | number | null> => [
   row.name,
   row.source_dir,
   row.is_system,
@@ -55,28 +50,6 @@ const toParams = (row: KnowledgeDocSeed | KnowledgeDocRecord): Array<string | nu
   row.size_bytes,
   row.file_mtime,
 ];
-
-/**
- * 按正文体积切分 UPSERT 批次
- * @param {KnowledgeDocSeed[]} rows - 待写入记录
- * @returns {KnowledgeDocSeed[][]} 分批结果
- */
-const splitBatches = (rows: KnowledgeDocSeed[]): KnowledgeDocSeed[][] => {
-  const batches: KnowledgeDocSeed[][] = [];
-  let current: KnowledgeDocSeed[] = [];
-  let bytes = 0;
-  for (const row of rows) {
-    if (current.length > 0 && bytes + row.size_bytes > BATCH_BYTES) {
-      batches.push(current);
-      current = [];
-      bytes = 0;
-    }
-    current.push(row);
-    bytes += row.size_bytes;
-  }
-  if (current.length > 0) batches.push(current);
-  return batches;
-};
 
 /**
  * 确保知识文档表结构就绪
@@ -128,28 +101,10 @@ export const listKnowledgeDocRows = async (): Promise<KnowledgeDocRecord[]> => {
 };
 
 /**
- * 按文件批量同步文档
- * @param {KnowledgeDocSeed[]} rows - 需要回灌 / 补种的记录
- * @returns {Promise<number>} 实际提交的记录数
- * @description 复用种子 SQL 的幂等 UPSERT：系统文档按文件覆盖，用户文档仅补缺失、不覆盖库内编辑
- */
-export const upsertKnowledgeDocRows = async (rows: KnowledgeDocSeed[]): Promise<number> => {
-  const pool = getPool();
-  for (const batch of splitBatches(rows)) {
-    const placeholders = batch.map(() => ROW_PLACEHOLDER).join(', ');
-    await pool.query(
-      `INSERT INTO \`${KNOWLEDGE_DOCS_TABLE}\` ${KNOWLEDGE_DOCS_COLUMNS} VALUES ${placeholders} ${KNOWLEDGE_DOCS_UPSERT}`,
-      batch.flatMap(toParams),
-    );
-  }
-  return rows.length;
-};
-
-/**
  * 保存用户文档（写操作专用，强制覆盖正文）
  * @param {KnowledgeDocRecord} row - 用户文档记录
  * @returns {Promise<void>} 无返回值
- * @description 与文件同步不同：管理页 / 贾维斯的编辑必须覆盖库中已有正文
+ * @description 与种子导入不同：管理页 / 贾维斯的编辑必须覆盖库中已有正文（种子对用户文档只补缺失）
  */
 export const saveUserKnowledgeDoc = async (row: KnowledgeDocRecord): Promise<void> => {
   await getPool().query(

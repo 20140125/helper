@@ -11,6 +11,7 @@ CREATE TABLE `hp_api_items` (
   `method` VARCHAR(16) NOT NULL COMMENT 'HTTP 方法：GET/POST/PUT/DELETE 等',
   `path` VARCHAR(255) NOT NULL COMMENT '请求路径（支持 :param 占位符）',
   `description` VARCHAR(512) NOT NULL DEFAULT '' COMMENT 'API 描述',
+  `doc_markdown` LONGTEXT NULL COMMENT '接口使用说明（Markdown 全文：用途、参数、响应、示例），由接口管理页维护',
   `enabled` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否启用：0-否 1-是',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -223,30 +224,7 @@ SELECT 'api_cache_list', c.id, '缓存条目列表', 'GET', '/api/cache',
        '列出数据库中的缓存条目（缓存键）', 1, '2026-11-28 18:00:00', '2026-11-28 18:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_cache';
 
-INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
-SELECT 'api_cache_admin_tables', c.id, '缓存表清单', 'GET', '/api/cache-admin/tables',
-       '列出 13 张可管理的 hp_cache_* 表及其存储形态与粒度约定', 1, '2026-11-28 18:00:00', '2026-11-28 18:00:00'
-FROM `hp_api_categories` c WHERE c.category_key = 'cat_cache';
-
-INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
-SELECT 'api_cache_admin_entries', c.id, '缓存条目分页列表', 'GET', '/api/cache-admin/entries',
-       '按表 / 时间粒度 / 关键字分页检索缓存行，返回正文预览与总数', 1, '2026-11-28 18:00:00', '2026-11-28 18:00:00'
-FROM `hp_api_categories` c WHERE c.category_key = 'cat_cache';
-
-INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
-SELECT 'api_cache_admin_entry_get', c.id, '读取缓存行全文', 'GET', '/api/cache-admin/entry',
-       '按表名 / section / 缓存键读取单条缓存行全文', 1, '2026-11-28 18:00:00', '2026-11-28 18:00:00'
-FROM `hp_api_categories` c WHERE c.category_key = 'cat_cache';
-
-INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
-SELECT 'api_cache_admin_entry_put', c.id, '写入缓存行', 'PUT', '/api/cache-admin/entry',
-       '新增或更新一条缓存行；分类表按路由声明重算 period_type / period_key', 1, '2026-11-28 18:00:00', '2026-11-28 18:00:00'
-FROM `hp_api_categories` c WHERE c.category_key = 'cat_cache';
-
-INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
-SELECT 'api_cache_admin_entry_delete', c.id, '删除缓存行', 'DELETE', '/api/cache-admin/entry',
-       '按表名 / section / 缓存键删除一条缓存行', 1, '2026-11-28 18:00:00', '2026-11-28 18:00:00'
-FROM `hp_api_categories` c WHERE c.category_key = 'cat_cache';
+-- 缓存数据管理页已下线：原 /api/cache-admin/* 5 条接口登记移除，由 /api/external-data/* 替代
 
 -- ── 高德地理编码缓存独立页（hp_cache_amap_geocode）────────────────────
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
@@ -264,25 +242,25 @@ SELECT 'api_amap_geocode_delete', c.id, '删除地址坐标', 'DELETE', '/api/am
        '按地址删除一条地理编码缓存记录', 1, '2026-11-28 18:00:00', '2026-11-28 18:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_cache';
 
--- ── 系统背景图（上传 / 读取 / 设置 / 清除）────────────────────────
+-- ── 系统背景图（按用户隔离，本体统一存 hp_card_images）──────────────────
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
 SELECT 'api_app_background_get', c.id, '读取系统背景', 'GET', '/api/app-background',
-       '读取当前系统背景图的站内短地址 /uploads/appbg-<md5>（登录页与首屏公开）', 1, '2026-11-28 19:00:00', '2026-11-28 19:00:00'
+       '读取当前登录用户自己的 /card-images 背景短地址；未登录（登录页首屏）返回默认主题', 1, '2026-11-28 19:00:00', '2026-11-28 19:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_config';
 
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
 SELECT 'api_app_background_upload', c.id, '上传系统背景图', 'POST', '/api/app-background/upload',
-       '上传 JPG / PNG / WEBP / GIF 图片（最大 5MB），返回图片本体 data URL（不落磁盘）', 1, '2026-11-28 19:00:00', '2026-11-28 19:00:00'
+       '上传 JPG / PNG / WEBP / GIF 图片（最大 5MB），本体写 hp_card_images 并返回短地址', 1, '2026-11-28 19:00:00', '2026-11-28 19:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_config';
 
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
 SELECT 'api_app_background_set', c.id, '设置系统背景', 'PUT', '/api/app-background',
-       '把上传得到的图片本体写入 hp_app_background，返回站内短地址（config:edit）', 1, '2026-11-28 19:00:00', '2026-11-28 19:00:00'
+       '把短地址写入当前用户自己的 hp_user_appearance.background_url（只需登录）', 1, '2026-11-28 19:00:00', '2026-11-28 19:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_config';
 
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
 SELECT 'api_app_background_clear', c.id, '清除系统背景', 'DELETE', '/api/app-background',
-       '删除库内背景图记录，恢复默认主题（config:edit）', 1, '2026-11-28 19:00:00', '2026-11-28 19:00:00'
+       '清空当前用户自己的背景引用，恢复默认主题（只需登录）', 1, '2026-11-28 19:00:00', '2026-11-28 19:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_config';
 
 -- ── 按用户外观偏好（背景图遮挡层不透明度）────────────────────────
@@ -333,3 +311,45 @@ INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, 
 SELECT 'api_i18n_pairs_put', c.id, '一次保存中英文文案', 'PUT', '/api/i18n/pairs/:keyPath',
        '一次写 zh / en 两条记录，缺失语言自动补齐；写操作需 DATABASE_EDIT', 1, '2026-11-28 21:00:00', '2026-11-28 21:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_database';
+
+-- ── AI 长期记忆管理接口（幂等补充，复用 cat_ai_chat 分类）──
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_ai_memory_list', c.id, '读取长期记忆', 'GET', '/api/ai-memory', '读取当前用户（或管理员指定用户）的全部长期记忆', 1, '2026-11-28 22:10:00', '2026-11-28 22:10:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_chat';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_ai_memory_users', c.id, '记忆用户列表', 'GET', '/api/ai-memory/users', '列出已有长期记忆的用户邮箱，仅 AI_MEMORY_EDIT 可用', 1, '2026-11-28 22:10:00', '2026-11-28 22:10:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_chat';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_ai_memory_delete', c.id, '删除记忆', 'DELETE', '/api/ai-memory/:id', '删除指定的单条长期记忆', 1, '2026-11-28 22:10:00', '2026-11-28 22:10:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_chat';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_ai_memory_clear', c.id, '清空记忆', 'DELETE', '/api/ai-memory', '清空目标用户的全部长期记忆，不可撤销', 1, '2026-11-28 22:10:00', '2026-11-28 22:10:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_chat';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_ai_memory_recall', c.id, '召回验证', 'POST', '/api/ai-memory/recall', '预演本轮提问会召回哪些记忆，只读、不递增命中次数', 1, '2026-11-28 22:10:00', '2026-11-28 22:10:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_chat';
+
+-- ── 外部数据管理页（替代已下线的缓存数据管理页）──────────────────────
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_external_data_batches', c.id, '外部数据批次列表', 'GET', '/api/external-data/batches',
+       '按数据源 / 榜单 / 关键字分页检索抓取批次，返回来源与榜单下拉选项', 1, '2026-11-28 23:40:00', '2026-11-28 23:40:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_external_data';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_external_data_items', c.id, '外部数据条目列表', 'GET', '/api/external-data/items',
+       '按 source + channel + slot 分页查看某批次的最终条目与原生字段', 1, '2026-11-28 23:40:00', '2026-11-28 23:40:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_external_data';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_external_data_batch_delete', c.id, '删除外部数据批次', 'DELETE', '/api/external-data/batch',
+       '事务内删除指定批次的全部条目与批次记录', 1, '2026-11-28 23:40:00', '2026-11-28 23:40:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_external_data';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_navigation_permission_codes', c.id, '权限码下拉选项', 'GET', '/api/navigation/permission-codes',
+       '从 hp_permissions 读取权限码与中文说明，供导航管理页下拉使用', 1, '2026-11-28 23:50:00', '2026-11-28 23:50:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_config';

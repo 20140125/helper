@@ -10,7 +10,7 @@ import {
   listCacheKeys,
   readCacheJson,
   writeCacheJson,
-} from '@/utils/database/cache-store';
+} from '@/utils/database/cache-tables';
 import { extractMessageText } from './content';
 
 /**

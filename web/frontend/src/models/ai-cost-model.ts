@@ -1,6 +1,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
-import { BaseModel, Permission } from '@/models/base-model';
+import { BaseModel } from '@/models/base-model';
+import type { Permission } from '@/types/permission';
 import { AiCostService } from '@/services/ai-cost-service';
 import type {
   AiCostSummary,

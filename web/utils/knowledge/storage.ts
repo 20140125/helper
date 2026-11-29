@@ -7,7 +7,6 @@ export {
   isUserDocPath,
   getDocContentBytes,
   normalizeKnowledgeDocPath,
-  scanKnowledgeFileDocs,
 } from './files';
 export {
   readKnowledgeDirs,

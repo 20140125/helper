@@ -127,7 +127,7 @@ import type { RuleFlatFormData } from '@/utils/rules'; // interface 不应在 ut
 | `.cache/api_categories.json` | 接口管理页分类缺失 |
 | `.cache/api_items.json` | **每条新后端 API 都要登记**，否则接口管理页查不到 |
 
-完整字段约束、原子写法、自检脚本见 `07-cache-json-sync.md`。
+字段规范与必补数据表见 `07-cache-json-sync.md`。
 
 **一句话**：新增 Permission 枚举值 → 追加 `permission_metas` + `rbac`；新增 `router.<method>('<path>')` → 追加 `api_items`（必要时新建 `api_categories`）。
 

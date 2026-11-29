@@ -2,196 +2,171 @@
 # ======================================
 # fetch_real_horoscope - 抓取器子模块（聚合数据星座运势 API）
 # ======================================
-# 由主脚本 fetch_real_horoscope.sh source 加载
+# 由主脚本 fetch_real_horoscope.sh source 加载；也可独立执行 collect
 # 不设置 SCRIPT_DIR / LOG_FILE（由主脚本统一管理）
-# 依赖：log_utils / api_archive / cache_db / JUHE_API_KEY / ZODIAC_SIGN
+# 依赖：log_utils / external_data/store.sh / JUHE_API_KEY / ZODIAC_SIGN / python3
 #       同目录的 renderer.sh 需在本模块之前或之后加载均可（主脚本统一 source）
+#
+# 数据源切换（替代原来的「每星座一条 KV + 5 周期数组」归档）：
+#   - collect_horoscope：直接 curl -f 抓接口 → 最终结果写 hp_external_*
+#     source=horoscope，channel=<星座>_<周期>，slot=YYYY-MM-DD
+#   - get_real_horoscope：优先 external_data_read 读新表，读不到才直接 curl -f 回退
+#   - 不再调用 cached_curl / cache_db_read / cache_db_write / 不写 api_responses 归档
 # ======================================
 
-# -----------------------------------------
-# 星座专属缓存（按星座归并，全部周期共用一条 KV）
-# -----------------------------------------
-# 设计取舍：
-#   1. 不复用 api_archive.sh 的"按月切分 + entries[date]"模型——
-#      星座有 5 种周期（today/tomorrow/week/month/year）且时间粒度各异，
-#      塞进通用月条目结构会让 key/二级 key 变形，可读性更差
-#   2. 改为"每星座 1 条 KV，5 个周期字段并排"——恒定 12 个 key
-#   3. 每个字段自带时间标签，读取时与"今日/本周/本月/今年"比对判命中
-#   4. 同一星座的并发写：cron 推送本身就是按星座串行调用，天然无并发
-#
-# 缓存结构（api_responses/horoscope_白羊座.json）：
-#   {
-#     "zodiac": "白羊座",
-#     "data": {
-#       "today":    [ { "date":  "2026-05-11", "payload": { ...原始 API JSON... } } ],
-#       "tomorrow": [ { "date":  "2026-05-12", "payload": { ... } } ],
-#       "week":     [ { "week":  "2026-W19",   "payload": { ... } } ],
-#       "month":    [ { "month": "2026-05",    "payload": { ... } } ],
-#       "year":     [ { "year":  "2026",       "payload": { ... } } ]
-#     }
-#   }
-#   注意：data 下每个周期字段都是数组，保留历史记录，读取时取最后一条
-# -----------------------------------------
+EXTERNAL_SOURCE="horoscope"
 
-# 缓存数据库通道（主脚本已加载 project_config.sh；这里做幂等兜底）
-_HOROSCOPE_PROJECT_DIR="${PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-if ! declare -F cache_db_read >/dev/null 2>&1; then
-    source "${_HOROSCOPE_PROJECT_DIR}/cache_db.sh"
-fi
+# store.sh 自带 set -euo pipefail：放进子 shell 调用，避免改变主脚本运行环境
+_external_data_call() {
+    local fn="$1"; shift
+    ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )
+}
 
-# 计算某星座专属缓存 key（api_responses/horoscope_<星座>.json）
-horoscope_cache_path() {
-    local zodiac="$1"
-    local safe_zodiac
-    safe_zodiac=$(printf '%s' "$zodiac" | tr ' /' '__')
-    printf '%s' "api_responses/horoscope_${safe_zodiac}.json"
+# 轻量 JSON 字段提取（自包含，不再依赖 api_archive.sh）
+json_get_string() {
+    local json="$1" key="$2" nth="${3:-1}"
+    printf '%s' "$json" | grep -Eo "\"${key}\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" 2>/dev/null \
+        | sed -E "s/^\"${key}\"[[:space:]]*:[[:space:]]*\"(.*)\"\$/\1/" \
+        | sed -n "${nth}p"
+}
+json_get_number() {
+    local json="$1" key="$2" nth="${3:-1}"
+    printf '%s' "$json" | grep -Eo "\"${key}\"[[:space:]]*:[[:space:]]*-?[0-9]+" 2>/dev/null \
+        | sed -E "s/^\"${key}\"[[:space:]]*:[[:space:]]*//" \
+        | sed -n "${nth}p"
+}
+
+_horoscope_channel() {
+    printf '%s_%s' "$1" "$2"
 }
 
 # -----------------------------------------
-# 读取器（Python 源码）：缓存全文从 stdin 传入，stdout 输出命中周期的原始响应
+# 读新结构化表：把 extra_json 里的接口原生字段还原成响应 JSON 字符串
+# 参数：$1=星座 $2=周期；空表 / 结构异常返回非 0
 # -----------------------------------------
-_HOROSCOPE_READ_PY="$(cat <<'PYEOF'
+_horoscope_read_from_db() {
+    local zodiac="$1" type="$2" channel rows
+    channel="$(_horoscope_channel "$zodiac" "$type")"
+    rows="$(_external_data_call external_data_read "$EXTERNAL_SOURCE" "$channel")" || return 1
+    printf '%s' "$rows" | python3 -c '
 import json, sys
 from datetime import datetime, timezone, timedelta
-
-type_ = sys.argv[1]
 try:
-    doc = json.loads(sys.stdin.read())
+    rows = json.load(sys.stdin)
 except Exception:
-    sys.exit(2)
-
-# data 下每个周期字段都是数组，保留历史记录
-slots = (doc.get('data') or {}).get(type_)
-if not isinstance(slots, list) or len(slots) == 0:
-    sys.exit(2)
-
-# 取最后一条（最新的）记录
-slot = slots[-1]
-
-tz = timezone(timedelta(hours=8))
-now = datetime.now(tz)
-
-# 时间标签校验
-if type_ in ('today', 'tomorrow'):
-    expect = now.strftime('%Y-%m-%d') if type_ == 'today' else (now + timedelta(days=1)).strftime('%Y-%m-%d')
-    if slot.get('date') != expect:
-        sys.exit(2)
-elif type_ == 'week':
-    iso_year, iso_week, _ = now.isocalendar()
-    if slot.get('week') != f'{iso_year}-W{iso_week:02d}':
-        sys.exit(2)
-elif type_ == 'month':
-    if slot.get('month') != now.strftime('%Y-%m'):
-        sys.exit(2)
-elif type_ == 'year':
-    if slot.get('year') != now.strftime('%Y'):
-        sys.exit(2)
-else:
-    sys.exit(2)
-
-payload = slot.get('payload')
-if payload is None:
-    sys.exit(2)
-
-# payload 可能是 dict（原始 JSON）或 str（兜底）
-if isinstance(payload, str):
-    print(payload, end='')
-else:
-    print(json.dumps(payload, ensure_ascii=False), end='')
-PYEOF
-)"
-
-# 读取星座某周期缓存（命中且未过期则返回原始 JSON 字符串到 stdout）
-# 参数：
-#   $1 - 星座中文名
-#   $2 - 周期 today|tomorrow|week|month|year
-# 返回：0 命中，1 未命中
-# 缓存结构：data 下每个周期字段都是数组，保留历史记录
-horoscope_read_cache() {
-    local zodiac="$1" type="$2"
-    local key
-    key=$(horoscope_cache_path "$zodiac")
-    cache_db_exists "$key" || return 1
-
-    cache_db_read "$key" | python3 -c "${_HOROSCOPE_READ_PY}" "$type" || return 1
-}
-
-# -----------------------------------------
-# 写入器（Python 源码）：旧缓存全文从 stdin 传入，本次响应走 argv；
-# stdout 输出合并后的完整缓存全文，由 shell 交给 cache_db_write
-# -----------------------------------------
-_HOROSCOPE_WRITE_PY="$(cat <<'PYEOF'
-import json, sys
-from datetime import datetime, timezone, timedelta
-
-zodiac, type_, body = sys.argv[1], sys.argv[2], sys.argv[3]
-
-# 读旧文档（存在则保留其它周期字段）
-doc = None
-old_body = sys.stdin.read()
-if old_body.strip():
-    try:
-        doc = json.loads(old_body)
-        if not isinstance(doc, dict):
-            doc = None
-    except Exception:
-        doc = None
-
-if doc is None:
-    doc = {'zodiac': zodiac, 'data': {}}
-if not isinstance(doc.get('data'), dict):
-    doc['data'] = {}
-
-# body 优先解析为 JSON 对象嵌入；失败则原样存为字符串
-try:
-    payload = json.loads(body)
-except Exception:
-    payload = body
-
-tz = timezone(timedelta(hours=8))
-now = datetime.now(tz)
-
-slot = {'payload': payload}
-if type_ == 'today':
-    slot['date'] = now.strftime('%Y-%m-%d')
-elif type_ == 'tomorrow':
-    slot['date'] = (now + timedelta(days=1)).strftime('%Y-%m-%d')
-elif type_ == 'week':
-    iso_year, iso_week, _ = now.isocalendar()
-    slot['week'] = f'{iso_year}-W{iso_week:02d}'
-elif type_ == 'month':
-    slot['month'] = now.strftime('%Y-%m')
-elif type_ == 'year':
-    slot['year'] = now.strftime('%Y')
-else:
     sys.exit(1)
+# 只认当天时间槽：collect 尚未跑 / 库里还是昨天批次时直接回退 curl -f
+today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+for row in rows:
+    if str(row.get("slot") or "")[:10] != today:
+        continue
+    extra = row.get("extra")
+    if isinstance(extra, dict) and str(extra.get("error_code")) == "0":
+        print(json.dumps(extra, ensure_ascii=False))
+        sys.exit(0)
+sys.exit(1)
+'
+}
 
-# 追加新记录到数组（不修改已有记录）
-if not isinstance(doc['data'].get(type_), list):
-    doc['data'][type_] = []
-doc['data'][type_].append(slot)
+# -----------------------------------------
+# 直接抓接口（collect 与 show / message 回退共用）
+# 参数：$1=星座中文名 $2=周期
+# -----------------------------------------
+_horoscope_fetch_direct() {
+    local zodiac_cn="$1" type="$2"
+    local encoded_zodiac api_url
+    encoded_zodiac=$(printf '%s' "$zodiac_cn" | xxd -plain | tr -d '\n' | sed 's/\(..\)/%\1/g')
+    # 聚合数据已停用 http 端口（返回 403），统一走 https
+    api_url="https://web.juhe.cn/constellation/getAll"
+    curl -fsS -m 10 "${api_url}?consName=${encoded_zodiac}&type=${type}&key=${JUHE_API_KEY}" 2>/dev/null
+}
 
-doc['zodiac'] = zodiac
-
-print(json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=False))
-PYEOF
-)"
-
-# 写入星座某周期缓存（追加模式，保留历史记录，不修改已有内容）
-# 参数：
-#   $1 - 星座中文名
-#   $2 - 周期
-#   $3 - 原始 API 响应字符串（通常是 JSON）
-# 返回：0 成功，1 失败
-# 缓存结构：data 下每个周期字段都是数组，每次新增一条记录到数组末尾
-horoscope_write_cache() {
-    local zodiac="$1" type="$2" body="$3"
-    local key merged
-    key=$(horoscope_cache_path "$zodiac")
-
-    merged="$(cache_db_read "$key" | python3 -c "${_HOROSCOPE_WRITE_PY}" "$zodiac" "$type" "$body")" || return 1
-    [ -n "$merged" ] || return 1
-    cache_db_write "$key" "$merged" || return 1
+# -----------------------------------------
+# collect 模式入口：直接抓接口 → 校验 → 最终结果写 hp_external_*
+# 参数：$1=星座中文名（默认 ZODIAC_SIGN） $2=周期（默认 today）
+# -----------------------------------------
+collect_horoscope() {
+    local zodiac_cn="${1:-${ZODIAC_SIGN:-水瓶座}}"
+    local type="${2:-today}" channel slot raw tmp_file
+    if [ -z "${JUHE_API_KEY:-}" ]; then
+        log_error "未配置 JUHE_HOROSCOPE_KEY，跳过 horoscope collect"
+        return 1
+    fi
+    case "$type" in
+        today|tomorrow|week|month|year) ;;
+        *) type="today" ;;
+    esac
+    channel="$(_horoscope_channel "$zodiac_cn" "$type")"
+    slot="$(TZ=Asia/Shanghai date '+%Y-%m-%d')"
+    if ! raw="$(_horoscope_fetch_direct "$zodiac_cn" "$type")" || [ -z "$raw" ]; then
+        log_error "星座运势 collect 抓取失败（${zodiac_cn}/${type}）"
+        return 1
+    fi
+    if ! tmp_file="$(mktemp "${TMPDIR:-/tmp}/horoscope.XXXXXX.json")"; then
+        log_error "星座运势 collect 创建临时文件失败"
+        return 1
+    fi
+    if ! printf '%s' "$raw" | FULL_FIELDS="${FULL_FIELDS:-0}" python3 -c '
+import json, sys, os
+try:
+    doc = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+if not isinstance(doc, dict) or str(doc.get("error_code")) != "0":
+    sys.exit(1)
+channel = sys.argv[1]
+zodiac, type_ = sys.argv[2], sys.argv[3]
+extra = dict(doc)
+extra["zodiac"] = zodiac
+extra["type"] = type_
+def pick(*keys):
+    for k in keys:
+        v = doc.get(k)
+        if v not in (None, ""):
+            return str(v)
+    return ""
+# 默认（精简）：写库结构保持现状；FULL_FIELDS=1 时携带标准列 + raw + __compact。
+# extra 仍是接口原生字段，_horoscope_read_from_db 校验 error_code 后原样返回，输出不变。
+compact = {
+    "rank_no": 1,
+    "title": "%s %s运势" % (zodiac, type_),
+    "item_id": channel,
+    "item_type": "horoscope",
+    "extra": extra,
+}
+if os.environ.get("FULL_FIELDS") == "1":
+    score = doc.get("all")
+    try:
+        value_num = float(score) if score not in (None, "") else None
+    except (TypeError, ValueError):
+        value_num = None
+    item = dict(compact)
+    item.update({
+        "subtitle": pick("summary", "datetime", "date"),
+        "trend": None,
+        "item_id": channel,
+        "item_url": "",
+        "image_url": "",
+        "item_type": "horoscope",
+        "value_text": pick("all", "number", "weekth"),
+        "value_num": value_num,
+        "raw": doc,
+        "__compact": compact,
+    })
+    compact = item
+print(json.dumps([compact], ensure_ascii=False))
+' "$channel" "$zodiac_cn" "$type" > "$tmp_file"; then
+        rm -f "$tmp_file"
+        log_error "星座运势 collect 解析失败（接口返回错误或结构异常）"
+        return 1
+    fi
+    if ! _external_data_call external_data_ingest "$EXTERNAL_SOURCE" "$channel" "$slot" "$tmp_file"; then
+        rm -f "$tmp_file"
+        log_error "星座运势 collect 入库失败"
+        return 1
+    fi
+    rm -f "$tmp_file"
+    printf 'source=%s channel=%s slot=%s items=1\n' "$EXTERNAL_SOURCE" "$channel" "$slot"
 }
 
 # 星座中文名转英文
@@ -256,40 +231,23 @@ get_real_horoscope() {
     fi
     log_info "🔑 API Key 已加载（长度: ${#JUHE_API_KEY}）"
 
-    # URL编码中文星座名
-    local encoded_zodiac=$(echo -n "$zodiac_cn" | xxd -plain | tr -d '\n' | sed 's/\(..\)/%\1/g')
-    log_info "🔗 URL 编码后的星座名: ${encoded_zodiac}"
-
-    # 先尝试读取归档（节省免费额度）——按星座归并，5 周期共用一条 KV
+    # 优先读新结构化表；读不到才直接 curl -f 抓接口（不写 api_responses 归档）
     local response=""
-    if response=$(horoscope_read_cache "${zodiac_cn}" "${type}"); then
-        log_info "🗂  命中归档缓存: $(horoscope_cache_path "${zodiac_cn}") [${type}]（bytes=${#response}），跳过 API 请求"
+    if response="$(_horoscope_read_from_db "$zodiac_cn" "$type")"; then
+        log_info "🗂  命中结构化表 hp_external_item（source=horoscope, channel=$(_horoscope_channel "$zodiac_cn" "$type")），跳过 API 请求"
     else
-        # 调用聚合数据API
-        # 聚合数据已停用 http 端口（返回 403），统一走 https
-        local api_url="https://web.juhe.cn/constellation/getAll"
-        log_info "🌐 调用聚合数据星座API: ${api_url} (type=${type})"
+        log_info "🌐 调用聚合数据星座API（type=${type}）"
         local start_ts
         start_ts=$(now_ms)
-        response=$(curl -s -m 10 "${api_url}?consName=${encoded_zodiac}&type=${type}&key=${JUHE_API_KEY}" 2>/dev/null)
-        local curl_exit=$?
-
-        if [ $curl_exit -ne 0 ] || [ -z "$response" ]; then
+        if ! response="$(_horoscope_fetch_direct "$zodiac_cn" "$type")" || [ -z "$response" ]; then
             local end_ts=$(now_ms)
             local cost=$((end_ts - start_ts))
-            log_error "API请求失败（curl_exit=${curl_exit}, 响应为空: $([ -z "$response" ] && echo yes || echo no), 耗时: ${cost}ms）"
+            log_error "API请求失败（响应为空，耗时: ${cost}ms）"
             echo "API_REQUEST_FAILED"
             return 1
         fi
         log_info "📥 API 响应已接收（bytes=${#response}）"
         log_duration "$start_ts" "聚合数据星座API 调用完成"
-
-        # 归档原始 JSON（失败不阻断主流程）
-        if horoscope_write_cache "${zodiac_cn}" "${type}" "${response}"; then
-            log_info "🗂  原始 JSON 已归档: $(horoscope_cache_path "${zodiac_cn}") [${type}]"
-        else
-            log_warning "⚠️  归档失败（$(horoscope_cache_path "${zodiac_cn}") [${type}]），不影响本次展示"
-        fi
     fi
 
     # 检查API返回状态
@@ -323,3 +281,23 @@ get_real_horoscope() {
     log_success "真实星座运势获取成功（${zodiac_cn} / ${type}）"
     return 0
 }
+
+# 独立执行 collect 时的最小自举（被主脚本 source 时不触发）
+# 用法：bash fetcher.sh collect [星座] [today|tomorrow|week|month|year]
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "collect" ]; then
+    _HORO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    source "${_HORO_DIR}/../project_config.sh"
+    LOG_FILE="${PROJECT_DIR}/external_data.log"
+    source "${PROJECT_DIR}/log_utils.sh"
+    if [ -f "${ENV_FILE:-}" ]; then
+        set -a
+        # shellcheck disable=SC1090
+        source "${ENV_FILE}"
+        set +a
+    fi
+    JUHE_API_KEY="${JUHE_HOROSCOPE_KEY:-}"
+    ZODIAC_SIGN="${ZODIAC_SIGN:-$(bash "${PROJECT_DIR}/get_zodiac_sign.sh" 2>/dev/null || printf '水瓶座')}"
+    # 独立 collect 入口：写库时开启全字段（标准列 + raw + __compact）
+    FULL_FIELDS=1 collect_horoscope "${2:-$ZODIAC_SIGN}" "${3:-today}"
+    exit $?
+fi

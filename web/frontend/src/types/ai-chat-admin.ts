@@ -152,7 +152,7 @@ export interface AiChatAdminDetail {
   messages: AiChatAdminMessage[];
 }
 
-/** 工具调用汇总（前端按 steps 聚合） */
+/** 工具调用汇总（前端按 steps 聚合，并合并工具说明） */
 export interface AiChatAdminToolStat {
   /** 工具名 */
   name: string;
@@ -164,6 +164,10 @@ export interface AiChatAdminToolStat {
   avg_duration_ms: number;
   /** 成功率（0~1） */
   success_rate: number;
+  /** 工具用途说明（当前用户无该工具权限时为空串） */
+  description: string;
+  /** 参数定义（JSON Schema），用于展示参数说明 */
+  parameters?: Record<string, unknown>;
 }
 
 /** 运行列表查询参数 */

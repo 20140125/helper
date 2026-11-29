@@ -1,6 +1,6 @@
 import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
-import { BaseModel, Permission } from '@/models/base-model';
+import { BaseModel } from '@/models/base-model';
 import { AiModelConfigService } from '@/services/ai-model-config-service';
 import { usePlaygroundStore } from '@/stores/playground';
 import { useTemplatesStore } from '@/stores/templates';
@@ -136,7 +136,7 @@ export class AiModelsModel extends BaseModel {
    * @description 避免通过直接赋权把管理入口开放给非超管角色
    */
   canManage: ComputedRef<boolean> = computed(() =>
-    this.canEdit(Permission.AI_MODELS_VIEW) && this.authStore.isAdmin,
+    this.canEdit('ai-models:view') && this.authStore.isAdmin,
   );
 
   /**
@@ -439,6 +439,5 @@ export const useAiModelsModel = () => {
 
   return {
     ...model,
-    Permission,
   };
 };

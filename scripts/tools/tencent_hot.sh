@@ -11,6 +11,8 @@
 #   bash scripts/tools/tencent_hot.sh                  # 全部 9 个榜单（默认）
 #   bash scripts/tools/tencent_hot.sh card 电视剧       # 只出「电视剧」榜单的卡片
 #   bash scripts/tools/tencent_hot.sh data [电视剧]     # 出精简后的榜单数据（供 AI / 调度器）
+#   bash scripts/tools/tencent_hot.sh collect           # 定时抓取：直接抓接口写入新结构化表（不归档）
+# 说明：card / data 优先读 hp_external_item；新表为空才回退直接 curl -f 抓接口。
 # 说明：接口一次返回 9 个 channel（热搜 / 电视剧 / 电影 / 综艺 / 动漫 / 少儿 / 纪录片 /
 #       游戏 / 科技）。不传榜单名时全量输出；传了就只保留该组（组名不存在则报错退出）。
 #
@@ -25,19 +27,30 @@ source "${SCRIPT_DIR}/../project_config.sh"
 LOG_FILE="${SCRIPT_DIR}/tools.log"
 source "${PROJECT_DIR}/log_utils.sh"
 source "${SCRIPT_DIR}/card_utils.sh"
+# 新结构化表读写通道：collect 写入；card / data 优先读，读不到回退旧缓存链路
+source "${PROJECT_DIR}/external_data/store.sh"
 
 OUTPUT_FILE="${CARD_OUTPUT_DIR}/tencent_hot_card.png"
 SVG_FILE="/tmp/tencent_hot_card.svg"
+EXTERNAL_SOURCE="tencent_hot"
 
 fetch_data() {
     local url="https://pbaccess.video.qq.com/trpc.tencentvideohotlistdata.hotlistdata.DoSearchHotListHttp/getSearchHotListHttp?ChannelID=&PageSize=20&PageNum=0&SceneID=2"
-    # 日内缓存：同一天只打一次远端接口
-    local cache_file
-    cache_file=$(api_cache_path tencenthot)
-    local result
-    result=$(API_ARCHIVE_SLOT=hour cached_curl "${cache_file}" -s --max-time 15 "$url" \
-        -H "Referer: https://v.qq.com/" \
-        -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" 2>/dev/null)
+    # 直接 curl -f 抓接口（card / data 回退用）：保留原有重试 / 超时 / Headers，
+    # 不再调用 cached_curl / 不写 api_responses 归档
+    local result="" attempt=1 max_attempts=3 retry_sleep=2
+    while [ "$attempt" -le "$max_attempts" ]; do
+        if result="$(curl -fsS --max-time 15 "$url" \
+            -H "Referer: https://v.qq.com/" \
+            -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" 2>/dev/null)" && [ -n "$result" ]; then
+            break
+        fi
+        result=""
+        attempt=$((attempt + 1))
+        if [ "$attempt" -le "$max_attempts" ]; then
+            sleep "$retry_sleep"
+        fi
+    done
 
     if [ -z "$result" ]; then
         log_error "腾讯视频热搜数据获取失败"
@@ -56,7 +69,7 @@ parse_data() {
     local channel="${2:-}"
     local per_group="${TENCENT_HOT_PER_GROUP:-10}"
     local max_groups="${TENCENT_HOT_MAX_GROUPS:-9}"
-    echo "$data" | CHANNEL="$channel" PER_GROUP="$per_group" MAX_GROUPS="$max_groups" node -e "
+    echo "$data" | CHANNEL="$channel" PER_GROUP="$per_group" MAX_GROUPS="$max_groups" FULL_FIELDS="${FULL_FIELDS:-0}" node -e "
 const raw = require('fs').readFileSync(0, 'utf8');
 let json;
 try { json = JSON.parse(raw); } catch { process.stderr.write('响应不是合法 JSON'); process.exit(1); }
@@ -66,10 +79,30 @@ const wanted = String(process.env.CHANNEL || '').trim();
 let groups = (json?.data?.Results ?? [])
     .map((r) => ({
         name: String(r?.ChannelName ?? '').trim(),
-        items: (r?.Result?.ListInfo ?? []).map((it) => ({
-            title: String(it.Query ?? '').trim(),
-            hot: Number(it.HotLevel ?? 0),
-        })).filter((it) => it.title).slice(0, perGroup),
+        items: (r?.Result?.ListInfo ?? []).map((it) => {
+            const base = {
+                title: String(it.Query ?? '').trim(),
+                hot: Number(it.HotLevel ?? 0),
+            };
+            // collect 模式带出接口原生字段，落到 image_url / item_id / item_url /
+            // item_type 与 extra_json；card / data 仍只用 title + hot，避免
+            // HzImgURL 等噪音撑爆 AI 输出的 6000 字符上限（见 data 模式注释）。
+            if (process.env.FULL_FIELDS === '1') {
+                return {
+                    ...base,
+                    subtitle: String(it.SecondTitle ?? ''),
+                    trend: it.Trend ?? null,
+                    item_id: it.ID == null ? '' : String(it.ID),
+                    item_url: String(it.URL ?? ''),
+                    image_url: String(it.HzImgURL ?? ''),
+                    item_type: it.VideoType == null ? '' : String(it.VideoType),
+                    source_type: it.SourceType ?? null,
+                    raw: it,
+                    __compact: { title: base.title, hot: base.hot },
+                };
+            }
+            return base;
+        }).filter((it) => it.title).slice(0, perGroup),
     }))
     .filter((g) => g.name && g.items.length > 0);
 // 指定榜单时只留该组：用户问「电视剧热搜」就该只拿到电视剧榜，而不是整份总榜
@@ -81,6 +114,60 @@ groups = groups.slice(0, maxGroups);
 if (groups.length === 0) { process.stderr.write('解析失败：没有可用的 channel'); process.exit(1); }
 console.log(JSON.stringify(groups));
 "
+}
+
+# ── collect 模式：直接 curl 抓接口，不经过 cached_curl / api_responses 归档 ──
+fetch_collect() {
+    curl -fsS --max-time 15 \
+        "https://pbaccess.video.qq.com/trpc.tencentvideohotlistdata.hotlistdata.DoSearchHotListHttp/getSearchHotListHttp?ChannelID=&PageSize=20&PageNum=0&SceneID=2" \
+        -H "Referer: https://v.qq.com/" \
+        -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" 2>/dev/null
+}
+
+# ── collect 模式：解析全部榜单 → 逐 channel 写新表 → stdout 仅一行简短结果 ──
+collect_to_db() {
+    local slot raw parsed tmp_dir manifest ch file count
+    local channels=0 items=0 fail=0
+    slot="$(TZ=Asia/Shanghai date '+%Y-%m-%dT%H')"
+    if ! raw="$(fetch_collect)" || [ -z "$raw" ]; then
+        log_error "腾讯视频热搜 collect 抓取失败"
+        return 1
+    fi
+    if ! parsed="$(FULL_FIELDS=1 parse_data "$raw" "")"; then
+        log_error "腾讯视频热搜 collect 解析失败"
+        return 1
+    fi
+    if ! tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/tencent_hot.XXXXXX")"; then
+        log_error "腾讯视频热搜 collect 创建临时目录失败"
+        return 1
+    fi
+    if ! manifest="$(external_data_split_parsed groups "$parsed" "$tmp_dir")"; then
+        rm -rf "$tmp_dir"
+        log_error "腾讯视频热搜 collect 拆分榜单失败"
+        return 1
+    fi
+    while IFS='|' read -r ch file count; do
+        [ -n "$file" ] || continue
+        channels=$((channels + 1))
+        items=$((items + ${count:-0}))
+        if ! external_data_ingest "$EXTERNAL_SOURCE" "$ch" "$slot" "$file"; then
+            fail=$((fail + 1))
+        fi
+    done <<< "$manifest"
+    rm -rf "$tmp_dir"
+    if [ "$fail" -gt 0 ] || [ "$channels" -eq 0 ]; then
+        log_error "腾讯视频热搜 collect 入库失败（${fail} 个榜单）"
+        return 1
+    fi
+    printf 'source=%s slot=%s channels=%s items=%s\n' "$EXTERNAL_SOURCE" "$slot" "$channels" "$items"
+}
+
+# ── card / data 模式：优先读 hp_external_item，空表或失败返回非 0 触发回退 ──
+read_from_db() {
+    local wanted="${1:-}" rows
+    rows="$(external_data_read "$EXTERNAL_SOURCE" "$wanted")" || return 1
+    # 写入层的 __compact 会把完整字段还原成精简对象，卡片 / AI 输出不会带图片链接
+    printf '%s' "$rows" | external_data_assemble groups
 }
 
 generate_card() {
@@ -170,6 +257,12 @@ console.log(JSON.stringify(out));
 }
 
 main() {
+    # collect 模式：定时抓取写入新结构化表，不渲染卡片、不写 api_responses 归档
+    if [ "${1:-}" = "collect" ]; then
+        collect_to_db || exit 1
+        exit 0
+    fi
+
     # $1 = 榜单名（可空）：「热搜 / 电视剧 / 电影 / 综艺 / 动漫 / 少儿 / 纪录片 / 游戏 / 科技」
     # 位置参数顺序：card_utils.sh 已把 data / json 模式位参数 shift 掉，这里 $1 就是榜单名；
     # 手工 bash 调用常会顺手写上 card，这里一并吃掉（它就是默认模式，不是榜单名）
@@ -185,12 +278,15 @@ main() {
     date_str=$(get_date_str)
     log_info "生成日期: $date_str"
 
-    local data
-    data=$(fetch_data) || exit 1
-    log_info "数据获取成功"
-
-    local items_json
-    items_json=$(parse_data "$data" "$channel") || exit 1
+    # 优先读新结构化表；新表为空（或库不可用）才直接 curl -f 抓接口（不写归档）
+    local data items_json=""
+    if items_json="$(read_from_db "$channel")" && [ -n "$items_json" ] && [ "$items_json" != "[]" ]; then
+        log_info "数据读取成功（hp_external_item）"
+    else
+        log_warning "新表暂无数据，回退直接 curl -f 抓取"
+        data=$(fetch_data) || exit 1
+        items_json=$(parse_data "$data" "$channel") || exit 1
+    fi
     log_info "数据解析完成"
 
     # ── data / json 模式：用「精简后的分组数据」替换默认的整份接口原始返回 ──

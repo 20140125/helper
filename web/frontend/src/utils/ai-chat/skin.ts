@@ -6,10 +6,11 @@ import {
 import type { AiChatSkinPreset, AiChatSkinSettings } from '@/types/ai-chat-skin';
 
 /**
- * 背景图本体白名单：只允许 data:image/...;base64,...
- * @description 图片本体随配置一起入库，值会拼进 CSS url()，禁止外链、引号、括号等字符
+ * 背景图地址白名单：站内 /card-images 短地址，或历史 data URL（兼容未迁移数据）
+ * @description 图片本体存 hp_card_images，配置里只留短地址；值会拼进 CSS url()，
+ *              禁止外链、协议、引号与路径穿越字符
  */
-const SAFE_BACKGROUND_URL = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const SAFE_BACKGROUND_URL = /^(?:data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+|\/card-images\/[A-Za-z0-9_.-]+\.(?:png|jpe?g|webp|gif)\?v=[a-f0-9]{32})$/i;
 
 /**
  * 预设 CSS 值中的危险片段

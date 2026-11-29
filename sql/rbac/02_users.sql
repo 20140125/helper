@@ -5,7 +5,7 @@
 CREATE TABLE `hp_users` (
   `id`             INT UNSIGNED    NOT NULL AUTO_INCREMENT COMMENT '自增主键',
   `email`          VARCHAR(255)    NOT NULL COMMENT '用户邮箱（唯一登录标识）',
-  `is_admin`       TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否为管理员 0=否 1=是',
+  `is_admin`       TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否为超级管理员 0=否 1=是；启动时按 MAIL_USERNAME 对齐',
   `first_login_at` DATETIME        NULL     COMMENT '首次登录时间',
   `last_login_at`  DATETIME        NULL     COMMENT '最近登录时间',
   `created_at`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',

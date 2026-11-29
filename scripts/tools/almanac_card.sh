@@ -4,17 +4,19 @@
 # ======================================
 #
 # 功能说明：
-#   1. 复用 fetch_real_almanac.sh 的原始 API 数据（命中归档不重复请求）
-#   2. 生成 1080px 宽的深色复古风格黄历 PNG 卡片
-#   3. 遵循 info-cards 规范：SVG 不含 emoji，stdout 仅输出 PNG 路径
+#   1. 优先读 hp_external_item（source=almanac, channel=laohuangli）
+#   2. 读不到才直接 curl -f 抓接口，不再调用缓存函数 / 不写 api_responses 归档
+#   3. 生成 1080px 宽的深色复古风格黄历 PNG 卡片
+#   4. 遵循 info-cards 规范：SVG 不含 emoji，stdout 仅输出 PNG 路径
 #
 # 使用方式：
 #   bash scripts/tools/almanac_card.sh               # 今日黄历
 #   bash scripts/tools/almanac_card.sh 20260508      # 指定日期（YYYYMMDD）
 #   bash scripts/tools/almanac_card.sh 2026-05-08    # 指定日期（YYYY-MM-DD）
+#   bash scripts/tools/almanac_card.sh collect       # 定时抓取写入新结构化表
 #
 # 作者：智能提醒系统
-# 更新：2026-05-08
+# 更新：2026-11-28
 # ======================================
 
 set -euo pipefail
@@ -24,10 +26,40 @@ source "${SCRIPT_DIR}/../project_config.sh"
 LOG_FILE="${SCRIPT_DIR}/tools.log"
 source "${PROJECT_DIR}/log_utils.sh"
 source "${SCRIPT_DIR}/card_utils.sh"
-source "${PROJECT_DIR}/api_archive.sh"
 
 OUTPUT_FILE="${CARD_OUTPUT_DIR}/almanac_card.png"
 SVG_FILE="/tmp/almanac_card.svg"
+EXTERNAL_SOURCE="almanac"
+
+# store.sh 自带 set -euo pipefail：统一放进子 shell 调用，避免改变本脚本运行环境
+_external_data_call() {
+    local fn="$1"; shift
+    ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )
+}
+
+# 读新结构化表：返回接口原生 JSON（结构同 curl 响应），空表返回非 0
+_read_almanac_from_db() {
+    local rows
+    rows="$(_external_data_call external_data_read "$EXTERNAL_SOURCE" laohuangli)" || return 1
+    printf '%s' "$rows" | python3 -c '
+import json, sys
+from datetime import datetime, timezone, timedelta
+try:
+    rows = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+# 只认当天时间槽：collect 尚未跑 / 库里还是昨天批次时直接回退 curl -f
+today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+for row in rows:
+    if str(row.get("slot") or "")[:10] != today:
+        continue
+    extra = row.get("extra")
+    if isinstance(extra, dict) and str(extra.get("error_code")) == "0":
+        print(json.dumps(extra, ensure_ascii=False))
+        sys.exit(0)
+sys.exit(1)
+'
+}
 
 # 归一化日期为 YYYYMMDD
 normalize_date() {
@@ -45,26 +77,28 @@ normalize_date() {
 
 fetch_raw() {
     local date_str="$1"
-    # 与 fetch_real_almanac.sh 保持一致：只有目标日期 == 今天，才走归档（一月一文件 + entries[今日]）
-    local today_ymd
+    local today_ymd body=""
     today_ymd=$(TZ=Asia/Shanghai date +%Y%m%d)
-    local cache_file=""
-    if [ "${date_str}" = "${today_ymd}" ]; then
-        cache_file=$(api_cache_path almanac)
-    fi
 
-    local body=""
-    if [ -n "${cache_file}" ] && body=$(read_cached_api_response "${cache_file}"); then
+    # 今日黄历优先读结构化表（与 fetch_real_almanac.sh collect 写入的 channel 一致）
+    if [ "${date_str}" = "${today_ymd}" ] && body="$(_read_almanac_from_db)"; then
         printf '%s' "$body"
         return 0
     fi
 
-    bash "${PROJECT_DIR}/fetch_real_almanac.sh" show "$date_str" >/dev/null 2>&1 || true
-    if [ -n "${cache_file}" ] && body=$(read_cached_api_response "${cache_file}"); then
-        printf '%s' "$body"
-        return 0
+    # 读不到 / 非今日查询：直接 curl -f 抓接口，不再调用 cached_curl / 不写归档
+    local key="${JUHE_ALMANAC_KEY:-}"
+    if [ -z "$key" ]; then
+        log_error "未配置 JUHE_ALMANAC_KEY，无法抓取黄历原始数据"
+        return 1
     fi
-    return 1
+    body="$(curl -fsS --max-time 10 "http://v.juhe.cn/laohuangli/d?key=${key}&date=${date_str}" 2>/dev/null)" || return 1
+    if [ -z "$body" ]; then
+        log_error "黄历 API 返回为空"
+        return 1
+    fi
+    printf '%s' "$body"
+    return 0
 }
 
 generate_card() {
@@ -114,8 +148,12 @@ PYEOF
     subtitle=$(get_date_str)
 
     # node 只负责中间正文：返回"高度\n<body片段>"
-    local body_out
-    body_out=$(node - "$parsed_json" "$pretty_date" << 'NODEEOF'
+    # 注意：脚本正文里的 JS 模板字符串含反引号，若把 heredoc 直接放进 $() 里，
+    # bash 会把反引号当成命令替换导致解析失败（原脚本 bash -n 即因此报错）。
+    # 这里先落到临时文件再执行，heredoc 位于顶层可完全按字面量读取。
+    local body_out node_script
+    node_script="$(mktemp "${TMPDIR:-/tmp}/almanac_card.XXXXXX.js")"
+    cat > "$node_script" << 'NODEEOF'
 const data        = JSON.parse(process.argv[2]);
 const prettyDate  = process.argv[3];
 
@@ -247,7 +285,8 @@ for (const it of metaItems) {
 
 process.stdout.write(String(H) + '\n' + body);
 NODEEOF
-    )
+    body_out=$(node "$node_script" "$parsed_json" "$pretty_date")
+    rm -f "$node_script"
 
     local card_h body
     card_h=$(printf '%s' "$body_out" | head -n1)
@@ -264,6 +303,13 @@ NODEEOF
 }
 
 main() {
+    # collect 模式：复用主脚本把 3 个 almanac 子源写入 hp_external_*
+    # 委托链显式开启全字段写入（主脚本 collect 分支亦会 export FULL_FIELDS=1）
+    if [ "${1:-}" = "collect" ]; then
+        export FULL_FIELDS=1
+        exec bash "${PROJECT_DIR}/fetch_real_almanac.sh" collect
+    fi
+
     log_info "======================================"
     log_info "老黄历卡片生成启动"
     log_info "当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
@@ -278,6 +324,12 @@ main() {
     if ! raw=$(fetch_raw "$date_str") || [ -z "$raw" ]; then
         log_error "获取黄历 API 原始数据失败"
         exit 1
+    fi
+
+    # data / json 模式：新表读取路径不经过缓存函数的 emit_raw，这里显式暂存
+    if [ "${CARD_OUTPUT_MODE:-card}" != "card" ]; then
+        emit_raw "$raw"
+        flush_raw_output
     fi
 
     generate_card "$date_str" "$raw"

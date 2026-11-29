@@ -4,7 +4,6 @@ import {
   returnResponse,
   ErrorCode,
   requirePermission,
-  Permission,
   readPermissionRequests,
   writePermissionRequests,
   createPermissionRequest,
@@ -32,7 +31,7 @@ const router = Router();
  * @description 已登录用户申请权限，向管理员发送企微通知（需 JWT 鉴权）
  * @body {ApplyPermissionBody}
  */
-router.post('/apply', requirePermission(Permission.DASHBOARD_VIEW), async (req: Request, res: Response) => {
+router.post('/apply', requirePermission('dashboard:view'), async (req: Request, res: Response) => {
   const email = req.userEmail;
   const { fromPath, reason } = req.body as ApplyPermissionBody;
 
@@ -78,7 +77,7 @@ router.post('/apply', requirePermission(Permission.DASHBOARD_VIEW), async (req: 
  * @description 管理员查询申请列表（需 JWT 鉴权）
  * @query {{ status?: 'pending'|'approved'|'rejected'|'all', page?: number, pageSize?: number }}
  */
-router.get('/list', requirePermission(Permission.RBAC_REQUESTS_VIEW), async (req: Request, res: Response) => {
+router.get('/list', requirePermission('rbac:requests:view'), async (req: Request, res: Response) => {
   const status = (req.query.status as string) ?? 'all';
   const page = Math.max(1, parseInt((req.query.page as string) ?? '1', 10));
   const pageSize = Math.min(100, Math.max(1, parseInt((req.query.pageSize as string) ?? '20', 10)));
@@ -105,7 +104,7 @@ router.get('/list', requirePermission(Permission.RBAC_REQUESTS_VIEW), async (req
  * @description 管理员在前端批准申请（需 JWT 鉴权）
  * @body {ApprovePermissionBody}
  */
-router.post('/approve-by-id', requirePermission(Permission.RBAC_REQUESTS_EDIT), async (req: Request, res: Response) => {
+router.post('/approve-by-id', requirePermission('rbac:requests:edit'), async (req: Request, res: Response) => {
   const { id, resolvedBy } = req.body as ApprovePermissionBody;
 
   if (!id) {
@@ -133,7 +132,7 @@ router.post('/approve-by-id', requirePermission(Permission.RBAC_REQUESTS_EDIT), 
  * @description 管理员拒绝申请（需 JWT 鉴权）
  * @body {RejectPermissionBody}
  */
-router.post('/reject', requirePermission(Permission.RBAC_REQUESTS_EDIT), async (req: Request, res: Response) => {
+router.post('/reject', requirePermission('rbac:requests:edit'), async (req: Request, res: Response) => {
   const { id, rejectReason, resolvedBy } = req.body as RejectPermissionBody;
 
   if (!id) {

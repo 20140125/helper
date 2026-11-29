@@ -9,8 +9,9 @@ import {
 } from '@/types/skill-map';
 import type { SkillItem, SkillCategoryMeta, SkillParamMeta } from '@/types/skill-map';
 import { runScript } from '@/utils/script';
+import { saveCardImage, findCardImageUrl, parseCardImageMeta } from '@/utils/card-images';
 import { readEnvFile } from '@/utils/env';
-import { readCacheJson } from '@/utils/database/cache-store';
+import { readCacheJson } from '@/utils/database/cache-tables';
 import type { AmapJsConfig, AmapRecentPlace } from '@/types/skill-map';
 
 /** scripts/tools 所在的相对目录（供 runScript 拼接相对路径使用） */
@@ -84,25 +85,17 @@ export const listSkills = (): { skills: SkillItem[]; categories: SkillCategoryMe
 /**
  * 查找指定技能已存在的卡片图片
  * @param key - 技能唯一键
- * @returns 若 web/public/skill-images/ 下存在对应卡片图片，返回其 Web URL（带时间戳避免缓存）；否则返回空串
+ * @returns {Promise<string>} 库内图片地址（带内容 MD5 版本）；未入库返回空串
  * @description
  *   - 命名约定：卡片图片一般为 <key>_card.png；但个别 key 本身就带 _card（如 oil_price_card）直接产出 <key>.png。
  *     因此同时匹配 <key>.png 与 <key>_card.png 两种，择其一返回。
- *   - 用于"查看图片"入口：若 Already has cached card, 避免二次执行脚本直接返回图片。
- *   - 只认已注册技能（meta 必须在 SKILL_META_MAP 中），防止通过任意 key 枚举目录下文件。
+ *   - 用于"查看图片"入口：已入库则直接预览，避免二次执行脚本。
+ *   - 只认已注册技能（meta 必须在 SKILL_META_MAP 中），防止通过任意 key 枚举库内图片。
  */
-export const findExistingCardImage = (key: string): string => {
+export const findExistingCardImage = async (key: string): Promise<string> => {
   const meta = SKILL_META_MAP.get(key);
   if (!meta || !meta.hasCard) return '';
-
-  const candidates = [`${key}_card.png`, `${key}.png`];
-  for (const fileName of candidates) {
-    const abs = path.join(TOOLS_IMAGES_DIR, fileName);
-    if (fs.existsSync(abs)) {
-      return `${TOOLS_IMAGES_URL_PREFIX}/${fileName}?t=${Date.now()}`;
-    }
-  }
-  return '';
+  return findCardImageUrl([`${key}_card.png`, `${key}.png`]);
 };
 
 /**
@@ -193,7 +186,7 @@ export const runSkill = async (
     extraEnv,
   );
 
-  const imageUrl = meta.hasCard && mode === 'card' ? resolveCardImageUrl(result.stdout) : '';
+  const imageUrl = meta.hasCard && mode === 'card' ? await resolveCardImageUrl(result.stdout) : '';
 
   return {
     stdout: result.stdout,
@@ -203,15 +196,15 @@ export const runSkill = async (
 };
 
 /**
- * 从脚本 stdout 末行解析 PNG 绝对路径，并转换为 Web URL
+ * 从脚本 stdout 末行解析 PNG 绝对路径，转存数据库后返回 Web URL
  * @param stdout - runScript 返回的 stdout（已去 ANSI）
- * @returns 图片的 Web 访问 URL（带时间戳避免缓存），无法定位时返回空串
+ * @returns {Promise<string>} 库内图片地址；无法定位时返回空串
  * @description
  *   - 契约：卡片脚本成功时 stdout 末行是 PNG 绝对路径（见 .codebuddy/skills/info-cards/references/card-spec.md）
- *   - 合法目录白名单：仅 TOOLS_IMAGES_DIR（web/public/skill-images/）
- *   - 若末行不是绝对路径、不在白名单目录、或文件不存在，均返回空串（降级为纯文本展示）
+ *   - 合法目录白名单：仅 TOOLS_IMAGES_DIR（防止通过 stdout 注入任意路径泄漏文件）
+ *   - 写库成功后删除本地文件；数据库不可用则保留文件并返回旧静态地址兜底
  */
-const resolveCardImageUrl = (stdout: string): string => {
+const resolveCardImageUrl = async (stdout: string): Promise<string> => {
   const lines = stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (lines.length === 0) return '';
 
@@ -231,8 +224,12 @@ const resolveCardImageUrl = (stdout: string): string => {
   }
 
   const fileName = path.basename(normalized);
-  // 加时间戳查询串避免浏览器缓存旧卡片
-  return `${TOOLS_IMAGES_URL_PREFIX}/${fileName}?t=${Date.now()}`;
+  try {
+    return await saveCardImage(fileName, normalized, parseCardImageMeta(stdout));
+  } catch {
+    // 数据库不可用时保留本地文件，退回旧静态地址，避免整次技能执行失败
+    return `${TOOLS_IMAGES_URL_PREFIX}/${fileName}?t=${Date.now()}`;
+  }
 };
 
 /** 地理编码缓存键（真源为 已有业务表，脚本侧写入，前端「常用地点」候选的唯一数据源） */

@@ -3,7 +3,7 @@ import {
   type KnowledgeConfig,
 } from '@/types/knowledge';
 import { formatTimestamp } from './time';
-import { readCacheJson, writeCacheJson } from '@/utils/database/cache-store';
+import { readCacheJson, writeCacheJson } from '@/utils/database/cache-tables';
 
 /** 索引目录配置缓存键（真源为 已有业务表） */
 const KNOWLEDGE_CONFIG_KEY = 'knowledge_config.json';

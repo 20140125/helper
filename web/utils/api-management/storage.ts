@@ -12,7 +12,7 @@ import type { ApiItem } from '@/types/api-management';
 const readApiItemsFromDb = async (): Promise<ApiItem[]> => {
   const [rows] = await getPool().query<RowDataPacket[]>(
     `SELECT i.item_key, c.category_key AS category_id, i.name, i.method, i.path,
-            i.description, i.enabled, i.created_at, i.updated_at
+            i.description, i.doc_markdown, i.enabled, i.created_at, i.updated_at
      FROM hp_api_items i JOIN hp_api_categories c ON c.id = i.category_id
      ORDER BY i.id`,
   );
@@ -23,6 +23,7 @@ const readApiItemsFromDb = async (): Promise<ApiItem[]> => {
     method: String(row.method) as ApiItem['method'],
     path: String(row.path),
     description: row.description === null ? '' : String(row.description),
+    doc_markdown: row.doc_markdown === null || row.doc_markdown === undefined ? '' : String(row.doc_markdown),
     enabled: Boolean(row.enabled),
     created_at: toDateText(row.created_at),
     updated_at: toDateText(row.updated_at),
@@ -50,13 +51,13 @@ const writeApiItemsToDb = async (items: ApiItem[]): Promise<void> => {
       if (!categoryId) throw new Error(`接口分类不存在：${item.category_id}`);
       await conn.execute(
         `INSERT INTO hp_api_items
-         (item_key, category_id, name, method, path, description, enabled, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (item_key, category_id, name, method, path, description, doc_markdown, enabled, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE category_id = VALUES(category_id), name = VALUES(name),
            method = VALUES(method), path = VALUES(path), description = VALUES(description),
-           enabled = VALUES(enabled), updated_at = VALUES(updated_at)`,
+           doc_markdown = VALUES(doc_markdown), enabled = VALUES(enabled), updated_at = VALUES(updated_at)`,
         [item.item_key, categoryId, item.name, item.method, item.path, item.description ?? '',
-          item.enabled ? 1 : 0, normalizeDbDateTime(item.created_at) ?? formatDate(),
+          item.doc_markdown ?? '', item.enabled ? 1 : 0, normalizeDbDateTime(item.created_at) ?? formatDate(),
           normalizeDbDateTime(item.updated_at) ?? formatDate()],
       );
     }

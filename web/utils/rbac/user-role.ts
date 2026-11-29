@@ -1,4 +1,4 @@
-import { Permission } from '@/types/permission';
+import type { Permission } from '@/types/permission';
 import type { RoleConfig } from '@/types/rbac';
 import { readRbacConfig } from './config';
 
@@ -9,13 +9,13 @@ import { readRbacConfig } from './config';
 /**
  * 根据用户邮箱获取其角色配置
  * @param {string} email - 用户邮箱
- * @param {boolean} isSuperAdmin - 是否为超级管理员（MAIL_USERNAME）
+ * @param {boolean} isSuperAdmin - 是否为超级管理员（hp_users.is_admin）
  * @returns {Promise<RoleConfig>} 角色配置，未找到时返回 viewer 角色
  */
 export const getUserRoleConfig = async (email: string, isSuperAdmin: boolean): Promise<RoleConfig> => {
   const config = await readRbacConfig();
 
-  // 超级管理员（MAIL_USERNAME）强制绑定 super_admin 角色
+  // 超级管理员强制绑定 super_admin 角色
   if (isSuperAdmin) {
     return config.roles.find((r) => r.id === 'super_admin')!;
   }

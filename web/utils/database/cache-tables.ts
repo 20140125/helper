@@ -1,21 +1,19 @@
 /**
- * 已有业务表访问层
- * @description 缓存键按 sql/ 里既有的业务表读写：JSON 展开成行、读取时按结构还原全文；
- *   api_responses/*.json 走 hp_cache_res_* 分类表，其它无业务表的键走 hp_cache_res_other。
- *   不新建任何表；分类表写入时同步 period_type / period_key，显式记录按天 / 按月 / 按年粒度。
+ * 业务配置 / 状态 KV 访问层
+ * @description 业务配置键按 sql/ 里既有的结构化业务表读写：JSON 展开成行、读取时按结构还原全文；
+ *   无对应业务表的杂项状态键（daily_data_*.json / oil_price_last.json / watchdog_ensure.stamp /
+ *   api_responses/.last_prune 等）走业务状态表 hp_kv_state（结构与原 hp_cache_res_other 一致）。
+ *   11 张 hp_cache_res_* 响应缓存分类表已下线，抓取结果改走 hp_external_batch / hp_external_item；
+ *   本模块不再引用分类表，也不再执行任何建表 / 补列 DDL。
+ *   Web 与 shell 共用本模块：Web 直接调用底部的缓存访问函数，
+ *   shell 经 web/scripts/cache-table-cli.ts 调用 readTableBody 等 6 个底层函数。
  */
+import type { CacheEntryInfo } from '@/types/cache';
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from './connection';
-import {
-  buildCacheUnionSql,
-  ensureCacheTables,
-  isApiResponseKey,
-  resolveCachePeriod,
-  resolveCacheTarget,
-} from './cache-routing';
 
-/** 无对应业务表时的已有兜底表（asset_key 存完整缓存键） */
-const OTHER_TABLE = 'hp_cache_res_other';
+/** 无对应业务表时的状态 KV 表（asset_key 存完整缓存键，DDL 由 sql/state/47_kv_state.sql 维护） */
+const OTHER_TABLE = 'hp_kv_state';
 /** 有业务表维护的静态缓存键 */
 const BUSINESS_KEYS = [
   'greetings.json', 'reminder_quotes.json', 'message_templates.json', 'custom_rules.json',
@@ -34,6 +32,14 @@ type Row = Record<string, unknown>;
 /** 执行查询并返回行 */
 const query = async (sql: string, params: unknown[] = []): Promise<RowDataPacket[]> =>
   (await getPool().query<RowDataPacket[]>(sql, params))[0];
+
+/**
+ * 判断是否为「状态 KV 表尚未建好」
+ * @description hp_kv_state 的 DDL 由 sql/state/47_kv_state.sql 维护，与代码并行上线；
+ *   初始化脚本尚未执行时读侧降级为空结果，避免业务键通道（含 cache_db_list）整体失败
+ */
+const isMissingKvTable = (err: unknown): boolean =>
+  (err as { code?: string }).code === 'ER_NO_SUCH_TABLE';
 
 /** 把值规范化为 mysql2 可绑定的标量 */
 const toSqlValue = (value: unknown): string | number | null => {
@@ -578,25 +584,30 @@ const writeBusiness = async (key: string, body: string): Promise<void> => {
   }
 };
 
-/** 读取 API 响应分类表或兜底表条目 */
+/** 读取业务状态 KV 条目（完整键） */
 const readOther = async (key: string): Promise<string | null> => {
-  await ensureCacheTables();
-  const [rows] = await getPool().query<RowDataPacket[]>(
-    `SELECT body FROM \`${OTHER_TABLE}\` WHERE asset_key = ?`, [key],
-  );
-  return rows.length === 0 ? null : String(rows[0].body ?? '');
+  try {
+    const [rows] = await getPool().query<RowDataPacket[]>(
+      `SELECT body FROM \`${OTHER_TABLE}\` WHERE asset_key = ?`, [key],
+    );
+    return rows.length === 0 ? null : String(rows[0].body ?? '');
+  } catch (err) {
+    if (isMissingKvTable(err)) return null;
+    throw err;
+  }
 };
 
-/** 写入兜底表（完整键） */
+/**
+ * 写入业务状态 KV 条目
+ * @description hp_kv_state 的 period_type / period_key 有 DDL 默认值，KV 状态不按时间粒度归档，
+ *   故只写三列；不再调用分类表建表逻辑
+ */
 const writeOther = async (key: string, body: string): Promise<void> => {
-  await ensureCacheTables();
-  const { periodType, periodKey } = resolveCachePeriod(key);
   await getPool().execute(
-    `INSERT INTO \`${OTHER_TABLE}\` (asset_key, body, cache_updated_at, period_type, period_key)
-     VALUES (?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE body = VALUES(body), cache_updated_at = VALUES(cache_updated_at),
-       period_type = VALUES(period_type), period_key = VALUES(period_key)`,
-    [key, body, Date.now(), periodType, periodKey],
+    `INSERT INTO \`${OTHER_TABLE}\` (asset_key, body, cache_updated_at)
+     VALUES (?, ?, ?)
+     ON DUPLICATE KEY UPDATE body = VALUES(body), cache_updated_at = VALUES(cache_updated_at)`,
+    [key, body, Date.now()],
   );
 };
 
@@ -606,15 +617,6 @@ const writeOther = async (key: string, body: string): Promise<void> => {
  * @returns {Promise<string | null>} 全文
  */
 export const readTableBody = async (key: string): Promise<string | null> => {
-  if (isApiResponseKey(key)) {
-    await ensureCacheTables();
-    const target = resolveCacheTarget(key);
-    const rows = await query(
-      `SELECT \`${target.bodyColumn}\` AS body FROM \`${target.table}\` WHERE \`${target.keyColumn}\` = ?`,
-      [target.storedKey],
-    );
-    return rows.length === 0 ? null : String(rows[0].body ?? '');
-  }
   if (hasBusinessTable(key)) return readBusiness(key);
   return readOther(key);
 };
@@ -626,20 +628,6 @@ export const readTableBody = async (key: string): Promise<string | null> => {
  * @returns {Promise<void>}
  */
 export const writeTableBody = async (key: string, body: string): Promise<void> => {
-  if (isApiResponseKey(key)) {
-    await ensureCacheTables();
-    const target = resolveCacheTarget(key);
-    await getPool().execute(
-      `INSERT INTO \`${target.table}\` (\`${target.keyColumn}\`, \`${target.bodyColumn}\`, \`${target.timeColumn}\`,
-         \`period_type\`, \`period_key\`)
-       VALUES (?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE \`${target.bodyColumn}\` = VALUES(\`${target.bodyColumn}\`),
-         \`${target.timeColumn}\` = VALUES(\`${target.timeColumn}\`),
-         \`period_type\` = VALUES(\`period_type\`), \`period_key\` = VALUES(\`period_key\`)`,
-      [target.storedKey, body, Date.now(), target.periodType, target.periodKey],
-    );
-    return;
-  }
   if (hasBusinessTable(key)) await writeBusiness(key, body);
   else await writeOther(key, body);
 };
@@ -658,14 +646,6 @@ export const tableKeyExists = async (key: string): Promise<boolean> =>
  * @returns {Promise<void>}
  */
 export const deleteTableKey = async (key: string): Promise<void> => {
-  if (isApiResponseKey(key)) {
-    await ensureCacheTables();
-    const target = resolveCacheTarget(key);
-    await getPool().execute(
-      `DELETE FROM \`${target.table}\` WHERE \`${target.keyColumn}\` = ?`, [target.storedKey],
-    );
-    return;
-  }
   // 会话是「一行 hp_ai_conversations + N 行 hp_ai_messages」：
   // 通用业务键的「写空 JSON」删除只会 UPSERT 出一条 0 条消息的空壳，列表与数据库仍能看到它。
   // 这里真正删除两表记录，并按缓存键里的用户隔离，避免误删他人会话。
@@ -687,7 +667,6 @@ export const deleteTableKey = async (key: string): Promise<void> => {
     return;
   }
   if (!hasBusinessTable(key)) {
-    await ensureCacheTables();
     await getPool().execute(`DELETE FROM \`${OTHER_TABLE}\` WHERE asset_key = ?`, [key]);
     return;
   }
@@ -696,14 +675,21 @@ export const deleteTableKey = async (key: string): Promise<void> => {
 
 /**
  * 列出全部缓存键信息
+ * @description 汇总三类来源：业务状态 KV 表 hp_kv_state（含 daily_data_*.json / oil_price_last.json /
+ *   watchdog_ensure.stamp / api_responses/.last_prune 等杂项键）、结构化业务表里的动态键，
+ *   以及静态业务配置键。11 张响应缓存分类表已下线，不再参与汇总。
  * @returns {Promise<Array<{ key: string; size: number; updatedAt: number }>>} 条目清单
  */
 export const listTableEntries = async (): Promise<Array<{ key: string; size: number; updatedAt: number }>> => {
-  await ensureCacheTables();
-  const rows = await query(
-    `SELECT file_key, size, updated_at FROM (${buildCacheUnionSql()}) AS api_entries`,
-  );
-  const entries: Array<{ key: string; size: number; updatedAt: number }> = rows.map((row) => ({
+  let kvRows: RowDataPacket[] = [];
+  try {
+    kvRows = await query(
+      `SELECT asset_key AS file_key, LENGTH(body) AS size, cache_updated_at AS updated_at FROM \`${OTHER_TABLE}\``,
+    );
+  } catch (err) {
+    if (!isMissingKvTable(err)) throw err;
+  }
+  const entries: Array<{ key: string; size: number; updatedAt: number }> = kvRows.map((row) => ({
     key: String(row.file_key), size: Number(row.size ?? 0), updatedAt: Number(row.updated_at ?? 0),
   }));
   const dynamic: string[] = [];
@@ -741,3 +727,72 @@ export const tableKeyMtime = async (key: string): Promise<number> => {
   const entry = (await listTableEntries()).find((item) => item.key === key);
   return entry?.updatedAt ?? 0;
 };
+
+// ==============================
+// Web 侧缓存键访问入口
+// @description 原 cache-store.ts / cache-routing.ts 的转发与键校验已下沉到本层，
+//   业务模块直接 import 这里，不再经过中间转发层；shell CLI 仍只用上面的 6 个底层函数。
+// ==============================
+
+/**
+ * 校验并规范化缓存键
+ * @param {string} key - 缓存键
+ * @returns {string} 规范化后的键
+ * @description 拒绝空值、路径穿越、绝对路径与反斜杠
+ */
+export const normalizeCacheKey = (key: string): string => {
+  if (!key || key.includes('..') || key.startsWith('/') || key.includes('\\')) {
+    throw new Error('非法缓存键');
+  }
+  return key.replace(/^\.\//, '');
+};
+
+/** 读取缓存条目原始全文 */
+export const readCacheBody = async (key: string): Promise<string | null> => {
+  normalizeCacheKey(key);
+  return readTableBody(key);
+};
+
+/** 读取并解析缓存 JSON，不存在或格式错误时返回 null */
+export const readCacheJson = async <T>(key: string): Promise<T | null> => {
+  const body = await readCacheBody(key);
+  if (body === null || body === '') return null;
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    return null;
+  }
+};
+
+/** 写入缓存条目原始全文 */
+export const writeCacheBody = async (key: string, body: string): Promise<void> => {
+  normalizeCacheKey(key);
+  await writeTableBody(key, body);
+};
+
+/** 写入缓存 JSON，序列化格式与旧版一致（2 空格缩进） */
+export const writeCacheJson = async (key: string, value: unknown): Promise<void> =>
+  writeCacheBody(key, JSON.stringify(value, null, 2));
+
+/** 删除缓存条目 */
+export const deleteCacheKey = async (key: string): Promise<void> => {
+  normalizeCacheKey(key);
+  await deleteTableKey(key);
+};
+
+/** 判断缓存条目是否存在 */
+export const cacheKeyExists = async (key: string): Promise<boolean> => {
+  normalizeCacheKey(key);
+  return tableKeyExists(key);
+};
+
+/** 列出指定前缀的缓存键，按字典序排序 */
+export const listCacheKeys = async (prefix: string = ''): Promise<string[]> =>
+  (await listTableEntries())
+    .map((item) => item.key)
+    .filter((key) => key.startsWith(prefix))
+    .sort();
+
+/** 列出全部缓存条目信息，按更新时间倒序 */
+export const listCacheEntries = async (): Promise<CacheEntryInfo[]> =>
+  (await listTableEntries() as CacheEntryInfo[]).sort((a, b) => b.updatedAt - a.updatedAt);

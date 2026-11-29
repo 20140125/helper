@@ -43,6 +43,7 @@
       :category-name-map="categoryNameMap"
       :can-edit="canEdit()"
       @execute="openExecuteDrawer"
+      @view-doc="openDocDrawer"
       @edit="openEditItem"
       @delete="removeItem"
       @toggle-enabled="({ id, val }) => toggleItemEnabled(id, val)"
@@ -112,6 +113,32 @@
         @execute="executeApi"
       />
     </form-drawer>
+
+    <!-- API 使用说明文档抽屉（只读 Markdown 渲染） -->
+    <form-drawer
+      v-model="docDrawerVisible"
+      :header="docDrawerTitle"
+      :t="t"
+      :is-mobile="isMobile"
+      :readonly="true"
+      desktop-size="60%"
+      :show-header-close="true"
+      @close="closeDocDrawer"
+    >
+      <div v-if="canEdit()" class="api-doc-toolbar">
+        <t-button variant="outline" size="small" @click="editDocFromDrawer">
+          <template #icon><t-icon name="edit" /></template>
+          {{ t.apiManagement.docEditBtn }}
+        </t-button>
+      </div>
+      <div class="api-doc-body">
+        <markdown-preview v-if="docContent.trim()" :t="t" :content="docContent" />
+        <div v-else class="api-doc-empty">
+          <t-icon name="file-copy" size="32px" style="opacity: 0.35;" />
+          <p>{{ t.apiManagement.docEmpty }}</p>
+        </div>
+      </div>
+    </form-drawer>
   </page-layout>
 </template>
 
@@ -123,6 +150,7 @@ import FormDrawer from '@/components/common/form-drawer.vue';
 import AutoForm from '@/components/auto-form/index.vue';
 import ApiListPanel from '@/components/api-management/api-list-panel.vue';
 import ApiExecutePanel from '@/components/api-management/api-execute-panel.vue';
+import MarkdownPreview from '@/components/common/markdown-preview.vue';
 
 const {
   t,
@@ -159,6 +187,12 @@ const {
   isResponseSuccess,
   openExecuteDrawer,
   closeExecuteDrawer,
+  docDrawerVisible,
+  docDrawerTitle,
+  docContent,
+  openDocDrawer,
+  closeDocDrawer,
+  editDocFromDrawer,
   addHeaderRow,
   removeHeaderRow,
   addParamRow,
@@ -171,4 +205,27 @@ const {
 
 <style scoped>
 @import "@/styles/common.css";
+
+.api-doc-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.api-doc-body {
+  min-height: 60vh;
+  max-height: 72vh;
+  overflow: auto;
+  padding: 4px 8px;
+}
+
+.api-doc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  color: var(--text-muted);
+  font-size: 13px;
+}
 </style>

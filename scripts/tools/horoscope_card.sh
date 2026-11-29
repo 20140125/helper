@@ -27,7 +27,6 @@ source "${SCRIPT_DIR}/../project_config.sh"
 LOG_FILE="${SCRIPT_DIR}/tools.log"
 source "${PROJECT_DIR}/log_utils.sh"
 source "${SCRIPT_DIR}/card_utils.sh"
-source "${PROJECT_DIR}/api_archive.sh"
 # 引入星座专属缓存读写函数（horoscope_read_cache / horoscope_write_cache / horoscope_cache_path）
 source "${PROJECT_DIR}/fetch_real_horoscope/fetcher.sh"
 
@@ -176,8 +175,11 @@ PYEOF
     )
 
     # node 只负责"中间正文"：计算高度 + 输出 body（不含根标签 / 标题 / 页脚）
+    # heredoc 放进函数再在 $() 中调用：bash 3.2 会把 $() 内的引号 heredoc
+    # 正文当成 shell 代码解析（bash -n 报 unexpected EOF），这样写可规避
     local body_out
-    body_out=$(node - "$parsed_json" "$type" << 'NODEEOF'
+    _horoscope_render_body() {
+    node - "$parsed_json" "$type" << 'NODEEOF'
 const data  = JSON.parse(process.argv[2]);
 const type_ = process.argv[3];
 
@@ -381,7 +383,8 @@ H += 90;
 // 第一行输出高度（供 bash 读取），第二行起为 SVG body 片段
 process.stdout.write(String(H) + '\n' + body);
 NODEEOF
-    )
+    }
+    body_out=$(_horoscope_render_body)
 
     local card_h body
     card_h=$(printf '%s' "$body_out" | head -n1)

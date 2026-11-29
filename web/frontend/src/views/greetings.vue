@@ -45,7 +45,7 @@
       :group="group"
       :columns="columns"
       :can-edit="canEdit"
-      :view-permission="Permission.GREETINGS_VIEW"
+      :view-permission="'greetings:view'"
       :get-group-label="getGroupLabel"
       :get-row-preview-html="getRowPreviewHtml"
       :get-row-full-html="getRowFullHtml"
@@ -120,7 +120,6 @@ const {
   getRowPreviewHtml,
   getRowFullHtml,
 
-  Permission,
 } = useGreetingsModel();
 </script>
 

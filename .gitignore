@@ -5,9 +5,6 @@ __pycache__
 node_modules
 uploads
 
-# 前端构建产物与运行时资源目录（不入库）：
-# - assets/、index.html、favicon.svg 由 web/frontend 构建输出到 web/public/，源文件见 web/frontend/public/
-# - skill-images/、uploads/ 为脚本与上传接口产生的运行时数据（CARD_OUTPUT_DIR 等）
 # 9527 生产模式仍托管该目录，部署时执行 cd web/frontend && npm run build 生成
 web/public/
 
@@ -55,3 +52,5 @@ web/.runtime/
 # watchdog 保活时间戳（每次保活都会变，无提交价值）
 .cache/watchdog_ensure.stamp
 
+# MySQL 全库备份（含敏感数据，绝不入库）
+backups/

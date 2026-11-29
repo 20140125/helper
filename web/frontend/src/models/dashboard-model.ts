@@ -7,7 +7,7 @@ import { useRulesStore } from '@/stores/rules';
 import { useBootstrapStore } from '@/stores/bootstrap';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { getRuleTypeLabel, getWeekdays } from '@/constants/rules';
-import { BaseModel, Permission } from '@/models/base-model';
+import { BaseModel } from '@/models/base-model';
 import { formatUptimeSeconds, formatBytesUsage } from '@/utils/format';
 import { groupRulesByType } from '@/utils/rules';
 
@@ -542,6 +542,5 @@ export const useDashboardModel = () => {
     launcherPid: computed(() => model.statusStore.launcherPid),
 
     // 权限
-    Permission,
   };
 };

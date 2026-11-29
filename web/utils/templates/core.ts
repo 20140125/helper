@@ -1,4 +1,4 @@
-import { readCacheJson, writeCacheJson, readCacheBody, writeCacheBody } from '@/utils/database/cache-store';
+import { readCacheJson, writeCacheJson, readCacheBody, writeCacheBody } from '@/utils/database/cache-tables';
 
 /** 模板配置缓存键（相对 .cache 的路径，真源为 已有业务表） */
 const TEMPLATES_KEY = 'message_templates.json';

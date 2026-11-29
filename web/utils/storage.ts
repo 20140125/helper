@@ -4,7 +4,7 @@ import { Webhook } from '@/types/webhook';
 import { formatDate } from './script';
 import { getPool } from '@/utils/database/connection';
 import { toDateText, normalizeDbDateTime } from '@/utils/database/datetime';
-import { readCacheJson, writeCacheJson } from '@/utils/database/cache-store';
+import { readCacheJson, writeCacheJson } from '@/utils/database/cache-tables';
 
 /** 自定义规则缓存键（真源为 已有业务表） */
 const RULES_KEY = 'custom_rules.json';

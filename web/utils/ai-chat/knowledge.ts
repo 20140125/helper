@@ -1,6 +1,6 @@
 import path from 'path';
 import { DEFAULT_KNOWLEDGE_DIRS } from '@/types/knowledge';
-import { readCacheJson } from '@/utils/database/cache-store';
+import { readCacheJson } from '@/utils/database/cache-tables';
 import { getKnowledgeDocEntries } from '@/utils/knowledge';
 
 /**
@@ -80,8 +80,9 @@ let cachedAvgLen = 0;
  * @returns {string[]} 词元列表
  * @description 中文没有空格，采用「相邻两字」切分（bigram）：既无需引入分词库，
  *   又能覆盖「规则 / 日志 / 巡检」这类双字术语；英文数字按连续串切。
+ *   长期记忆的相关性召回复用同一套词元规则，避免两处口径漂移。
  */
-const tokenize = (text: string): string[] => {
+export const tokenize = (text: string): string[] => {
   const tokens: string[] = [];
   const lower = text.toLowerCase();
   const asciiMatches = lower.match(/[a-z0-9_]{2,}/g) ?? [];

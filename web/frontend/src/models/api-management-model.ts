@@ -3,7 +3,6 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { ApiManagementService } from '@/services/api-management-service';
 import { usePlaygroundStore } from '@/stores/playground';
-import { Permission } from '@/types/permission';
 import type { ApiCategory, ApiItem, ApiExecuteResult, HeaderEntry, IApiItemFormData } from '@/types/api-management';
 import { ApiItemFormData } from '@/data/initiate-data';
 import type { AutoFormField } from '@/types/auto-form';
@@ -98,6 +97,22 @@ export class ApiManagementModel extends BaseModel {
    *              自动填充将不再覆盖用户输入。
    */
   lastAutoItemKey: Ref<string> = ref('');
+
+  // ── API 文档抽屉 ──
+
+  /**
+   * 文档抽屉显隐状态
+   * @type {Ref<boolean>}
+   * @description 控制 Markdown 使用说明抽屉的展开
+   */
+  docDrawerVisible: Ref<boolean> = ref(false);
+
+  /**
+   * 当前查看文档的 API 条目
+   * @type {Ref<ApiItem | null>}
+   * @description null 表示未选中任何条目
+   */
+  docItem: Ref<ApiItem | null> = ref(null);
 
   // ── API 条目执行面板 ──
   /**
@@ -236,14 +251,14 @@ export class ApiManagementModel extends BaseModel {
   apiColumns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
     const { t } = this.localeStore;
     return [
-      { colKey: 'item_key', title: t.apiManagement.colItemKey, width: 240, fixed: 'left' },
+      { colKey: 'item_key', title: t.apiManagement.colItemKey, width: 260, fixed: 'left' },
       { colKey: 'name', title: t.apiManagement.colName, width: 180 },
       { colKey: 'method', title: t.apiManagement.colMethod, width: 100 },
       { colKey: 'path', title: t.apiManagement.colPath, ellipsis: true },
       { colKey: 'category_id', title: t.apiManagement.colCategory, width: 140 },
       { colKey: 'description', title: t.apiManagement.colDescription, ellipsis: true },
       { colKey: 'enabled', title: t.apiManagement.colEnabled, width: 90 },
-      { colKey: 'actions', title: t.apiManagement.colActions, width: 130, fixed: 'right' },
+      { colKey: 'actions', title: t.apiManagement.colActions, width: 170, fixed: 'right' },
     ];
   });
 
@@ -269,6 +284,26 @@ export class ApiManagementModel extends BaseModel {
   itemFormMode: ComputedRef<FormMode> = computed(
     () => (this.editingItem.value ? FormMode.Edit : FormMode.Create),
   );
+
+  /**
+   * 当前接口的 Markdown 文档内容
+   * @type {ComputedRef<string>}
+   * @description 未选中条目或条目无文档时返回空串
+   */
+  docContent: ComputedRef<string> = computed(
+    () => this.docItem.value?.doc_markdown ?? '',
+  );
+
+  /**
+   * 文档抽屉标题
+   * @type {ComputedRef<string>}
+   * @description 由文案与接口名拼接，便于区分当前查看的接口
+   */
+  docDrawerTitle: ComputedRef<string> = computed(() => {
+    const title = this.localeStore.t.apiManagement.docDrawerTitle;
+    const name = this.docItem.value?.name ?? '';
+    return name ? `${title} - ${name}` : title;
+  });
 
   /**
    * API 按分类分组
@@ -431,6 +466,36 @@ export class ApiManagementModel extends BaseModel {
     } catch {
       MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
     }
+  };
+
+  /**
+   * 打开 API 文档抽屉
+   * @param {ApiItem} item - 待查看文档的 API 条目
+   * @description 只读展示 doc_markdown；编辑入口在条目编辑抽屉的 Markdown 字段
+   */
+  openDocDrawer = (item: ApiItem): void => {
+    this.docItem.value = item;
+    this.docDrawerVisible.value = true;
+  };
+
+  /**
+   * 关闭 API 文档抽屉
+   * @description 同时清空当前查看的条目
+   */
+  closeDocDrawer = (): void => {
+    this.docDrawerVisible.value = false;
+    this.docItem.value = null;
+  };
+
+  /**
+   * 从文档抽屉跳转到编辑抽屉
+   * @description 关闭只读抽屉后复用条目编辑逻辑，供有编辑权限的用户补写文档
+   */
+  editDocFromDrawer = (): void => {
+    const item = this.docItem.value;
+    if (!item) return;
+    this.closeDocDrawer();
+    this.openEditItem(item);
   };
 
   /**
@@ -597,6 +662,5 @@ export const useApiManagementModel = () => {
     // 语言
     ...model,
     // 权限
-    Permission,
   };
 };

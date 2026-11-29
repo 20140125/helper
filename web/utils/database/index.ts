@@ -7,23 +7,12 @@ export { readDatabaseConfig, getPool, executeSql, getDatabaseStatus } from './co
 export { toDateText, normalizeDbDateTime } from './datetime';
 export {
   normalizeCacheKey,
-  ensureCacheTables,
-  isApiResponseKey,
-  resolveCachePeriod,
-  resolveCacheTarget,
-  listResRoutes,
-  buildCacheUnionSql,
-} from './cache-routing';
-export {
   readTableBody,
   writeTableBody,
   tableKeyExists,
   deleteTableKey,
   listTableEntries,
   tableKeyMtime,
-} from './cache-tables';
-export {
-  ensureCacheStoreTable,
   readCacheBody,
   readCacheJson,
   writeCacheBody,
@@ -32,7 +21,7 @@ export {
   cacheKeyExists,
   listCacheKeys,
   listCacheEntries,
-} from './cache-store';
+} from './cache-tables';
 export {
   readGreetingsFromDb,
   readReminderQuotesFromDb,
@@ -57,22 +46,11 @@ export {
   updateI18nPair,
 } from './i18n';
 export {
-  listCacheAdminTables,
-  listCacheAdminEntries,
-  readCacheAdminEntry,
-  writeCacheAdminEntry,
-  deleteCacheAdminEntry,
-  validateCacheAdminWrite,
-} from './cache-admin';
-export type {
-  CacheAdminTable,
-  CacheAdminEntry,
-  CacheAdminList,
-  CacheAdminQuery,
-  CacheAdminDetail,
-  CacheAdminWriteBody,
-  CacheAdminPeriod,
-} from '@/types/cache-admin';
+  listExternalBatches,
+  listExternalItems,
+  deleteExternalBatch,
+  validateExternalBatchKey,
+} from './external-data';
 export {
   listAmapGeocodeEntries,
   writeAmapGeocodeEntry,
@@ -83,7 +61,6 @@ export type { AmapGeocodeEntry, AmapGeocodeWriteBody } from '@/types/amap-geocod
 export {
   ensureKnowledgeDocSchema,
   listKnowledgeDocRows,
-  upsertKnowledgeDocRows,
   saveUserKnowledgeDoc,
   deleteKnowledgeDocRow,
 } from './knowledge';

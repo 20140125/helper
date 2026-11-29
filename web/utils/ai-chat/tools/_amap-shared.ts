@@ -8,7 +8,7 @@
  */
 
 import { readEnvFile } from '@/routes/utils';
-import { readCacheJson, writeCacheBody } from '@/utils/database/cache-store';
+import { readCacheJson, writeCacheBody } from '@/utils/database/cache-tables';
 
 /** 高德 Web 服务 API 基础地址 */
 export const AMAP_BASE = 'https://restapi.amap.com/v3';

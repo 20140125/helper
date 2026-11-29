@@ -6,13 +6,15 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { NavigationService } from '@/services/navigation-service';
-import type { NavGroup, NavItem } from '@/types/navigation';
+import type { NavGroup, NavItem, RouteRule } from '@/types/navigation';
 
 export const useNavigationStore = defineStore('navigation', () => {
   /** 分组列表 */
   const groups = ref<NavGroup[]>([]);
   /** 页面列表 */
   const items = ref<NavItem[]>([]);
+  /** 路由访问控制规则（按路由名索引，不做权限裁剪） */
+  const routeRules = ref<Record<string, RouteRule>>({});
   /** 是否已成功加载 */
   const loaded = ref(false);
   /** 加载中 */
@@ -32,6 +34,7 @@ export const useNavigationStore = defineStore('navigation', () => {
       const res = await service.fetchNavigation();
       groups.value = res.data.groups;
       items.value = res.data.items;
+      routeRules.value = res.data.routeRules ?? {};
       loaded.value = true;
     } catch {
       loaded.value = false;
@@ -40,5 +43,13 @@ export const useNavigationStore = defineStore('navigation', () => {
     }
   };
 
-  return { groups, items, loaded, loading, load };
+  /**
+   * 读取指定路由的访问控制规则
+   * @param {string | symbol | null | undefined} name - vue-router 路由名
+   * @returns {RouteRule | undefined} 规则；加载失败或未登记时返回 undefined
+   */
+  const getRule = (name: string | symbol | null | undefined): RouteRule | undefined =>
+    typeof name === 'string' ? routeRules.value[name] : undefined;
+
+  return { groups, items, routeRules, loaded, loading, load, getRule };
 });

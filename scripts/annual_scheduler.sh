@@ -74,10 +74,14 @@ log_info "🚀 年度自动更新调度器启动"
 log_info "📅 当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
 log_info "⏰ 年度更新: $(sched_get SCHED_ANNUAL_UPDATE_DATE 12-31) $(sched_get SCHED_ANNUAL_UPDATE_TIME 23:59)（时间点留空即停用）"
 log_info "🧹 日志清理: 每月 $(sched_get SCHED_LOG_CLEAN_DAYS '01,15') 号 $(sched_get SCHED_LOG_CLEAN_TIME 00:01)，保留 ${LOG_RETENTION_DAYS:-15} 天（时间点留空即停用）"
+log_info "💾 MySQL 全库备份: $(sched_get SCHED_BACKUP_TIME 03:00)（时间点留空即停用）"
 log_info "======================================"
 
 # 记录上次执行日志清理的月份，避免重复执行
 last_cleanup_month=""
+
+# 记录上次执行全库备份的日期，避免同一天重复执行
+last_backup_date=""
 
 while true; do
     # 热更新：每轮重读 .env，改完调度配置无需重启调度器
@@ -88,6 +92,7 @@ while true; do
     current_time=$(date '+%H:%M')
     current_day=$(date '+%d')
     current_month=$(date '+%Y-%m')
+    current_date_full=$(date '+%Y-%m-%d')
 
     # 检查是否到日志清理的日期与时间（日期清单与时间可在 .env 配置）
     clean_days=$(sched_get SCHED_LOG_CLEAN_DAYS '01,15')
@@ -125,6 +130,18 @@ while true; do
         sleep 120
     fi
     
+    # 每日 MySQL 全库备份（时间点可在 .env 配 SCHED_BACKUP_TIME，留空停用）
+    if sched_due SCHED_BACKUP_TIME 03:00 && [ "$last_backup_date" != "$current_date_full" ]; then
+        log_info "💾 触发 MySQL 全库备份！"
+        if "${PROJECT_DIR}/backup_mysql.sh" > /dev/null 2>&1; then
+            log_success "MySQL 全库备份执行完成"
+        else
+            log_warning "MySQL 全库备份执行失败，详见 backup_mysql.log"
+        fi
+        last_backup_date="$current_date_full"
+        sleep 120
+    fi
+
     # 主循环节拍（可在 .env 配 SCHED_ANNUAL_POLL_SECONDS，默认 60 秒）
     poll_seconds=$(sched_get SCHED_ANNUAL_POLL_SECONDS 60)
     case "${poll_seconds}" in

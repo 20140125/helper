@@ -225,12 +225,16 @@ cd web && npm run lint:fix
 - [ ] 代码通过 `bash -n` 语法检查
 - [ ] 新增脚本已加载 `project_config.sh` 和 `log_utils.sh`
 - [ ] 无硬编码路径，使用 `${PROJECT_DIR}` 变量
-- [ ] 相关文档已同步更新（知识库管理页中的文档、`scripts/README.md`、`web/README.md`、根目录 `README.md`）
-- [ ] 在知识库管理页 / 贾维斯改过文档后已重跑 `npm run knowledge:sql`（从数据库导出种子）；新增 i18n 文案后已重跑 `npm run i18n:sql`
-- [ ] 新增页面已同步 `hp_nav_items`（或经 `/navigation-admin` 维护），避免侧边栏菜单与贾维斯入口导航缺项
-- [ ] 改过前端源码（含 CSS）后已 `cd web/frontend && npm run build`（9527 生产模式托管构建产物）
+- [ ] 相关文档已同步更新（知识库、`scripts/README.md`、`web/README.md`、根目录 `README.md`）
+- [ ] 新增 i18n 文案后已手工补 `sql/i18n/35_i18n_messages.sql` 种子并跑 `npm run i18n:types`
+- [ ] 改过权限码 / 触发脚本配置后已同步对应种子（`sql/rbac/03_permissions.sql`、`sql/trigger/43_trigger_scripts.sql`）
+- [ ] 新增接口已在 `hp_api_permissions` 登记映射并同步 `sql/rbac/07_api_permissions.sql`
+- [ ] 新增页面已同步 `hp_nav_items`（或经 `/navigation-admin` 维护）
+- [ ] 改过前端源码（含 CSS）后已 `cd web/frontend && npm run build`
 - [ ] `CHANGELOG` 已记录本次变更
 - [ ] 提交信息符合 Conventional Commits 规范
+
+> 数据库唯一真源、每日全库备份、接口鉴权与 9527 构建托管等实现细节，见 `web/README.md` 与 `web/skills/project-overview/SKILL.md`。
 
 ---
 

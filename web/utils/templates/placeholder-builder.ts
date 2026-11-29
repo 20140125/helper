@@ -1,4 +1,4 @@
-import { readCacheJson } from '@/utils/database/cache-store';
+import { readCacheJson } from '@/utils/database/cache-tables';
 import {
   getDayOfYear,
   pickByDaySeed,

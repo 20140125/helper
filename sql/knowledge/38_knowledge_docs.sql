@@ -3,7 +3,7 @@
 -- ============================================================
 -- 来源：hp_knowledge_docs 数据库全文；一个文档一条 INSERT，正文可直接阅读
 -- 由 helper_database.sql 统一加载；也可单独执行本文件
--- 重新生成：cd web && npm run knowledge:sql（从数据库导出，不再依赖 docs/ 与 knowledge/ 目录）
+-- 初始化种子快照：文档改动由每日全库备份（scripts/backup_mysql.sh）保护，如需更新请手工同步
 -- 正文保留 Markdown 原文（真实换行 + 标准 SQL 引号双写）；文件头固定 utf8mb4 与
 --       会话 sql_mode，避免 emoji / 反斜杠 / 引号在不同执行环境下报错或改写正文
 -- 注意：本脚本不 DROP 表，系统文档按种子覆盖、用户文档只补缺失，
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS `hp_knowledge_docs` (
   `id`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '自增主键',
   `name`         VARCHAR(191) NOT NULL COMMENT '文件名（含 .md）',
   `source_dir`   VARCHAR(64)  NOT NULL COMMENT '所属索引目录（如 docs / knowledge）',
-  `is_system`    TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '1=系统文档只读（文件回灌）/ 0=用户文档可编辑（库为真源）',
+  `is_system`    TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '1=系统文档（种子 SQL 覆盖）/ 0=用户文档可编辑（库为真源）',
   `content`      LONGTEXT     NOT NULL COMMENT 'Markdown 全文',
   `content_hash` CHAR(64)     NOT NULL DEFAULT '' COMMENT '正文 SHA-256，用于文件变更检测',
   `size_bytes`   INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '正文 UTF-8 字节数',
@@ -319,7 +319,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 | 提醒引擎 | Bash 4+ / Python 3.6+（lunar-python 农历互转） |
 | Web 后端 | Node.js 16+ / Express / TypeScript（ts-node） |
 | Web 前端 | Vue 3 + Vite + TDesign |
-| 数据 | MySQL / MariaDB 是缓存与配置的唯一真源（`hp_*` 表、`hp_cache_res_*` 分类表与按缓存键展开的已有业务表，`sql/` 建表与种子，Web「数据库管理」页管理）；Web 经 `web/utils/database/cache-store.ts`、shell 经 `scripts/cache_db.sh` 按缓存键读写，运行时零文件依赖、不再有 `.cache/` 缓存文件，也没有文件 mtime 同步或降级快照；`docs/` + `knowledge/` 的 Markdown 全文入 `hp_knowledge_docs`，系统文档按正文 hash 回灌、库为知识库运行时真源 |
+| 数据 | MySQL / MariaDB 是业务数据的唯一真源（`hp_*` 业务表、外部数据 `hp_external_batch` / `hp_external_item`、业务状态 `hp_kv_state`，`sql/` 建表与种子，Web「数据库管理」页管理）；Web 经 `web/utils/database/cache-store.ts`、shell 经 `scripts/cache_db.sh` 读写，运行时零文件依赖；知识库文档全文存 `hp_knowledge_docs`，在管理页 / 贾维斯维护，改完执行 `npm run knowledge:sql` 从库导出种子 |
 | 卡片渲染 | SVG → rsvg-convert → PNG |
 
 ---
@@ -452,7 +452,7 @@ graph LR
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：环境准备](01-环境准备.md) | [下一篇：配置初始化](03-配置初始化.md)
-', 'f14bfac6993d7b308cec55600f98842e5145ecbf3424957740904e9e966919a5', 7674, '2026-11-28 17:54:14')
+', 'cfd1d154c1509a9f955a1d26c0fbc05c95232daa284fb9cb0c538448fd280867', 7602, '2026-11-28 17:54:14')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 03-配置初始化.md
@@ -537,7 +537,7 @@ declare -A HOLIDAYS_2026=(
 | 天气/黄历/星座 | `JUHE_WEATHER_KEY` `JUHE_ALMANAC_KEY` `JUHE_HOROSCOPE_KEY` | 选填 | 对应功能未配置则不可用 |
 | 城市 | `WEATHER_CITY_NAME` | 选填 | 默认深圳 |
 | 生日 | `BIRTHDAY_LIST` `BIRTHDAY_ADVANCE_DAYS` `BIRTHDAY_SEND_ON_BIRTHDAY` `BIRTHDAY_REMINDER_TIME` | 选填 | 农历用 `lunar:MM-DD` |
-| 登录（Web） | `MAIL_HOST` `MAIL_PORT` `MAIL_USERNAME` `MAIL_PASSWORD` `MAIL_ENCRYPTION` `MAIL_FROM_ADDRESS` `MAIL_FROM_NAME` | **登录必填** | 邮箱验证码；`MAIL_USERNAME` 同时是管理员邮箱 |
+| 登录（Web） | `MAIL_HOST` `MAIL_PORT` `MAIL_USERNAME` `MAIL_PASSWORD` `MAIL_ENCRYPTION` `MAIL_FROM_ADDRESS` `MAIL_FROM_NAME` | **登录必填** | 邮箱验证码；`MAIL_USERNAME` 用于启动时对齐 `hp_users.is_admin`（超管真源） |
 | 鉴权 | `JWT_SECRET` | 建议填 | 不填则每次启动随机生成，重启后全员掉线 |
 | AI | 模型配置在 Web「系统配置 → AI 模型与记忆」维护，存数据库（`ai-model-configs.json` 缓存键） | 选填 | 原 `.env` 配置已迁移为数据库配置组；保存后立即生效，无需重启 |
 | 服务 | `WEB_PORT`（默认 9527）`VITE_PORT`（默认 5173）`NODE_ENV` | 选填 | Web 端口 / 开发模式 |
@@ -906,7 +906,7 @@ cd web && npx ts-node web-launcher.ts # 3001（可选，用于页面内重启主
 ## 2. 登录
 
 - 方式：**邮箱验证码**（SMTP 配置来自 `web/.env` 的 `MAIL_*`）
-- 与 `MAIL_USERNAME` 一致的邮箱 = 管理员（拥有全部权限）
+- 超级管理员由 `hp_users.is_admin = 1` 判定；启动时按 `MAIL_USERNAME` 对齐该字段（拥有全部权限）
 - 其他邮箱登录后按 RBAC 角色获得权限，见 [08](08-权限与用户.md)
 
 收不到验证码时先验证 SMTP：
@@ -1146,7 +1146,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 2. 验证通过 → 签发 JWT，写入 `.cache/users.json`
 3. 权限来自该邮箱在 `rbac.json` 里绑定的角色
 
-**超级管理员**：邮箱等于 `web/.env` 中 `MAIL_USERNAME` 的那个账号，天然拥有全部权限，不受角色配置影响。
+**超级管理员**：`hp_users.is_admin = 1` 的账号，天然拥有全部权限，不受角色配置影响；启动时按 `web/.env` 的 `MAIL_USERNAME` 对齐该字段。
 
 ---
 
@@ -1163,7 +1163,7 @@ ai-approvals:view     查看 AI 审批单（/approvals）
 ai-approvals:edit     建审批单；通过 / 驳回另需超级管理员身份
 ```
 
-**审批权是特例**：`ai-approvals:edit` 只让你建单和看单，**通过 / 驳回必须是超级管理员**（邮箱等于 `MAIL_USERNAME`）——普通管理员不能自己批自己发起的变更。
+**审批权是特例**：`ai-approvals:edit` 只让你建单和看单，**通过 / 驳回必须是超级管理员**（`hp_users.is_admin = 1`）——普通管理员不能自己批自己发起的变更。
 
 - 全量权限定义在 `.cache/permission_metas.json`（含分组、中文名、关联路由）
 - 代码里的枚举在 `web/types/permission.ts`
@@ -1222,7 +1222,7 @@ graph LR
 
 ## 6. 检查清单
 
-- [ ] 知道管理员 = `MAIL_USERNAME` 邮箱
+- [ ] 知道超级管理员由 `hp_users.is_admin` 判定（启动时按 `MAIL_USERNAME` 对齐）
 - [ ] 能给同事建角色、绑邮箱
 - [ ] 知道权限码是 `模块:view|edit`
 - [ ] 知道加页面要同步 4 个 JSON
@@ -3645,7 +3645,7 @@ npm run auto-fix                          # 能自动修的交给 ESLint
 npm run lint:unused                       # 未使用 import
 npm run lint:i18n                         # 中文硬编码扫描
 npm run i18n:sql                          # 从 hp_i18n_messages 导出种子 SQL 与 Locale 类型
-npm run knowledge:sql -- --apply          # 改完 docs/ 或 knowledge/ 后同步知识库
+npm run knowledge:sql                     # 改完知识库文档后从数据库重新导出种子
 ```
 
 ---
@@ -3688,13 +3688,13 @@ bash scripts/你的脚本.sh
 - [ ] 用 `log_utils` 不用 `echo`
 - [ ] 页面遵循五层，文案走 i18n；新 key 已入库并重跑 `npm run i18n:sql`
 - [ ] 新 API 已在 `hp_api_items` 登记、权限已同步
-- [ ] 改过 `docs/` / `knowledge/` 已重跑 `npm run knowledge:sql`；改过前端源码已 `npm run build`
+- [ ] 在知识库管理页 / 贾维斯改过文档后已重跑 `npm run knowledge:sql`（从数据库导出种子）；改过前端源码已 `npm run build`
 - [ ] `tsc --noEmit` 与 `eslint` 通过
 
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：日志与排障](11-日志与排障.md) | [下一篇：部署与运维](13-部署与运维.md)
-', '93a5b406a441d86b0b772ba4df8d65f158c553ddb9cd57af45c7a28b3a8df0e8', 6471, '2026-11-28 20:01:51')
+', 'd2baba3a3d98ebf7f827169c1745c47013094e4bf6af7a36f4f41bbf6f827554', 6527, '2026-11-28 20:01:51')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 13-部署与运维.md
@@ -4056,9 +4056,9 @@ AI_INSPECTOR_MAX_FAILS=3           # 当日连续失败上限，达到后当天�
 
 ### 9.4 项目知识库
 
-`query_knowledge` 用 BM25 检索项目知识库，回答「这个项目怎么用 / 怎么加规则」这类问题，不靠模型记忆编。默认索引 `docs/` + `knowledge/`，可用 `KNOWLEDGE_DIRS` 或 Web「知识库」页配置目录。
+`query_knowledge` 用 BM25 检索项目知识库，回答「这个项目怎么用 / 怎么加规则」这类问题，不靠模型记忆编。文档全文存 `hp_knowledge_docs`，在 Web「知识库」页或让贾维斯维护；`KNOWLEDGE_DIRS` 只用于文档目录分组与检索范围。
 
-文档全文存放在 `hp_knowledge_docs`（种子见 `sql/knowledge/38_knowledge_docs.sql`）：服务启动按正文 hash 增量回灌系统文档并加载内存快照，列表 / 正文 / 检索 / 贾维斯工具都读库；数据库不可用时接口直接返回错误，不再降级读文件。管理页与 `manage_knowledge` 的写操作写库并更新快照，不再写 `knowledge/*.md` 文件镜像。改完文档执行 `cd web && npm run knowledge:sql` 重建种子，现有库增量同步用 `npm run knowledge:sql -- --apply`。
+文档全文以 `hp_knowledge_docs` 为唯一真源（种子见 `sql/knowledge/38_knowledge_docs.sql`）：服务启动加载库内文档的内存快照，列表 / 正文 / 检索 / 贾维斯工具都读库；数据库不可用时接口直接返回错误，不降级读文件。管理页与 `manage_knowledge` 的写操作写库并更新快照，不再写 `knowledge/*.md` 文件镜像。改完文档执行 `cd web && npm run knowledge:sql` 从数据库重新导出种子（不再有 `--apply` 回灌）。
 
 ### 9.5 副作用审批（Human-in-the-loop）
 
@@ -4193,7 +4193,7 @@ permissions:
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：部署与运维](13-部署与运维.md) | [开发篇：Agent 心智模型](09-1-Agent心智模型.md)
-', '6e995cf0c374e30b0493b490dc031023f47414c3a6c0fb7e7fd9cc1706a48606', 16633, '2026-11-28 17:54:47')
+', 'c128d499617919afddf9f12d2c1a5b46e85bec4863ce81528a9e4a3ba4167ec7', 16648, '2026-11-28 17:54:47')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- scripts开发规范摘要.md
@@ -4533,7 +4533,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 - `npm run lint:i18n`：扫描中文硬编码并输出 i18n key 建议。
 - `npm run auto-fix`：调用项目 ESLint 自动修复；全量执行前先 `npm run auto-fix -- --dry-run`。
 - `npm run i18n:sql`：新增文案写库后，从 `hp_i18n_messages` 导出 `sql/i18n/35_i18n_messages.sql` 与 `types/locale.ts`。
-- `npm run knowledge:sql`：改完 `docs/` / `knowledge/` 后重建 `sql/knowledge/38_knowledge_docs.sql`；同步现有库加 `--apply`。
+- `npm run knowledge:sql`：在知识库管理页 / 贾维斯改完文档后，从 `hp_knowledge_docs` 重新导出 `sql/knowledge/38_knowledge_docs.sql`；数据库是唯一真源，不再有 `--apply` 回灌。
 
 注意：`check-code-style`、`check-model-service`、`check-a11y`、`check-timer` 只检查不改写；可自动修复的问题统一走 `npm run auto-fix`。
 
@@ -4557,7 +4557,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 ## 维护原则
 
 本摘要是检索入口，不是规范的唯一真相源。若完整规范更新，应同步更新本摘要；若两者冲突，以 `.codebuddy/skills/helper-web-spec/references/` 下的完整文档为准。
-', '9ca3ba09ee3c3b755cb98d4fef59494aef0c23b689b73918bb48a55233872bb2', 7749, '2026-11-28 20:01:51')
+', 'f8427ec2593e669afeaf39e1578cf0099772bf49d96850df35e00a2eb8f9fd64', 7822, '2026-11-28 20:01:51')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 贾维斯开发规范说明.md

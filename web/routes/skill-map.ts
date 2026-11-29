@@ -6,7 +6,6 @@ import {
   runSkill,
   findExistingCardImage,
   getAmapJsConfig,
-  Permission,
 } from './utils';
 
 const router = Router();
@@ -47,13 +46,17 @@ router.get('/amap-config', async (_req, res) => {
  *   - 仅读权限即可调用（不需要 SKILL_MAP_EDIT）
  *   - 前端用于"查看图片"按钮：存在则直接预览，不存在则由前端降级调用 POST /:key 执行脚本
  */
-router.get('/:key/image', (req, res) => {
+router.get('/:key/image', async (req, res) => {
   const { key } = req.params;
   if (!key) {
     return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '缺少 key 参数');
   }
-  const imageUrl = findExistingCardImage(key);
-  return returnResponse(res, ErrorCode.SUCCESS, { key, imageUrl }, 'success');
+  try {
+    const imageUrl = await findExistingCardImage(key);
+    return returnResponse(res, ErrorCode.SUCCESS, { key, imageUrl }, 'success');
+  } catch (err) {
+    return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, (err as Error).message);
+  }
 });
 
 /**
@@ -73,11 +76,11 @@ router.post('/:key', async (req, res) => {
 
   // 细粒度权限：执行脚本需 EDIT 权限；读权限在 withPermission 里统一校验
   const permissions = req.userPermissions ?? [];
-  if (!permissions.includes(Permission.SKILL_MAP_EDIT)) {
+  if (!permissions.includes('skill-map:edit')) {
     return returnResponse(
       res,
       ErrorCode.FORBIDDEN,
-      { requiredPermission: Permission.SKILL_MAP_EDIT },
+      { requiredPermission: 'skill-map:edit' },
       '权限不足，无法执行此操作',
     );
   }

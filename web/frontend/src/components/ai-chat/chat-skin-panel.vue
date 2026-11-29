@@ -91,7 +91,7 @@ const fileInput = ref<HTMLInputElement | null>(null);
 
 /**
  * 当前自定义背景图的缩略预览
- * @description 使用 Store 生成的短 Blob 地址，避免把 MB 级 data URL 拼进 CSS 被浏览器丢弃
+ * @description 使用 Store 生成的站内短地址（历史 data URL 会转成 Blob 地址），避免把 MB 级图片本体拼进 CSS
  */
 const previewStyle = computed(() => ({
   backgroundImage: skin.backgroundObjectUrl ? `url("${skin.backgroundObjectUrl}")` : 'none',

@@ -3,7 +3,6 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { ApiCategoriesService } from '@/services/api-categories-service';
 import { usePlaygroundStore } from '@/stores/playground';
-import { Permission } from '@/types/permission';
 import type { ApiCategory, IApiCategoryFormData } from '@/types/api-management';
 import { ApiCategoryFormData } from '@/data/initiate-data';
 import type { AutoFormField } from '@/types/auto-form';
@@ -293,6 +292,5 @@ export const useApiCategoryModel = () => {
 
     ...model,
     // 权限
-    Permission,
   };
 };

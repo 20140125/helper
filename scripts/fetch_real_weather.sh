@@ -8,7 +8,8 @@
 #   1. 调用聚合数据天气API获取实时天气信息
 #   2. 返回温度、湿度、风力、天气状况等数据
 #   3. 支持指定城市查询（默认深圳）
-#   4. 原始响应归档到 hp_cache_res_*（api_responses/ 下的 KV）
+#   4. collect 模式：直接抓接口 → 最终结果写入 hp_external_*（不写 api_responses 归档）
+#      show / message 优先读 hp_external_item，读不到才直接 curl -f 回退
 #
 # 数据来源：
 #   - 聚合数据天气API
@@ -16,11 +17,12 @@
 #   - API密钥：.env 中的 JUHE_WEATHER_KEY
 #
 # 使用方式：
-#   bash fetch_real_weather.sh        # 获取默认城市天气
-#   bash fetch_real_weather.sh 北京   # 获取指定城市天气
+#   bash fetch_real_weather.sh              # 获取默认城市天气
+#   bash fetch_real_weather.sh 北京          # 获取指定城市天气
+#   bash fetch_real_weather.sh collect 深圳  # 定时抓取写入新结构化表
 #
 # 作者：智能提醒系统
-# 更新：2026-04-21
+# 更新：2026-11-28
 # ======================================
 
 # 获取脚本所在目录，加载项目路径配置
@@ -36,16 +38,184 @@ LOG_FILE="${PROJECT_DIR}/fetch_real_weather.log"
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"
 
-# 引入原始 API 响应归档公共库（归档 + 日内复用）
-source "${PROJECT_DIR}/api_archive.sh"
-
-# 引入城市名归一化（仅用于缓存 key，API 请求仍用中文原名）
+# 引入城市名归一化（用于 channel，API 请求仍用中文原名）
 source "${SCRIPT_DIR}/tools/card_utils/city_map.sh"
 
 # 聚合数据API配置
 JUHE_API_KEY="${JUHE_WEATHER_KEY:-}"
+EXTERNAL_SOURCE="weather"
 
+# -----------------------------------------
+# 轻量 JSON 字段提取（自包含，不再依赖 api_archive.sh 的函数）
+# 语义与旧实现一致：取第 nth 个同名字段
+# -----------------------------------------
+json_get_string() {
+    local json="$1" key="$2" nth="${3:-1}"
+    printf '%s' "$json" | grep -Eo "\"${key}\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" 2>/dev/null \
+        | sed -E "s/^\"${key}\"[[:space:]]*:[[:space:]]*\"(.*)\"\$/\1/" \
+        | sed -n "${nth}p"
+}
 
+json_get_number() {
+    local json="$1" key="$2" nth="${3:-1}"
+    printf '%s' "$json" | grep -Eo "\"${key}\"[[:space:]]*:[[:space:]]*-?[0-9]+" 2>/dev/null \
+        | sed -E "s/^\"${key}\"[[:space:]]*:[[:space:]]*//" \
+        | sed -n "${nth}p"
+}
+
+# store.sh 自带 set -euo pipefail：统一放进子 shell 调用，避免改变本脚本运行环境
+_external_data_call() {
+    local fn="$1"; shift
+    ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )
+}
+
+# 城市 → channel（归一化 slug）
+_weather_channel() {
+    normalize_city_slug "$1"
+}
+
+# -----------------------------------------
+# 直接抓接口（collect 与 show / message 回退共用）
+# 不再调用 cached_curl / read_cached_api_response / archive_api_response
+# -----------------------------------------
+fetch_collect() {
+    local city="$1"
+    if [ -z "$JUHE_API_KEY" ]; then
+        return 1
+    fi
+    local api_url="http://apis.juhe.cn/simpleWeather/query"
+    curl -fsS -m 10 "${api_url}?key=${JUHE_API_KEY}&city=${city}" 2>/dev/null
+}
+
+# -----------------------------------------
+# collect 模式：直接抓接口 → 校验 → 最终结构化结果写入 hp_external_*
+# source=weather，channel=城市 slug，slot=YYYY-MM-DDTHH
+# extra_json 保留接口全部原生字段（result.realtime / result.future / error_code 等）
+# -----------------------------------------
+collect_to_db() {
+    local city="${1:-${WEATHER_CITY_NAME:-深圳}}"
+    local slot channel raw tmp_file
+    if [ -z "$JUHE_API_KEY" ]; then
+        log_warning "未配置聚合数据天气API Key，请在 .env 中设置 JUHE_WEATHER_KEY"
+        return 1
+    fi
+    slot="$(TZ=Asia/Shanghai date '+%Y-%m-%dT%H')"
+    channel="$(_weather_channel "$city")"
+    if ! raw="$(fetch_collect "$city")" || [ -z "$raw" ]; then
+        log_error "天气 collect 抓取失败（${city}）"
+        return 1
+    fi
+    if ! tmp_file="$(mktemp "${TMPDIR:-/tmp}/weather.XXXXXX.json")"; then
+        log_error "天气 collect 创建临时文件失败"
+        return 1
+    fi
+    if ! printf '%s' "$raw" | FULL_FIELDS="${FULL_FIELDS:-0}" python3 -c '
+import json, sys, os
+try:
+    doc = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+if not isinstance(doc, dict) or str(doc.get("error_code")) != "0" or not isinstance(doc.get("result"), dict):
+    sys.exit(1)
+city = sys.argv[1]
+doc["city"] = city
+realtime = doc["result"].get("realtime") or {}
+temp = realtime.get("temperature")
+value_text = str(temp) if temp is not None else None
+# 默认（精简）：写库结构保持现状；FULL_FIELDS=1 时额外携带标准列 + raw + __compact。
+# extra 始终是接口原生 doc，读回投影（read_from_db 只取 extra.result）不受影响。
+compact = {
+    "rank_no": 1,
+    "title": "%s天气" % city,
+    "subtitle": realtime.get("info"),
+    "value_text": value_text,
+    "value_num": temp,
+    "extra": doc,
+}
+if os.environ.get("FULL_FIELDS") == "1":
+    item = dict(compact)
+    item.update({
+        "subtitle": realtime.get("info"),
+        "trend": None,
+        "item_id": city,
+        "item_url": "",
+        "image_url": "",
+        "item_type": "weather",
+        "value_text": value_text,
+        "value_num": temp,
+        "raw": doc,
+        "__compact": compact,
+    })
+    compact = item
+print(json.dumps([compact], ensure_ascii=False))
+' "$city" > "$tmp_file"; then
+        rm -f "$tmp_file"
+        log_error "天气 collect 解析失败（接口返回错误或结构异常）"
+        return 1
+    fi
+    if ! _external_data_call external_data_ingest "$EXTERNAL_SOURCE" "$channel" "$slot" "$tmp_file"; then
+        rm -f "$tmp_file"
+        log_error "天气 collect 入库失败"
+        return 1
+    fi
+    rm -f "$tmp_file"
+    printf 'source=%s channel=%s slot=%s items=1\n' "$EXTERNAL_SOURCE" "$channel" "$slot"
+}
+
+# -----------------------------------------
+# 优先读新结构化表：返回接口原生字段拼成的响应 JSON，空表返回非 0
+# 注意：MySQL 的 JSON 列会重排对象 key 顺序，而下游用「第 N 个同名字段」
+#       （realtime.temperature / future[n].temperature）解析，所以这里按
+#       固定顺序重建响应，保证实况字段始终排在未来天气之前。
+# -----------------------------------------
+read_from_db() {
+    local channel="${1:-}" rows
+    rows="$(_external_data_call external_data_read "$EXTERNAL_SOURCE" "$channel")" || return 1
+    printf '%s' "$rows" | python3 -c '
+import json, sys
+from datetime import datetime, timezone, timedelta
+try:
+    rows = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+# 只认当天时间槽：collect 尚未跑 / 库里还是昨天批次时直接回退 curl -f
+today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
+for row in rows:
+    if str(row.get("slot") or "")[:10] != today:
+        continue
+    extra = row.get("extra")
+    if not isinstance(extra, dict):
+        continue
+    result = extra.get("result")
+    if not isinstance(result, dict):
+        continue
+    rt = result.get("realtime") or {}
+    future = result.get("future") or []
+    realtime = {
+        "temperature": rt.get("temperature"),
+        "info": rt.get("info"),
+        "humidity": rt.get("humidity"),
+        "direct": rt.get("direct"),
+        "power": rt.get("power"),
+        "aqi": rt.get("aqi"),
+    }
+    days = []
+    for d in future[:3]:
+        if not isinstance(d, dict):
+            continue
+        days.append({
+            "date": d.get("date"),
+            "temperature": d.get("temperature"),
+            "weather": d.get("weather"),
+            "direct": d.get("direct"),
+        })
+    doc = {"error_code": 0, "reason": extra.get("reason"),
+           "result": {"realtime": realtime, "future": days}}
+    print(json.dumps(doc, ensure_ascii=False))
+    sys.exit(0)
+sys.exit(1)
+'
+}
 
 # 获取真实天气
 # 参数：
@@ -65,39 +235,25 @@ get_real_weather() {
     fi
     log_info "🔑 API Key 已加载（长度: ${#JUHE_API_KEY}）"
 
-    # 先尝试读取今日归档（节省免费额度）
-    # 缓存 key 走归一化（深圳市/深圳/shenzhen → shenzhen），避免同一城市多份归档
-    local cache_file
-    cache_file=$(api_cache_path weather "$(normalize_city_slug "${city}")")
-    local response=""
-    if response=$(read_cached_api_response "${cache_file}"); then
-        log_info "🗂  命中今日归档缓存: ${cache_file}（bytes=${#response}），跳过 API 请求"
+    # 优先读新结构化表；读不到才直接 curl -f 抓接口（不写 api_responses 归档）
+    local channel response=""
+    channel="$(_weather_channel "$city")"
+    if response="$(read_from_db "$channel")"; then
+        log_info "🗂  命中结构化表 hp_external_item（source=weather, channel=${channel}），跳过 API 请求"
     else
-        # 调用聚合数据天气API
-        # API文档：https://www.juhe.cn/docs/api/id/73
         local api_url="http://apis.juhe.cn/simpleWeather/query"
         log_info "🌐 调用聚合数据天气API: ${api_url}"
         local start_ts
         start_ts=$(now_ms)
-        response=$(curl -s -m 10 "${api_url}?key=${JUHE_API_KEY}&city=${city}" 2>/dev/null)
-        local curl_exit=$?
-
-        if [ $curl_exit -ne 0 ] || [ -z "$response" ]; then
+        if ! response="$(fetch_collect "$city")" || [ -z "$response" ]; then
             local end_ts=$(now_ms)
             local cost=$((end_ts - start_ts))
-            log_error "API请求失败（curl_exit=${curl_exit}, 响应为空: $([ -z "$response" ] && echo yes || echo no), 耗时: ${cost}ms）"
+            log_error "API请求失败（响应为空，耗时: ${cost}ms）"
             echo "API_REQUEST_FAILED"
             return 1
         fi
         log_info "📥 API 响应已接收（bytes=${#response}）"
         log_duration "$start_ts" "聚合数据天气API 调用完成"
-
-        # 归档原始 JSON（失败不阻断主流程）
-        if archive_api_response "${cache_file}" "${response}"; then
-            log_info "🗂  原始 JSON 已归档: ${cache_file}"
-        else
-            log_warning "⚠️  归档失败（${cache_file}），不影响本次展示"
-        fi
     fi
 
     # 检查API返回状态
@@ -204,11 +360,11 @@ get_amap_weather() {
     #   base → 只返回实况 lives[]；all → 只返回预报 forecasts[]
     # 所以要各请求一次，再拼成同一份 Markdown
     local live_response forecast_response
-    live_response=$(curl -s -m 10 -G "https://restapi.amap.com/v3/weather/weatherInfo" \
+    live_response=$(curl -fsS -m 10 -G "https://restapi.amap.com/v3/weather/weatherInfo" \
         --data-urlencode "key=${AMAP_KEY}" \
         --data-urlencode "city=${amap_city}" \
         --data-urlencode "extensions=base" 2>/dev/null)
-    forecast_response=$(curl -s -m 10 -G "https://restapi.amap.com/v3/weather/weatherInfo" \
+    forecast_response=$(curl -fsS -m 10 -G "https://restapi.amap.com/v3/weather/weatherInfo" \
         --data-urlencode "key=${AMAP_KEY}" \
         --data-urlencode "city=${amap_city}" \
         --data-urlencode "extensions=all" 2>/dev/null)
@@ -285,6 +441,18 @@ main() {
     log_info "🎯 动作: ${action}, 城市参数: ${city_arg}"
 
     case "$action" in
+        collect)
+            # 定时抓取：直接抓接口 → 写 hp_external_*，不渲染 Markdown、不写归档
+            # collect 走全字段写入（标准列 + raw + __compact），show/message 保持精简读回
+            if FULL_FIELDS=1 collect_to_db "$city_arg"; then
+                log_success "脚本执行完成（天气数据已写入结构化表）"
+                log_info "======================================"
+                exit 0
+            fi
+            log_error "天气 collect 失败"
+            log_info "======================================"
+            exit 1
+            ;;
         show|message)
             if get_real_weather "$city_arg"; then
                 log_success "脚本执行完成"
@@ -304,7 +472,7 @@ main() {
             fi
             ;;
         *)
-            log_error "用法: $0 {show|message} [城市名]"
+            log_error "用法: $0 {show|message|collect} [城市名]"
             log_info "======================================"
             exit 1
             ;;

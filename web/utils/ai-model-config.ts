@@ -7,7 +7,7 @@ import {
 } from '@/types/ai-model-config';
 import { DEFAULT_MAX_TOKENS } from '@/types/ai-chat';
 import { formatDate } from '@/utils/script';
-import { readCacheJson, writeCacheJson } from '@/utils/database/cache-store';
+import { readCacheJson, writeCacheJson } from '@/utils/database/cache-tables';
 
 /** 模型配置缓存键（真源为 已有业务表） */
 const AI_MODEL_CONFIGS_KEY = 'ai-model-configs.json';

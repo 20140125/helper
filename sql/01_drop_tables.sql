@@ -2,6 +2,14 @@
 -- 01. 删除所有表（按依赖倒序，允许重复执行脚本）
 -- ============================================================
 
+-- 外部数据最终结构层：旧版 hp_v_external_latest 视图已下线，初始化时清理残留
+DROP VIEW IF EXISTS `hp_v_external_latest`;
+DROP TABLE IF EXISTS `hp_external_item`;
+DROP TABLE IF EXISTS `hp_external_batch`;
+
+-- 业务状态 KV（新表）：全库重建时先删再重建，保证结构一致；见 sql/state/47_kv_state.sql
+DROP TABLE IF EXISTS `hp_kv_state`;
+
 -- 子表 / 中间表（在父表之前删除，避免外键约束报错）
 DROP TABLE IF EXISTS `hp_user_roles`;
 DROP TABLE IF EXISTS `hp_role_permissions`;
@@ -26,9 +34,6 @@ DROP TABLE IF EXISTS `hp_shell_cache_files`;
 DROP TABLE IF EXISTS `hp_cache_files`;
 DROP TABLE IF EXISTS `hp_cache_store`;
 DROP TABLE IF EXISTS `hp_cache_meta`;
--- 遗留空桶：hp_cache_res_ai_doc（AI 文档响应分类，0 行且无运行时消费者），表定义已移除；
--- 旧库初始化时一并清理；见 sql/cache_data.sql
-DROP TABLE IF EXISTS `hp_cache_res_ai_doc`;
 DROP TABLE IF EXISTS `hp_message_templates`;
 DROP TABLE IF EXISTS `hp_template_styles`;
 DROP TABLE IF EXISTS `hp_template_names`;
@@ -39,17 +44,50 @@ DROP TABLE IF EXISTS `hp_permission_requests`;
 DROP TABLE IF EXISTS `hp_api_categories`;
 DROP TABLE IF EXISTS `hp_skills`;
 DROP TABLE IF EXISTS `hp_skill_categories`;
--- 热搜榜单结构化数据：先删明细再删批次表
+
+-- ──────────────── 旧版本遗留表 / 视图清理（初始化时一并清理，不再重建） ────────────────
+-- 以下均为旧版本遗留对象，表定义 / 种子文件已删除，仅对存量旧库做兼容清理：
+--   - 11 张 hp_cache_res_* 响应缓存表已下线，抓取结果改走 hp_external_batch / hp_external_item
+--     （见 sql/external_data/46_external_data.sql）；附带两个已移除的空桶 res_image / res_ai_doc
+--   - 热搜结构化表 hp_hot_search_snapshot / hp_hot_search_item 已被新表取代
+--   - 视图 hp_v_hot_search_latest 依赖上述基表，必须先删视图再删基表
+DROP VIEW IF EXISTS `hp_v_hot_search_latest`;
 DROP TABLE IF EXISTS `hp_hot_search_item`;
 DROP TABLE IF EXISTS `hp_hot_search_snapshot`;
+DROP TABLE IF EXISTS `hp_cache_res_calendar`;
+DROP TABLE IF EXISTS `hp_cache_res_holiday`;
+DROP TABLE IF EXISTS `hp_cache_res_weather`;
+DROP TABLE IF EXISTS `hp_cache_res_horoscope`;
+DROP TABLE IF EXISTS `hp_cache_res_history`;
+DROP TABLE IF EXISTS `hp_cache_res_finance`;
+DROP TABLE IF EXISTS `hp_cache_res_hot_list`;
+DROP TABLE IF EXISTS `hp_cache_res_quote`;
+DROP TABLE IF EXISTS `hp_cache_res_video`;
+DROP TABLE IF EXISTS `hp_cache_res_news`;
+DROP TABLE IF EXISTS `hp_cache_res_other`;
+DROP TABLE IF EXISTS `hp_cache_res_image`;
+DROP TABLE IF EXISTS `hp_cache_res_ai_doc`;
+
+-- 触发执行记录属于运行数据，与 hp_run_logs 一样在全库重建时清空
+DROP TABLE IF EXISTS `hp_trigger_runs`;
 
 -- 例外：hp_i18n_messages 是文案维护真源（管理页可编辑），初始化只补缺失 key、不删除表，
 --       避免全库重建把数据库里维护过的文案冲掉；见 sql/i18n/35_i18n_messages.sql
 -- 例外：hp_knowledge_docs 是知识库维护真源（用户文档可在管理页编辑），同样不删除表；
---       初始化 / 同步按文件回灌系统文档、只补齐用户文档缺失项；见 sql/knowledge/38_knowledge_docs.sql
+--       初始化由 38 号种子 SQL 导入：系统文档按种子覆盖、用户文档只补缺失；见 sql/knowledge/38_knowledge_docs.sql
 -- 例外：hp_nav_groups / hp_nav_items 是导航维护真源（管理页可编辑），同样不删除表；
 --       41 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失项；见 sql/navigation/41_navigation.sql
-DROP TABLE IF EXISTS `hp_ai_chat_skins`;
+-- 例外：hp_trigger_scripts 是手动触发脚本配置真源（管理页可编辑），同样不删除表；
+--       43 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失项；见 sql/trigger/43_trigger_scripts.sql
+-- 例外：hp_card_images 是卡片图片本体真源，同样不删除表，避免全库重建丢图；
+--       45 号脚本用 CREATE TABLE IF NOT EXISTS，存量库由 ensureCardImageSchema() 迁移旧文件
+-- 例外：hp_ai_chat_skins 是用户皮肤配置真源（背景图本体已存 hp_card_images），同样不删除表；
+--       36 号脚本用 CREATE TABLE IF NOT EXISTS，存量库由 ensureAiChatSkinSchema() 迁移历史 data URL；
+--       hp_card_images 也不删，避免全库重建丢图
 DROP TABLE IF EXISTS `hp_ai_chat_skin_presets`;
 DROP TABLE IF EXISTS `hp_user_appearance`;
+-- 旧版系统背景引用表：已合并进 hp_user_appearance，初始化时清理遗留
 DROP TABLE IF EXISTS `hp_app_background`;
+
+-- 例外：hp_api_permissions 是接口地址与所需权限码的维护真源（管理页可改），同样不删除表；
+--       07 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失项，见 sql/rbac/07_api_permissions.sql

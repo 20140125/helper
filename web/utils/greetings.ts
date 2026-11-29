@@ -1,5 +1,5 @@
 import type { GreetingItem, GreetingsFile, GreetingsGroup } from '@/types/greetings';
-import { readCacheJson, writeCacheJson } from '@/utils/database/cache-store';
+import { readCacheJson, writeCacheJson } from '@/utils/database/cache-tables';
 
 /** 祝福语缓存键（相对 .cache 的路径，真源为 已有业务表） */
 const GREETINGS_KEY = 'greetings.json';

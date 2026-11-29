@@ -106,7 +106,7 @@
           :page-size="pageSize"
           :total-content="false"
           :show-page-size="false"
-          size="small"
+          size="large"
           @change="onPageChange"
         />
       </div>

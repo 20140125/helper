@@ -1,0 +1,171 @@
+#!/bin/bash
+# ======================================
+# MySQL 全库备份
+# ======================================
+#
+# 功能说明：
+#   1. 从 web/.env 读取 DB_* 配置，mysqldump 导出整个数据库（结构 + 全部数据）
+#   2. 密码走临时客户端配置文件，不出现在命令行 / ps 输出中
+#   3. 备份 gzip 压缩、权限 600、按天保留，目录已加入 .gitignore 绝不入库
+#   4. 可手动执行，也由 annual_scheduler.sh 每日定时触发
+#
+# 使用方式：
+#   bash scripts/backup_mysql.sh
+#
+# 作者：智能提醒系统
+# 更新：2026-11-29
+# ======================================
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/project_config.sh"
+
+# 配置加载顺序：weather（TZ/date）→ LOG_FILE → log_utils
+source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
+LOG_FILE="${PROJECT_DIR}/backup_mysql.log"
+source "${PROJECT_DIR}/log_utils.sh"
+
+set -o pipefail
+umask 077
+
+# 备份目录与保留天数（可用环境变量覆盖）
+BACKUP_DIR="${BACKUP_DIR:-${ROOT_DIR}/backups/mysql}"
+BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-7}"
+
+# 临时客户端配置文件（全局，供 EXIT trap 清理）
+CLIENT_CFG=""
+
+# 从 ENV_FILE 读取指定键的值（保留值内特殊字符，只去成对引号与行尾 \r）
+# 参数：
+#   $1 - 键名（仅 DB_* 大写键）
+# 返回：成功 0 | 失败 1（键不存在或为空）
+read_db_env() {
+    local key="$1"
+    local value
+    value=$(grep -E "^${key}=" "${ENV_FILE}" 2>/dev/null | head -1 | sed -E "s/^${key}=//" | tr -d '\r')
+    value="${value#\"}"; value="${value%\"}"
+    value="${value#\'}"; value="${value%\'}"
+    [ -n "${value}" ] || return 1
+    printf '%s' "${value}"
+}
+
+# 生成 mysqldump 客户端配置（权限 600，用完即删）
+# 参数：
+#   $1 - 临时文件路径
+#   $2 - 主机 / $3 - 端口 / $4 - 用户 / $5 - 密码
+# 返回：成功 0 | 失败 1
+write_client_config() {
+    local cfg="$1"
+    local host="$2"
+    local port="$3"
+    local user="$4"
+    local password="$5"
+    {
+        printf '[client]\n'
+        printf 'host=%s\n' "${host}"
+        printf 'port=%s\n' "${port}"
+        printf 'user=%s\n' "${user}"
+        printf 'password=%s\n' "${password}"
+    } > "${cfg}" || return 1
+    chmod 600 "${cfg}" || return 1
+}
+
+# 清理超过保留天数的旧备份
+# 参数：
+#   $1 - 备份目录
+# 返回：成功 0
+clean_old_backups() {
+    local dir="$1"
+    local days="${BACKUP_RETENTION_DAYS}"
+    case "${days}" in ''|*[!0-9]*) days=7 ;; esac
+    find "${dir}" -maxdepth 1 -type f -name '*.sql.gz' -mtime "+${days}" -exec rm -f {} + 2>/dev/null
+    return 0
+}
+
+main() {
+    log_info "======================================"
+    log_info "🚀 MySQL 全库备份启动"
+    log_info "📅 当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
+    log_info "======================================"
+
+    if ! command -v mysqldump >/dev/null 2>&1; then
+        log_error "未找到 mysqldump，请先安装 mysql-client"
+        log_info "======================================"
+        exit 1
+    fi
+    if [ ! -f "${ENV_FILE}" ]; then
+        log_error "未找到数据库配置：${ENV_FILE}"
+        log_info "======================================"
+        exit 1
+    fi
+
+    local db_host db_port db_user db_password db_name safe_name
+    db_host=$(read_db_env DB_HOST) || db_host="127.0.0.1"
+    db_port=$(read_db_env DB_PORT) || db_port="3306"
+    db_password=$(read_db_env DB_PASSWORD) || db_password=""
+    db_user=$(read_db_env DB_USER) || {
+        log_error "web/.env 未配置 DB_USER"
+        log_info "======================================"
+        exit 1
+    }
+    db_name=$(read_db_env DB_NAME) || {
+        log_error "web/.env 未配置 DB_NAME"
+        log_info "======================================"
+        exit 1
+    }
+    safe_name=$(printf '%s' "${db_name}" | tr -c 'A-Za-z0-9_-' '_')
+
+    if ! mkdir -p "${BACKUP_DIR}"; then
+        log_error "无法创建备份目录：${BACKUP_DIR}"
+        log_info "======================================"
+        exit 1
+    fi
+    chmod 700 "${BACKUP_DIR}"
+
+    local stamp target size
+    stamp=$(date '+%Y%m%d_%H%M%S')
+    target="${BACKUP_DIR}/${safe_name}_${stamp}.sql.gz"
+    CLIENT_CFG=$(mktemp "${BACKUP_DIR}/.my.cnf.XXXXXX") || {
+        log_error "无法创建临时客户端配置"
+        log_info "======================================"
+        exit 1
+    }
+    trap '[ -n "${CLIENT_CFG}" ] && rm -f "${CLIENT_CFG}"' EXIT INT TERM
+
+    write_client_config "${CLIENT_CFG}" "${db_host}" "${db_port}" "${db_user}" "${db_password}" || {
+        log_error "写入临时客户端配置失败"
+        log_info "======================================"
+        exit 1
+    }
+
+    log_info "🗄️  数据库: ${db_name}@${db_host}:${db_port}"
+    log_info "💾 目标文件: ${target}"
+
+    # 用 mysqldump 默认锁表模式保证一致性：当前 DB_USER 无 RELOAD / FLUSH_TABLES 权限，
+    # --single-transaction 会执行 FLUSH LOCAL TABLES 直接失败；--quick 让大表逐行读取。
+    # --databases 带上 CREATE DATABASE / USE，恢复时可直接 mysql < 备份文件
+    if ! mysqldump --defaults-extra-file="${CLIENT_CFG}" \
+        --quick --default-character-set=utf8mb4 --databases "${db_name}" 2>> "${LOG_FILE}" \
+        | gzip -c > "${target}"; then
+        rm -f "${target}"
+        log_error "mysqldump 执行失败，已删除不完整备份"
+        log_info "======================================"
+        exit 1
+    fi
+
+    chmod 600 "${target}"
+    if ! gzip -t "${target}" 2>/dev/null; then
+        rm -f "${target}"
+        log_error "备份文件 gzip 校验失败，已删除"
+        log_info "======================================"
+        exit 1
+    fi
+
+    size=$(wc -c < "${target}" | tr -d ' ')
+    clean_old_backups "${BACKUP_DIR}"
+    log_success "备份完成：${target}（${size} 字节）"
+    log_info "🧹 已清理 ${BACKUP_RETENTION_DAYS} 天前的旧备份"
+    log_success "脚本执行完成"
+    log_info "======================================"
+}
+
+main "$@"

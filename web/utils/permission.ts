@@ -1,9 +1,14 @@
 import type { Request, Response, NextFunction, Router } from 'express';
-import { Permission, type RoutePermissionConfig } from '@/types/permission';
+import type { Permission } from '@/types/permission';
 import { verifyJwt, isAdminEmail } from './auth';
-import { getUserAuthInfo } from './rbac';
+import {
+  getUserAuthInfo,
+  resolveRequiredPermission,
+  loadApiPermissionRules,
+  isApiPermissionRulesLoaded,
+  isSuperAdminOnlyPermission,
+} from './rbac';
 import { returnResponse, ErrorCode } from './response';
-export type { RoutePermissionConfig } from '@/types/permission';
 
 // ==============================
 // Express Request 扩展
@@ -20,7 +25,7 @@ declare global {
       userEmail?: string;
       /** 当前用户的权限码列表 */
       userPermissions?: Permission[];
-      /** 当前用户是否为超级管理员（MAIL_USERNAME） */
+      /** 当前用户是否为超级管理员（hp_users.is_admin） */
       userIsAdmin?: boolean;
       /** 当前用户的角色 ID */
       userRoleId?: string;
@@ -97,7 +102,7 @@ export const attachUserInfo = async (req: Request): Promise<void> => {
  *
  * @example
  * ```ts
- * router.post('/start', requirePermission(Permission.DAEMON_EDIT), (_req, res) => {
+ * router.post('/start', requirePermission('daemon:edit'), (_req, res) => {
  *   // 仅 admin 可执行
  * });
  * ```
@@ -113,56 +118,56 @@ export const requirePermission = (requiredPermission: Permission) =>
   };
 
 // ==============================
-// 路由级权限配置
+// 路由级权限中间件
 // ==============================
 
-/** 只读 HTTP 方法 */
-const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-
 /**
- * 为一个路由模块包裹读写权限中间件
- * @param router   - Express Router 实例
- * @param config   - 读写权限配置
- * @returns 包裹后的 Router（原 router 不受影响，返回一个新的包装 Router）
+ * 为路由模块包裹统一权限中间件
+ * @param router - Express Router 实例
+ * @returns {Router[]} [guard, router]，供 app.use(path, ...withPermission(router)) 展开
+ * @description 不再接收读写权限配置：按 req.baseUrl 从 hp_api_permissions 查出所需权限码，
+ *              再与查库得到的 req.userPermissions 比对；未登记映射或映射加载失败时拒绝放行；
+ *              权限码属于超管专属页面（hp_nav_items.super_admin_only）时额外按身份兜底
  *
  * @example
  * ```ts
- * // server.ts 中使用
- * app.use('/api/config', withPermission(configRouter, {
- *   read:  Permission.CONFIG_VIEW,
- *   write: Permission.CONFIG_EDIT,
- * }));
- *
- * // 带 readPaths 的使用
- * app.use('/api/templates', ...withPermission(templatesRouter, {
- *   read:  Permission.TEMPLATES_VIEW,
- *   write: Permission.TEMPLATES_EDIT,
- *   readPaths: ['/preview'],  // POST /preview 视为只读
- * }));
+ * app.use('/api/config', ...withPermission(configRouter));
  * ```
  */
-export const withPermission = (router: Router, config: RoutePermissionConfig): Router[] => {
-  const readPathSet = config.readPaths ? new Set(config.readPaths) : null;
-
+export const withPermission = (router: Router): Router[] => {
   const guard = (req: Request, res: Response, next: NextFunction): void => {
-    const isRead = READ_METHODS.has(req.method)
-      || (readPathSet !== null && readPathSet.has(req.path));
-    const required = isRead ? config.read : config.write;
+    const authorize = (): void => {
+      const { required, configured } = resolveRequiredPermission(req.method, req.baseUrl, req.path);
+      if (!configured) {
+        returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, `接口 ${req.baseUrl} 未登记权限映射，请维护 hp_api_permissions`);
+        return;
+      }
+      if (!required) {
+        next();
+        return;
+      }
 
-    // 没配置对应权限码 → 不拦截
-    if (!required) {
+      const permissions = req.userPermissions ?? [];
+      if (!permissions.includes(required)) {
+        returnResponse(res, ErrorCode.FORBIDDEN, { requiredPermission: required }, '权限不足，无法执行此操作');
+        return;
+      }
+      // 超管专属页面按身份兜底：即使权限码被误配给其他角色，也不放行对应接口
+      if (isSuperAdminOnlyPermission(required) && !req.userIsAdmin) {
+        returnResponse(res, ErrorCode.FORBIDDEN, { requiredPermission: required }, '仅超级管理员可执行此操作');
+        return;
+      }
       next();
-      return;
-    }
+    };
 
-    const permissions = req.userPermissions ?? [];
-    if (!permissions.includes(required)) {
-      returnResponse(res, ErrorCode.FORBIDDEN, { requiredPermission: required }, '权限不足，无法执行此操作');
+    if (!isApiPermissionRulesLoaded()) {
+      loadApiPermissionRules().then(authorize).catch((err: unknown) => {
+        returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, `接口权限映射加载失败：${(err as Error).message}`);
+      });
       return;
     }
-    next();
+    authorize();
   };
 
-  // 返回 [guard, router]，供 app.use(path, ...withPermission(router, config)) 展开使用
   return [guard as unknown as Router, router];
 };

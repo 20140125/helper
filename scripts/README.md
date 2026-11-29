@@ -52,7 +52,8 @@ scripts/
 ├── ── 守护进程 ──
 ├── reminder_daemon.sh          # 主守护进程（定时调度所有提醒）
 ├── daemon.sh                   # 守护进程统一管理（start|stop|restart|status）
-├── annual_scheduler.sh         # 年度调度器（年末触发 + 日志清理）
+├── annual_scheduler.sh         # 年度调度器（年末触发 + 日志清理 + 每日全库备份）
+├── backup_mysql.sh             # MySQL 全库备份（gzip 压缩、按天保留、可被手动调用）
 │
 ├── ── 统一路由入口 ──
 ├── reminder.sh                 # 提醒类脚本自然语言路由（执行即推送文本）
@@ -370,6 +371,7 @@ cp web/.env.example web/.env
 | `VITE_PORT` | — | Vite 端口（默认 5173） |
 | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_ENCRYPTION` / `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` | — | 登录验证码邮件配置 |
 | `JWT_SECRET` | — | Web 管理界面 JWT 签名密钥 |
+| `SCHED_BACKUP_TIME` | — | MySQL 全库每日备份时间（默认 03:00，留空停用）；`BACKUP_RETENTION_DAYS` 保留天数默认 7、`BACKUP_DIR` 可覆盖备份目录 |
 
 > Webhook 现由 Web 界面管理（数据存数据库 `hp_webhooks` / `webhooks.json` 缓存键），支持多机器人、按场景路由。
 
@@ -380,6 +382,7 @@ cp web/.env.example web/.env
 | 时间 | 任务 | 触发来源 |
 |------|------|----------|
 | 00:01（1/15 号） | 日志清理（保留 15 天） | `annual_scheduler.sh` |
+| 03:00 | MySQL 全库备份（保留 7 天） | `backup_mysql.sh`（`annual_scheduler.sh` 触发） |
 | 00:05 | 清理旧标记文件 | `reminder_daemon.sh` |
 | 01:00 | 预获取当天数据（天气/黄历/星座/历史） | `daily_data_manager.sh prefetch` |
 | 07:55 | 备用数据预获取（保险机制） | `reminder_daemon.sh` |
@@ -527,7 +530,7 @@ bash scripts/view_logs.sh states                # 统计
 
 > AI 运行追踪写 `hp_ai_run_traces`；`api_responses/*` 等是数据库里的业务缓存条目，不属于日志。
 
-**缓存** 以数据库为唯一真源，按缓存键读写（Web 经 `web/utils/database/cache-store.ts`、shell 经 `scripts/cache_db.sh`），运行时不再读写 `.cache/` 下的文件；全新安装数据来自 `sql/cache_data/*.sql` 种子，Web「缓存文件」页可查看/编辑这些数据库条目。另有「缓存数据管理」页（`/cache-admin`）按表 / 粒度 / 关键字检索 13 张 `hp_cache_*` 表并编辑单条缓存行，表清单按表名去重。下表沿用原 JSON 文件名作为缓存键名：
+**缓存** 以数据库为唯一真源，按缓存键读写（Web 经 `web/utils/database/cache-tables.ts`、shell 经 `scripts/cache_db.sh`），运行时不再读写 `.cache/` 下的文件；全新安装数据来自 `sql/cache_data/*.sql` 种子，Web「缓存文件」页可查看/编辑这些数据库条目。另有「缓存数据管理」页（`/cache-admin`）按表 / 粒度 / 关键字检索 13 张 `hp_cache_*` 表并编辑单条缓存行，表清单按表名去重。下表沿用原 JSON 文件名作为缓存键名：
 
 | 缓存键 | 说明 |
 |------|------|

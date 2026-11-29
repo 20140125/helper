@@ -3,6 +3,8 @@ import { execFile } from 'child_process';
 import type { ScriptResult } from '@/types/script';
 import { PROJECT_DIR, SCRIPTS_DIR } from './paths';
 import path from 'path';
+import { recordScriptRun } from '@/utils/trigger';
+import type { ScriptRunContext } from '@/types/trigger-run';
 
 export type { ScriptResult } from '@/types/script';
 
@@ -56,22 +58,33 @@ const stripAnsi = (str: string): string =>
  * @param {Record<string, string>} extraEnv - 额外注入的环境变量（例如 PUSH_CARD_IMAGE=1）
  * @param {number} timeoutMs - 超时毫秒数，默认 30s；慢技能取数（如 HN AI 新闻要逐条拉接口）
  *   可能超过 30s，调用方可按需放宽
+ * @param {ScriptRunContext} [context] - 执行记录上下文（来源 / 触发人 / 脚本标识）
  * @returns {Promise<ScriptResult>} 脚本执行结果
+ * @description 所有脚本执行的统一入口：成功与失败都写 hp_trigger_runs，
+ *              卡片技能、技能地图、规则测试等未显式标注来源的调用记为 system
  */
 export const runScript = (
   scriptName: string,
   args: string[] = [],
   extraEnv: Record<string, string> = {},
   timeoutMs = 30000,
+  context?: ScriptRunContext,
 ): Promise<ScriptResult> => {
   return new Promise((resolve, reject) => {
+    const startedAt = Date.now();
+    /** 记录失败并构造异常，保证所有 reject 分支都留痕 */
+    const fail = (message: string): Error => {
+      const err = new Error(message);
+      recordScriptRun(scriptName, args, startedAt, null, err, context);
+      return err;
+    };
     // 脚本目录整体缺失时给出明确结论，避免各脚本逐个报「脚本不存在」
     if (!fs.existsSync(SCRIPTS_DIR)) {
-      return reject(new Error(`脚本目录不存在: scripts/（Web 服务本身不依赖它，但提醒与工具脚本不可用）`));
+      return reject(fail(`脚本目录不存在: scripts/（Web 服务本身不依赖它，但提醒与工具脚本不可用）`));
     }
     const scriptPath = path.join(PROJECT_DIR, scriptName);
     if (!fs.existsSync(scriptPath)) {
-      return reject(new Error(`脚本不存在: ${scriptName}`));
+      return reject(fail(`脚本不存在: ${scriptName}`));
     }
     execFile(
       'bash',
@@ -86,15 +99,15 @@ export const runScript = (
           // 脚本文件不存在或无法执行（非脚本内部错误）
           const code = (err as { code?: number | string }).code;
           const firstLine = err.message.split('\n')[0] ?? err.message;
-          return reject(
-            new Error(`脚本执行失败（exit=${code ?? '未知'}，无任何输出）：${firstLine}`),
-          );
+          return reject(fail(`脚本执行失败（exit=${code ?? '未知'}，无任何输出）：${firstLine}`));
         }
         // 脚本执行完成（包括非零退出码），去除 ANSI 转义码后返回给调用方
-        resolve({
+        const result: ScriptResult = {
           stdout: stripAnsi(stdout ?? ''),
           stderr: stripAnsi(stderr ?? ''),
-        });
+        };
+        recordScriptRun(scriptName, args, startedAt, result, null, context);
+        resolve(result);
       },
     );
   });

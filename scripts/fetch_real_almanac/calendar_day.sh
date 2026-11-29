@@ -2,10 +2,46 @@
 # ======================================
 # fetch_real_almanac - 万年历·当日子模块（聚合数据 calendar/day API）
 # ======================================
-# 由主脚本 fetch_real_almanac.sh source 加载
+# 由主脚本 fetch_real_almanac.sh source 加载；也可独立执行 collect
 # 不设置 SCRIPT_DIR / LOG_FILE（由主脚本统一管理）
-# 依赖：log_utils / api_archive / JUHE_CALENDAR_API_KEY
+# 依赖：log_utils / external_data/store.sh / JUHE_CALENDAR_API_KEY
+#
+# 数据源切换：collect 直接抓接口写 hp_external_*（source=almanac, channel=calendar_day），
+# show 优先读 hp_external_item，读不到才直接 curl -f 回退，不写 api_responses 归档。
 # ======================================
+
+# 共享读写 helper 由同目录 main_api.sh 提供；独立执行 collect 时补加载
+if ! declare -F _almanac_read_from_db >/dev/null 2>&1; then
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/main_api.sh"
+fi
+
+# -----------------------------------------
+# 直接抓接口（collect 与 show 回退共用）
+# -----------------------------------------
+_calendar_day_fetch_direct() {
+    local date_str="$1" api_url="http://v.juhe.cn/calendar/day"
+    curl -fsS -m 10 --data-urlencode "date=${date_str}" \
+        --data-urlencode "key=${JUHE_CALENDAR_API_KEY}" -G "${api_url}" 2>/dev/null
+}
+
+# -----------------------------------------
+# collect 模式入口（由主脚本 fetch_real_almanac.sh collect 或独立执行调用）
+# -----------------------------------------
+collect_calendar_day() {
+    local date_str slot raw
+    if [ -z "${JUHE_CALENDAR_API_KEY:-}" ]; then
+        log_error "未配置 JUHE_CALENDAR_KEY / JUHE_ALMANAC_KEY，跳过 calendar_day collect"
+        return 1
+    fi
+    date_str="$(TZ=Asia/Shanghai date +%Y-%-m-%-d)"
+    slot="$(TZ=Asia/Shanghai date '+%Y-%m-%d')"
+    if ! raw="$(_calendar_day_fetch_direct "$date_str")" || [ -z "$raw" ]; then
+        log_error "万年历·当日 collect 抓取失败（${date_str}）"
+        return 1
+    fi
+    # collect 入口：写库时开启全字段（标准列 + raw + __compact）
+    FULL_FIELDS=1 _almanac_ingest_raw calendar_day "$slot" "$raw" "万年历 ${date_str}"
+}
 
 # -----------------------------------------
 # 获取【万年历·当日】（阳历+农历+节日+周信息）
@@ -40,55 +76,24 @@ get_calendar_day() {
         return 1
     fi
 
-    # 归档策略：只有 date_str == 今天 时才走归档/缓存
+    # 只有 date_str == 今天 时读结构化表（库里只沉淀当日万年历）
     local today_ymd
     today_ymd=$(TZ=Asia/Shanghai date +%Y-%-m-%-d)
-    local cache_file=""
     local response=""
-    if [ "${date_str}" = "${today_ymd}" ]; then
-        # api 名用 calendarday（不带下划线），符合 api_archive.sh 的文件名解析约定
-        cache_file=$(api_cache_path calendarday)
-        if response=$(read_cached_api_response "${cache_file}"); then
-            log_info "🗂  命中今日归档缓存: ${cache_file}，跳过 API 请求"
-        fi
-    fi
-    if [ -z "${response}" ]; then
+    if [ "${date_str}" = "${today_ymd}" ] && response="$(_almanac_read_from_db calendar_day)"; then
+        log_info "🗂  命中结构化表 hp_external_item（source=almanac, channel=calendar_day），跳过 API 请求"
+    else
         local api_url="http://v.juhe.cn/calendar/day"
         log_info "🌐 调用万年历·当日API: ${api_url}"
         local start_ts
         start_ts=$(now_ms)
-        response=$(curl -s -m 10 --data-urlencode "date=${date_str}" --data-urlencode "key=${JUHE_CALENDAR_API_KEY}" -G "${api_url}" 2>/dev/null)
-        local curl_exit=$?
-
-        if [ $curl_exit -ne 0 ] || [ -z "$response" ]; then
-            log_error "API请求失败（curl_exit=${curl_exit}, 响应为空: $([ -z "$response" ] && echo yes || echo no)）"
+        if ! response="$(_calendar_day_fetch_direct "$date_str")" || [ -z "$response" ]; then
+            log_error "API请求失败（响应为空）"
             echo "API_REQUEST_FAILED"
             return 1
         fi
         log_info "📥 API 响应已接收（bytes=${#response}）"
         log_duration "$start_ts" "万年历·当日API 调用完成"
-
-        # 先校验接口状态再归档：错误响应（如 10001 错误的请求KEY）不能写入缓存，
-        # 否则坏数据会被固化成"当日归档"，之后每次都命中这份错误内容
-        local api_error_code
-        api_error_code=$(json_get_number "$response" error_code)
-        if [ "${api_error_code:-0}" != "0" ]; then
-            local api_reason
-            api_reason=$(json_get_string "$response" reason)
-            log_error "API返回错误（error_code=${api_error_code}, reason=${api_reason}），不写入归档"
-            echo "API_ERROR: ${api_reason}"
-            return 1
-        fi
-
-        if [ -n "${cache_file}" ]; then
-            if archive_api_response "${cache_file}" "${response}"; then
-                log_info "🗂  原始 JSON 已归档: ${cache_file}"
-            else
-                log_warning "⚠️  归档失败（${cache_file}），不影响本次展示"
-            fi
-        else
-            log_info "🗂  非今日查询（date_str=${date_str}），不写入归档"
-        fi
     fi
 
     local error_code
@@ -126,3 +131,20 @@ CALENDAR
     log_success "万年历·当日获取成功（${date_str}）"
     return 0
 }
+
+# 独立执行 collect 时的最小自举（被主脚本 source 时不触发）
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "collect" ]; then
+    _ALM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    source "${_ALM_DIR}/../project_config.sh"
+    LOG_FILE="${PROJECT_DIR}/external_data.log"
+    source "${PROJECT_DIR}/log_utils.sh"
+    if [ -f "${ENV_FILE:-}" ]; then
+        set -a
+        # shellcheck disable=SC1090
+        source "${ENV_FILE}"
+        set +a
+    fi
+    JUHE_CALENDAR_API_KEY="${JUHE_CALENDAR_KEY:-${JUHE_ALMANAC_KEY:-}}"
+    collect_calendar_day
+    exit $?
+fi

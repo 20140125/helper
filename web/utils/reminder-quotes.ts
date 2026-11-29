@@ -4,7 +4,7 @@ import type {
   ReminderQuotesFile,
 } from '@/types/reminder-quotes';
 import { REMINDER_QUOTES_BUCKETS } from '@/types/reminder-quotes';
-import { readCacheJson, writeCacheJson } from '@/utils/database/cache-store';
+import { readCacheJson, writeCacheJson } from '@/utils/database/cache-tables';
 
 /** 寄语缓存键（相对 .cache 的路径，真源为 已有业务表） */
 const REMINDER_QUOTES_KEY = 'reminder_quotes.json';

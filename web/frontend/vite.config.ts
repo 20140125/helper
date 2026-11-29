@@ -63,7 +63,12 @@ export default defineConfig({
           });
         },
       },
-      // 技能卡片图片：由后端 Express 以 express.static 挂载在 /skill-images 下
+      // 技能卡片图片：图片本体入库，由后端 Express 动态输出（/card-images 为新地址）
+      '/card-images': {
+        target: 'http://localhost:9527',
+        changeOrigin: true,
+      },
+      // 旧版 /skill-images 链接兼容（同样由后端动态输出）
       '/skill-images': {
         target: 'http://localhost:9527',
         changeOrigin: true,

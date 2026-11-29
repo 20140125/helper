@@ -27,7 +27,8 @@ const toDateText = (value: unknown): string => {
  * 确保 hp_permissions 具备权限元信息所需的列
  * @returns {Promise<void>}
  * @description 存量库只建了基础列，运行时补齐 type / route，避免必须重跑建表脚本；
- *   字段真实值以 hp_permissions 库表为唯一真源，不再从本地 JSON 快照回填
+ *   字段真实值以 hp_permissions 库表为唯一真源，不再从本地 JSON 快照回填；
+ *   同时在启动阶段按 MAIL_USERNAME 对齐 hp_users.is_admin 并加载身份快照
  */
 export const ensureRbacSchema = async (): Promise<void> => {
   const pool = getPool();
@@ -41,6 +42,15 @@ export const ensureRbacSchema = async (): Promise<void> => {
   }
   if (!names.has('route')) {
     await pool.execute("ALTER TABLE `hp_permissions` ADD COLUMN `route` VARCHAR(255) NULL COMMENT '页面路由（仅 view）'");
+  }
+
+  // 身份对齐放在启动初始化的首步：按 MAIL_USERNAME 写 hp_users.is_admin 并加载快照，
+  // 保证 startWebServer() 之前所有鉴权路径读到的都是库表口径，而非各自比对环境变量
+  try {
+    await syncSuperAdminFromEnv();
+  } catch (err) {
+    console.warn('[DB] 超级管理员身份对齐失败，将沿用库中现有 is_admin：', (err as Error).message);
+    await refreshSuperAdminEmails().catch(() => undefined);
   }
 };
 
@@ -245,16 +255,61 @@ export const readUsersFromDb = async (): Promise<UsersStore> => {
 };
 
 /**
- * 记录用户登录（存在则更新最近登录时间与管理标识）
- * @param {string} email - 用户邮箱
- * @param {boolean} isAdmin - 是否为超级管理员
- * @returns {Promise<void>}
+ * 超级管理员邮箱内存快照
+ * @description hp_users.is_admin 的投影，由 syncSuperAdminFromEnv 在启动时加载；
+ *   运行时所有身份判定读该快照，不再直接比对 MAIL_USERNAME
  */
-export const upsertUserLogin = async (email: string, isAdmin: boolean): Promise<void> => {
+let superAdminEmails: Set<string> = new Set();
+
+/**
+ * 从 hp_users 重新加载超级管理员邮箱快照
+ * @returns {Promise<void>}
+ * @description 读取 is_admin = 1 的邮箱；调用点为启动对齐或显式身份刷新
+ */
+export const refreshSuperAdminEmails = async (): Promise<void> => {
+  const [rows] = await getPool().query<RowDataPacket[]>('SELECT email FROM hp_users WHERE is_admin = 1');
+  superAdminEmails = new Set(rows.map((row) => String(row.email)));
+};
+
+/**
+ * 按 MAIL_USERNAME 对齐 hp_users.is_admin
+ * @returns {Promise<void>}
+ * @description MAIL_USERNAME 是超管的权威配置：该邮箱置 1、其余置 0，随后重载快照。
+ *   对齐只在启动阶段执行，运行时判定一律读库表快照，保证身份口径唯一
+ */
+export const syncSuperAdminFromEnv = async (): Promise<void> => {
+  const pool = getPool();
+  const adminEmail = (process.env.MAIL_USERNAME ?? '').trim();
+  if (adminEmail) {
+    await pool.execute(
+      `INSERT INTO hp_users (email, is_admin) VALUES (?, 1)
+       ON DUPLICATE KEY UPDATE is_admin = 1`,
+      [adminEmail],
+    );
+    await pool.execute('UPDATE hp_users SET is_admin = 0 WHERE email <> ?', [adminEmail]);
+  }
+  await refreshSuperAdminEmails();
+};
+
+/**
+ * 同步判断邮箱是否为超级管理员
+ * @param {string} email - 用户邮箱
+ * @returns {boolean} 是否为超级管理员
+ * @description 数据源为 hp_users.is_admin 快照；保持同步语义，供全局鉴权中间件与同步 map 使用
+ */
+export const isSuperAdminEmail = (email: string): boolean => superAdminEmails.has(email);
+
+/**
+ * 记录用户登录（存在则仅更新最近登录时间）
+ * @param {string} email - 用户邮箱
+ * @returns {Promise<void>}
+ * @description 不再回写 is_admin：新用户按表默认值 0 创建，已有行保留库中原值，避免登录污染身份真源
+ */
+export const upsertUserLogin = async (email: string): Promise<void> => {
   const now = formatDate();
   await getPool().execute(
-    `INSERT INTO hp_users (email, is_admin, first_login_at, last_login_at) VALUES (?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE is_admin = VALUES(is_admin), last_login_at = VALUES(last_login_at)`,
-    [email, isAdmin ? 1 : 0, now, now],
+    `INSERT INTO hp_users (email, first_login_at, last_login_at) VALUES (?, ?, ?)
+     ON DUPLICATE KEY UPDATE last_login_at = VALUES(last_login_at)`,
+    [email, now, now],
   );
 };

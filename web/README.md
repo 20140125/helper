@@ -168,7 +168,7 @@ web/
 
 - **登录方式**：邮箱 + 验证码（验证码通过 `MAIL_*` 配置的邮箱发出）
 - **JWT 鉴权**：除 `/api/auth/*` 外所有 `/api/*` 路径强制校验 `Authorization: Bearer <token>`
-- **RBAC 权限**：`server.ts` 通过 `withPermission(router, { read, write, readPaths })` 统一挂接读写权限；路由内部按需追加细粒度校验（如 `/api/trigger` 按脚本判权、`/api/skill-map` POST 额外校验 `SKILL_MAP_EDIT`）
+- **RBAC 权限**：`server.ts` 通过 `withPermission(router)` 挂接统一中间件，按请求地址查 `hp_api_permissions` 得到所需权限码，再与查库得到的用户权限比对；路由内部按需追加细粒度校验（如 `/api/trigger` 按脚本判权、`/api/skill-map` POST 额外校验 `SKILL_MAP_EDIT`），未登记映射的接口拒绝放行。「仅超管」由接口层身份兜底：`ai-models:*` / `database:*` 对应导航项 `super_admin_only=1`，`withPermission` 除权限码外额外要求 `hp_users.is_admin`；前端路由守卫的权限/超管规则由 `hp_nav_items` 随 `/api/navigation` 下发，不再写在路由 `meta` 上
 - **Access Log**：所有 API 请求记录用户、方法、路径、状态码、响应体；可在仪表盘查看
 
 ---
@@ -240,7 +240,12 @@ Type (types/*.ts)               TypeScript 类型定义（interface 归此处）
 - **常量归口**：全部放 `constants/`
 - **类型归口**：interface 全部放 `types/`
 - **utils 拆分阈值**：单文件 > 200 行拆子目录
-- **i18n**：文案统一维护在 MySQL `hp_i18n_messages`（管理页 `/i18n-messages`）；日常修改在管理页按 key 中英对照编辑，一次保存写 zh / en 两条，不要只改一种语言；新增 key 先写 zh / en 两条，再 `cd web && npm run i18n:sql` 从库导出 `sql/i18n/35_i18n_messages.sql` 与 `types/locale.ts`（生成文件，勿手改）；前端启动读库并用 localStorage 缓存兜底
+- **i18n**：文案统一维护在 MySQL `hp_i18n_messages`（管理页 `/i18n-messages`）；日常修改在管理页按 key 中英对照编辑，一次保存写 zh / en 两条，不要只改一种语言；新增 key 先写 zh / en 两条、手工补 `sql/i18n/35_i18n_messages.sql` 种子，再 `cd web && npm run i18n:types` 生成 `types/locale.ts`（生成文件，勿手改）；前端启动读库并用 localStorage 缓存兜底
+- **权限码与接口鉴权**：`hp_permissions` 是权限码真源，`hp_api_permissions` 是「接口地址 → 所需权限码」映射真源。`withPermission(router)` 不再接收读写配置，按 `req.baseUrl` + HTTP 方法查映射得到所需权限码，再与查库得到的 `req.userPermissions` 比对；未登记映射或映射加载失败一律拒绝放行（fail-closed），避免漏配越权。新增接口只需在 `hp_api_permissions` 登记一条映射，无需改代码。建表与初始播种只由 `sql/rbac/07_api_permissions.sql` 负责（全库初始化由 `helper_database.sql` SOURCE，存量库升级手工 SOURCE 一次），运行时代码不建表、不写种子，只加载内存快照。映射按最长路径前缀匹配，快照 60 秒自动刷新，种子 / 管理页改完无需重启。前后端 `types/permission.ts` 只导出 `Permission = string`；导航管理页权限码下拉读 `GET /api/navigation/permission-codes`（登录即可，直接查库）
+- **手动触发**：可触发脚本清单与可执行路径白名单在 `hp_trigger_scripts`（种子 `sql/trigger/43_trigger_scripts.sql`），所有脚本执行（含卡片技能 / 技能地图 / 规则测试 / 服务管理）的完整 stdout/stderr 写 `hp_trigger_runs`（`sql/trigger/44_trigger_runs.sql`），触发来源分 `manual / ai / system`；`GET/POST /api/trigger` 与贾维斯 `list_scripts` / `annual_update` 全部查库，前端不硬编码脚本列表
+- **卡片图片**：技能脚本产出的图片先落 `web/public/skill-images/` 临时目录，Web 侧立即转存 `hp_card_images`（`LONGBLOB` + MD5 + 按文件头探测的 MIME）并删除本地文件；对外地址 `/card-images/<文件名>?v=<md5>`，旧 `/skill-images` 链接兼容；启动时把遗留本地图片一次性迁移入库。shell 脚本的 `CARD_OUTPUT_DIR` 契约不变
+  - 有上游地址的脚本（如必应壁纸）同时把 `source_url / copyright / source_date` 作为元数据入库：脚本 stdout 输出 `SOURCE_URL=` 等三行，末行仍保持图片路径；这些字段只作留档，页面展示用同源 `/card-images`，不依赖外链有效期与可达性
+- **AI 聊天皮肤背景**：`hp_ai_chat_skins.background_url` 只存 `/card-images/<asset>?v=<md5>` 短地址，图片本体同样在 `hp_card_images`；上传接口用 `memoryStorage` 拿到 buffer 后直接写库并返回短地址，启动时把历史 base64 data URL 自动迁移，前端同时保留历史值的兼容逻辑
 - **双向绑定**：Vue 3.4+ `defineModel` 优先，消除 `computed` 桥接
 
 ---

@@ -51,6 +51,7 @@ export const ApiItemFormData: IApiItemFormData = {
   method: 'GET',
   path: '',
   description: '',
+  doc_markdown: '',
   enabled: true,
 };
 

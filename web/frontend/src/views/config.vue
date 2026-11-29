@@ -21,7 +21,7 @@
           <template #actions>
             <!-- Webhook card 操作按钮 -->
             <template v-if="section.key === 'webhook'">
-              <t-button v-if="canEdit(Permission.WEBHOOK_VIEW)" theme="primary" size="large" @click="startAddWebhook">
+              <t-button v-if="canEdit('webhook:view')" theme="primary" size="large" @click="startAddWebhook">
                 <template #icon><t-icon name="add" /></template>
                 {{ t.config.addWebhook }}
               </t-button>
@@ -34,13 +34,13 @@
                   <template #icon><t-icon name="close" /></template>
                   {{ t.common.cancel }}
                 </t-button>
-                <t-button v-if="canEdit(Permission.CONFIG_VIEW)" theme="primary" size="large" @click="handleSaveWithValidate(section.key)">
+                <t-button v-if="canEdit('config:view')" theme="primary" size="large" @click="handleSaveWithValidate(section.key)">
                   <template #icon><t-icon name="check" /></template>
                   {{ t.common.save }}
                 </t-button>
               </template>
               <template v-else>
-                <t-button v-if="canEdit(Permission.CONFIG_VIEW)" theme="primary" size="large" @click="toggleEdit(section.key)">
+                <t-button v-if="canEdit('config:view')" theme="primary" size="large" @click="toggleEdit(section.key)">
                   <template #icon><t-icon name="edit" /></template>
                   {{ t.common.edit }}
                 </t-button>
@@ -57,7 +57,7 @@
             :is-adding-webhook="isAddingWebhook"
             :webhook-inline-form="webhookInlineForm"
             :fields="section.fields"
-            :can-edit="canEdit(Permission.WEBHOOK_VIEW)"
+            :can-edit="canEdit('webhook:view')"
             @edit-webhook="startEditWebhook"
             @update:webhook-form="(val) => (webhookInlineForm = val as ConfigWebHook)"
             @set-webhook-form-ref="setWebhookFormRef"
@@ -65,11 +65,11 @@
             @submit-webhook="submitWebhookInline"
           />
 
-          <!-- 系统背景上传卡片 -->
+          <!-- 系统背景上传卡片：按登录用户隔离，能进入本页即可修改自己的背景 -->
           <background-section
             v-else-if="section.key === 'background'"
             :t="t"
-            :can-edit="canEdit(Permission.CONFIG_VIEW)"
+            :can-edit="true"
           />
 
           <!-- 普通 section auto-form 内容 -->
@@ -104,7 +104,6 @@ const {
   sectionColumns,
   getColumnRef,
   canEdit,
-  Permission,
   setSectionFormRef,
   handleSaveWithValidate,
   toggleEdit,

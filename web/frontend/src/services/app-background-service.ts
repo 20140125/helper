@@ -26,8 +26,8 @@ export class AppBackgroundService extends BaseService {
   /**
    * 上传背景图
    * @param {File} file - 待上传的图片文件
-   * @returns {Promise<AppBackgroundUploadResponse>} 站内相对地址
-   * @description 用 FormData 交给 axios 自动设置 multipart boundary
+   * @returns {Promise<AppBackgroundUploadResponse>} 图片短地址
+   * @description 用 FormData 交给 axios 自动设置 multipart boundary；服务端把本体写入 hp_card_images
    */
   uploadBackground = (file: File): Promise<AppBackgroundUploadResponse> => {
     const form = new FormData();
@@ -36,10 +36,10 @@ export class AppBackgroundService extends BaseService {
   };
 
   /**
-   * 保存系统背景图本体
-   * @param {string} url - 上传返回的图片本体 data URL
-   * @returns {Promise<AppBackgroundSaveResponse>} 保存结果（含站内短地址）
-   * @description 服务端把图片写入 hp_app_background，只返回几十字符的短地址
+   * 保存系统背景引用
+   * @param {string} url - 上传返回的 /card-images 短地址
+   * @returns {Promise<AppBackgroundSaveResponse>} 保存结果（含短地址）
+   * @description 服务端只把短地址写入当前用户自己的 hp_user_appearance.background_url
    */
   saveBackground = (url: string): Promise<AppBackgroundSaveResponse> =>
     this.put<AppBackgroundSaveResponse>('/app-background', { url });

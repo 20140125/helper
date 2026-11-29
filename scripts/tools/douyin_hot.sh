@@ -9,6 +9,8 @@
 #   bash scripts/tools/douyin_hot.sh                  # 全部榜单（热搜 + 热点）
 #   bash scripts/tools/douyin_hot.sh card 热点         # 只出「热点」榜单的卡片
 #   bash scripts/tools/douyin_hot.sh data [热点]       # 出精简后的榜单数据（供 AI / 调度器）
+#   bash scripts/tools/douyin_hot.sh collect             # 定时抓取：直接抓接口写入新结构化表（不归档）
+# 说明：card / data 优先读 hp_external_item；新表为空才回退直接 curl -f 抓接口。
 # 说明：接口一次返回两个榜单 —— word_list（热搜，约 50 条）与 trending_list（热点，约 5 条），
 #       以前只取 word_list，热点整组丢弃。不传榜单名时两组全出；传了就只保留该组。
 #
@@ -23,19 +25,30 @@ source "${SCRIPT_DIR}/../project_config.sh"
 LOG_FILE="${SCRIPT_DIR}/tools.log"
 source "${PROJECT_DIR}/log_utils.sh"
 source "${SCRIPT_DIR}/card_utils.sh"
+# 新结构化表读写通道：collect 写入；card / data 优先读，读不到回退旧缓存链路
+source "${PROJECT_DIR}/external_data/store.sh"
 
 OUTPUT_FILE="${CARD_OUTPUT_DIR}/douyin_hot_card.png"
 SVG_FILE="/tmp/douyin_hot_card.svg"
+EXTERNAL_SOURCE="douyin_hot"
 
 fetch_data() {
     local url="https://www.douyin.com/aweme/v1/web/hot/search/list/?device_platform=webapp&aid=6383&channel=channel_pc_web"
-    # 日内缓存：同一天只打一次远端接口
-    local cache_file
-    cache_file=$(api_cache_path douyinhot)
-    local result
-    result=$(API_ARCHIVE_SLOT=hour cached_curl "${cache_file}" -s --max-time 10 "$url" \
-        -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" \
-        -H "Referer: https://www.douyin.com/" 2>/dev/null)
+    # 直接 curl -f 抓接口（card / data 回退用）：保留原有重试 / 超时 / Headers，
+    # 不再调用 cached_curl / 不写 api_responses 归档
+    local result="" attempt=1 max_attempts=3 retry_sleep=2
+    while [ "$attempt" -le "$max_attempts" ]; do
+        if result="$(curl -fsS --max-time 10 "$url" \
+            -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" \
+            -H "Referer: https://www.douyin.com/" 2>/dev/null)" && [ -n "$result" ]; then
+            break
+        fi
+        result=""
+        attempt=$((attempt + 1))
+        if [ "$attempt" -le "$max_attempts" ]; then
+            sleep "$retry_sleep"
+        fi
+    done
 
     if [ -z "$result" ]; then
         log_error "抖音热搜数据获取失败"
@@ -58,16 +71,43 @@ parse_data() {
     # $2 = 榜单名（可空）：「热搜」= word_list、「热点」= trending_list；空表示全量
     local channel="${2:-}"
     local per_group="${DOUYIN_HOT_PER_GROUP:-15}"
-    echo "$data" | CHANNEL="$channel" PER_GROUP="$per_group" node -e "
+    echo "$data" | CHANNEL="$channel" PER_GROUP="$per_group" FULL_FIELDS="${FULL_FIELDS:-0}" node -e "
 const raw = require('fs').readFileSync(0, 'utf8');
 let json;
 try { json = JSON.parse(raw); } catch { process.stderr.write('响应不是合法 JSON'); process.exit(1); }
 const perGroup = Number(process.env.PER_GROUP || 15);
 const wanted = String(process.env.CHANNEL || '').trim();
-const pick = (list) => (list ?? []).map((it) => ({
-    title: String(it.word ?? '').trim(),
+// FULL_FIELDS=1（collect 用）：补齐 word_cover 封面 / group_id / sentence_id / label / event_time 等 + raw + __compact；
+// 默认 0：保持原 {title, hot} 精简输出，card/data 行为不变。
+const FULL = process.env.FULL_FIELDS === '1';
+const S = (v) => (v == null ? '' : String(v).trim());
+const N = (v) => (v == null || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null));
+const cover = (it) => {
+    const list = it?.word_cover?.url_list;
+    return Array.isArray(list) && list.length ? S(list[0]) : S(it?.label_url);
+};
+const decorate = (base, it) => {
+    if (!FULL) return base;
+    const sid = S(it.sentence_id ?? it.group_id);
+    return {
+        ...base,
+        subtitle: S(it.sentence ?? it.word_sub_board?.[0]?.word),
+        trend: null,   // 接口无趋势字段
+        item_id: S(it.group_id ?? it.sentence_id),
+        // 接口不含 url：用 sentence_id 拼装抖音官方热点详情页
+        item_url: S(it.url) || (sid ? 'https://www.douyin.com/hot/' + sid : ''),
+        image_url: cover(it),
+        item_type: S(it.label ?? it.word_type),
+        value_text: S(it.hot_value),
+        value_num: N(it.hot_value),
+        raw: it,
+        __compact: base,
+    };
+};
+const pick = (list) => (list ?? []).map((it) => decorate({
+    title: S(it.word),
     hot: Number(it.hot_value ?? 0),
-})).filter((it) => it.title).slice(0, perGroup);
+}, it)).filter((it) => it.title).slice(0, perGroup);
 let groups = [
     { name: '热搜', items: pick(json?.data?.word_list) },
     { name: '热点', items: pick(json?.data?.trending_list) },
@@ -79,6 +119,59 @@ if (wanted) {
 if (groups.length === 0) { process.stderr.write('解析失败：没有可用的榜单'); process.exit(1); }
 console.log(JSON.stringify(groups));
 "
+}
+
+# ── collect 模式：直接 curl 抓接口，不经过 cached_curl / api_responses 归档 ──
+fetch_collect() {
+    curl -fsS --max-time 10 \
+        "https://www.douyin.com/aweme/v1/web/hot/search/list/?device_platform=webapp&aid=6383&channel=channel_pc_web" \
+        -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" \
+        -H "Referer: https://www.douyin.com/" 2>/dev/null
+}
+
+# ── collect 模式：解析全部榜单 → 逐 channel 写新表 → stdout 仅一行简短结果 ──
+collect_to_db() {
+    local slot raw parsed tmp_dir manifest ch file count
+    local channels=0 items=0 fail=0
+    slot="$(TZ=Asia/Shanghai date '+%Y-%m-%dT%H')"
+    if ! raw="$(fetch_collect)" || [ -z "$raw" ]; then
+        log_error "抖音热搜 collect 抓取失败"
+        return 1
+    fi
+    if ! parsed="$(FULL_FIELDS=1 parse_data "$raw" "")"; then
+        log_error "抖音热搜 collect 解析失败"
+        return 1
+    fi
+    if ! tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/douyin_hot.XXXXXX")"; then
+        log_error "抖音热搜 collect 创建临时目录失败"
+        return 1
+    fi
+    if ! manifest="$(external_data_split_parsed groups "$parsed" "$tmp_dir")"; then
+        rm -rf "$tmp_dir"
+        log_error "抖音热搜 collect 拆分榜单失败"
+        return 1
+    fi
+    while IFS='|' read -r ch file count; do
+        [ -n "$file" ] || continue
+        channels=$((channels + 1))
+        items=$((items + ${count:-0}))
+        if ! external_data_ingest "$EXTERNAL_SOURCE" "$ch" "$slot" "$file"; then
+            fail=$((fail + 1))
+        fi
+    done <<< "$manifest"
+    rm -rf "$tmp_dir"
+    if [ "$fail" -gt 0 ] || [ "$channels" -eq 0 ]; then
+        log_error "抖音热搜 collect 入库失败（${fail} 个榜单）"
+        return 1
+    fi
+    printf 'source=%s slot=%s channels=%s items=%s\n' "$EXTERNAL_SOURCE" "$slot" "$channels" "$items"
+}
+
+# ── card / data 模式：优先读 hp_external_item，空表或失败返回非 0 触发回退 ──
+read_from_db() {
+    local wanted="${1:-}" rows
+    rows="$(external_data_read "$EXTERNAL_SOURCE" "$wanted")" || return 1
+    printf '%s' "$rows" | external_data_assemble groups
 }
 
 generate_card() {
@@ -173,6 +266,12 @@ console.log(JSON.stringify(out));
 }
 
 main() {
+    # collect 模式：定时抓取写入新结构化表，不渲染卡片、不写 api_responses 归档
+    if [ "${1:-}" = "collect" ]; then
+        collect_to_db || exit 1
+        exit 0
+    fi
+
     # $1 = 榜单名（可空）：「热搜」或「热点」
     # 位置参数顺序：card_utils.sh 已把 data / json 模式位参数 shift 掉，这里 $1 就是榜单名；
     # 手工 bash 调用常会顺手写上 card，这里一并吃掉（它就是默认模式，不是榜单名）
@@ -188,12 +287,15 @@ main() {
     date_str=$(get_date_str)
     log_info "生成日期: $date_str"
 
-    local data
-    data=$(fetch_data) || exit 1
-    log_info "数据获取成功"
-
-    local items_json
-    items_json=$(parse_data "$data" "$channel") || exit 1
+    # 优先读新结构化表；新表为空（或库不可用）才直接 curl -f 抓接口（不写归档）
+    local data items_json=""
+    if items_json="$(read_from_db "$channel")" && [ -n "$items_json" ] && [ "$items_json" != "[]" ]; then
+        log_info "数据读取成功（hp_external_item）"
+    else
+        log_warning "新表暂无数据，回退直接 curl -f 抓取"
+        data=$(fetch_data) || exit 1
+        items_json=$(parse_data "$data" "$channel") || exit 1
+    fi
     log_info "数据解析完成"
 
     # ── data / json 模式：用「精简后的分组数据」替换默认的整份接口原始返回 ──

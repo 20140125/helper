@@ -7,7 +7,8 @@ import { useThemeStore } from '@/stores/theme';
 import type { MenuItem, MenuGroup } from '@/types/home';
 import type { AutoThemeTimes, ThemeStyle } from '@/types/theme';
 import { THEME_STYLES } from '@/constants/theme';
-import { BaseModel, Permission } from '@/models/base-model';
+import { BaseModel } from '@/models/base-model';
+import type { Permission } from '@/types/permission';
 import enConfig from 'tdesign-vue-next/es/locale/en_US';
 import { useTabBarStore } from '@/stores/tab-bar';
 import { useNavigationStore } from '@/stores/navigation';
@@ -151,13 +152,14 @@ export class HomeModel extends BaseModel {
       .filter((r) => r.meta?.inMenu)
       .map((r) => {
         const labelKey = ((r.meta.label as string) ?? '').replace('menu.', '');
+        const rule = this.navigationStore.getRule(r.name);
         return {
           value: r.name as string,
           label: menu[labelKey] ?? labelKey,
           icon: (r.meta.icon as string) ?? '',
           group: r.meta.menuGroup ? (groupMap[r.meta.menuGroup as string] ?? r.meta.menuGroup as string) : undefined,
-          permissions: (r.meta.permissions as Permission[] | undefined),
-          superAdminOnly: (r.meta.superAdminOnly as boolean | undefined),
+          permissions: rule?.permissions as Permission[] | undefined,
+          superAdminOnly: rule?.superAdminOnly,
         };
       });
   }

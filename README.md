@@ -8,7 +8,7 @@
 
 完整「从 0 到 1」教程（14 章 + AI Agent 开发系列 11 篇 + 贾维斯使用说明）已全量入库 `hp_knowledge_docs`，在 Web 管理界面「知识库管理」页查看，或直接问贾维斯；项目根不再保留 `docs/` / `knowledge/` Markdown 镜像。
 
-> 全库初始化由 `sql/knowledge/38_knowledge_docs.sql` 导入（一个文档一条 INSERT）；在管理页或让贾维斯编辑文档后，运行 `cd web && npm run knowledge:sql` 从数据库重新导出种子。
+> 全库初始化由 `sql/knowledge/38_knowledge_docs.sql` 导入（一个文档一条 INSERT）；该种子是初始化快照，管理页 / 贾维斯编辑的文档由每日全库备份（`scripts/backup_mysql.sh`）保护。
 
 ---
 

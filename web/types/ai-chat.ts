@@ -574,6 +574,28 @@ export interface UserMemory {
   updated_at: number;
 }
 
+/** 一条记忆的召回命中明细 */
+export interface MemoryRecallHit {
+  /** 记忆 ID */
+  id: string;
+  /** 记忆正文 */
+  content: string;
+  /** 相关度得分（0 表示常驻兜底，非相关命中） */
+  score: number;
+  /** 命中的查询词元 */
+  matched: string[];
+  /** 入选原因：相关命中 / 常驻兜底 */
+  reason: 'relevance' | 'fallback';
+}
+
+/** 本轮记忆召回计划 */
+export interface MemoryRecallPlan {
+  /** 实际注入 system prompt 的记忆 ID（按优先级排列） */
+  ids: string[];
+  /** 与 ids 对应的命中明细，供管理页验证召回效果 */
+  hits: MemoryRecallHit[];
+}
+
 // ──────────────────────────
 // 副作用操作审批（Human-in-the-loop）
 // ──────────────────────────
@@ -612,6 +634,9 @@ export const MAX_MEMORY_ITEMS = 50;
 
 /** 单轮对话最多抽取的记忆条数（防止 LLM 把整段对话都记下来） */
 export const MAX_MEMORY_PER_TURN = 3;
+
+/** 相关性召回时最多补足的常驻记忆条数（保住用户画像，不占满上下文） */
+export const MEMORY_RECALL_FALLBACK_COUNT = 3;
 
 /**
  * 副作用工具名白名单

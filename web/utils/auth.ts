@@ -4,7 +4,7 @@ import nodemailer from 'nodemailer';
 import jwt from 'jsonwebtoken';
 import type { CodeRecord, JwtPayload, UsersStore } from '@/types/auth';
 import { getPool } from '@/utils/database/connection';
-import { readUsersFromDb, upsertUserLogin } from '@/utils/rbac/db';
+import { readUsersFromDb, upsertUserLogin, isSuperAdminEmail } from '@/utils/rbac/db';
 
 // ==============================
 // 邮箱验证码（数据库 hp_verification_codes 为唯一真源）
@@ -87,12 +87,13 @@ export const createMailTransporter = (): nodemailer.Transporter => nodemailer.cr
 export const generateAuthCode = (): string => String(Math.floor(100000 + Math.random() * 900000));
 
 /**
- * 判断邮箱是否为管理员账号（与 MAIL_USERNAME 一致）
+ * 判断邮箱是否为超级管理员
  * @param {string} email - 用户邮箱
- * @returns {boolean} 是否为管理员
+ * @returns {boolean} 是否为超级管理员
+ * @description 读 hp_users.is_admin 的内存快照；MAIL_USERNAME 仅用于启动时对齐库表，
+ *   运行时不再直接比对环境变量，保证身份判定口径唯一
  */
-export const isAdminEmail = (email: string): boolean =>
-  !!process.env.MAIL_USERNAME && email === process.env.MAIL_USERNAME;
+export const isAdminEmail = (email: string): boolean => isSuperAdminEmail(email);
 
 // ==============================
 // JWT 工具函数
@@ -142,10 +143,10 @@ export const readUsers = async (): Promise<UsersStore> => readUsersFromDb();
  * 记录用户登录信息
  * @param {string} email - 用户邮箱
  * @returns {Promise<void>}
- * @description 直接写库；数据库异常向上抛出，不再降级写本地 JSON
+ * @description 直接写库；数据库异常向上抛出，不再降级写本地 JSON；不改写 is_admin，避免污染身份真源
  */
 export const recordUserLogin = async (email: string): Promise<void> => {
-  await upsertUserLogin(email, isAdminEmail(email));
+  await upsertUserLogin(email);
 };
 
 // ==============================

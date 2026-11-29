@@ -1,8 +1,11 @@
 import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
-import { BaseModel, Permission } from '@/models/base-model';
+import { BaseModel } from '@/models/base-model';
+import type { Permission } from '@/types/permission';
 import { AiChatAdminService } from '@/services/ai-chat-admin-service';
+import { AiChatService } from '@/services/ai-chat-service';
 import { formatAiTime, formatAiDuration, formatAiTokens } from '@/utils/ai-chat-admin';
+import type { AiToolMeta } from '@/types/ai-chat';
 import type { AiChatAdminRun, AiChatAdminDetail, AiChatAdminToolStat } from '@/types/ai-chat-admin';
 import {
   AI_CHAT_ADMIN_PAGE_SIZE,
@@ -28,6 +31,13 @@ export class AiChatAdminModel extends BaseModel {
    * @description 封装 /api/ai-chat-admin 的运行列表与详情接口
    */
   private aiChatAdminService: AiChatAdminService = new AiChatAdminService();
+
+  /**
+   * AI 工具清单服务实例
+   * @type {AiChatService}
+   * @description 复用 /api/ai-chat/tools 返回的工具说明与参数定义，供工具汇总展示
+   */
+  private aiChatService: AiChatService = new AiChatService();
 
   // ==============================
   // 状态变量（ref）
@@ -124,6 +134,13 @@ export class AiChatAdminModel extends BaseModel {
    */
   onlyWithMessages: Ref<boolean> = ref(true);
 
+  /**
+   * 当前用户可用工具清单（含用途说明与参数定义）
+   * @type {Ref<AiToolMeta[]>}
+   * @description 页面挂载时从 /api/ai-chat/tools 拉取一次；拉取失败时降级为空，说明列显示「暂无描述」
+   */
+  toolCatalog: Ref<AiToolMeta[]> = ref<AiToolMeta[]>([]);
+
   // ==============================
   // 计算属性（getter）
   // ==============================
@@ -183,9 +200,11 @@ export class AiChatAdminModel extends BaseModel {
   /**
    * 按工具名聚合本次运行的调用情况
    * @returns {AiChatAdminToolStat[]} 按调用次数降序的工具统计
-   * @description 逐轮 steps 里的工具调用平铺后聚合，用于「调用了哪些工具、成功率如何」
+   * @description 逐轮 steps 里的工具调用平铺后聚合，再按工具名合并注册表里的说明与参数定义，
+   *   用于「调用了哪些工具、这个工具做什么、成功率如何」
    */
   get toolStats(): AiChatAdminToolStat[] {
+    const catalog = new Map(this.toolCatalog.value.map((tool) => [tool.name, tool]));
     const grouped = new Map<string, { calls: number; failures: number; duration: number }>();
     for (const step of this.detail.value?.trace.steps ?? []) {
       for (const call of step.tool_calls) {
@@ -197,13 +216,18 @@ export class AiChatAdminModel extends BaseModel {
       }
     }
     return Array.from(grouped.entries())
-      .map(([name, entry]) => ({
-        name,
-        calls: entry.calls,
-        failures: entry.failures,
-        avg_duration_ms: Math.round(entry.duration / entry.calls),
-        success_rate: (entry.calls - entry.failures) / entry.calls,
-      }))
+      .map(([name, entry]) => {
+        const info = catalog.get(name);
+        return {
+          name,
+          calls: entry.calls,
+          failures: entry.failures,
+          avg_duration_ms: Math.round(entry.duration / entry.calls),
+          success_rate: (entry.calls - entry.failures) / entry.calls,
+          description: info?.description ?? '',
+          parameters: info?.parameters,
+        };
+      })
       .sort((a, b) => b.calls - a.calls);
   }
 
@@ -254,6 +278,20 @@ export class AiChatAdminModel extends BaseModel {
   // ==============================
   // 业务方法
   // ==============================
+
+  /**
+   * 加载当前用户可用工具清单
+   * @returns {Promise<void>}
+   * @description 复用 /api/ai-chat/tools 的工具说明与参数定义；失败时静默降级，工具汇总仍可显示统计
+   */
+  private loadToolCatalog = async (): Promise<void> => {
+    try {
+      const { data } = await this.aiChatService.fetchTools();
+      this.toolCatalog.value = data.tools ?? [];
+    } catch {
+      this.toolCatalog.value = [];
+    }
+  };
 
   /**
    * 加载当前页运行记录
@@ -411,6 +449,7 @@ export class AiChatAdminModel extends BaseModel {
   mounted = (): void => {
     if (this.canSeeAll) this.scope.value = AI_CHAT_ADMIN_SCOPE_ALL;
     void this.load();
+    void this.loadToolCatalog();
   };
 
   /**

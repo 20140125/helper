@@ -3,7 +3,6 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { ReminderQuotesService } from '@/services/reminder-quotes-service';
 import { usePlaygroundStore } from '@/stores/playground';
-import { Permission } from '@/types/permission';
 import type {
   ReminderQuoteItem,
   ReminderQuotesBucket,
@@ -394,6 +393,5 @@ export const useReminderQuotesModel = () => {
 
     ...model,
     // 权限
-    Permission,
   };
 };

@@ -2,10 +2,10 @@
  * 内容库（祝福语 / 提醒寄语 / 消息模板）的 KV 查询薄封装
  *
  * 设计说明：
- *   - 三份 JSON 已迁入缓存分表（已有业务表），运行时通过 cache-store 读 KV，不再读磁盘文件；
+ *   - 三份 JSON 已迁入缓存分表（已有业务表），运行时通过 cache-tables 读 KV，不再读磁盘文件；
  *   - 查询函数把 KV 原始 JSON 转换成原有的扁平 / 字典返回结构，供 AI 工具与路由复用。
  */
-import { readCacheJson } from './cache-store';
+import { readCacheJson } from './cache-tables';
 import type { GreetingItem, GreetingsFile } from '@/types/greetings';
 import type { ReminderQuoteItem, ReminderQuotesBucket, ReminderQuotesFile } from '@/types/reminder-quotes';
 

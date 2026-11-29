@@ -3,7 +3,6 @@ import type { Request, Response } from 'express';
 import {
   ErrorCode,
   returnResponse,
-  Permission,
   requirePermission,
   readAllI18nTranslations,
   listI18nMessages,
@@ -53,7 +52,7 @@ router.get('/messages', async (req: Request, res: Response) => {
 });
 
 /** @route PUT /messages/:id - 更新一条静态文案（database:edit） */
-router.put('/messages/:id', requirePermission(Permission.DATABASE_EDIT), async (req: Request, res: Response) => {
+router.put('/messages/:id', requirePermission('database:edit'), async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
     const { value } = (req.body ?? {}) as UpdateI18nMessageBody;
@@ -87,7 +86,7 @@ router.get('/pairs', async (req: Request, res: Response) => {
 });
 
 /** @route PUT /pairs/:keyPath - 一次保存同一 key 的 zh / en 两条文案（database:edit） */
-router.put('/pairs/:keyPath', requirePermission(Permission.DATABASE_EDIT), async (req: Request, res: Response) => {
+router.put('/pairs/:keyPath', requirePermission('database:edit'), async (req: Request, res: Response) => {
   try {
     const { zh, en } = (req.body ?? {}) as UpdateI18nPairBody;
     if (typeof zh !== 'string' || typeof en !== 'string') {

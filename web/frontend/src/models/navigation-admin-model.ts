@@ -5,27 +5,20 @@ import { BaseModel } from '@/models/base-model';
 import { FormMode } from '@/constants/form';
 import { NavigationService } from '@/services/navigation-service';
 import { useNavigationStore } from '@/stores/navigation';
-import { Permission } from '@/types/permission';
 import type { AutoFormField, AutoFormOption } from '@/types/auto-form';
-import type { NavGroup, NavItem } from '@/types/navigation';
+import type { NavGroup, NavItem, PermissionCodeOption } from '@/types/navigation';
 
 /** 当前编辑的数据类型 */
 export type NavigationEditKind = 'group' | 'item';
-
-/**
- * 权限码下拉选项
- * @description 以 Permission 枚举为准；空值表示不限制权限，避免依赖需要 RBAC 权限的元数据接口
- */
-const PERMISSION_OPTIONS: AutoFormOption[] = [
-  { value: '', label: '—' },
-  ...(Object.values(Permission) as string[]).map((code) => ({ value: code, label: code })),
-];
 
 /**
  * 导航数据管理页数据模型类
  * @description 管理侧边栏分组与页面注册表的新增、编辑、删除；数据真源为 hp_nav_groups / hp_nav_items
  */
 export class NavigationAdminModel extends BaseModel {
+  /** 权限码下拉选项（运行时从 hp_permissions 读取） */
+  permissionOptions: Ref<AutoFormOption[]> = ref([{ value: '', label: '—' }]);
+
   /** 导航服务实例 */
   service: NavigationService = new NavigationService();
 
@@ -139,9 +132,10 @@ export class NavigationAdminModel extends BaseModel {
         // 兼容库里已有的自定义 / 历史权限码，避免编辑时无法回显
         options: (form: Record<string, unknown>): AutoFormOption[] => {
           const current = String(form.permissionCode ?? '');
-          return current && !PERMISSION_OPTIONS.some((o) => o.value === current)
-            ? [...PERMISSION_OPTIONS, { value: current, label: current }]
-            : PERMISSION_OPTIONS;
+          const options = this.permissionOptions.value;
+          return current && !options.some((o) => o.value === current)
+            ? [...options, { value: current, label: current }]
+            : options;
         },
       },
       { name: 'description', label: t.fieldDescription, type: 'textarea' },
@@ -163,11 +157,31 @@ export class NavigationAdminModel extends BaseModel {
   /** 是否允许编辑（由 CONFIG_VIEW 推导 CONFIG_EDIT） */
   canEditNav = (): boolean => this.canEdit();
 
-  /** 加载导航数据 */
+  /** 加载权限码下拉选项（hp_permissions 为唯一真源，新增权限后刷新页面即可出现） */
+  loadPermissionOptions = async (): Promise<void> => {
+    try {
+      const { data } = await this.service.fetchPermissionCodes();
+      const options: AutoFormOption[] = [{ value: '', label: '—' }];
+      data.permissionCodes.forEach((item: PermissionCodeOption) => {
+        options.push({
+          value: item.code,
+          label: item.code,
+          ...(item.groupName || item.label
+            ? { sub: [item.groupName, item.label].filter(Boolean).join(' · ') }
+            : {}),
+        });
+      });
+      this.permissionOptions.value = options;
+    } catch {
+      // 接口不可用时保留空选项，编辑态仍可通过回显兜底展示已有权限码
+    }
+  };
+
+  /** 加载导航数据与权限码选项 */
   load = async (): Promise<void> => {
     this.pageLoading.value = true;
     try {
-      await this.navStore.load();
+      await Promise.all([this.navStore.load(), this.loadPermissionOptions()]);
     } catch (err) {
       MessagePlugin.error((err as Error).message || this.localeStore.t.common.operationFailedRetry);
     } finally {

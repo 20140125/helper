@@ -7,6 +7,7 @@ import { checkConsent } from './_consent-guard';
 /**
  * trigger_script 工具实现
  * @description 执行项目内的提醒脚本（位于 scripts/ 目录），用于手动触发提醒任务。仅允许执行 .sh 脚本，且名字限合法字符。
+ *              执行记录由 runScript 统一写入 hp_trigger_runs，来源标记为 ai。
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
  *   - "现在跑一下生日提醒脚本"                         → { script_name: 'birthday_reminder.sh', user_consent_phrase: '跑一下' }
@@ -60,7 +61,11 @@ export const triggerScriptTool: ToolImpl = {
       return { ok: false, data: '当前用户无权限执行任何 trigger 脚本（需 trigger:*:edit）' };
     }
     try {
-      const result = await runScript(relScriptPath, []);
+      const result = await runScript(relScriptPath, [], {}, 30000, {
+        scriptKey: scriptName,
+        triggerSource: 'ai',
+        triggeredBy: ctx.userEmail || null,
+      });
       return {
         ok: true,
         data: {

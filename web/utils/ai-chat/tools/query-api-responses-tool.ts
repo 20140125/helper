@@ -16,11 +16,11 @@ const truncate = (text: string): string =>
   (text.length > MAX_CONTENT_LEN ? `${text.slice(0, MAX_CONTENT_LEN)}…（已截断，共 ${text.length} 字符）` : text);
 
 /**
- * 从文件名解析数据来源类型（almanac_2026-05.json → almanac）
- * @param {string} file - 缓存文件名
- * @returns {string} 来源类型
+ * 从文件名解析数据来源类型（weather__shenzhen__2026-11-28.json → weather）
+ * @param {string} file - 批次清单文件名
+ * @returns {string} 来源类型（hp_external_batch.source）
  */
-const apiTypeOf = (file: string): string => file.replace(/\.json$/i, '').split('_')[0] ?? '';
+const apiTypeOf = (file: string): string => file.replace(/\.json$/i, '').split('__')[0] ?? '';
 
 /**
  * 校验文件名不含路径穿越字符
@@ -110,7 +110,8 @@ const buildListResult = (
 };
 
 /**
- * 查库实现：从 hp_cache_res_* 分类表读取 API 响应归档
+ * 查库实现：从 hp_external_batch / hp_external_item 读取抓取批次
+ * @description 原 api_responses 原始响应归档已随 11 张分类表下线，清单改由外部数据最终结构层提供
  * @param {Record<string, unknown>} args - 工具参数
  * @returns {Promise<ToolResult>} 查询结果
  */
@@ -152,21 +153,21 @@ const queryFromDb = async (args: Record<string, unknown>): Promise<ToolResult> =
 
 /**
  * query_api_responses 工具实现
- * @description 查询外部 API 响应缓存（天气 / 黄历 / 星座 / 每日一言 / 历史今天 等接口的原始返回）。
- *              直接读数据库镜像 已有业务表，库不可用时返回明确错误，不再读 .cache 文件。
+ * @description 查询外部接口抓取结果（天气 / 黄历 / 星座 / 热搜 / 行情 等数据源的最终落库结果）。
+ *              直接读 hp_external_batch / hp_external_item，库不可用时返回明确错误。
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
- *   - "缓存了哪些 API 响应？"                       → {}
- *   - "看看黄历接口的缓存"                           → { api: 'almanac' }
- *   - "有没有跟双子座有关的缓存"                      → { keyword: '双子座' }
- *   - "打开 almanac_2026-10.json 看看"              → { filename: 'almanac_2026-10.json' }
+ *   - "抓取了哪些外部数据？"                         → {}
+ *   - "看看天气数据源的结果"                         → { api: 'weather' }
+ *   - "有没有跟双子座有关的数据"                      → { keyword: '双子座' }
+ *   - "打开 weather__shenzhen__2026-11-28.json 看看" → { filename: 'weather__shenzhen__2026-11-28.json' }
  */
 export const queryApiResponsesTool: ToolImpl = {
   name: 'query_api_responses',
   description:
-    '查询外部 API 响应缓存（天气/黄历/星座/每日一言/历史今天等接口的原始返回数据，数据来自数据库镜像）。'
-    + '不传 filename 时列出可用缓存文件（来源类型、大小、更新时间），可用 api / keyword 过滤；'
-    + '传 filename 返回该文件内容（超长会截断）。只查缓存里的旧数据，不会发起新的网络请求；'
+    '查询外部接口抓取结果（天气/黄历/星座/热搜/行情等数据源的最终落库数据，来自 hp_external_batch / hp_external_item）。'
+    + '不传 filename 时列出可用抓取批次（来源类型、大小、更新时间），可用 api / keyword 过滤；'
+    + '传 filename 返回该批次内容（超长会截断）。只查库里已有的抓取结果，不会发起新的网络请求；'
     + '要最新数据请用 card_skill 重新执行对应技能。',
   parameters: {
     type: 'object',

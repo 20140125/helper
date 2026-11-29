@@ -42,7 +42,7 @@ router.get('/', async (req: Request, res: Response) => {
  * @body {CreateApiItemBody}
  */
 router.post('/', async (req: Request, res: Response) => {
-  const { category_id, name, method, path: apiPath, description = '', enabled = true, item_key } = req.body as CreateApiItemBody;
+  const { category_id, name, method, path: apiPath, description = '', doc_markdown = '', enabled = true, item_key } = req.body as CreateApiItemBody;
   if (!category_id || !name?.trim() || !method || !apiPath?.trim() || !item_key) {
     return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '缺少必填字段：category_id、name、method、path、item_key');
   }
@@ -59,6 +59,7 @@ router.post('/', async (req: Request, res: Response) => {
     method,
     path: apiPath.trim(),
     description,
+    doc_markdown,
     enabled,
     created_at: now,
     updated_at: now,
@@ -75,7 +76,7 @@ router.post('/', async (req: Request, res: Response) => {
  */
 router.put('/:id', async (req: Request, res: Response) => {
   const { id } = req.params;
-  const { category_id, name, method, path: apiPath, description, enabled } = req.body as UpdateApiItemBody;
+  const { category_id, name, method, path: apiPath, description, doc_markdown, enabled } = req.body as UpdateApiItemBody;
   const items = await readApiItems();
   const index = items.findIndex((item) => item.item_key === id);
   if (index === -1) {
@@ -92,6 +93,7 @@ router.put('/:id', async (req: Request, res: Response) => {
   if (method !== undefined) items[index].method = method;
   if (apiPath !== undefined) items[index].path = apiPath.trim();
   if (description !== undefined) items[index].description = description;
+  if (doc_markdown !== undefined) items[index].doc_markdown = doc_markdown;
   if (enabled !== undefined) items[index].enabled = enabled;
   items[index].updated_at = formatDate();
   await writeApiItems(items);

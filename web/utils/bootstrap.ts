@@ -1,3 +1,4 @@
+import type { Permission } from '@/types/permission';
 import os from 'os';
 import path from 'path';
 import { PROJECT_DIR } from '@/utils/paths';
@@ -14,7 +15,6 @@ import {
 import { readRules } from '@/utils/storage';
 import { listLogSources } from '@/utils/logs';
 import { readWebServiceStatus } from '@/utils/web-service';
-import { Permission } from '@/types/permission';
 import type { WebServiceStatus } from '@/types/web-service';
 import type { BootstrapData, BootstrapDataKey, SystemStatusSnapshot } from '@/types/bootstrap';
 
@@ -89,12 +89,12 @@ export const buildBootstrapData = async (
   const wants = (key: BootstrapDataKey): boolean => !only || only.includes(key);
   const data: BootstrapData = {};
 
-  if (wants('system') && can(Permission.DASHBOARD_VIEW)) data.system = await getSystemStatus();
-  if (wants('rules') && can(Permission.RULES_VIEW)) data.rules = await readRules();
+  if (wants('system') && can('dashboard:view')) data.system = await getSystemStatus();
+  if (wants('rules') && can('rules:view')) data.rules = await readRules();
 
   const [webService, logs] = await Promise.all([
-    wants('webService') && can(Permission.WEB_SERVICE_VIEW) ? readWebServiceStatusAsync() : Promise.resolve(undefined),
-    wants('logs') && can(Permission.LOGS_VIEW) ? listLogSources() : Promise.resolve(undefined),
+    wants('webService') && can('web-service:view') ? readWebServiceStatusAsync() : Promise.resolve(undefined),
+    wants('logs') && can('logs:view') ? listLogSources() : Promise.resolve(undefined),
   ]);
   if (webService) data.webService = webService;
   if (logs) data.logs = logs;

@@ -23,6 +23,7 @@ SOURCE sql/rbac/03_permissions.sql;
 SOURCE sql/rbac/04_roles.sql;
 SOURCE sql/rbac/05_role_permissions.sql;
 SOURCE sql/rbac/06_user_roles.sql;
+SOURCE sql/rbac/07_api_permissions.sql;
 
 -- ──────────────── 提醒核心模块 ────────────────
 SOURCE sql/reminder/07_webhooks.sql;
@@ -53,6 +54,7 @@ SOURCE sql/rbac/20_permission_requests.sql;
 -- ──────────────── 接口管理模块 ────────────────
 SOURCE sql/api_management/21_api_categories.sql;
 SOURCE sql/api_management/22_api_items.sql;
+SOURCE sql/api_management/22_api_item_docs.sql;
 
 -- ──────────────── 技能图谱模块 ────────────────
 SOURCE sql/skill_map/23_skill_categories.sql;
@@ -86,19 +88,26 @@ SOURCE sql/ai/37_ai_chat_skin_presets.sql;
 -- ──────────────── 项目知识库文档（docs/ + knowledge/） ────────────────
 SOURCE sql/knowledge/38_knowledge_docs.sql;
 
--- ──────────────── 热搜榜单结构化数据（多站点共用明细表） ────────────────
-SOURCE sql/hot_search/39_hot_search.sql;
-
 -- ──────────────── 按用户外观偏好（背景图遮挡层不透明度） ────────────────
 SOURCE sql/config/40_user_appearance.sql;
 
 -- ──────────────── 侧边栏导航与页面注册表 ────────────────
 SOURCE sql/navigation/41_navigation.sql;
 
--- ──────────────── 系统背景图（图片本体入库） ────────────────
-SOURCE sql/config/42_app_background.sql;
+-- ──────────────── 手动触发脚本配置与执行记录 ────────────────
+SOURCE sql/trigger/43_trigger_scripts.sql;
+SOURCE sql/trigger/44_trigger_runs.sql;
 
--- ──────────────── 补充缓存数据（其它 SQL 文件未覆盖的 .cache/ 数据） ────────────────
+-- ──────────────── 技能卡片图片（图片本体入库） ────────────────
+SOURCE sql/card_images/45_card_images.sql;
+
+-- ──────────────── 外部数据最终结构层（抓取器唯一写入，替代缓存表） ────────────────
+SOURCE sql/external_data/46_external_data.sql;
+
+-- ──────────────── 业务状态 KV（非响应缓存，结构与原 hp_cache_res_other 一致） ────────────────
+SOURCE sql/state/47_kv_state.sql;
+
+-- ──────────────── 业务表数据（高德地理编码 / 每日一词沉淀库，非响应缓存） ────────────────
 SOURCE sql/cache_data.sql;
 
 -- ──────────────── 视图（必须在所有表之后） ────────────────

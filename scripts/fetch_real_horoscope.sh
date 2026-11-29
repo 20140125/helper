@@ -21,9 +21,10 @@
 #   bash fetch_real_horoscope.sh show 水瓶座 week            # 本周
 #   bash fetch_real_horoscope.sh show 水瓶座 month           # 本月
 #   bash fetch_real_horoscope.sh show 水瓶座 year            # 今年
+#   bash fetch_real_horoscope.sh collect                    # 定时抓取写入 hp_external_*
 #
 # 作者：智能提醒系统
-# 更新：2026-05-09
+# 更新：2026-11-28
 # ======================================
 
 # 获取脚本所在目录，加载项目路径配置
@@ -39,8 +40,8 @@ LOG_FILE="${PROJECT_DIR}/fetch_real_horoscope.log"
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"
 
-# 引入原始 API 响应归档公共库（归档 + 日内复用）
-source "${PROJECT_DIR}/api_archive.sh"
+# 外部数据源切换：不再引入 api_archive.sh / cache_db.sh 归档链路。
+# fetcher.sh 自包含 json_get_* 轻量解析，读写统一走 external_data/store.sh。
 
 # 自动判断当前日期的星座
 if [ -f "${PROJECT_DIR}/get_zodiac_sign.sh" ]; then
@@ -86,6 +87,24 @@ main() {
     log_info "🎯 动作: ${action}, 星座: ${zodiac_arg}, 周期: ${type_arg}（默认星座: ${DEFAULT_ZODIAC}）"
 
     case "$action" in
+        collect)
+            # 定时抓取：默认星座的 5 个周期各写一条 channel，单个失败不中断
+            local ok=0 fail=0 period out
+            # collect 分支统一开启全字段写入；fetcher.sh 独立 collect 时也自行设置
+            export FULL_FIELDS=1
+            for period in today tomorrow week month year; do
+                if out="$(collect_horoscope "$zodiac_arg" "$period")"; then
+                    log_success "[${period}] ${out:-成功}"
+                    ok=$((ok + 1))
+                else
+                    log_error "[${period}] 星座运势抓取失败"
+                    fail=$((fail + 1))
+                fi
+            done
+            printf 'source=horoscope channels_ok=%s channels_fail=%s\n' "$ok" "$fail"
+            log_info "======================================"
+            [ "$fail" -eq 0 ] && exit 0 || exit 1
+            ;;
         show|message)
             if get_real_horoscope "$zodiac_arg" "$type_arg"; then
                 log_success "脚本执行完成"
@@ -98,7 +117,7 @@ main() {
             fi
             ;;
         *)
-            log_error "用法: $0 {show|message} [星座名] [today|tomorrow|week|month|year]"
+            log_error "用法: $0 {show|message|collect} [星座名] [today|tomorrow|week|month|year]"
             log_info "======================================"
             exit 1
             ;;

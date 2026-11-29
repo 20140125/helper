@@ -21,18 +21,19 @@ import {
   accessLogMiddleware, 
   returnResponse, 
   ErrorCode,
-  requireSuperAdmin,
-  handleAppBackgroundImage,
+  handleCardImage,
+  CARD_IMAGES_URL_PREFIX,
+  ensureCardImageSchema,
 } from '@/routes/utils';
-import { Permission } from '@/types/permission';
 import { AI_CHAT_SEND_BODY_LIMIT } from '@/types/ai-chat';
 import { AI_CHAT_SKIN_BODY_LIMIT } from '@/types/ai-chat-skin';
-import { APP_BACKGROUND_BODY_LIMIT } from '@/types/app-background';
 import { ensureRbacSchema } from '@/utils/rbac/db';
+import { loadApiPermissionRules } from '@/utils/rbac';
 import { ensureEnvConfigSeed } from '@/utils/env-config';
 import { ensureAiChatSkinSchema } from '@/utils/ai-chat/skin-store';
 import { ensureUserAppearanceSchema } from '@/utils/user-appearance';
 import { ensureNavigationSchema } from '@/utils/navigation';
+import { ensureTriggerScriptSchema, flushTriggerRuns } from '@/utils/trigger';
 import { ensureAppBackgroundSchema } from '@/utils/app-background';
 import { initKnowledgeDocs } from '@/utils/knowledge';
 
@@ -49,7 +50,7 @@ import daemonRouter from '@/routes/daemon';
 import triggerRouter from '@/routes/trigger';
 import updateToolsRouter from '@/routes/update-tools';
 import cacheRouter from '@/routes/cache';
-import cacheAdminRouter from '@/routes/cache-admin';
+import externalDataRouter from '@/routes/external-data';
 import amapGeocodeRouter from '@/routes/amap-geocode';
 import rulesRouter from '@/routes/rules';
 import webhooksRouter from '@/routes/webhooks';
@@ -70,6 +71,7 @@ import reminderQuotesRouter from '@/routes/reminder-quotes';
 import skillMapRouter from '@/routes/skill-map';
 import aiChatRouter, { aiWebhookRouter } from '@/routes/ai-chat';
 import aiChatAdminRouter from '@/routes/ai-chat-admin';
+import aiMemoryRouter from '@/routes/ai-memory';
 import knowledgeRouter from '@/routes/knowledge';
 import databaseRouter from '@/routes/database';
 import amapRouter from '@/routes/amap';
@@ -112,18 +114,16 @@ app.use(cors());
 app.use('/api/ai-chat/send', express.json({ limit: AI_CHAT_SEND_BODY_LIMIT }));
 // 皮肤配置里带背景图本体（data URL，最大约 7MB），同样要在全局 100kb 上限之前放宽
 app.use('/api/ai-chat/skin', express.json({ limit: AI_CHAT_SKIN_BODY_LIMIT }));
-// 系统背景保存接口同样携带图片本体 data URL，必须在全局 parser 之前放宽
-app.use('/api/app-background', express.json({ limit: APP_BACKGROUND_BODY_LIMIT }));
 app.use(express.json());
 
-// 库内系统背景图：动态输出 /uploads/appbg-<md5>，必须挂在静态目录之前
-app.get('/uploads/appbg-:hash', handleAppBackgroundImage);
-// uploads 目录始终提供静态文件访问（旧版背景文件保留，供迁移与兼容兜底）
+// uploads 目录始终提供静态文件访问（旧版背景文件保留，供兼容兜底）
 app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 
-// 技能地图生成的卡片图片（web/public/skill-images/）
-// 生产模式下 web/public 已由下方 express.static 统一托管；开发模式下需此处单独挂载以让 URL 正常解析。
-// 无鉴权：PNG 不含敏感数据，文件名由 skill-map utils 内部白名单控制（脚本产出文件名固定）。
+// 技能卡片图片：图片本体已入库，优先由 handleCardImage 动态输出。
+// /card-images 是新地址，/skill-images 保留旧链接兼容；两者都在 /api 之外，无需登录态。
+app.get(`${CARD_IMAGES_URL_PREFIX}/:assetKey`, handleCardImage);
+app.get(`${TOOLS_IMAGES_URL_PREFIX}/:assetKey`, handleCardImage);
+// 数据库不可用时若还留有本地 PNG，用静态文件兜底（正常情况下目录为空）
 app.use(TOOLS_IMAGES_URL_PREFIX, express.static(TOOLS_IMAGES_DIR, {
   etag: false,
   lastModified: false,
@@ -230,107 +230,65 @@ app.use('/api', (req, res, next) => {
 });
 
 // =================================================
-// 路由注册（通过 withPermission 统一配置读写权限）
+// 路由注册（withPermission 按请求地址查 hp_api_permissions，再比对用户权限）
 // =================================================
 
 // 系统相关路由
-app.use('/api/system', ...withPermission(systemRouter, {
-  read: Permission.DASHBOARD_VIEW,
-}));
+app.use('/api/system', ...withPermission(systemRouter));
 
 // 首页首屏聚合：全局 JWT 中间件已保证登录态，各数据块按原接口权限码在 utils 内裁剪。
 // 不设整路由权限基线，避免低权限用户被 403 拦截后首屏导航被挂起。
 app.use('/api/bootstrap', bootstrapRouter);
 
 // 配置相关路由
-app.use('/api/config', ...withPermission(configRouter, {
-  read: Permission.CONFIG_VIEW,
-  write: Permission.CONFIG_EDIT,
-}));
+app.use('/api/config', ...withPermission(configRouter));
 
-// 系统背景图：GET 公开（登录页首屏），写操作需要 CONFIG_EDIT
-app.use('/api/app-background', ...withPermission(appBackgroundRouter, {
-  write: Permission.CONFIG_EDIT,
-}));
+// 系统背景图：按登录用户隔离，写操作只需登录态（全局 JWT 中间件已保证）；
+// GET 在 JWT 白名单中放行，供登录页首屏调用，未登录时返回默认主题
+app.use('/api/app-background', appBackgroundRouter);
 
 // 按用户外观偏好：全局 JWT 已保证登录态，读写按 req.userEmail 隔离，不额外要求权限码
 app.use('/api/user-appearance', userAppearanceRouter);
 
 // 侧边栏导航与页面注册表：GET 按当前用户权限裁剪，写操作需 CONFIG_EDIT
-app.use('/api/navigation', ...withPermission(navigationRouter, {
-  write: Permission.CONFIG_EDIT,
-}));
+app.use('/api/navigation', ...withPermission(navigationRouter));
 
-// 自定义 AI 模型配置：权限收拢到超级管理员
-// requireSuperAdmin 做身份兜底；withPermission 用专属权限码做 RBAC 校验
+// 自定义 AI 模型配置：ai-models:* 只绑给 super_admin 角色，由权限配置限定访问
 // /test-model 只做连通性探测、不修改配置，按只读权限放行
-app.use('/api/ai-model-configs', requireSuperAdmin, ...withPermission(aiModelConfigsRouter, {
-  read: Permission.AI_MODELS_VIEW,
-  write: Permission.AI_MODELS_EDIT,
-  readPaths: ['/test-model'],
-}));
+app.use('/api/ai-model-configs', ...withPermission(aiModelConfigsRouter));
 
 // 日志相关路由
-app.use('/api/logs', ...withPermission(logsRouter, {
-  read: Permission.LOGS_VIEW,
-  write: Permission.LOGS_EDIT,
-}));
+app.use('/api/logs', ...withPermission(logsRouter));
 
 // 守护进程相关路由（仅 POST 操作）
-app.use('/api/daemon', ...withPermission(daemonRouter, {
-  write: Permission.DAEMON_EDIT,
-}));
+app.use('/api/daemon', ...withPermission(daemonRouter));
 
 // 触发器相关路由（GET 按 view 权限过滤脚本列表，POST 按 edit 权限校验执行——均在路由内部做细粒度检查）
 app.use('/api/trigger', triggerRouter);
 
 // 更新工具相关路由
-app.use('/api/update-tools', ...withPermission(updateToolsRouter, {
-  read: Permission.TRIGGER_ANNUAL_UPDATE_VIEW,
-  write: Permission.TRIGGER_ANNUAL_UPDATE_EDIT,
-}));
+app.use('/api/update-tools', ...withPermission(updateToolsRouter));
 
 // 缓存相关路由
-app.use('/api/cache', ...withPermission(cacheRouter, {
-  read: Permission.CACHE_VIEW,
-  write: Permission.CACHE_EDIT,
-}));
+app.use('/api/cache', ...withPermission(cacheRouter));
 
-// 缓存数据管理页（按表浏览与编辑 hp_cache_* 缓存行）
-app.use('/api/cache-admin', ...withPermission(cacheAdminRouter, {
-  read: Permission.CACHE_VIEW,
-  write: Permission.CACHE_EDIT,
-}));
+// 外部数据管理页（按批次检索 hp_external_batch / hp_external_item，删除整批数据）
+app.use('/api/external-data', ...withPermission(externalDataRouter));
 
 // 高德地理编码缓存独立页（地址 → 经纬度）
-app.use('/api/amap-geocode', ...withPermission(amapGeocodeRouter, {
-  read: Permission.CACHE_VIEW,
-  write: Permission.CACHE_EDIT,
-}));
+app.use('/api/amap-geocode', ...withPermission(amapGeocodeRouter));
 
 // 规则相关路由
-app.use('/api/rules', ...withPermission(rulesRouter, {
-  read: Permission.RULES_VIEW,
-  write: Permission.RULES_EDIT,
-}));
+app.use('/api/rules', ...withPermission(rulesRouter));
 
 // Webhooks 相关路由
-app.use('/api/webhooks', ...withPermission(webhooksRouter, {
-  read: Permission.CONFIG_VIEW,
-  write: Permission.WEBHOOK_EDIT,
-}));
+app.use('/api/webhooks', ...withPermission(webhooksRouter));
 
 // Web Service 相关路由
-app.use('/api/web-service', ...withPermission(webServiceRouter, {
-  read: Permission.WEB_SERVICE_VIEW,
-  write: Permission.WEB_SERVICE_EDIT,
-}));
+app.use('/api/web-service', ...withPermission(webServiceRouter));
 
 // Launcher 相关路由
-app.use('/api/launcher', ...withPermission(launcherRouter, {
-  read: Permission.WEB_SERVICE_VIEW,
-  write: Permission.WEB_SERVICE_EDIT,
-}));
+app.use('/api/launcher', ...withPermission(launcherRouter));
 
 // Auth 相关路由
 app.use('/api/auth', authRouter);
@@ -340,111 +298,62 @@ app.use('/api/auth', authRouter);
 app.use('/api/permission-apply', permissionApplyRouter);
 
 // 上传相关路由
-app.use('/api/upload', ...withPermission(uploadRouter, {
-  write: Permission.UPLOAD_EDIT,
-}));
+app.use('/api/upload', ...withPermission(uploadRouter));
 
 // 表单调试相关路由
-app.use('/api/playground', ...withPermission(playgroundRouter, {
-  read: Permission.PLAYGROUND_VIEW,
-  write: Permission.PLAYGROUND_EDIT,
-}));
+app.use('/api/playground', ...withPermission(playgroundRouter));
 
 // 消息模板相关路由
-app.use('/api/templates', ...withPermission(templatesRouter, {
-  read: Permission.TEMPLATES_VIEW,
-  write: Permission.TEMPLATES_EDIT,
-  readPaths: ['/preview'],
-}));
+app.use('/api/templates', ...withPermission(templatesRouter));
 
 // RBAC 角色相关路由
-app.use('/api/rbac/roles', ...withPermission(rbacRolesRouter, {
-  read: Permission.RBAC_ROLES_VIEW,
-  write: Permission.RBAC_ROLES_EDIT,
-}));
+app.use('/api/rbac/roles', ...withPermission(rbacRolesRouter));
 
 // RBAC 用户相关路由
-app.use('/api/rbac/users', ...withPermission(rbacUsersRouter, {
-  read: Permission.RBAC_USERS_VIEW,
-  write: Permission.RBAC_USERS_EDIT,
-}));
+app.use('/api/rbac/users', ...withPermission(rbacUsersRouter));
 
 // RBAC 权限相关路由
-app.use('/api/rbac/permissions', ...withPermission(rbacPermissionsRouter, {
-  read: Permission.RBAC_PERMISSIONS_VIEW,
-  write: Permission.RBAC_PERMISSIONS_EDIT,
-}));
+app.use('/api/rbac/permissions', ...withPermission(rbacPermissionsRouter));
 
 // 接口分类相关路由
-app.use('/api/api-management/categories', ...withPermission(apiCategoriesRouter, {
-  read: Permission.API_CATEGORY_VIEW,
-  write: Permission.API_CATEGORY_EDIT,
-}));
+app.use('/api/api-management/categories', ...withPermission(apiCategoriesRouter));
 
 // API 条目相关路由（/execute 视为只读操作）
-app.use('/api/api-management/items', ...withPermission(apiManagementRouter, {
-  read: Permission.API_MANAGEMENT_VIEW,
-  write: Permission.API_MANAGEMENT_EDIT,
-  readPaths: ['/execute'],
-}));
+app.use('/api/api-management/items', ...withPermission(apiManagementRouter));
 
 // 节日祝福语管理
-app.use('/api/greetings', ...withPermission(greetingsRouter, {
-  read: Permission.GREETINGS_VIEW,
-  write: Permission.GREETINGS_EDIT,
-}));
+app.use('/api/greetings', ...withPermission(greetingsRouter));
 
 // 提醒寄语库管理
-app.use('/api/reminder-quotes', ...withPermission(reminderQuotesRouter, {
-  read: Permission.REMINDER_QUOTES_VIEW,
-  write: Permission.REMINDER_QUOTES_EDIT,
-}));
+app.use('/api/reminder-quotes', ...withPermission(reminderQuotesRouter));
 
 // 技能地图（GET 列表只需 VIEW；POST 执行在路由内部额外校验 SKILL_MAP_EDIT）
-app.use('/api/skill-map', ...withPermission(skillMapRouter, {
-  read: Permission.SKILL_MAP_VIEW,
-  write: Permission.SKILL_MAP_VIEW,
-}));
+app.use('/api/skill-map', ...withPermission(skillMapRouter));
 
 // AI 智能助手对话路由
 // /send 是流式接口（POST，但视为读：只产生对话不修改业务数据）；/conversations 增删读统一按 view 鉴权
 // 外部渠道入口必须注册在带权限的 aiChatRouter 之前：它没有登录态，靠令牌自证
 app.use('/api/ai-chat', aiWebhookRouter);
-app.use('/api/ai-chat', ...withPermission(aiChatRouter, {
-  read: Permission.AI_CHAT_VIEW,
-  write: Permission.AI_CHAT_VIEW,
-  readPaths: ['/send', '/conversations'],
-}));
+app.use('/api/ai-chat', ...withPermission(aiChatRouter));
 
 // AI 回话管理页：只读运行追踪与消息流水，普通用户在路由内限定为本人数据
-app.use('/api/ai-chat-admin', ...withPermission(aiChatAdminRouter, {
-  read: Permission.AI_CHAT_VIEW,
-  write: Permission.AI_CHAT_VIEW,
-}));
+app.use('/api/ai-chat-admin', ...withPermission(aiChatAdminRouter));
+
+// AI 长期记忆管理：记忆由对话自动沉淀，无写入正文接口；查看与召回验证按 view，删除/清空按 edit
+app.use('/api/ai-memory', ...withPermission(aiMemoryRouter));
 
 // 知识库管理：文档维护与索引重建按 edit 权限；检索测试只是读操作，按 view 放行
-app.use('/api/knowledge', ...withPermission(knowledgeRouter, {
-  read: Permission.KNOWLEDGE_BASE_VIEW,
-  write: Permission.KNOWLEDGE_BASE_EDIT,
-  readPaths: ['/search'],
-}));
+app.use('/api/knowledge', ...withPermission(knowledgeRouter));
 
-// 数据库管理：页面与 API 均限超级管理员（可执行任意 SQL、初始化会重建全表）
+// 数据库管理：database:* 只绑给 super_admin 角色、导航项 super_admin_only=1（可执行任意 SQL、初始化会重建全表）
 // /query 是只读 SQL 查询，按 view 权限放行；/execute 与 /init 按 edit 权限校验
-app.use('/api/database', requireSuperAdmin, ...withPermission(databaseRouter, {
-  read: Permission.DATABASE_VIEW,
-  write: Permission.DATABASE_EDIT,
-  readPaths: ['/query'],
-}));
+app.use('/api/database', ...withPermission(databaseRouter));
 
 // i18n 语言包：读文案公开（登录页用），管理页列表/编辑在路由内逐接口校验 database:view/edit
 app.use('/api/i18n', i18nRouter);
 
 // 高德静态地图代理（给贾维斯 / 前端出图；Key 只留在服务端）
-app.use('/api/amap-static-map', ...withPermission(amapRouter, {
-  read: Permission.AI_CHAT_VIEW,
-  write: Permission.AI_CHAT_VIEW,
-}));
+app.use('/api/amap-static-map', ...withPermission(amapRouter));
 
 // =================================================
 // 前端路由（SPA fallback / 开发模式代理）
@@ -507,7 +416,7 @@ logPurgeTimer.unref();
 
 // 进程退出前排空在途日志写入，避免重启时丢掉最后几条
 const gracefulExit = (): void => {
-  void Promise.all([flushRunLogs(), flushRunTraces()]).finally(() => process.exit(0));
+  void Promise.all([flushRunLogs(), flushTriggerRuns(), flushRunTraces()]).finally(() => process.exit(0));
 };
 process.on('SIGTERM', gracefulExit);
 process.on('SIGINT', gracefulExit);
@@ -546,6 +455,17 @@ void (async (): Promise<void> => {
   } catch (err) {
     console.warn('[DB] 鉴权表结构/配置种子初始化失败，数据库不可用请检查 DB_* 配置：', (err as Error).message);
   }
+  // 接口地址 → 所需权限码映射：只加载内存快照，建表与播种由 07 号 SQL 负责
+  try {
+    const apiPermissionRuleCount = await loadApiPermissionRules();
+    if (apiPermissionRuleCount === 0) {
+      console.warn('[DB] hp_api_permissions 为空，请执行 SOURCE sql/rbac/07_api_permissions.sql；未登记映射的接口将拒绝放行');
+    } else {
+      console.log(`🔐 接口权限映射已加载 ${apiPermissionRuleCount} 条`);
+    }
+  } catch (err) {
+    console.warn('[DB] 接口权限映射加载失败（表不存在请执行 SOURCE sql/rbac/07_api_permissions.sql）：', (err as Error).message);
+  }
   // 皮肤表结构与预设种子独立执行，避免前面任一初始化失败时连皮肤表都不创建
   try {
     await ensureAiChatSkinSchema();
@@ -558,7 +478,14 @@ void (async (): Promise<void> => {
   } catch (err) {
     console.warn('[DB] 外观偏好表结构初始化失败，遮挡层将使用默认不透明度：', (err as Error).message);
   }
-  // 系统背景图：幂等建表，并把旧版 /uploads 背景文件一次性迁移入库
+  // 卡片图片：必须先于系统背景建表，系统背景迁移要写入 hp_card_images
+  try {
+    const migrated = await ensureCardImageSchema();
+    if (migrated > 0) console.log(`🖼️  已迁移 ${migrated} 张卡片图片到数据库`);
+  } catch (err) {
+    console.warn('[DB] 卡片图片表初始化/旧图迁移失败，新图片将回退本地文件：', (err as Error).message);
+  }
+  // 系统背景图：把旧 hp_app_background 引用表合并进 hp_user_appearance 后删除
   try {
     await ensureAppBackgroundSchema();
   } catch (err) {
@@ -567,8 +494,16 @@ void (async (): Promise<void> => {
   // 侧边栏导航与页面注册表：幂等建表（初始种子由 41 号 SQL 播种）
   try {
     await ensureNavigationSchema();
+    // 导航表就绪后重载接口映射，让 super_admin_only 标记进入超管专属接口兜底快照
+    await loadApiPermissionRules();
   } catch (err) {
     console.warn('[DB] 导航表结构初始化失败，菜单将回退到路由派生：', (err as Error).message);
+  }
+  // 手动触发脚本配置与执行记录：幂等建表（初始种子由 43 / 44 号 SQL 播种）
+  try {
+    await ensureTriggerScriptSchema();
+  } catch (err) {
+    console.warn('[DB] 触发脚本表结构初始化失败，手动触发相关接口将返回错误：', (err as Error).message);
   }
   // 知识库文档：真源为 hp_knowledge_docs，启动全量加载数据库快照；异常不再降级读本地文件
   try {

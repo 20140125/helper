@@ -4,7 +4,7 @@ import {
   type ApprovalStatus,
   type ToolContext,
 } from '@/types/ai-chat';
-import { readCacheJson, writeCacheJson } from '@/utils/database/cache-store';
+import { readCacheJson, writeCacheJson } from '@/utils/database/cache-tables';
 import { findTool } from './tools';
 import { appendMessage } from './conversation-store';
 import { getUserPermissionsByEmail } from '@/utils/rbac';

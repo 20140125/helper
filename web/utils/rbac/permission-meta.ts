@@ -15,7 +15,7 @@ export const readPermissionMetas = async (): Promise<PermissionMeta[]> => readPe
 /**
  * 提取全部权限码
  * @returns {Promise<string[]>} 权限码数组
- * @description 以数据库数据为唯一数据源，替代硬编码的 Object.values(Permission)
+ * @description 以数据库数据为唯一数据源，替代本地权限码枚举
  */
 export const readAllPermissionCodes = async (): Promise<string[]> => {
   return (await readPermissionMetas()).map((meta) => meta.code);

@@ -19,7 +19,7 @@ CREATE TABLE `hp_env_config` (
 INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
 VALUES ('DEFAULT_AUTH_CODE', '', '邮件/登录', '超级管理员默认验证码，留空即关闭', 0, 90);
 
--- 旧版系统背景图配置键：图片本体已改存 hp_app_background（42 号表），此行仅为兼容保留。
--- 服务启动时由 ensureAppBackgroundSchema() 把旧值指向的 /uploads/bg-* 文件迁移入库后清空。
+-- 旧版系统背景图配置键：图片本体已统一存 hp_card_images，按用户配置存
+-- hp_user_appearance.background_url（40 号表），此行仅为空值占位以兼容老配置页，运行时不再读取。
 INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
-VALUES ('APP_BACKGROUND_URL', '', '界面', '旧版背景图地址（已废弃，图片现存 hp_app_background）', 0, 91);
+VALUES ('APP_BACKGROUND_URL', '', '界面', '旧版背景图地址（已废弃，图片现存 hp_card_images）', 0, 91);

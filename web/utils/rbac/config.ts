@@ -1,4 +1,4 @@
-import { Permission } from '@/types/permission';
+import type { Permission } from '@/types/permission';
 import type { RbacConfig } from '@/types/rbac';
 import { formatDate } from '@/utils/script';
 import { readAllPermissionCodes } from './permission-meta';

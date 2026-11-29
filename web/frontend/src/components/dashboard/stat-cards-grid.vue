@@ -10,7 +10,7 @@
         { label: t.dashboard.webService, pid: webPid },
         { label: t.dashboard.daemonProcess, pid: launcherPid },
       ]"
-      :show-controls="canEdit(Permission.WEB_SERVICE_VIEW)"
+      :show-controls="canEdit('web-service:view')"
       @start="emit('webStart')"
       @stop="emit('webStop')"
       @restart="emit('webRestart')"
@@ -26,7 +26,7 @@
         { label: t.dashboard.dailyReminder, pid: statusStore.daemonPid },
         { label: t.dashboard.annualScheduler, pid: statusStore.annualPid },
       ]"
-      :show-controls="canEdit(Permission.DAEMON_VIEW)"
+      :show-controls="canEdit('daemon:view')"
       @start="emit('daemonStart')"
       @stop="emit('daemonStop')"
       @restart="emit('daemonRestart')"
@@ -69,10 +69,10 @@
 </template>
 
 <script setup lang="ts">
+import type { Permission } from './permission';
 import ServiceStatusCard from '@/components/dashboard/service-status-card.vue';
 import InfoStatCard from '@/components/dashboard/info-stat-card.vue';
 import StatCard from '@/components/common/stat-card.vue';
-import { Permission } from '@/models/base-model';
 import type { useStatusStore } from '@/stores/status';
 import type { useRulesStore } from '@/stores/rules';
 import type { Locale } from '@/types/locale';

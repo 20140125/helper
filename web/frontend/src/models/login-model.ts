@@ -1,6 +1,7 @@
 import { ref, computed, watch, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
 import type { FormInstanceFunctions, FormRules } from 'tdesign-vue-next';
 import { useBootstrapStore } from '@/stores/bootstrap';
+import { useNavigationStore } from '@/stores/navigation';
 import { BaseModel } from '@/models/base-model';
 import { AuthService } from '@/services/auth-service';
 /**
@@ -18,6 +19,13 @@ export class LoginModel extends BaseModel {
    * @description 登录成功后重新拉取首屏聚合数据并启动状态轮询
    */
   bootstrapStore: ReturnType<typeof useBootstrapStore> = useBootstrapStore();
+
+  /**
+   * 侧边栏导航与路由规则存储实例
+   * @type {ReturnType<typeof useNavigationStore>}
+   * @description 登录成功后按新身份重新加载菜单与访问控制规则
+   */
+  navigationStore: ReturnType<typeof useNavigationStore> = useNavigationStore();
 
   /**
    * 鉴权服务实例
@@ -208,6 +216,9 @@ export class LoginModel extends BaseModel {
         // 页面数据刷新由 authStore.routerViewKey 变更自动触发（见 auth.ts）
         this.bootstrapStore.reset();
         void this.bootstrapStore.load();
+        // 首屏以未登录状态进入时，路由守卫的初始化 Promise 不会重跑，
+        // 这里按新身份补加载菜单与访问控制规则（hp_nav_items 下发）
+        void this.navigationStore.load();
       } else {
         this.formRef.value?.setValidateMessage({
           code: [{ type: 'error', message: res.message }],

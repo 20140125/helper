@@ -1,6 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, type ComputedRef, type Ref } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
-import { BaseModel, Permission } from '@/models/base-model';
+import { BaseModel } from '@/models/base-model';
 import { AiChatService } from '@/services/ai-chat-service';
 import skillMapService from '@/services/skill-map-service';
 import type {
@@ -299,7 +299,7 @@ export class AiChatModel extends BaseModel {
    * @description 用于在视图层决定是否渲染入口按钮和抽屉
    */
   hasPermission: ComputedRef<boolean> = computed(() => {
-    return this.permissionStore.hasPermission(Permission.AI_CHAT_VIEW);
+    return this.permissionStore.hasPermission('ai-chat:view');
   });
 
   /**
@@ -1139,7 +1139,6 @@ export const useAiChatModel = () => {
   return {
     ...model,
     // 权限
-    Permission,
     // 常量
     DEFAULT_CONVERSATION_TITLE,
   };

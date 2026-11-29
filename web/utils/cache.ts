@@ -1,14 +1,15 @@
 /**
  * 缓存条目读写工具（数据库真源）
- * @description .cache 下的全部 JSON 已迁入缓存分表，本模块只做数据库读写；
- *   函数名沿用历史命名，返回值统一为 Promise，调用处需 await。
+ * @description 业务配置键按结构化业务表读写、杂项状态键走 hp_kv_state，
+ *   11 张 hp_cache_res_* 响应缓存分类表已下线；函数名沿用历史命名，
+ *   返回值统一为 Promise，调用处需 await。
  */
 import {
   cacheKeyExists,
   listCacheEntries,
   readCacheBody,
   writeCacheBody,
-} from '@/utils/database/cache-store';
+} from '@/utils/database/cache-tables';
 import type { CacheFileInfo } from '@/types/cache';
 import { formatDate } from './script';
 

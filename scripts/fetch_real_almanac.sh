@@ -22,9 +22,10 @@
 #   bash fetch_real_almanac.sh calendar_day 2026-03-10   # 指定日期万年历
 #   bash fetch_real_almanac.sh calendar_month            # 本月整月万年历
 #   bash fetch_real_almanac.sh calendar_month 2026-03    # 指定月份整月万年历
+#   bash fetch_real_almanac.sh collect                   # 定时抓取：3 个接口写入 hp_external_*
 #
 # 作者：智能提醒系统
-# 更新：2026-05-09
+# 更新：2026-11-28
 # ======================================
 
 # 获取脚本所在目录，加载项目路径配置
@@ -40,8 +41,8 @@ LOG_FILE="${PROJECT_DIR}/fetch_real_almanac.log"
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"
 
-# 引入原始 API 响应归档公共库（归档 + 日内复用）
-source "${PROJECT_DIR}/api_archive.sh"
+# 外部数据源切换：不再引入 api_archive.sh / cached_curl 归档链路。
+# 子模块自包含 json_get_* 轻量解析，读写统一走 external_data/store.sh。
 
 # 聚合数据API配置
 # 老黄历与万年历是聚合数据两个独立接口，Key 也可能不同：
@@ -72,6 +73,25 @@ main() {
     log_info "🎯 动作: ${action}, 日期参数: ${date_arg:-<默认>}"
 
     case "$action" in
+        collect)
+            # 定时抓取：3 个 almanac 子源逐个写库（source=almanac，channel 区分），
+            # 单个失败不中断其余，最后统一汇报
+            local ok=0 fail=0 out
+            # collect 分支统一开启全字段写入；3 个子模块独立 collect 时也各自设置
+            export FULL_FIELDS=1
+            for sub in collect_laohuangli collect_calendar_day collect_calendar_month; do
+                if out="$($sub)"; then
+                    log_success "[${sub}] ${out:-成功}"
+                    ok=$((ok + 1))
+                else
+                    log_error "[${sub}] 抓取失败"
+                    fail=$((fail + 1))
+                fi
+            done
+            printf 'source=almanac channels_ok=%s channels_fail=%s\n' "$ok" "$fail"
+            log_info "======================================"
+            [ "$fail" -eq 0 ] && exit 0 || exit 1
+            ;;
         show|message)
             local target="${date_arg:-$(date +%Y%m%d)}"
             if get_real_almanac "$target"; then
@@ -107,7 +127,7 @@ main() {
             fi
             ;;
         *)
-            log_error "用法: $0 {show|message|calendar_day|calendar_month} [日期|月份]"
+            log_error "用法: $0 {show|message|calendar_day|calendar_month|collect} [日期|月份]"
             log_info "======================================"
             exit 1
             ;;

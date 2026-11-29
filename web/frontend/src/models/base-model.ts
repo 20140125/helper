@@ -1,10 +1,11 @@
+import type { Permission } from '@/types/permission';
 import { ref, computed, type Ref, type ComputedRef } from 'vue';
 import { useRouter } from 'vue-router';
 import { usePermissionStore } from '@/stores/permission';
-import { Permission } from '@/types/permission';
 import { MOBILE_BREAKPOINT } from '@/constants/layout';
 import { useLocaleStore } from '@/stores/locale';
 import { useAuthStore } from '@/stores/auth';
+import { useNavigationStore } from '@/stores/navigation';
 
 /**
  * 页面数据模型基类
@@ -14,7 +15,7 @@ import { useAuthStore } from '@/stores/auth';
  * - `isMobile`：响应式移动端检测（窗口宽度 <= 768px）
  * - `pageLoading`：页面加载状态（默认 `ref(false)`，子类可用 getter 覆盖为 computed 语义）
  * - `permissionStore`：权限 Store 实例（所有 Model 共享，无需子类重复导入）
- * - `canEdit`：基于当前路由元数据自动解析的编辑权限判断（自动匹配对应的 EDIT 权限码）
+ * - `canEdit`：基于 hp_nav_items 下发的路由规则自动解析的编辑权限判断（自动匹配对应的 EDIT 权限码）
  * - `startResizeListener` / `stopResizeListener`：管理 resize 事件监听
  * - `onResize`：窗口尺寸变化回调（子类可 override 扩展行为）
  *
@@ -109,7 +110,7 @@ export class BaseModel {
   /**
    * 判断用户是否拥有编辑权限
    * @description 支持两种用法：
-   *   1. **无参数（自动推导）**：从当前路由 `meta.permissions` 中的 VIEW 权限自动推导 EDIT 权限
+   *   1. **无参数（自动推导）**：从路由规则（hp_nav_items 下发）中的 VIEW 权限自动推导 EDIT 权限
    *      - 用户拥有推导出的任一 EDIT 权限即返回 true
    *      - 适用于单权限域页面（如 rules、cache、logs）
    *   2. **传入指定 VIEW 权限**：只推导该权限对应的 EDIT 权限
@@ -124,8 +125,8 @@ export class BaseModel {
    * <t-button v-if="canEdit()" @click="handleEdit">编辑</t-button>
    *
    * <!-- 多权限域页面：指定具体权限 -->
-   * <t-button v-if="canEdit(Permission.CONFIG_VIEW)" @click="editConfig">修改配置</t-button>
-   * <t-button v-if="canEdit(Permission.WEBHOOK_VIEW)" @click="addWebhook">新增机器人</t-button>
+   * <t-button v-if="canEdit('config:view')" @click="editConfig">修改配置</t-button>
+   * <t-button v-if="canEdit('webhook:view')" @click="addWebhook">新增机器人</t-button>
    * ```
    */
   canEdit = (viewPermission?: Permission): boolean => {
@@ -136,9 +137,10 @@ export class BaseModel {
         // 指定权限：只推导该权限对应的 EDIT
         viewPermissions = [viewPermission];
       } else {
-        // 自动推导：从路由 meta.permissions 获取
+        // 自动推导：从 /api/navigation 下发的路由规则获取（hp_nav_items 为唯一真源）
         const router = useRouter();
-        const routePermissions = router.currentRoute.value.meta.permissions as Permission[] | undefined;
+        const routePermissions = useNavigationStore()
+          .getRule(router.currentRoute.value.name)?.permissions as Permission[] | undefined;
         if (!routePermissions || routePermissions.length === 0) return true;
         viewPermissions = routePermissions;
       }
@@ -190,4 +192,4 @@ export class BaseModel {
 // ==============================
 // 重导出 Permission 枚举，供子类和 View 层统一从 BaseModel 获取
 // ==============================
-export { Permission } from '@/types/permission';
+export type { Permission } from '@/types/permission';

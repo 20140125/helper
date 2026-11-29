@@ -55,6 +55,15 @@
           >
             <template #icon><t-icon name="play-circle" /></template>
           </t-button>
+          <t-tooltip :content="t.apiManagement.docBtn" placement="top">
+            <t-button
+              variant="text"
+              size="small"
+              @click="emit('viewDoc', row)"
+            >
+              <template #icon><t-icon name="file-copy" /></template>
+            </t-button>
+          </t-tooltip>
           <t-button
             v-if="canEdit"
             variant="text"
@@ -102,6 +111,8 @@ const emit = defineEmits<{
 
   /** 执行 API 调用 */
   (e: 'execute', row: ApiItem): void;
+  /** 查看 API 的 Markdown 使用说明 */
+  (e: 'viewDoc', row: ApiItem): void;
   /** 编辑 API */
   (e: 'edit', row: ApiItem): void;
   /** 删除 API，参数为 API ID */

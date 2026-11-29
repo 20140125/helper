@@ -1,5 +1,5 @@
-// 由 npm run i18n:sql 从 hp_i18n_messages 导出，请勿手工编辑
-// 动态字典/数组字段的类型清单见 web/scripts/generate-i18n-sql.ts 的 DYNAMIC_NODE_TYPES
+// 由 npm run i18n:types 从 hp_i18n_messages 导出，请勿手工编辑
+// 动态字典/数组字段的类型清单见 web/scripts/generate-locale-types.ts 的 DYNAMIC_NODE_TYPES
 /** 前端运行时语言包结构（数据库 hp_i18n_messages 的静态类型镜像） */
 export interface Locale {
   common: {
@@ -121,6 +121,7 @@ export interface Locale {
     serverInfo: string;
     shortcuts: string;
     shortcutLogs: string;
+    shortcutTrigger: string;
     ruleStats: string;
     daemonLogs: string;
     serviceRunning: string;
@@ -1009,6 +1010,11 @@ export interface Locale {
     uncategorized: string;
     executeUrlRequired: string;
     requestFailed: string;
+    docBtn: string;
+    docDrawerTitle: string;
+    docEmpty: string;
+    docEditBtn: string;
+    fieldDocMarkdown: string;
   };
   permissionRequests: {
     pageTitle: string;
@@ -1550,5 +1556,62 @@ export interface Locale {
     colKeyPath: string;
     colZh: string;
     colEn: string;
+  };
+  aiMemory: {
+    pageTitle: string;
+    subtitle: string;
+    listTitle: string;
+    userPlaceholder: string;
+    keywordPlaceholder: string;
+    colContent: string;
+    colSource: string;
+    colHits: string;
+    colUpdated: string;
+    colActions: string;
+    noItems: string;
+    clearBtn: string;
+    clearConfirm: string;
+    deleteConfirm: string;
+    recallTitle: string;
+    recallSubtitle: string;
+    recallPlaceholder: string;
+    recallBtn: string;
+    recallIdle: string;
+    recallEmpty: string;
+    scoreLabel: string;
+    fallbackTag: string;
+  };
+  externalData: {
+    pageTitle: string;
+    subtitle: string;
+    listTitle: string;
+    totalLabel: string;
+    filterSource: string;
+    filterChannel: string;
+    filterKeyword: string;
+    keywordPlaceholder: string;
+    searchBtn: string;
+    resetBtn: string;
+    colSource: string;
+    colChannel: string;
+    colSlot: string;
+    colFetchedAt: string;
+    colItemCount: string;
+    colRank: string;
+    colTitle: string;
+    colSubtitle: string;
+    colValue: string;
+    colTrend: string;
+    colActions: string;
+    viewBtn: string;
+    deleteBtn: string;
+    deleteConfirm: string;
+    deleteSuccess: string;
+    empty: string;
+    itemListTitle: string;
+    detailTitle: string;
+    extraJsonLabel: string;
+    backBtn: string;
+    colImage: string;
   };
 };

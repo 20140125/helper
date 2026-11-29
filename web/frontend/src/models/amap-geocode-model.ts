@@ -2,7 +2,6 @@ import { computed, onMounted, onBeforeUnmount, ref, type Ref, type ComputedRef }
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { AmapGeocodeService } from '@/services/amap-geocode-service';
-import { formatCacheTime } from '@/utils/cache-admin';
 import type { AmapGeocodeEntry, AmapGeocodeWritePayload } from '@/types/amap-geocode';
 
 /** 坐标格式：经度,纬度 */
@@ -91,7 +90,7 @@ export class AmapGeocodeModel extends BaseModel {
     const draft = this.draft.value;
     const list: AmapGeocodeRow[] = this.entries.value.map((item) => ({
       ...item,
-      updatedText: formatCacheTime(item.updatedAt),
+      updatedText: item.updatedAt ? new Date(item.updatedAt).toLocaleString() : '—',
       isEditing: Boolean(draft && !draft.isCreate && draft.originalAddress === item.address),
       isDraft: false,
     }));

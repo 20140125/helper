@@ -34,20 +34,28 @@ let activeBackgroundSource = '';
  * @description 浏览器对单个 CSS 值有约 2MiB 上限，图片本体不能进 CSS 变量；
  *   同一张图复用已有地址，图片变化时先 revoke 旧地址避免内存泄漏
  */
-const createBackgroundObjectUrl = (dataUrl: string): string => {
-  if (dataUrl && dataUrl === activeBackgroundSource && activeBackgroundUrl) {
+const createBackgroundObjectUrl = (backgroundUrl: string): string => {
+  if (backgroundUrl && backgroundUrl === activeBackgroundSource && activeBackgroundUrl) {
     return activeBackgroundUrl;
   }
-  if (activeBackgroundUrl) {
+  if (activeBackgroundUrl.startsWith('blob:')) {
     URL.revokeObjectURL(activeBackgroundUrl);
-    activeBackgroundUrl = '';
-    activeBackgroundSource = '';
   }
-  if (!dataUrl || typeof URL === 'undefined' || !URL.createObjectURL) return '';
-  const blob = toAiChatSkinBlob(dataUrl);
+  activeBackgroundUrl = '';
+  activeBackgroundSource = '';
+  if (!backgroundUrl || typeof URL === 'undefined') return '';
+  // 新版本：图片本体已入库，配置里是 /card-images/... 短地址，可直接写进 CSS
+  if (backgroundUrl.startsWith('/card-images/')) {
+    activeBackgroundUrl = backgroundUrl;
+    activeBackgroundSource = backgroundUrl;
+    return backgroundUrl;
+  }
+  // 兼容历史 data URL：解码成 Blob 后生成短地址
+  if (!URL.createObjectURL) return '';
+  const blob = toAiChatSkinBlob(backgroundUrl);
   if (!blob) return '';
   activeBackgroundUrl = URL.createObjectURL(blob);
-  activeBackgroundSource = dataUrl;
+  activeBackgroundSource = backgroundUrl;
   return activeBackgroundUrl;
 };
 

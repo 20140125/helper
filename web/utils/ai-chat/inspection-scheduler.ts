@@ -322,7 +322,7 @@ const parseTime = (value: string): { hour: number; minute: number } | null => {
 /**
  * 读取巡检配置
  * @returns {InspectorConfig} 当前生效的配置
- * @description 未配置 AI_INSPECTOR_EMAIL 时回退到 MAIL_USERNAME（管理员邮箱）。
+ * @description 未配置 AI_INSPECTOR_EMAIL 时回退到 MAIL_USERNAME（超管邮箱，启动时对齐 hp_users.is_admin）。
  */
 export const readInspectorConfig = (): InspectorConfig => {
   const catchUp = Number((process.env.AI_INSPECTOR_CATCHUP_MINUTES ?? '').trim());

@@ -15,7 +15,7 @@ import { createConfigHandlers, mergeHandlerRegistries } from '@/utils/handler-re
 import { readSectionColumns, writeSectionColumns } from '@/utils/config-section-order';
 import type { AutoFormRef, ConfigWebHook } from '@/types/config';
 import type { WebhookPayload } from '@/types/webhook';
-import { BaseModel, Permission } from '@/models/base-model';
+import { BaseModel } from '@/models/base-model';
 import { WebhookInlineFormData } from '@/data/initiate-data';
 
 /** 系统配置页单个分区（sections 数组元素） */
@@ -1143,6 +1143,5 @@ export const useConfigModel = () => {
 
     ...model,
     // 权限
-    Permission,
   };
 };

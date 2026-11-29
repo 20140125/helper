@@ -250,6 +250,8 @@ export interface LlmModelGroupSection {
 export interface AiToolMeta {
   name: string;
   description: string;
+  /** 参数定义（JSON Schema），由 /tools 返回；SSE meta 为省流量只带 name/description */
+  parameters?: Record<string, unknown>;
 }
 
 // ──────────────────────────
@@ -330,6 +332,8 @@ export interface ModelsListResponse {
 export interface AiChatToolOption {
   name: string;
   description: string;
+  /** 参数定义（JSON Schema），用于展示参数说明 */
+  parameters?: Record<string, unknown>;
 }
 
 /** 可用工具列表响应（GET /api/ai-chat/tools） */

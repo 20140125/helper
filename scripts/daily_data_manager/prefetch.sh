@@ -7,6 +7,7 @@
 # 功能说明：
 #   凌晨预获取所有数据并写入缓存数据库
 #   包含：天气、历史、黄历、星座、励志语录
+#   末尾：调用 collect_all.sh 定时抓取全部外部数据源，直接写入 hp_external_* 结构化表
 #
 # 依赖：
 #   - fetch_real_weather.sh（天气API）
@@ -15,10 +16,35 @@
 #   - fetch_real_horoscope.sh（星座API）
 #   - get_zodiac_sign.sh（星座判断）
 #   - inspirational_quotes.sh（励志语录）
+#   - external_data/collect_all.sh（外部数据定时抓取，失败只记日志）
 #
 # 作者：智能提醒系统
 # 更新：2026-11-28
 # ======================================
+
+# -----------------------------------------
+# 预取流程末尾：调用 collect_all.sh 把全部外部数据源直接写入新结构化表
+# 说明：本文件是被 daily_data_manager.sh source 的函数模块，父脚本未启用严格模式，
+#       故这里只在子 shell 内单独启用 set -euo pipefail，不影响其它子命令。
+#       抓取失败只写日志并返回非 0，由 cmd_prefetch 决定（这里不中断预取）。
+# -----------------------------------------
+cmd_collect_external_data() {
+    (
+        set -euo pipefail
+        local collector="${PROJECT_DIR}/external_data/collect_all.sh"
+        local output=""
+        if [ ! -f "$collector" ]; then
+            log_warning "collect_all.sh 不存在，跳过外部数据抓取：${collector}"
+            return 0
+        fi
+        if output="$(bash "$collector")"; then
+            log_success "外部数据抓取完成：${output:-（无输出）}"
+        else
+            log_warning "外部数据抓取存在失败（仅记录日志，不中断预取）：${output:-（无输出）}"
+            return 1
+        fi
+    )
+}
 
 cmd_prefetch() {
     LOG_FILE="${PROJECT_DIR}/daily_data_manager.log"
@@ -106,10 +132,10 @@ cmd_prefetch() {
 
     # 5. 获取每日一言（金山词霸英语 + hitokoto 中文名言）
     # 取数统一走 tools/daily_word.sh 的 fetch_data：该脚本已加 source 守卫，
-    # 被 source 时不执行 main，可直接复用「归档缓存 → API → 降级」整套逻辑。
+    # 被 source 时不执行 main，可直接复用「新结构化表 → 直接 curl -f → 降级」整套逻辑。
     # 旧版这里另写了一份 hitokoto+iciba 抓取兜底，正是 2026-10-28 起把空英文
     # 写进归档 / 历史库的源头（jq 对空 body 无输出，.content // 默认值不生效）。
-    # 归档位置：hp_cache_res_* 的 api_responses/dailyword_<YYYY-MM>.json（一月一文件）
+    # 最终结果落 hp_external_*（source=daily_word）；历史沉淀仍走业务 KV 库。
     log_info "5️⃣  获取每日一言（金山词霸 + 一言API）..."
     inspirational_quote=""
     # 每日一词历史库（只增不删；fetch_data 内部会自行加载归档库等依赖）
@@ -210,6 +236,13 @@ PYEOF
     done < <(cache_db_list 'daily_data_')
     remaining=$(cache_db_list 'daily_data_' | wc -l | tr -d ' ')
     log_success "旧缓存已清理，保留 ${remaining} 个缓存条目（仅今天）"
+
+    # 8. 定时抓取外部数据（collect_all.sh，覆盖热搜 + 天气 / 黄历 / 星座 / 行情等）：
+    #    单个数据源失败只记录日志，不中断预取
+    log_info "8️⃣  抓取全部外部数据源到统一结构化表..."
+    if ! cmd_collect_external_data; then
+        log_warning "外部数据抓取未全部成功（不影响每日数据预取结果）"
+    fi
 
     log_success "脚本执行完成"
     log_info "======================================"

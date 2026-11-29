@@ -1,6 +1,6 @@
 // ==============================
 // 侧边栏导航与页面注册表类型
-// @description 与 /api/navigation 的响应结构保持一致，数据库为唯一真源
+// @description 与 /api/navigation 的响应结构保持一致，数据库为唯一真源（含路由访问控制规则）
 // ==============================
 
 /** 侧边栏分组 */
@@ -49,12 +49,40 @@ export interface NavItem {
   enabled: boolean;
 }
 
+/** 路由访问控制规则（由 /api/navigation 下发，hp_nav_items 为唯一真源） */
+export interface RouteRule {
+  /** 访问所需权限码（满足任一即可） */
+  permissions: string[];
+  /** 是否仅超级管理员可访问 */
+  superAdminOnly: boolean;
+}
+
 /** 导航列表响应 */
 export interface NavigationResponse {
   /** 业务状态码 */
   code: number;
-  /** 分组与页面 */
-  data: { groups: NavGroup[]; items: NavItem[] };
+  /** 分组、页面与不做权限裁剪的路由规则 */
+  data: { groups: NavGroup[]; items: NavItem[]; routeRules: Record<string, RouteRule> };
+  /** 提示信息 */
+  message: string;
+}
+
+/** 权限码下拉选项（来自 hp_permissions） */
+export interface PermissionCodeOption {
+  /** 权限码 */
+  code: string;
+  /** 分组显示名称 */
+  groupName: string;
+  /** 权限显示名称 */
+  label: string;
+}
+
+/** 权限码列表响应 */
+export interface PermissionCodeListResponse {
+  /** 业务状态码 */
+  code: number;
+  /** 权限码选项 */
+  data: { permissionCodes: PermissionCodeOption[] };
   /** 提示信息 */
   message: string;
 }

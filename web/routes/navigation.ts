@@ -9,12 +9,14 @@ import {
   returnResponse,
   listNavigation,
   filterNavigationForUser,
+  buildRouteRules,
   normalizeNavGroup,
   normalizeNavItem,
   saveNavGroup,
   saveNavItem,
   deleteNavGroup,
   deleteNavItem,
+  readPermissionMetas,
 } from './utils';
 
 const router = Router();
@@ -28,7 +30,29 @@ router.get('/', async (req, res) => {
   try {
     const data = await listNavigation();
     const visible = filterNavigationForUser(data, req.userPermissions ?? [], req.userIsAdmin ?? false);
-    return returnResponse(res, ErrorCode.SUCCESS, { groups: visible.groups, items: visible.items }, 'success');
+    // 访问控制规则不做裁剪：前端守卫需要覆盖停用项、隐藏项与超管专属项
+    const routeRules = buildRouteRules(data.items);
+    return returnResponse(res, ErrorCode.SUCCESS,
+      { groups: visible.groups, items: visible.items, routeRules }, 'success');
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+/**
+ * 读取权限码下拉选项
+ * @route GET /permission-codes
+ * @description 直接查 hp_permissions，登录即可读取，避免依赖需要 RBAC 权限的元数据接口
+ */
+router.get('/permission-codes', async (_req, res) => {
+  try {
+    const metas = await readPermissionMetas();
+    const permissionCodes = metas.map((meta) => ({
+      code: meta.code,
+      groupName: meta.group_name,
+      label: meta.label,
+    }));
+    return returnResponse(res, ErrorCode.SUCCESS, { permissionCodes }, 'success');
   } catch (err) {
     return handleError(res, err);
   }

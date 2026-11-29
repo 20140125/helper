@@ -5,7 +5,7 @@ import { TriggerService } from '@/services/trigger-service';
 import type { ScriptItem, ScriptResultItem, ToolResultItem } from '@/types/trigger';
 import type { UpdateToolKey, UpdateToolScript } from '@/types/update-tools';
 import { TOOL_ICONS } from '@/constants/trigger';
-import { BaseModel, Permission } from '@/models/base-model';
+import { BaseModel } from '@/models/base-model';
 
 /**
  * 触发器页面数据模型类
@@ -446,6 +446,5 @@ export const useTriggerModel = () => {
 
     ...model,
     // 常量
-    Permission,
   };
 };

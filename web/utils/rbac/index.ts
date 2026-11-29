@@ -21,4 +21,9 @@ export {
 
 export { validatePermissionFields } from './validation';
 
-export { requireSuperAdmin } from './middleware';
+export {
+  loadApiPermissionRules,
+  isApiPermissionRulesLoaded,
+  resolveRequiredPermission,
+  isSuperAdminOnlyPermission,
+} from './api-permissions';

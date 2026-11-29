@@ -3,9 +3,9 @@
  * @description hp_nav_groups / hp_nav_items 是菜单显隐、分组、图标、顺序与贾维斯入口导航的唯一真源；
  *   启动时幂等建表，初始种子由 sql/navigation/41_navigation.sql 维护，读写全部走参数化 SQL。
  */
+import type { Permission } from '@/types/permission';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { getPool } from '@/utils/database/connection';
-import { Permission } from '@/types/permission';
 import {
   type NavData,
   type NavGroup,
@@ -108,8 +108,8 @@ export const filterNavigationForUser = (
   isAdmin: boolean,
 ): NavData => {
   if (isAdmin
-    || permissions.includes(Permission.CONFIG_VIEW)
-    || permissions.includes(Permission.CONFIG_EDIT)) {
+    || permissions.includes('config:view')
+    || permissions.includes('config:edit')) {
     return data;
   }
   const owned = new Set<string>(permissions);
@@ -119,6 +119,26 @@ export const filterNavigationForUser = (
       && !item.superAdminOnly
       && (!item.permissionCode || owned.has(item.permissionCode))),
   };
+};
+
+/**
+ * 构建路由访问控制规则
+ * @param {NavItem[]} items - 全量页面注册项
+ * @returns {Record<string, { permissions: Permission[]; superAdminOnly: boolean }>} 按路由名索引的规则
+ * @description 与菜单裁剪不同：这里不做任何权限/身份裁剪，包含停用项与隐藏项，
+ *   供前端路由守卫使用；停用页面仍应有规则，否则会因「无规则」被误判为无需校验
+ */
+export const buildRouteRules = (
+  items: NavItem[],
+): Record<string, { permissions: Permission[]; superAdminOnly: boolean }> => {
+  const rules: Record<string, { permissions: Permission[]; superAdminOnly: boolean }> = {};
+  for (const item of items) {
+    rules[item.routeName] = {
+      permissions: item.permissionCode ? [item.permissionCode as Permission] : [],
+      superAdminOnly: item.superAdminOnly,
+    };
+  }
+  return rules;
 };
 
 /**

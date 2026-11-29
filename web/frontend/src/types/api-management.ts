@@ -19,6 +19,8 @@ export interface ApiItem {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
   path: string;
   description: string;
+  /** 接口使用说明（Markdown 全文） */
+  doc_markdown: string;
   enabled: boolean;
   created_at: string;
   updated_at: string;

@@ -2,6 +2,7 @@ import { BaseService } from './base-service';
 import type {
   NavigationResponse,
   NavigationMutationResponse,
+  PermissionCodeListResponse,
   NavGroup,
   NavItem,
 } from '@/types/navigation';
@@ -14,10 +15,19 @@ export class NavigationService extends BaseService {
   /**
    * 读取当前用户可见的分组与页面
    * @returns {Promise<NavigationResponse>} 导航数据响应
-   * @description 服务端按用户权限裁剪；导航管理页维护者拿到全量（含停用项与隐藏项）
+   * @description 分组与页面由服务端按用户权限裁剪，导航管理页维护者拿到全量（含停用项与隐藏项）；
+   *   routeRules 不裁剪，供前端路由守卫做页面级权限与超管身份校验
    */
   fetchNavigation = (): Promise<NavigationResponse> =>
     this.get<NavigationResponse>('/navigation');
+
+  /**
+   * 读取权限码下拉选项
+   * @returns {Promise<PermissionCodeListResponse>} 权限码与中文说明
+   * @description 数据来自 hp_permissions，新增权限后刷新页面即可出现在导航页下拉中
+   */
+  fetchPermissionCodes = (): Promise<PermissionCodeListResponse> =>
+    this.get<PermissionCodeListResponse>('/navigation/permission-codes');
 
   /**
    * 新增分组

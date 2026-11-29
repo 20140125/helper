@@ -6,7 +6,6 @@ import { BaseModel } from '@/models/base-model';
 import { GreetingsService } from '@/services/greetings-service';
 import type { FileContentInstance } from '@/types/component-instances';
 import { usePlaygroundStore } from '@/stores/playground';
-import { Permission } from '@/types/permission';
 import type { GreetingItem, GreetingsGroup, CreateGreetingPayload, UpdateGreetingPayload, IGreetingFormData } from '@/types/greetings';
 import { GreetingFormData } from '@/data/initiate-data';
 import type { AutoFormField } from '@/types/auto-form';
@@ -433,6 +432,5 @@ export const useGreetingsModel = () => {
     formLabelWidth: computed(() => model.localeStore.formLabelWidth),
     ...model,
     // 权限
-    Permission,
   };
 };

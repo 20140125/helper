@@ -33,9 +33,9 @@ MySQL      数据层（缓存键 / hp_* 表）—— 两边共享的唯一真源
 | `web/web-launcher.ts` | 启动器，监听 **3001** | 用于远程拉起主服务 |
 | `web/routes/` + `web/utils/` + `web/types/` | 后端路由 / 工具 / 类型 | `routes/utils.ts` 是 barrel，新增 utils 要在这里导出 |
 | `web/frontend/` | Vue 3 前端源码 | `src/router/index.ts` 管路由与菜单 |
-| MySQL（`hp_*` / 缓存条目） | 运行时数据唯一真源：规则、模板、祝福语、寄语、RBAC、节假日、每日数据 | Web 经 `web/utils/database/cache-store.ts`、shell 经 `scripts/cache_db.sh` 按缓存键读写；运行时零文件依赖 |
-| `docs/` | 25 篇教程 | 见末尾导航表 |
-| `sql/` | 建表 SQL 与缓存种子（`sql/cache_data/*.sql`） | 全库初始化入口 `helper_database.sql`，缓存数据以数据库为唯一真源 |
+| MySQL（`hp_*` / 缓存条目） | 运行时数据唯一真源：规则、模板、祝福语、寄语、RBAC、节假日、每日数据 | Web 经 `web/utils/database/cache-tables.ts`、shell 经 `scripts/cache_db.sh` 按缓存键读写；运行时零文件依赖 |
+| `hp_knowledge_docs` | 28 篇知识库文档（25 篇系统 + 3 篇用户） | 数据库唯一真源，在 Web「知识库」页维护；见末尾导航表 |
+| `sql/` | 建表 SQL 与业务表种子 | 全库初始化入口 `helper_database.sql`，数据以数据库为唯一真源 |
 
 ## 四个进程
 
@@ -76,16 +76,16 @@ reminder_daemon.sh（按 schedule_config 到点）
 ## 关键约定（改之前先确认）
 
 - **配置唯一真相源是 `web/.env`**，脚本与 Web 共用；改 SMTP / JWT / LLM 要重启 Web，改天气 Key / 生日列表不用
-- **数据库是唯一真源**，业务数据按缓存键存放在 MySQL，`.cache/` 缓存文件已删除；Web 与 shell 分别经 `cache-store.ts` / `cache_db.sh` 读写
+- **数据库是唯一真源**，业务数据按缓存键存放在 MySQL，`.cache/` 缓存文件已删除；Web 与 shell 分别经 `cache-tables.ts` / `cache_db.sh` 读写
 - 卡片渲染链路：脚本取数 → SVG → `rsvg-convert` → PNG（缺 `rsvg-convert` 会出不了图）
 - 脚本里发消息统一走 `send_wecom_message`，不要各写各的 curl
 - 页面清单真源是 `hp_nav_items`（侧边栏菜单 + 贾维斯入口导航），新增页面要在 `/navigation-admin` 登记；前端路由 meta 只管权限校验与兜底标签
 - 改前端源码（含 CSS）后，9527 生产模式需 `cd web/frontend && npm run build` 重建 `web/public/`；5173 开发模式自动热更新
-- 改 `docs/` / `knowledge/` 后重跑 `npm run knowledge:sql`（同步现有库加 `--apply`）；新增 i18n 文案后重跑 `npm run i18n:sql`
+- 知识库文档种子 `sql/knowledge/38_knowledge_docs.sql` 是初始化快照，文档改动由每日全库备份保护；新增 i18n 文案后补 35 号种子并跑 `npm run i18n:types` 同步静态类型
 
 ## 想深入看哪篇
 
-| 你想知道 | 看 docs/ |
+| 你想知道 | 知识库文档（`hp_knowledge_docs`） |
 |---------|---------|
 | 系统由哪几块拼起来 | `02-系统概述与项目结构.md` |
 | 配置怎么配、哪个要重启 | `03-配置初始化.md` |
@@ -97,5 +97,5 @@ reminder_daemon.sh（按 schedule_config 到点）
 | 上线、保活、备份 | `13-部署与运维.md` |
 | 贾维斯自身（工具 / 技能 / 提示词） | `14-贾维斯使用说明.md` |
 
-> 细节别靠记忆：用 `query_knowledge` 检索 `docs/` 拿原文；
+> 细节别靠记忆：用 `query_knowledge` 检索知识库拿原文（文档在 Web「知识库」页维护）；
 > 想知道某个功能在哪个文件 / 目录，用 `query_project_map`。

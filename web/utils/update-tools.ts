@@ -3,6 +3,8 @@ import path from 'path';
 import { execFile } from 'child_process';
 import { PROJECT_DIR } from '@/routes/utils';
 import { UpdateToolScript } from '@/types/update-tools';
+import { recordScriptRun } from '@/utils/trigger';
+import type { ScriptRunContext } from '@/types/trigger-run';
 
 /**
  * 校验必填参数是否完整
@@ -61,10 +63,18 @@ export const updateScriptExists = (scriptPath: string): boolean => fs.existsSync
  * 执行指定路径的 bash 脚本
  * @param scriptPath - 脚本绝对路径
  * @param finalArgs - 传给脚本的参数列表
+ * @param context - 执行记录上下文（来源 / 触发人 / 脚本标识）
  * @returns 脚本执行结果 { stdout, stderr }
+ * @description 与 runScript 一样，成功与失败都写 hp_trigger_runs
  */
-export const execUpdateScript = (scriptPath: string, finalArgs: string[]): Promise<{ stdout: string; stderr: string }> =>
+export const execUpdateScript = (
+  scriptPath: string,
+  finalArgs: string[],
+  context?: ScriptRunContext,
+): Promise<{ stdout: string; stderr: string }> =>
   new Promise((resolve, reject) => {
+    const startedAt = Date.now();
+    const scriptRelPath = path.relative(PROJECT_DIR, scriptPath);
     execFile(
       'bash',
       [scriptPath, ...finalArgs],
@@ -74,11 +84,15 @@ export const execUpdateScript = (scriptPath: string, finalArgs: string[]): Promi
         env: { ...process.env, PROJECT_DIR },
       },
       (err, stdout, stderr) => {
+        const output = { stdout: stdout ?? '', stderr: stderr ?? '' };
         if (err) {
-          reject(new Error(stderr || err.message));
+          const failure = new Error(stderr || err.message);
+          recordScriptRun(scriptRelPath, finalArgs, startedAt, output, failure, context);
+          reject(failure);
           return;
         }
-        resolve({ stdout, stderr });
+        recordScriptRun(scriptRelPath, finalArgs, startedAt, output, null, context);
+        resolve(output);
       },
     );
   });

@@ -18,7 +18,6 @@ export { ENV_FILE } from '@/types/env';
 export { readEnvFile, writeEnvFile, formatEnvValue } from '@/utils/env';
 export { ScriptResult, formatDate, runScript } from '@/utils/script';
 export type { LauncherStatus } from '@/types/launcher';
-export type { RoutePermissionConfig } from '@/types/permission';
 export { readRules, writeRules } from '@/utils/storage';
 export { readWebhooks, writeWebhooks } from '@/utils/storage';
 export type {
@@ -126,7 +125,6 @@ export { getOsRelease, getMemoryInfo, getDiskInfo, getSystemUptime, readDaemonPi
 export { handleFileUpload, handleSkinBackgroundUpload } from '@/utils/upload';
 export {
   handleAppBackgroundUpload,
-  handleAppBackgroundImage,
   readAppBackground,
   saveAppBackground,
   clearAppBackground,
@@ -157,7 +155,7 @@ export {
 } from '@/utils/templates';
 export { attachUserInfo, requirePermission, withPermission } from '@/utils/permission';
 export { accessLogMiddleware } from '@/utils/access-log';
-export { Permission } from '@/types/permission';
+export type { Permission } from '@/types/permission';
 export {
   readRbacConfig,
   writeRbacConfig,
@@ -170,7 +168,6 @@ export {
   updatePermissionMeta,
   readAllPermissionCodes,
   validatePermissionFields,
-  requireSuperAdmin,
 } from '@/utils/rbac';
 export type { RbacConfig, RoleConfig, UserRole, PermissionMeta, PermissionBody } from '@/types/rbac';
 export {
@@ -294,6 +291,12 @@ export {
   clearMemory,
   pickMemoryForPrompt,
   rememberFromTurn,
+  isMemoryEnabled,
+  rankMemoriesByQuery,
+  planMemoryRecall,
+  removeMemoryItem,
+  previewMemoryRecall,
+  listMemoryUsers,
   extractMessageText,
   listApprovals,
   updateApproval,
@@ -359,24 +362,26 @@ export type {
   I18nValueType,
 } from '@/types/i18n';
 
-// 缓存数据管理页（按 13 张 hp_cache_* 表检索、读写与删除；高德地理编码表已独立成页）
+// 外部数据管理页（按批次检索 hp_external_batch / hp_external_item，事务内删除整批数据）
 export {
-  listCacheAdminTables,
-  listCacheAdminEntries,
-  readCacheAdminEntry,
-  writeCacheAdminEntry,
-  deleteCacheAdminEntry,
-  validateCacheAdminWrite,
+  listExternalBatches,
+  listExternalItems,
+  deleteExternalBatch,
+  validateExternalBatchKey,
 } from '@/utils/database';
 export type {
-  CacheAdminTable,
-  CacheAdminEntry,
-  CacheAdminList,
-  CacheAdminQuery,
-  CacheAdminDetail,
-  CacheAdminWriteBody,
-  CacheAdminPeriod,
-} from '@/types/cache-admin';
+  ExternalBatchQuery,
+  ExternalBatchItem,
+  ExternalBatchList,
+  ExternalBatchListResponse,
+  ExternalItemQuery,
+  ExternalItem,
+  ExternalItemList,
+  ExternalItemListResponse,
+  ExternalBatchDeleteQuery,
+  ExternalBatchDeleteResult,
+  ExternalBatchDeleteResponse,
+} from '@/types/external-data';
 
 // 高德地理编码缓存独立页（hp_cache_amap_geocode）
 export {
@@ -424,6 +429,7 @@ export type {
 export {
   listNavigation,
   filterNavigationForUser,
+  buildRouteRules,
   normalizeNavGroup,
   normalizeNavItem,
   saveNavGroup,
@@ -433,3 +439,27 @@ export {
   ensureNavigationSchema,
 } from '@/utils/navigation';
 export type { NavGroup, NavItem, NavData } from '@/types/navigation';
+
+// 手动触发脚本配置与执行记录（数据库唯一真源）
+export {
+  listTriggerScripts,
+  getTriggerScriptByKey,
+  getExecutableScript,
+  ensureTriggerScriptSchema,
+  insertTriggerRun,
+  flushTriggerRuns,
+} from '@/utils/trigger';
+export type { ScriptMeta, ScriptCategory } from '@/types/trigger';
+export type { TriggerRunEntry, TriggerSource, TriggerRunStatus } from '@/types/trigger-run';
+
+// 技能卡片图片（数据库唯一真源）
+export {
+  saveCardImage,
+  getCardImage,
+  findCardImageUrl,
+  handleCardImage,
+  ensureCardImageSchema,
+  parseCardImageMeta,
+} from '@/utils/card-images';
+export { CARD_IMAGES_URL_PREFIX } from '@/types/skill-map';
+export type { CardImageMeta } from '@/types/card-image';

@@ -38,21 +38,6 @@ fetch_with_referer() {
   printf '%s' "$body"
 }
 
-# 带日内归档缓存的 GET（等价于 fetch_url，但命中缓存时不发请求）
-# 参数: $1=api 名（不要带下划线） $2=key（城市/星座等，无则传空字符串）
-#       $3=URL $4=超时秒数(可选，同上默认读 CARD_CURL_TIMEOUT)
-# 归档位置: hp_cache_res_* 的 api_responses/<api>_<key>_<YYYY-MM>.json（KV）
-# 说明: 需要小时级粒度时在前缀加 API_ARCHIVE_SLOT=hour，如
-#       API_ARCHIVE_SLOT=hour fetch_url_cached air_quality shenzhen "$url" 15
-fetch_url_cached() {
-  local api="$1" key="$2" url="$3" timeout="${4:-${CARD_CURL_TIMEOUT:-10}}"
-  local cache_file
-  cache_file=$(api_cache_path "$api" "$key")
-  cached_curl "$cache_file" -s --max-time "$timeout" "$url" \
-    -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" \
-    2>/dev/null
-}
-
 # 抓取 HN 热门 AI 新闻前 N 条
 # 参数: $1=需要的条数（默认 10）
 # 输出: 每行一条 "score|title|url"，按 score 降序

@@ -1,8 +1,9 @@
 /**
  * 系统背景图全局状态
- * @description 跨页面共享背景地址，负责把 URL 应用到 <html> 的 CSS 变量与 data 属性
+ * @description 跨页面共享背景地址，负责把 URL 应用到 <html> 的 CSS 变量与 data 属性；
+ *   背景按登录用户隔离，登录/登出时重新拉取，避免串到上一个账号
  */
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { AppBackgroundService } from '@/services/app-background-service';
@@ -11,6 +12,7 @@ import {
   APP_BACKGROUND_MAX_IMAGE_SIZE,
   APP_BACKGROUND_URL_PATTERN,
 } from '@/constants/app-background';
+import { useAuthStore } from './auth';
 import { useLocaleStore } from './locale';
 
 export const useAppBackgroundStore = defineStore('app-background', () => {
@@ -18,6 +20,8 @@ export const useAppBackgroundStore = defineStore('app-background', () => {
   const service = new AppBackgroundService();
   /** i18n 文案 Store */
   const localeStore = useLocaleStore();
+  /** 登录态 Store */
+  const authStore = useAuthStore();
 
   /** 当前背景图地址，空串表示默认主题 */
   const url = ref('');
@@ -41,9 +45,9 @@ export const useAppBackgroundStore = defineStore('app-background', () => {
   };
 
   /**
-   * 启动时读取背景配置
+   * 读取当前登录用户的背景配置
    * @returns {Promise<void>} 无返回值
-   * @description 接口公开且失败时静默回退默认主题，不阻塞首屏
+   * @description 未登录或接口失败时静默回退默认主题，不阻塞首屏
    */
   const load = async (): Promise<void> => {
     try {
@@ -59,7 +63,7 @@ export const useAppBackgroundStore = defineStore('app-background', () => {
    * 上传并立即应用背景图
    * @param {File} file - 待上传的图片
    * @returns {Promise<void>} 无返回值
-   * @description 前端先校验类型与大小，上传成功后再写入配置并应用
+   * @description 前端先校验类型与大小，上传成功后再写入当前用户自己的记录
    */
   const upload = async (file: File): Promise<void> => {
     if (!APP_BACKGROUND_IMAGE_TYPES.includes(file.type)) {
@@ -102,6 +106,11 @@ export const useAppBackgroundStore = defineStore('app-background', () => {
       uploading.value = false;
     }
   };
+
+  /** 登录/登出后重新拉取本人背景（登录后不刷新页面，只重挂路由） */
+  watch(() => authStore.isLoggedIn, () => {
+    void load();
+  });
 
   return { url, uploading, load, upload, clear, apply };
 });

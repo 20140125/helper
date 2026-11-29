@@ -79,6 +79,17 @@ export {
 } from './memory';
 
 export {
+  rankMemoriesByQuery,
+  planMemoryRecall,
+} from './memory-recall';
+
+export {
+  removeMemoryItem,
+  previewMemoryRecall,
+  listMemoryUsers,
+} from './memory-admin';
+
+export {
   validateAiChatSkinBody,
   readAiChatSkin,
   upsertAiChatSkin,

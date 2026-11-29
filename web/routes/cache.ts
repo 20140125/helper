@@ -31,7 +31,7 @@ router.get('/', async (_req, res) => {
 
 /**
  * GET /:filename(*)
- * 读取指定缓存条目的内容（键可包含子目录，如 api_responses/foo.json）
+ * 读取指定缓存条目的内容（业务配置 / 状态键，键可包含子目录，如 ai-conversations/user/id.json）
  * @param filename - 缓存键，必须以 .json 结尾
  * @returns {{ ok: true, content: string }} 内容字符串
  * @returns {{ ok: false, message: string }} 键非法（400）/ 不存在（404）/ 读取失败（500）

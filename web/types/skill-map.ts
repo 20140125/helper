@@ -2,15 +2,17 @@ import path from 'path';
 import { PROJECT_DIR } from '@/utils/paths';
 
 /**
- * 卡片图片落盘目录：web/public/skill-images/
+ * 卡片脚本的临时输出目录：web/public/skill-images/
  * @description 业务脚本统一使用 card_utils.sh 暴出的 CARD_OUTPUT_DIR 写入此目录；
- *              生产构建后 web/public 由 express.static 统一托管，图片即可直接通过 /skill-images/xxx.png 访问；
- *              开发模式下由 server.ts 单独挂载同名 URL 前缀兜底。
+ *              Web 侧读取后立刻转存 hp_card_images 并删除文件，磁盘不再保留图片本体。
  */
 export const TOOLS_IMAGES_DIR = path.join(PROJECT_DIR, 'web', 'public', 'skill-images');
 
-/** Web 访问卡片图片的 URL 前缀（需与 server.ts 静态挂载及 web/public 物理目录名保持一致） */
+/** 旧版卡片图片 URL 前缀（保留兼容，命中时同样从库内输出，本地文件仅作兜底） */
 export const TOOLS_IMAGES_URL_PREFIX = '/skill-images';
+
+/** 卡片图片对外 URL 前缀（图片本体存 hp_card_images，由 server.ts 动态输出） */
+export const CARD_IMAGES_URL_PREFIX = '/card-images';
 
 // ==============================
 // Skill Map 相关类型定义

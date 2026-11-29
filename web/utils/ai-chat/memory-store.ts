@@ -9,7 +9,8 @@ import {
   deleteCacheKey,
   readCacheJson,
   writeCacheJson,
-} from '@/utils/database/cache-store';
+} from '@/utils/database/cache-tables';
+import { planMemoryRecall } from './memory-recall';
 
 /**
  * 长期记忆读写
@@ -133,19 +134,33 @@ export const clearMemory = async (userEmail: string): Promise<boolean> => {
 };
 
 /**
- * 取用于注入提示词的记忆正文（按热度取前 N 条）
+ * 取用于注入提示词的记忆正文（按本轮提问的相关度选取）
  * @param {string} userEmail - 用户邮箱
+ * @param {string} [query] - 本轮用户提问；为空时回退到按热度取前 N 条
  * @param {number} [limit] - 最多注入条数
  * @returns {Promise<string[]>} 记忆正文列表
- * @description 注入是「读取」也算一次命中：hits 反映「它出现过多少轮」，是淘汰策略的输入。
+ * @description 相关命中优先，再补少量常驻条目（用户画像兜底）；query 为空时保留旧的
+ *   按热度排序行为，供未传提问的调用方平滑过渡。注入是「读取」也算一次命中：
+ *   hits 反映「它出现过多少轮」，是淘汰策略的输入。
  */
-export const pickMemoryForPrompt = async (userEmail: string, limit = 10): Promise<string[]> => {
+export const pickMemoryForPrompt = async (
+  userEmail: string,
+  query = '',
+  limit = 10,
+): Promise<string[]> => {
   const memory = await readMemory(userEmail);
   if (memory.items.length === 0) return [];
   const now = Date.now();
-  const picked = [...memory.items]
-    .sort((a, b) => b.hits - a.hits || b.updated_at - a.updated_at)
-    .slice(0, limit);
+  const ids = query.trim()
+    ? planMemoryRecall(memory.items, query, limit).ids
+    : [...memory.items]
+      .sort((a, b) => b.hits - a.hits || b.updated_at - a.updated_at)
+      .slice(0, limit)
+      .map((i) => i.id);
+  const byId = new Map(memory.items.map((i) => [i.id, i]));
+  const picked = ids
+    .map((id) => byId.get(id))
+    .filter((i): i is MemoryItem => Boolean(i));
   picked.forEach((i) => { i.hits += 1; i.updated_at = now; });
   await writeMemory(memory);
   return picked.map((i) => i.content);

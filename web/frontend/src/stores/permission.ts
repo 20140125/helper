@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { Permission } from '@/types/permission';
+import type { Permission } from '@/types/permission';
 
 // ==============================
 // 权限 Store 类

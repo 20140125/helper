@@ -16,8 +16,8 @@ argument-hint: "[页面名称或功能描述]"
 | 3️⃣ | **建后端**（有 API 时） | `types/ → utils/<模块>/ → routes/utils.ts barrel → routes/<模块>.ts → server.ts 注册` | 有 API |
 | 4️⃣ | **建前端** | `types/ → services/ → models/ → constants/(如有) → views/ → locales/ → router/`；其中 model/service 推荐用 `/生成Vue组件 <name> -t model\|service` 起脚手架 | ✅ |
 | 5️⃣ | **按需拆组件** | View 预计 >200 行 → 拆 `components/<模块>/`；**优先调用 `/生成Vue组件 <name> -t basic\|card\|drawer`** 生成合规脚手架，再填业务字段 | 酌情 |
-| 6️⃣ | **同步数据配置** | 按 `references/07-cache-json-sync.md` 的一键脚本补齐 `permission_metas` / `rbac` / `api_categories` / `api_items` | ✅ |
-| 7️⃣ | **自检 + 规范审查** | 跑 07 的自检脚本 + `/审查Web规范` | ✅ |
+| 6️⃣ | **同步数据配置** | 按 `references/07-cache-json-sync.md` 在 Web 管理页或 `sql/` 种子登记 `hp_permissions` / `hp_role_permissions` / `hp_api_categories` / `hp_api_items` / `hp_api_permissions` | ✅ |
+| 7️⃣ | **自检 + 规范审查** | 按 07 清单核对数据表登记 + `/审查Web规范` | ✅ |
 
 ### 详细说明
 
