@@ -270,7 +270,7 @@ export class ApiCategoryModel extends BaseModel {
  * Composition API 包装函数
  * @description 将 ApiCategoryModel 类包装为 Composition API 可用的函数
  */
-export const useApiCategoryModel = () => {
+export const useApiCategoriesModel = () => {
   const model = new ApiCategoryModel();
 
   // 在组件挂载时调用 mounted 方法

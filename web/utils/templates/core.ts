@@ -1,16 +1,20 @@
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from '@/utils/database/connection';
-import { readCacheBody, writeCacheBody } from '@/utils/database/cache-tables';
 
-/** 模板全文键：hp_kv_state 保真 /raw 写入的额外字段（description / metadata / placeholders 等） */
-const TEMPLATES_KEY = 'message_templates.json';
+/** /raw 全文由三张业务表合成，文档级说明固定由代码给出 */
+const DOC_DESCRIPTION = 'Helper 智能提醒系统消息模板配置';
+const DOC_METADATA = { author: 'helper', version: '1.0.0' };
 
 /** 三张业务表的写入列 */
 const TEMPLATE_COLUMNS = ['template_key', 'style', 'content', 'version'] as const;
 const STYLE_COLUMNS = ['style_key', 'name', 'description', 'target'] as const;
 const NAME_COLUMNS = ['template_key', 'display_name'] as const;
 
-/** 从三张表还原结构化配置（字段与旧 readBusiness 一致） */
+/**
+ * 从三张业务表还原完整模板配置
+ * @returns {Promise<Record<string, unknown>>} 模板配置文档
+ * @description /raw 全文是三表的合成视图，没有独立的元数据表或 KV 通道
+ */
 const readFromTables = async (): Promise<Record<string, unknown>> => {
   const pool = getPool();
   const templates = (await pool.query<RowDataPacket[]>(
@@ -39,13 +43,18 @@ const readFromTables = async (): Promise<Record<string, unknown>> => {
   for (const row of names) nameMap[String(row.template_key)] = String(row.display_name ?? '');
   return {
     version: templates[0] ? String(templates[0].version ?? '1.0.0') : '1.0.0',
-    description: 'Helper 智能提醒系统消息模板配置',
+    description: DOC_DESCRIPTION,
     templates: body, styles: styleMap, template_names: nameMap,
-    metadata: { author: 'helper', version: '1.0.0' },
+    metadata: DOC_METADATA,
   };
 };
 
-/** 把配置展开写入三张表（事务内整表替换，与旧 writeBusiness 一致） */
+/**
+ * 把配置展开写入三张表（事务内整表替换）
+ * @param {Record<string, unknown>} doc - 模板配置文档
+ * @returns {Promise<void>}
+ * @description 只落三表承载的字段；/raw 里的其它自定义字段不保留
+ */
 const writeToTables = async (doc: Record<string, unknown>): Promise<void> => {
   const version = String(doc.version ?? '1.0.0');
   const templates: Array<Record<string, unknown>> = Object.entries(doc.templates ?? {}).flatMap(([key, styles]) =>
@@ -97,35 +106,33 @@ const writeToTables = async (doc: Record<string, unknown>): Promise<void> => {
 
 /**
  * 读取模板配置对象
- * @returns {Promise<Record<string, unknown>>} 三张表结构 + hp_kv_state 里的额外字段
- * @description 三表字段优先覆盖全文，避免 /raw 里的旧结构遮蔽业务表真源
+ * @returns {Promise<Record<string, unknown>>} 三张业务表合成的完整配置
  */
-export const readTemplates = async (): Promise<Record<string, unknown>> => {
-  const synth = await readFromTables();
-  const raw = await readCacheBody(TEMPLATES_KEY);
-  let extra: Record<string, unknown> = {};
-  if (raw) {
-    try { extra = JSON.parse(raw) as Record<string, unknown>; } catch { /* 全文损坏时忽略 */ }
-  }
-  return { ...extra, ...synth };
-};
+export const readTemplates = async (): Promise<Record<string, unknown>> => readFromTables();
 
-/** 写入模板配置：全文保真 + 同步三张表 */
+/**
+ * 写入模板配置：展开到三张业务表
+ * @param {Record<string, unknown>} templates - 模板配置对象
+ * @returns {Promise<void>}
+ */
 export const writeTemplates = async (templates: Record<string, unknown>): Promise<void> => {
-  await writeCacheBody(TEMPLATES_KEY, JSON.stringify(templates, null, 2));
   await writeToTables(templates);
 };
 
-/** 读取 /raw 编辑器的原始全文；hp_kv_state 无该键时回退三表合成结果 */
-export const readRawTemplates = async (): Promise<string> => {
-  const raw = await readCacheBody(TEMPLATES_KEY);
-  return raw ?? JSON.stringify(await readFromTables(), null, 2);
-};
+/**
+ * 读取 /raw 编辑器的原始全文
+ * @returns {Promise<string>} 三张业务表合成的 JSON 全文
+ */
+export const readRawTemplates = async (): Promise<string> =>
+  JSON.stringify(await readFromTables(), null, 2);
 
-/** 写入 /raw 原始全文：原样保真 + 同步三张表 */
+/**
+ * 写入 /raw 原始全文：解析后展开到三张业务表
+ * @param {string} content - 完整 JSON 字符串
+ * @returns {Promise<void>}
+ */
 export const writeRawTemplates = async (content: string): Promise<void> => {
   const doc = JSON.parse(content) as Record<string, unknown>;
-  await writeCacheBody(TEMPLATES_KEY, content);
   await writeToTables(doc);
 };
 

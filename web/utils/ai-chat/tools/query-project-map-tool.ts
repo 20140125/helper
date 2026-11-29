@@ -1,5 +1,5 @@
 import { queryProjectMap } from '@/utils/ai-chat/project-map';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /**
  * query_project_map 工具实现
@@ -13,33 +13,7 @@ import type { ToolImpl, ToolResult } from '@/types/ai-chat';
  *   - "卡片相关的脚本在哪"                              → { keyword: 'card' }
  *   - "web/utils 里有哪些模块"                          → { path: 'web/utils', type: 'dir' }
  */
-export const queryProjectMapTool: ToolImpl = {
-  name: 'query_project_map',
-  description:
-    '查项目结构：有哪些目录与文件、各自是什么（取自首行注释的一句话描述）。'
-    + '不传参数返回顶层概览（各目录的文件数 / 子目录数）；传 path 列出该目录下条目；传 keyword 按路径或描述模糊搜。'
-    + '回答「这个功能在哪个文件 / scripts 下有什么脚本 / web/utils 有哪些模块」时用本工具；'
-    + '要文档内容用 query_knowledge，要看某个文件的具体内容用 read_project_file。'
-    + '只读，不返回文件内容；看不到 frontend/、node_modules/ 等已排除目录属正常。',
-  parameters: {
-    type: 'object',
-    properties: {
-      path: {
-        type: 'string',
-        description: '目录前缀（相对项目根，如 scripts / web/utils）；不传则为顶层概览',
-      },
-      keyword: {
-        type: 'string',
-        description: '按路径或描述模糊搜索，如 card、daemon、weather',
-      },
-      type: {
-        type: 'string',
-        enum: ['dir', 'file'],
-        description: '只看目录或只看文件，默认都看',
-      },
-    },
-  },
-  requiredPermissions: ['project:view'],
+export const queryProjectMapTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     const rawPath = typeof args.path === 'string' ? args.path.trim() : '';
     const keyword = typeof args.keyword === 'string' ? args.keyword.trim() : '';
@@ -50,7 +24,7 @@ export const queryProjectMapTool: ToolImpl = {
       return {
         ok: false,
         data: `没有匹配的条目${rawPath ? `（path=${rawPath}）` : ''}${keyword ? `（keyword=${keyword}）` : ''}。`
-          + '可先不传参数看顶层概览，或先加载 project-read 技能了解目录职责。',
+          + '可先不传参数看顶层概览，或先加载对应技能说明书了解目录职责。',
       };
     }
 

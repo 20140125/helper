@@ -32,8 +32,8 @@
 #
 # template_id 说明：
 #   - 提醒类沿用消息模板库的 type（morning / birthday / holiday …）
-#   - 卡片技能类直接复用 web/types/skill-map.ts 里的技能 key（stock_market / weibo_hot …），
-#     与 card_skill 工具的 skill_key 完全一致，模型/前端无需再做一层名字转换
+#   - 卡片技能类 template_id 与 scripts/tools/ 下脚本文件名（去 .sh）一致，
+#     映射见下方 TEMPLATE_SCRIPT_MAP
 #
 # 卡片技能（脚本位于 scripts/tools/ 下）由 run_rule 统一开推送闸门，见下方委托逻辑
 

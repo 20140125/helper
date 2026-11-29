@@ -489,7 +489,7 @@ bash scripts/tools/card.sh "github trending"
 
 约定与边界：
 
-- 卡片技能类的 template_id **直接复用 `web/types/skill-map.ts` 的技能 key**，与 `card_skill` 工具的 `skill_key` 完全一致，无需名字转换
+- 卡片技能类的 template_id 与 `scripts/tools/` 下脚本文件名（去 .sh）一致，映射见 `scripts/custom_rules/runner.sh` 的 `TEMPLATE_SCRIPT_MAP`
 - 卡片脚本由 runner 统一开 `PUSH_CARD_IMAGE=1` + `SKILL_CARD_SEND_ON_WECHAT=true` 闸门（脚本在子 shell 中执行，开关不外泄）；`weather_alert_card` 额外置 `CRON_MODE=1`，无异常天气时静默跳过
 - 卡片推送走 `msgtype=image`，发给**全部已配置 webhook**（规则上的 `webhookIds` 对卡片类不生效）
 - `qrcode`（content 必填）与 `diagram_card`（spec 必填）未纳入映射——参数无法在规则里表达
@@ -531,7 +531,7 @@ bash scripts/view_logs.sh states                # 统计
 
 > AI 运行追踪写 `hp_ai_run_traces`；`api_responses/*` 是 `hp_external_batch` / `hp_external_item` 里的外部抓取批次，不属于日志。
 
-**数据** 全部以 MySQL 业务表为唯一真源，由 Web 领域模块与 shell 脚本直连读写，运行时零文件依赖。通用通道是 `scripts/cache_db.sh` 的 `db_query`（只读 SELECT，输出平表行 JSON 数组）与 `db_exec`（事务内执行一组参数化写语句）；只有杂项状态键与 `/raw` 全文仍走 `hp_kv_state`。已下线的 11 张 `hp_cache_res_*` 分类表、`.cache/` 目录、按缓存键展开 JSON 的适配层，以及「缓存数据管理」页（`/cache-admin`）都不要再引用。
+**数据** 全部以 MySQL 业务表为唯一真源，由 Web 领域模块与 shell 脚本直连读写，运行时零文件依赖。通用通道是 `scripts/cache_db.sh` 的 `db_query`（只读 SELECT，输出平表行 JSON 数组）与 `db_exec`（事务内执行一组参数化写语句）；模板配置由三张 `hp_template*` 表合成、审批单落 `hp_ai_approvals`、看护节流与油价对比落 `hp_runtime_state`，通用状态 KV 表、模板元数据表与 `/api/cache` 通道均已下线。已下线的 11 张 `hp_cache_res_*` 分类表、`.cache/` 目录、按缓存键展开 JSON 的适配层，以及「缓存数据管理」页（`/cache-admin`）都不要再引用。
 
 | 业务表 | 内容 |
 |--------|------|

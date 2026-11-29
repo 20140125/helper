@@ -66,7 +66,7 @@ _check_tomorrow_adjust() {
 #   检查明天是否调休上班并发送提前一天预告（建议晚上 18:00 触发）。
 #   「今天是补班日」的独立强提醒已停用，改为并入早上 08:00 的早安提醒。
 cmd_adjust() {
-    LOG_FILE="${PROJECT_DIR}/workday_manager.log"
+    LOG_FILE="workday_manager.log"
     source "${PROJECT_DIR}/log_utils.sh"
 
     log_info "======================================"

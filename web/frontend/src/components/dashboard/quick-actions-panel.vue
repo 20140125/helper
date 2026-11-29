@@ -33,15 +33,6 @@
           variant="outline"
           size="large"
           block
-          @click="emit('goToTrigger')"
-        >
-          <template #icon><t-icon name="play-circle" /></template>
-          {{ t.dashboard.shortcutTrigger }}
-        </t-button>
-        <t-button
-          variant="outline"
-          size="large"
-          block
           @click="emit('goToLogs')"
         >
           <template #icon><t-icon name="file-paste" /></template>
@@ -67,8 +58,6 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  /** 跳转到触发器页面 */
-  (e: 'goToTrigger'): void;
   /** 跳转到日志页面 */
   (e: 'goToLogs'): void;
 }>();

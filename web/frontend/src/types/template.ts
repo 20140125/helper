@@ -1,12 +1,6 @@
 import type { ApiResponse } from './api';
 
 /**
- * 模板占位符映射类型
- * @description 键为占位符名称，值为占位符描述
- */
-export type TemplatePlaceholders = Record<string, string>;
-
-/**
  * 模板内容类型
  * @description 描述从服务端获取的模板内容结构
  */
@@ -40,7 +34,7 @@ export interface MessageTypeOption {
 
 /**
  * 模板风格元数据
- * @description 描述 message_templates.json 中 styles 字段的单个风格配置
+ * @description 描述模板配置中 styles 字段的单个风格配置（来自 hp_template_styles）
  */
 export interface TemplateStyleMeta {
   /** 风格显示名称 */
@@ -53,13 +47,11 @@ export interface TemplateStyleMeta {
 
 /**
  * 完整模板配置
- * @description 描述 message_templates.json 的完整结构
+ * @description 描述三张 hp_template* 业务表合成的完整结构
  */
 export interface TemplateConfig {
   /** 模板内容，key 为消息类型，value 为各风格模板字符串 */
   templates: Record<string, Record<string, string>>;
-  /** 占位符说明 */
-  placeholders: TemplatePlaceholders;
   /** 风格元数据，key 为风格 key */
   styles: Record<string, TemplateStyleMeta>;
   /** 模板类型 key → 中文名称映射 */

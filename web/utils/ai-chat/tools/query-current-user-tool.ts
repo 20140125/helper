@@ -6,7 +6,7 @@
 
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from '@/utils/database/connection';
-import type { ToolImpl, ToolResult, ToolContext } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult, ToolContext } from '@/types/ai-chat';
 
 /**
  * 格式化数据库时间
@@ -18,21 +18,7 @@ const toTime = (value: unknown): string => {
   return Number.isFinite(ts) && ts > 0 ? new Date(ts).toLocaleString('zh-CN', { hour12: false }) : '';
 };
 
-export const queryCurrentUserTool: ToolImpl = {
-  name: 'query_current_user',
-  description:
-    '查询当前登录用户是谁：返回邮箱、是否超级管理员、角色、首次登录与最近登录时间。'
-    + '用于回答「我是谁」「现在登录的用户是谁」「我是什么角色」「我的账号信息」等问题。'
-    + '只读，且只返回当前用户本人的信息，不能查询其他用户。',
-  parameters: {
-    type: 'object',
-    properties: {},
-  },
-  examples: [
-    { user: '我是谁？', args: {} },
-    { user: '现在登录的用户是谁', args: {} },
-    { user: '我是什么角色', args: {} },
-  ],
+export const queryCurrentUserTool: ToolImplementation = {
   invoke: async (_args: Record<string, unknown>, ctx: ToolContext): Promise<ToolResult> => {
     const email = ctx.userEmail?.trim();
     if (!email) {

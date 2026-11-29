@@ -2,7 +2,9 @@ import { computed, onBeforeUnmount, onMounted, ref, type ComputedRef, type Ref }
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { SkillStoreService } from '@/services/skill-store-service';
-import type { SkillStoreItem } from '@/types/skill-store';
+import { FormMode } from '@/constants/form';
+import type { AutoFormField } from '@/types/auto-form';
+import type { SkillStoreEditForm, SkillStoreItem } from '@/types/skill-store';
 
 /** 状态筛选取值 */
 export type SkillStoreStatusFilter = 'all' | 'installed' | 'uninstalled';
@@ -12,22 +14,22 @@ export type SkillStoreStatusFilter = 'all' | 'installed' | 'uninstalled';
 // ==============================
 
 /**
- * 技能库管理页 Model
- * @description 负责技能清单加载、关键字与状态筛选、安装 / 卸载 / 发布、详情抽屉与快照重载；
- *   技能包真源在 hp_ai_skill_packages，安装结果写入 hp_ai_skill_docs
+ * 技能库管理页 Model（唯一技能页面）
+ * @description 一个技能一张卡片：列表、安装 / 卸载（只切换 enabled，不删数据）、只读详情；
+ *   独立编辑抽屉只允许改 description / content，工具定义依赖的字段不受影响
  */
 export class SkillStoreModel extends BaseModel {
   /**
    * 技能库服务
    * @type {SkillStoreService}
-   * @description 封装全部后端接口，View 不直接发请求
+   * @description 封装技能清单、安装 / 卸载与快照重载接口，View 不直接发请求
    */
   service: SkillStoreService = new SkillStoreService();
 
   /**
    * 技能清单
    * @type {Ref<SkillStoreItem[]>}
-   * @description 含未安装与已下架技能，供管理页完整展示
+   * @description 含未安装与内置技能，供卡片完整展示
    */
   items: Ref<SkillStoreItem[]> = ref([]);
 
@@ -62,7 +64,7 @@ export class SkillStoreModel extends BaseModel {
   /**
    * 详情抽屉显隐
    * @type {Ref<boolean>}
-   * @description 打开时展示技能包正文与元数据
+   * @description 点击卡片任意位置打开，只读展示 Markdown 正文与元数据
    */
   drawerVisible: Ref<boolean> = ref(false);
 
@@ -72,6 +74,41 @@ export class SkillStoreModel extends BaseModel {
    * @description null 表示抽屉已关闭
    */
   detail: Ref<SkillStoreItem | null> = ref(null);
+
+  /**
+   * AI 帮写进行中
+   * @type {Ref<boolean>}
+   * @description 控制按钮 loading，避免并发重复生成
+   */
+  generating: Ref<boolean> = ref(false);
+
+  /**
+   * 编辑表单渲染 key
+   * @type {Ref<number>}
+   * @description 草稿回填后递增，强制 Markdown 编辑器重建以显示新内容
+   */
+  editorKey: Ref<number> = ref(0);
+
+  /**
+   * 编辑抽屉显隐
+   * @type {Ref<boolean>}
+   * @description 与只读详情分开，编辑只开放说明与正文两个字段
+   */
+  editDrawerVisible: Ref<boolean> = ref(false);
+
+  /**
+   * 当前编辑的技能
+   * @type {Ref<SkillStoreItem | null>}
+   * @description null 表示抽屉已关闭
+   */
+  editing: Ref<SkillStoreItem | null> = ref(null);
+
+  /**
+   * 编辑表单数据
+   * @type {Ref<SkillStoreEditForm>}
+   * @description 只含说明与正文，提交时不会带上工具定义相关字段
+   */
+  editFormData: Ref<SkillStoreEditForm> = ref({ description: '', content: '' });
 
   /**
    * 筛选后的技能清单
@@ -109,30 +146,41 @@ export class SkillStoreModel extends BaseModel {
   }
 
   /**
-   * 表格列配置
-   * @returns {ComputedRef<Array<Record<string, unknown>>>} TDesign 列定义
-   * @description 副作用 / 状态 / 操作走插槽，跟随语言切换刷新表头
+   * 编辑表单字段配置
+   * @returns {ComputedRef<AutoFormField[]>} 说明与正文两个字段
+   * @description 复用现有语言包文案；工具名、等级、参数、权限等字段不开放编辑
    */
-  get columns(): ComputedRef<Array<Record<string, unknown>>> {
+  get editFormFields(): ComputedRef<AutoFormField[]> {
     return computed(() => {
       const { t } = this.localeStore;
       return [
-        { colKey: 'name', title: t.skillStore.colName, width: 170 },
-        { colKey: 'description', title: t.skillStore.colDescription, ellipsis: true },
-        { colKey: 'version', title: t.skillStore.colVersion, width: 90 },
-        { colKey: 'effect', title: t.skillStore.colEffect, width: 100 },
-        { colKey: 'status', title: t.skillStore.colStatus, width: 110 },
-        { colKey: 'author', title: t.skillStore.colAuthor, width: 130, ellipsis: true },
-        { colKey: 'actions', title: t.skillStore.colActions, width: 210, fixed: 'right' },
+        {
+          name: 'description', label: t.aiSkillDocs.fieldDescription, type: 'textarea',
+          autosize: { minRows: 3, maxRows: 6 }, maxlength: 2000, showWordLimit: true,
+          rules: [{ required: true, message: t.common.required }],
+        },
+        {
+          name: 'content', label: t.skillStore.fieldContent, type: 'markdown',
+          markdownHeight: '420px',
+          rules: [{ required: true, message: t.common.required }],
+        },
       ];
     });
+  }
+
+  /**
+   * 编辑抽屉模式
+   * @returns {ComputedRef<FormMode>} 固定为编辑模式
+   */
+  get editFormMode(): ComputedRef<FormMode> {
+    return computed(() => FormMode.Edit);
   }
 
   /**
    * 副作用等级标签文案
    * @param {string} effect - read / action / mutation
    * @returns {string} 当前语言下的标签
-   * @description 复用技能说明书页已有的三档文案，避免重复登记语言包
+   * @description 复用说明书页已有的三档文案，避免重复登记语言包
    */
   effectLabel = (effect: string): string => {
     const { t } = this.localeStore;
@@ -149,7 +197,6 @@ export class SkillStoreModel extends BaseModel {
    */
   statusLabel = (item: SkillStoreItem): string => {
     const { t } = this.localeStore;
-    if (!item.available) return t.skillStore.statusUnavailable;
     if (item.installed) return item.builtin ? t.skillStore.statusBuiltin : t.skillStore.statusInstalled;
     return t.skillStore.statusUninstalled;
   };
@@ -160,13 +207,12 @@ export class SkillStoreModel extends BaseModel {
    * @returns {string} TDesign tag 主题
    */
   statusTheme = (item: SkillStoreItem): string => {
-    if (!item.available) return 'default';
     if (!item.installed) return 'warning';
     return item.builtin ? 'primary' : 'success';
   };
 
   /**
-   * 加载技能库清单
+   * 加载技能卡片清单
    * @returns {Promise<void>}
    * @description 页面挂载与每次写操作后调用；失败只提示，不清空已有列表
    */
@@ -189,7 +235,7 @@ export class SkillStoreModel extends BaseModel {
    * @param {(name: string) => Promise<{ code: number; message: string }>} action - 服务方法
    * @param {string} successText - 成功提示文案
    * @returns {Promise<void>}
-   * @description 成功后重载列表，让安装状态与能力数量立刻反映出来
+   * @description 成功后重载列表，让安装状态立刻反映到卡片上
    */
   runMutation = async (
     name: string,
@@ -213,7 +259,7 @@ export class SkillStoreModel extends BaseModel {
   };
 
   /**
-   * 安装技能
+   * 安装技能（启用说明书）
    * @param {string} name - 技能名
    * @returns {Promise<void>}
    */
@@ -222,7 +268,7 @@ export class SkillStoreModel extends BaseModel {
   };
 
   /**
-   * 卸载技能
+   * 卸载技能（停用说明书，正文保留）
    * @param {string} name - 技能名
    * @returns {Promise<void>}
    */
@@ -231,39 +277,35 @@ export class SkillStoreModel extends BaseModel {
   };
 
   /**
-   * 发布技能（把说明书登记成技能包）
-   * @param {string} name - 技能名
+   * 卡片上的安装 / 卸载切换
+   * @param {SkillStoreItem} item - 技能条目
    * @returns {Promise<void>}
+   * @description 未安装点「安装」、已安装点「卸载」；只切换 enabled 状态，不物理删除任何数据
    */
-  publishSkill = async (name: string): Promise<void> => {
-    await this.runMutation(name, this.service.publish, this.localeStore.t.skillStore.publishSuccess);
+  toggleSkill = async (item: SkillStoreItem): Promise<void> => {
+    if (item.builtin) return;
+    if (item.installed) await this.uninstallSkill(item.name);
+    else await this.installSkill(item.name);
   };
 
   /**
-   * 重载贾维斯技能快照
+   * 刷新卡片（合并原「重载快照」）
    * @returns {Promise<void>}
-   * @description 外部直连改库后使用，同时刷新列表
+   * @description 先让后端重载贾维斯内存快照（外部直连改库后也能立即生效），再拉最新列表；
+   *   快照重载失败不阻断列表刷新，后端还有 10 秒轮询兜底
    */
-  reloadSnapshot = async (): Promise<void> => {
-    this.pageLoading.value = true;
+  refreshAll = async (): Promise<void> => {
     try {
-      const res = await this.service.reload();
-      if (res.code !== 0) {
-        MessagePlugin.error(res.message || this.localeStore.t.common.operationFailedRetry);
-        return;
-      }
-      MessagePlugin.success(this.localeStore.t.skillStore.reloadSuccess);
-      await this.loadList();
+      await this.service.reload();
     } catch {
-      MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
-    } finally {
-      this.pageLoading.value = false;
+      // 快照重载失败不阻断列表刷新
     }
+    await this.loadList();
   };
 
   /**
    * 打开详情抽屉
-   * @param {SkillStoreItem} item - 列表行（正文已随列表返回）
+   * @param {SkillStoreItem} item - 技能条目（正文已随列表返回）
    * @returns {void}
    */
   openDetail = (item: SkillStoreItem): void => {
@@ -281,12 +323,97 @@ export class SkillStoreModel extends BaseModel {
   };
 
   /**
+   * 打开编辑抽屉
+   * @param {SkillStoreItem} item - 技能条目（正文已随列表返回）
+   * @returns {void}
+   */
+  openEdit = (item: SkillStoreItem): void => {
+    this.editing.value = item;
+    this.editFormData.value = { description: item.description, content: item.content };
+    this.editDrawerVisible.value = true;
+  };
+
+  /**
+   * 关闭编辑抽屉
+   * @returns {void}
+   */
+  closeEdit = (): void => {
+    this.editDrawerVisible.value = false;
+    this.editing.value = null;
+    this.editFormData.value = { description: '', content: '' };
+  };
+
+  /**
+   * AI 帮写草稿并回填表单
+   * @returns {Promise<void>}
+   * @description 只把建议写入表单，不直接保存；用户确认后由 submitEdit 写库
+   */
+  aiDraft = async (): Promise<void> => {
+    if (!this.editing.value || this.generating.value) return;
+    const form = this.editFormData.value;
+    this.generating.value = true;
+    try {
+      const res = await this.service.aiDraft({
+        name: this.editing.value.name,
+        description: form.description,
+        content: form.content,
+      });
+      if (res.code !== 0) {
+        MessagePlugin.error(res.message || this.localeStore.t.skillStore.aiDraftFailed);
+        return;
+      }
+      this.editFormData.value = {
+        description: res.data.draft.description,
+        content: res.data.draft.content,
+      };
+      this.editorKey.value += 1;
+      MessagePlugin.success(this.localeStore.t.skillStore.aiDraftSuccess);
+    } catch {
+      MessagePlugin.error(this.localeStore.t.skillStore.aiDraftFailed);
+    } finally {
+      this.generating.value = false;
+    }
+  };
+
+  /**
+   * 提交说明与正文编辑
+   * @returns {Promise<void>}
+   * @description 只提交两列；保存成功后刷新列表，工具定义依赖字段保持不变
+   */
+  submitEdit = async (): Promise<void> => {
+    const form = this.editFormData.value;
+    if (!this.editing.value || !form.description.trim() || !form.content.trim()) {
+      MessagePlugin.warning(this.localeStore.t.common.required);
+      return;
+    }
+    this.pageLoading.value = true;
+    try {
+      const res = await this.service.updateText({
+        name: this.editing.value.name,
+        description: form.description.trim(),
+        content: form.content.trim(),
+      });
+      if (res.code !== 0) {
+        MessagePlugin.error(res.message || this.localeStore.t.common.operationFailedRetry);
+        return;
+      }
+      MessagePlugin.success(this.localeStore.t.common.updateSuccess);
+      this.closeEdit();
+      await this.loadList();
+    } catch {
+      MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
+    } finally {
+      this.pageLoading.value = false;
+    }
+  };
+
+  /**
    * 页面挂载
    * @returns {void}
    */
   mounted = (): void => {
     this.startResizeListener();
-    this.loadList();
+    void this.loadList();
   };
 
   /**
@@ -314,6 +441,7 @@ export const useSkillStoreModel = () => {
     ...model,
     filteredItems: model.filteredItems,
     statusOptions: model.statusOptions,
-    columns: model.columns,
+    editFormFields: model.editFormFields,
+    editFormMode: model.editFormMode,
   };
 };

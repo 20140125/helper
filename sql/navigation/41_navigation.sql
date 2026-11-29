@@ -52,7 +52,6 @@ INSERT IGNORE INTO `hp_nav_items` (route_name, path, label_key, label_zh, icon, 
   ('api-categories', '/interface-categories', 'menu.apiCategories', '接口分类', 'folder', 'features', 0, 70, 'api-category:view', 0, '接口分类管理', '[\"query_api_categories\"]', 1),
   ('greetings', '/greetings', 'menu.greetings', '节日祝福语', 'gift', 'features', 0, 80, 'greetings:view', 0, '节日祝福语文案库维护', '[\"query_greetings\"]', 1),
   ('reminder-quotes', '/reminder-quotes', 'menu.reminderQuotes', '提醒寄语', 'chat', 'features', 0, 90, 'reminder-quotes:view', 0, '早安 / 午餐 / 下班等寄语库维护', '[\"query_reminder_quotes\"]', 1),
-  ('trigger', '/trigger', 'menu.trigger', '手动触发', 'play-circle', 'features', 0, 100, 'trigger:view', 0, '页面选脚本执行并实时看输出（年度更新工具也在这一页）', '[\"list_scripts\",\"trigger_script\",\"annual_update\"]', 1),
   ('approvals', '/approvals', 'menu.approvals', 'AI 审批', 'check-circle', 'features', 1, 110, 'ai-approvals:view', 0, '贾维斯增删改审批单：通过并执行 / 驳回，仅超级管理员可决策', '[\"request_approval\"]', 1),
   ('ai-cost', '/ai-cost', 'menu.aiCost', 'AI 成本看板', 'chart-bubble', 'operations', 1, 120, 'ai-chat:view', 0, '按天 / 模型 / 工具三个维度聚合 LLM 调用成本与耗时', '[]', 1),
   ('ai-chat-admin', '/ai-chat-admin', 'menu.aiChatAdmin', 'AI 回话分析', 'chart-bubble', 'operations', 1, 130, 'ai-chat:view', 0, '', '[]', 1),
@@ -73,10 +72,13 @@ INSERT IGNORE INTO `hp_nav_items` (route_name, path, label_key, label_zh, icon, 
 INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
   ('ai-memory', '/ai-memory', 'menu.aiMemory', 'AI 记忆管理', 'history', 'features', 1, 155, 'ai-memory:view', 0, '查看贾维斯在对话中自动沉淀的长期记忆，支持删除与清空、验证按提问的相关性召回', '[]', 1);
 
--- ── md 技能说明书（幂等补充，见 sql/ai/48_ai_skill_docs.sql）──────────
-INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
-  ('ai-skill-docs', '/ai-skill-docs', 'menu.aiSkillDocs', '技能说明书', 'book', 'features', 1, 158, 'ai-skill-docs:view', 0, '维护贾维斯按需加载的 md 技能说明书，增删改与停用即时生效，无需改代码或发版', '["load_skill"]', 1);
+-- 「技能说明书」页已并入技能库：清理存量库里的旧菜单入口（幂等，不删其它导航配置）
+DELETE FROM `hp_nav_items` WHERE `route_name` = 'ai-skill-docs';
 
--- ── 技能库管理页入口（幂等补充）────────────────────────────
+-- ── 技能库管理页（唯一技能入口，幂等补充）──────────────────────
 INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
-  ('skill-store', '/skill-store', 'menu.skillStore', '技能库', 'app', 'features', 1, 159, 'ai-skill-docs:view', 0, '安装 / 卸载 / 发布技能，安装后贾维斯立即可以使用，卸载后技能与能力一起消失', '["skill_store"]', 1);
+  ('skill-store', '/skill-store', 'menu.skillStore', '技能库', 'app', 'features', 1, 159, 'ai-skill-docs:view', 0, '卡片式展示每个技能，安装 / 卸载只切换启用状态：安装后贾维斯立即可以使用，卸载后不再加载且数据保留；可编辑说明书正文', '["skill_store"]', 1);
+
+-- ── 贾维斯人设修改页（幂等补充）──────────────────────────
+INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
+  ('ai-persona', '/ai-persona', 'menu.aiPersona', '贾维斯人设', 'user-talk', 'features', 1, 156, 'config:view', 0, '编辑贾维斯完整 system prompt（人设 / 职责 / 风格 / 安全边界 / 工具规则），正文存 hp_env_config.AI_PERSONA，保存后下一次对话即时生效', '[]', 1);

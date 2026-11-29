@@ -1,5 +1,5 @@
 import { readReminderQuotesFromDb } from '@/utils/database/content-library';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /**
  * query_reminder_quotes 工具实现
@@ -11,23 +11,7 @@ import type { ToolImpl, ToolResult } from '@/types/ai-chat';
  *   - "周末问候语都有哪些？"                           → { bucket_keyword: 'weekend' }
  *   - "把所有寄语列 50 条出来"                          → { limit: 50 }
  */
-export const queryReminderQuotesTool: ToolImpl = {
-  name: 'query_reminder_quotes',
-  description: '查询提醒寄语库（三餐贴士、营养建议、周末问候等），可按场景关键词过滤',
-  parameters: {
-    type: 'object',
-    properties: {
-      bucket_keyword: {
-        type: 'string',
-        description: 'bucket 关键词，如 breakfast、weekend；不传返回全部',
-      },
-      limit: {
-        type: 'number',
-        description: '返回条数，默认 20，最大 100',
-      },
-    },
-  },
-  requiredPermissions: ['reminder-quotes:view'],
+export const queryReminderQuotesTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     try {
       const kw = typeof args.bucket_keyword === 'string' ? args.bucket_keyword.toLowerCase() : '';

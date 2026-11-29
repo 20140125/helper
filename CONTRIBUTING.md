@@ -225,7 +225,8 @@ cd web && npm run lint:fix
 - [ ] 代码通过 `bash -n` 语法检查
 - [ ] 新增脚本已加载 `project_config.sh` 和 `log_utils.sh`
 - [ ] 无硬编码路径，使用 `${PROJECT_DIR}` 变量
-- [ ] 相关文档已同步更新（知识库、`scripts/README.md`、`web/README.md`、根目录 `README.md`）
+- [ ] 相关文档已同步更新（知识库文档内容、`scripts/README.md`、`web/README.md`、根目录 `README.md`）
+- [ ] 架构 / 流程变更后已同步 `.codebuddy/skills/` 规范文档与 `.codebuddy/commands/` 快捷指令
 - [ ] 新增 i18n 文案后已手工补 `sql/i18n/35_i18n_messages.sql` 种子并跑 `npm run i18n:types`
 - [ ] 改过权限码 / 触发脚本配置后已同步对应种子（`sql/rbac/03_permissions.sql`、`sql/trigger/43_trigger_scripts.sql`）
 - [ ] 新增接口已在 `hp_api_permissions` 登记映射并同步 `sql/rbac/07_api_permissions.sql`
@@ -234,7 +235,7 @@ cd web && npm run lint:fix
 - [ ] `CHANGELOG` 已记录本次变更
 - [ ] 提交信息符合 Conventional Commits 规范
 
-> 数据库唯一真源、每日全库备份、接口鉴权与 9527 构建托管等实现细节，见 `web/README.md`；贾维斯的 md 技能说明书在 Web「技能说明书」页（`/ai-skill-docs`）维护。
+> 数据库唯一真源、全库备份下载、接口鉴权与 9527 构建托管等实现细节，见 `web/README.md`；贾维斯的技能说明书在 Web「技能库」页（`/skill-store`）维护，正文与工具参数 Schema 同存 `hp_ai_skill_docs`，改动后同步 `sql/ai/48_ai_skill_docs.sql` 种子。
 
 ---
 

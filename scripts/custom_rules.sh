@@ -48,8 +48,8 @@ source "${PROJECT_DIR}/holiday_config.sh" 2>/dev/null
 
 RULES_KEY='custom_rules.json'
 
-# 日志文件
-LOG_FILE="${PROJECT_DIR}/custom_rules.log"
+# 日志来源标识（仅用于推导 hp_run_logs 的 source，不创建文件）
+LOG_FILE="custom_rules.log"
 
 source "${PROJECT_DIR}/log_utils.sh"
 source "${SCRIPT_DIR}/template_utils.sh"

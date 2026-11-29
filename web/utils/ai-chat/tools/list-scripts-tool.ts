@@ -1,5 +1,5 @@
 import { listTriggerScripts } from '@/routes/utils';
-import type { ToolImpl, ToolContext, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolContext, ToolResult } from '@/types/ai-chat';
 
 /**
  * list_scripts 工具实现
@@ -10,21 +10,7 @@ import type { ToolImpl, ToolContext, ToolResult } from '@/types/ai-chat';
  *   - "系统里都能手动触发哪些脚本？"                    → {}
  *   - "有没有跟生日有关的脚本"                          → { keyword: 'birthday' }
  */
-export const listScriptsTool: ToolImpl = {
-  name: 'list_scripts',
-  description:
-    '列出「脚本触发」页中当前用户可见的脚本清单（key、脚本文件名、分类、是否可执行）。'
-    + '只返回清单不执行；用户想执行某个任务时用 trigger_script。',
-  parameters: {
-    type: 'object',
-    properties: {
-      keyword: {
-        type: 'string',
-        description: '按 key / 脚本名 / 分类 模糊过滤',
-      },
-    },
-  },
-  requiredPermissions: ['trigger:view'],
+export const listScriptsTool: ToolImplementation = {
   invoke: async (args, ctx: ToolContext): Promise<ToolResult> => {
     const kw = typeof args.keyword === 'string' ? args.keyword.toLowerCase().trim() : '';
     const permissions = ctx.userPermissions ?? [];

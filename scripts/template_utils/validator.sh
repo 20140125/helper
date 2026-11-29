@@ -34,7 +34,7 @@ validate_template_file() {
     fi
 
     # 检查必需字段
-    local required_fields=("templates" "placeholders" "styles")
+    local required_fields=("templates" "styles")
     for field in "${required_fields[@]}"; do
         if ! get_templates_json | jq -e ".$field" &>/dev/null; then
             log_error "缺少必需字段: $field"

@@ -23,16 +23,15 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/project_config.sh"
 
-# 缓存数据库通道（放在 project_config.sh 之后）
+# 业务表读写通道（放在 project_config.sh 之后）
 source "${PROJECT_DIR}/cache_db.sh"
 
-WATCHDOG_LOG="${PROJECT_DIR}/watchdog.log"
-LOG_FILE="$WATCHDOG_LOG"
+# LOG_FILE 仅用于推导日志来源标识（watchdog），不再是落盘路径
+LOG_FILE="watchdog.log"
 source "${PROJECT_DIR}/log_utils.sh"
 
 PID_FILE="${PROJECT_DIR}/watchdog.pid"
-# 自举节流标记改为 KV 条目（相对 .cache 的路径），运行时不再落盘
-ENSURE_STAMP_KEY="watchdog_ensure.stamp"
+# 自举节流时间戳落 hp_runtime_state.watchdog_ensure_at，运行时不再落盘
 
 CHECK_INTERVAL="${CHECK_INTERVAL:-60}"
 ENSURE_THROTTLE="${ENSURE_THROTTLE:-60}"
@@ -129,7 +128,8 @@ watchdog_alive() {
 # 参数：无
 # 返回：无
 start_watchdog() {
-    nohup bash "$0" daemon >> "$WATCHDOG_LOG" 2>&1 &
+    # 业务日志已由 log_utils 全量写入 hp_run_logs，后台进程不再保留任何日志文件
+    nohup bash "$0" daemon > /dev/null 2>&1 &
     local i
     for i in 1 2 3 4 5; do
         [ -f "$PID_FILE" ] && break
@@ -209,7 +209,8 @@ cmd_check() {
 cmd_ensure() {
     local now last
     now=$(date +%s)
-    last="$(cache_db_read "$ENSURE_STAMP_KEY" 2>/dev/null)"
+    last="$(db_query "SELECT watchdog_ensure_at FROM hp_runtime_state WHERE id = 1" 2>/dev/null \
+        | jq -r '.[0].watchdog_ensure_at // 0' 2>/dev/null || printf '0')"
     [ -n "$last" ] || last=0
 
     if [ "$((now - last))" -lt "$ENSURE_THROTTLE" ]; then
@@ -217,7 +218,11 @@ cmd_ensure() {
         return 0
     fi
 
-    cache_db_write "$ENSURE_STAMP_KEY" "$now"
+    # 先落时间戳再检查，避免 check_all 异常时每次登录都重复自举
+    jq -n --argjson ts "$now" \
+        '[{sql:"UPDATE hp_runtime_state SET watchdog_ensure_at = ? WHERE id = 1",params:[$ts]}]' \
+        | db_exec >/dev/null 2>&1 \
+        || log_warning "自举节流时间戳写入失败，不影响本次检查"
 
     log_info "======================================"
     log_info "🚀 服务看护启动（自举）"
@@ -292,8 +297,6 @@ cmd_status() {
 # 返回：无
 main() {
     local action="${1:-ensure}"
-    # 非常驻模式：日志输出到终端，便于交互查看
-    [ "$action" != "daemon" ] && LOG_FILE="/dev/stdout"
     case "$action" in
         ensure) cmd_ensure ;;
         check)  cmd_check ;;

@@ -58,12 +58,12 @@ source "${SCRIPT_DIR}/project_config.sh"
 # 按需加载缓存数据库通道（动态规则关键字改从库内读取）
 source "${PROJECT_DIR}/cache_db.sh"
 
-# 动态规则数据的缓存键
+# 动态规则数据的来源标识（仅用于日志与调用方标识）
 CUSTOM_RULES_KEY='custom_rules.json'
 
-# 接入统一日志体系：stderr 彩色输出 + reminder.log 落盘，便于排查关键字路由异常
+# 接入统一日志体系：stderr 彩色输出 + 全量写入 hp_run_logs，便于排查关键字路由异常
 # 与 scripts/tools/card.sh 保持一致的日志风格
-LOG_FILE="${SCRIPT_DIR}/reminder.log"
+LOG_FILE="reminder.log"
 # shellcheck disable=SC1091
 source "${SCRIPT_DIR}/log_utils.sh" 2>/dev/null || {
     # log_utils.sh 不可用时提供最小降级实现，保证脚本自身不挂

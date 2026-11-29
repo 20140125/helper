@@ -80,7 +80,7 @@ _check_special_day() {
 }
 
 cmd_special() {
-    LOG_FILE="${PROJECT_DIR}/festival_greetings.log"
+    LOG_FILE="festival_greetings.log"
     source "${PROJECT_DIR}/log_utils.sh"
 
     log_info "======================================"

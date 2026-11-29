@@ -1,9 +1,9 @@
 -- ============================================================
--- 43. 手动触发脚本配置表 (hp_trigger_scripts)
+-- 43. 脚本配置表 (hp_trigger_scripts)
 -- ============================================================
 -- 来源：原 web/types/trigger.ts 的 SCRIPT_METAS 常量，数据库为唯一真源。
 -- 说明：script_path 同时是可执行脚本白名单，只有本表登记且 enabled=1 的脚本才能被触发；
---       in_list=0 表示不出现在手动触发页列表（如仅供单条规则测试的 custom_rules）。
+--       in_list=0 表示不出现在脚本列表。
 --       本脚本不 DROP 表，用 INSERT IGNORE 只补缺失项，避免全库重建冲掉管理页维护过的配置。
 --       存量库由 web/utils/trigger/scripts.ts 的 ensureTriggerScriptSchema() 幂等建表。
 -- ============================================================
@@ -36,5 +36,4 @@ INSERT IGNORE INTO `hp_trigger_scripts`
   ('prefetch', 'scripts/daily_data_manager.sh', '["prefetch"]', '🔄', 'daily_data_manager.sh', 'daily', 'trigger:prefetch:view', 'trigger:prefetch:edit', 1, 1, 50),
   ('festival', 'scripts/festival_greetings.sh', '["all"]', '🎉', 'festival_greetings.sh', 'festival', 'trigger:festival:view', 'trigger:festival:edit', 1, 1, 60),
   ('holiday_countdown', 'scripts/holiday_countdown.sh', NULL, '⏳', 'holiday_countdown.sh', 'festival', 'trigger:holiday-countdown:view', 'trigger:holiday-countdown:edit', 1, 1, 70),
-  ('annual_update', 'scripts/annual_update.sh', NULL, '🛠️', 'annual_update.sh', 'system', 'trigger:annual-update:view', 'trigger:annual-update:edit', 1, 1, 80),
-  ('custom_rules', 'scripts/custom_rules.sh', NULL, '🧩', 'custom_rules.sh', 'system', 'trigger:custom-rules:view', 'trigger:custom-rules:edit', 0, 1, 90);
+  ('annual_update', 'scripts/annual_update.sh', NULL, '🛠️', 'annual_update.sh', 'system', 'trigger:annual-update:view', 'trigger:annual-update:edit', 1, 1, 80);

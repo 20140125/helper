@@ -40,10 +40,6 @@ FROM (
   SELECT 'api_auth_admin_contact' AS item_key, 'cat_auth' AS cat_key, '获取管理员联系邮箱' AS name, 'GET' AS method, '/api/auth/admin-contact' AS path, '返回超级管理员邮箱（开发模式附带默认验证码），供无权限页面展示联系方式（公开接口，无需鉴权）' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_config_get' AS item_key, 'cat_config' AS cat_key, '获取配置' AS name, 'GET' AS method, '/api/config' AS path, '读取 web/.env 与 hp_env_config 合并后的配置项，并附加 PROJECT_DIR' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_config_update' AS item_key, 'cat_config' AS cat_key, '更新配置' AS name, 'POST' AS method, '/api/config' AS path, '更新配置：hp_env_config 登记项写库立即生效，其余写 web/.env，禁止修改系统环境变量' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
-  SELECT 'api_trigger_list' AS item_key, 'cat_trigger' AS cat_key, '获取脚本列表' AS name, 'GET' AS method, '/api/trigger' AS path, '获取可触发的脚本列表，按 trigger:view 权限过滤' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
-  SELECT 'api_trigger_run' AS item_key, 'cat_trigger' AS cat_key, '执行脚本' AS name, 'POST' AS method, '/api/trigger' AS path, '手动触发指定脚本执行，按 trigger:edit 权限校验' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
-  SELECT 'api_update_tools_list' AS item_key, 'cat_trigger' AS cat_key, '获取更新工具列表' AS name, 'GET' AS method, '/api/update-tools' AS path, '获取可更新的工具脚本列表' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
-  SELECT 'api_update_tools_run' AS item_key, 'cat_trigger' AS cat_key, '执行工具更新' AS name, 'POST' AS method, '/api/update-tools' AS path, '执行指定工具脚本的更新操作' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_rules_list' AS item_key, 'cat_rules' AS cat_key, '获取规则列表' AS name, 'GET' AS method, '/api/rules' AS path, '获取所有自定义提醒规则列表' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_rules_create' AS item_key, 'cat_rules' AS cat_key, '创建规则' AS name, 'POST' AS method, '/api/rules' AS path, '创建新的自定义提醒规则' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_rules_update' AS item_key, 'cat_rules' AS cat_key, '更新规则' AS name, 'PUT' AS method, '/api/rules/:item_key' AS path, '更新指定 item_key 的自定义规则' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
@@ -56,14 +52,11 @@ FROM (
   SELECT 'api_templates_raw_get' AS item_key, 'cat_templates' AS cat_key, '获取模板原始 JSON' AS name, 'GET' AS method, '/api/templates/raw' AS path, '读取 message_templates.json 文件的完整原始字符串，供前端 JSON 编辑器展示' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_templates_raw_put' AS item_key, 'cat_templates' AS cat_key, '保存模板原始 JSON' AS name, 'PUT' AS method, '/api/templates/raw' AS path, '将前端编辑器中的完整 JSON 字符串写回 message_templates.json 文件' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_templates_types' AS item_key, 'cat_templates' AS cat_key, '获取消息类型列表' AS name, 'GET' AS method, '/api/templates/types' AS path, '获取所有消息类型列表' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
-  SELECT 'api_templates_placeholders' AS item_key, 'cat_templates' AS cat_key, '获取占位符列表' AS name, 'GET' AS method, '/api/templates/meta/placeholders' AS path, '获取所有支持的模板占位符及其描述' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_templates_preview' AS item_key, 'cat_templates' AS cat_key, '预览模板渲染结果' AS name, 'POST' AS method, '/api/templates/preview' AS path, '渲染指定消息类型的模板，返回预览内容' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_playground_list' AS item_key, 'cat_playground' AS cat_key, '获取模板列表' AS name, 'GET' AS method, '/api/playground' AS path, '获取 hp_playground_templates 中的全部模板列表' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_playground_create' AS item_key, 'cat_playground' AS cat_key, '创建模板' AS name, 'POST' AS method, '/api/playground' AS path, '向模板列表末尾追加一个新模板' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_playground_update' AS item_key, 'cat_playground' AS cat_key, '更新模板' AS name, 'PUT' AS method, '/api/playground/:item_key' AS path, '更新指定 item_key 的模板' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_playground_delete' AS item_key, 'cat_playground' AS cat_key, '删除模板' AS name, 'DELETE' AS method, '/api/playground/:item_key' AS path, '删除指定 item_key 的模板' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
-  SELECT 'api_cache_read' AS item_key, 'cat_cache' AS cat_key, '读取状态键' AS name, 'GET' AS method, '/api/cache' AS path, '读取指定状态键内容' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
-  SELECT 'api_cache_write' AS item_key, 'cat_cache' AS cat_key, '写入状态键' AS name, 'POST' AS method, '/api/cache' AS path, '写入指定状态键内容' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_logs_get' AS item_key, 'cat_logs' AS cat_key, '获取 Access Log' AS name, 'GET' AS method, '/api/logs' AS path, '读取 Web 服务的 Access Log 内容' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_logs_rows' AS item_key, 'cat_logs' AS cat_key, '获取运行日志记录' AS name, 'GET' AS method, '/api/logs/rows' AS path, '运行日志表格分页查询：按来源/级别/关键词筛选，默认每页 15 条' AS description, 1 AS enabled, '2026-11-28 15:00:00' AS created_at, '2026-11-28 15:00:00' AS updated_at UNION ALL
   SELECT 'api_logs_row_detail' AS item_key, 'cat_logs' AS cat_key, '获取日志详情' AS name, 'GET' AS method, '/api/logs/rows/:id' AS path, '按 ID 读取单条运行日志详情（含上下文、链路 ID、关联用户）' AS description, 1 AS enabled, '2026-11-28 15:00:00' AS created_at, '2026-11-28 15:00:00' AS updated_at UNION ALL
@@ -102,8 +95,6 @@ FROM (
   SELECT 'api_reminder_quotes_create' AS item_key, 'cat_reminder_quotes' AS cat_key, '创建提醒寄语' AS name, 'POST' AS method, '/api/reminder-quotes' AS path, '向指定 bucket 添加新的提醒寄语条目' AS description, 1 AS enabled, '2026-04-21 16:32:00' AS created_at, '2026-04-21 16:32:00' AS updated_at UNION ALL
   SELECT 'api_reminder_quotes_update' AS item_key, 'cat_reminder_quotes' AS cat_key, '更新提醒寄语' AS name, 'PUT' AS method, '/api/reminder-quotes/:item_key' AS path, '更新指定 item_key 的提醒寄语条目' AS description, 1 AS enabled, '2026-04-21 16:32:00' AS created_at, '2026-04-21 16:32:00' AS updated_at UNION ALL
   SELECT 'api_reminder_quotes_delete' AS item_key, 'cat_reminder_quotes' AS cat_key, '删除提醒寄语' AS name, 'DELETE' AS method, '/api/reminder-quotes/:item_key' AS path, '删除指定 item_key 的提醒寄语条目' AS description, 1 AS enabled, '2026-04-21 16:32:00' AS created_at, '2026-04-21 16:32:00' AS updated_at UNION ALL
-  SELECT 'api_skill_map_list' AS item_key, 'cat_skill_map' AS cat_key, '获取技能列表' AS name, 'GET' AS method, '/api/skill-map' AS path, '获取 scripts/tools 下全部可执行技能脚本及其分组元信息' AS description, 1 AS enabled, '2026-04-27 10:33:48' AS created_at, '2026-04-27 10:33:48' AS updated_at UNION ALL
-  SELECT 'api_skill_map_run' AS item_key, 'cat_skill_map' AS cat_key, '执行技能脚本' AS name, 'POST' AS method, '/api/skill-map/:key' AS path, '执行指定 key 的技能脚本（白名单校验），返回 stdout/stderr/imageUrl，需 SKILL_MAP_EDIT 权限' AS description, 1 AS enabled, '2026-04-27 10:33:48' AS created_at, '2026-04-27 10:33:48' AS updated_at UNION ALL
   SELECT 'api_ai_chat_conversations_list' AS item_key, 'cat_ai_chat' AS cat_key, '获取会话列表' AS name, 'GET' AS method, '/api/ai-chat/conversations' AS path, '获取当前用户的全部 AI 聊天会话摘要（id/标题/消息数/时间戳）' AS description, 1 AS enabled, '2026-05-29 10:01:41' AS created_at, '2026-05-29 10:01:41' AS updated_at UNION ALL
   SELECT 'api_ai_chat_conversation_detail' AS item_key, 'cat_ai_chat' AS cat_key, '获取会话详情' AS name, 'GET' AS method, '/api/ai-chat/conversations/:id' AS path, '获取指定会话的完整消息列表（含 user/assistant/tool 消息）' AS description, 1 AS enabled, '2026-05-29 10:01:41' AS created_at, '2026-05-29 10:01:41' AS updated_at UNION ALL
   SELECT 'api_ai_chat_conversation_create' AS item_key, 'cat_ai_chat' AS cat_key, '创建会话' AS name, 'POST' AS method, '/api/ai-chat/conversations' AS path, '为当前用户创建一个新的空会话，可选传入初始标题' AS description, 1 AS enabled, '2026-05-29 10:01:41' AS created_at, '2026-05-29 10:01:41' AS updated_at UNION ALL
@@ -208,20 +199,6 @@ SELECT 'api_i18n_messages_update', c.id, '更新语言文案', 'PUT', '/api/i18n
        '更新单条静态文案；函数型条目只读，请在语言包源码中维护（database:edit）',
        1, '2026-11-28 14:05:00', '2026-11-28 14:05:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_database';
-
--- ── 缓存数据管理页已下线（原 13 张 hp_cache_* 分类表）────────────────────────────
--- 旧库里 api_cache_read / api_cache_write 的方法与路径已过时，先同步修正
-UPDATE `hp_api_items` SET `method` = 'GET', `path` = '/api/cache/:filename(*)',
-       `description` = '读取指定状态键的内容（键可含子目录，如 api_responses/foo.json）'
-WHERE `item_key` = 'api_cache_read';
-UPDATE `hp_api_items` SET `method` = 'PUT', `path` = '/api/cache/:filename(*)',
-       `description` = '保存指定状态键的内容（仅接受合法 JSON 字符串）'
-WHERE `item_key` = 'api_cache_write';
-
-INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
-SELECT 'api_cache_list', c.id, '缓存条目列表', 'GET', '/api/cache',
-       '列出 hp_kv_state 里的状态键', 1, '2026-11-28 18:00:00', '2026-11-28 18:00:00'
-FROM `hp_api_categories` c WHERE c.category_key = 'cat_cache';
 
 -- 缓存数据管理页已下线：原 /api/cache-admin/* 5 条接口登记移除，由 /api/external-data/* 替代
 
@@ -386,7 +363,7 @@ FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
 
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
 SELECT 'api_ai_skill_docs_options', c.id, '技能表单下拉选项', 'GET', '/api/ai-skill-docs/options',
-       '从 hp_ai_skill_dict / hp_permissions / hp_ai_tools 读取技能表单下拉选项', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
+       '从 hp_ai_skill_dict 读取副作用等级，从代码注册表读取工具清单', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
 
 -- ── 数据库全库备份下载（仅超管，复用 cat_database 分类）──────────────
@@ -403,19 +380,27 @@ FROM `hp_api_categories` c WHERE c.category_key = 'cat_api_management';
 
 -- ── 技能库管理接口（幂等补充，复用 cat_ai_skill_docs 分类）──────
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
-SELECT 'api_skill_store_list', c.id, '技能库清单', 'GET', '/api/skill-store', '读取全部技能包及其安装状态与快照签名', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
+SELECT 'api_skill_store_list', c.id, '技能库清单', 'GET', '/api/skill-store', '读取全部技能说明书及其安装状态与快照签名', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
 
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
-SELECT 'api_skill_store_install', c.id, '安装技能', 'POST', '/api/skill-store/install', '把技能包写成启用的技能说明书并刷新贾维斯内存快照', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
+SELECT 'api_skill_store_install', c.id, '安装技能', 'POST', '/api/skill-store/install', '启用该技能说明书并刷新贾维斯内存快照', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
 
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
-SELECT 'api_skill_store_uninstall', c.id, '卸载技能', 'POST', '/api/skill-store/uninstall', '停用用户安装的技能说明书并刷新内存快照', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
+SELECT 'api_skill_store_uninstall', c.id, '卸载技能', 'POST', '/api/skill-store/uninstall', '停用用户技能说明书（正文保留可再安装）并刷新内存快照', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
 
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
-SELECT 'api_skill_store_publish', c.id, '发布技能', 'POST', '/api/skill-store/publish', '把现有技能说明书登记成技能包', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
+SELECT 'api_skill_store_publish', c.id, '发布技能', 'POST', '/api/skill-store/publish', '确认说明书已在技能库中（技能与说明书共用一张表，无需复制）', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_skill_store_ai_draft', c.id, 'AI 帮写技能说明', 'POST', '/api/skill-store/ai-draft', '依据参数 Schema 生成说明与正文草稿，只返回不写库', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_skill_store_update', c.id, '编辑技能说明', 'POST', '/api/skill-store/update', '只更新 description 与 content 两列，不改工具定义依赖字段', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
 
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)

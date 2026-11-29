@@ -22,7 +22,7 @@
 #     bash scripts/template_utils.sh styles morning
 #
 # 配置环境变量：
-#   TEMPLATE_KEY   - 模板缓存键（默认 message_templates.json，存于 已有业务表）
+#   TEMPLATE_KEY   - 模板来源标识（默认 message_templates.json，实际读 hp_message_templates）
 #   MESSAGE_STYLE  - 消息风格（default | brief | formal，默认 default）
 #
 # 数据来源：
@@ -50,8 +50,7 @@ source "${PROJECT_DIR}/cache_db.sh"
 # 默认配置
 TEMPLATE_KEY="${TEMPLATE_KEY:-message_templates.json}"
 
-# 三张业务表 → 旧版嵌套 JSON（供 loader.sh / validator.sh 的 jq 原样复用）
-# placeholders 由 /raw 全文保存在 hp_kv_state，这里补空对象让 validator 的必需字段校验通过
+# 三张业务表 → 嵌套 JSON（供 loader.sh / validator.sh 的 jq 原样复用）
 get_templates_json() {
     local t s n
     t=$(db_query "SELECT template_key, style, content, version FROM hp_message_templates ORDER BY id")
@@ -61,7 +60,6 @@ get_templates_json() {
       {
         version: (($t[0].version // "1.0.0") | tostring),
         description: "Helper 智能提醒系统消息模板配置",
-        placeholders: {},
         templates: ($t | reduce .[] as $r ({}; .[$r.template_key] = ((.[$r.template_key] // {}) + {($r.style): $r.content}))),
         styles: ($s | reduce .[] as $r ({}; .[$r.style_key] = {name: $r.name, description: $r.description, target: $r.target})),
         template_names: ($n | reduce .[] as $r ({}; .[$r.template_key] = $r.display_name)),
@@ -69,15 +67,15 @@ get_templates_json() {
       }'
 }
 
-# 模板表是否有数据（替代已下线的 cache_db_exists 判断）
+# 模板表是否有数据
 templates_table_has_rows() {
     [ "$(db_query "SELECT template_key FROM hp_message_templates LIMIT 1")" != "[]" ]
 }
 MESSAGE_STYLE="${MESSAGE_STYLE:-default}"
 
-# 设置日志文件（仅在直接执行且未设置 LOG_FILE 时生效）
+# 设置日志来源标识（仅在直接执行且未设置 LOG_FILE 时生效）
 if [ -z "$LOG_FILE" ]; then
-    LOG_FILE="${PROJECT_DIR}/template_utils.log"
+    LOG_FILE="template_utils.log"
 fi
 
 # 引入统一日志工具（必须在 LOG_FILE 设置之后）

@@ -27,3 +27,8 @@ VALUES ('SCHED_BACKUP_TIME', '', '定时任务', 'MySQL 全库服务器落盘备
 -- hp_user_appearance.background_url（40 号表），此行仅为空值占位以兼容老配置页，运行时不再读取。
 INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
 VALUES ('APP_BACKGROUND_URL', '', '界面', '旧版背景图地址（已废弃，图片现存 hp_card_images）', 0, 91);
+
+-- 贾维斯完整 system prompt：多行正文由 hp_env_config 管理，不写进 .env（.env 按行解析会截断）。
+-- 留空表示使用代码内置默认提示词；Web「贾维斯人设」页保存后写库并刷新内存快照，下一次对话即时生效。
+INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
+VALUES ('AI_PERSONA', '', 'AI/贾维斯', '贾维斯完整 system prompt；留空使用内置默认提示词，保存后下一次对话即时生效', 0, 93);

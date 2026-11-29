@@ -85,7 +85,7 @@ const scrollRef = ref<HTMLElement | null>(null);
  *
  * 格式示例：
  * ────────────────────────────────────────────────────────
- * ▸ 2026-04-03 11:30:00  GET /api/trigger
+ * ▸ 2026-04-03 11:30:00  GET /api/logs
  *   用户: admin@example.com  |  状态: 200  |  耗时: 12ms
  *   响应:
  *   {
@@ -104,7 +104,7 @@ const entries = computed<LogEntry[]>(() => {
       const trimmed = block.trim();
       if (!trimmed) continue;
 
-      // 匹配头部行：▸ 2026-04-03 11:30:00  GET /api/trigger
+      // 匹配头部行：▸ 2026-04-03 11:30:00  GET /api/logs
       const headerMatch = trimmed.match(/▸\s*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})\s+(\w+)\s+(.+?)$/m);
       if (!headerMatch) continue;
 

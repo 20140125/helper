@@ -14,6 +14,13 @@ export const DEFAULT_AUTH_CODE_KEY = 'DEFAULT_AUTH_CODE';
  */
 export const SCHED_BACKUP_TIME_KEY = 'SCHED_BACKUP_TIME';
 
+/**
+ * 由数据库管理的配置项键名：贾维斯完整 system prompt 正文
+ * @description 多行文本只能存 hp_env_config.TEXT，不能写进 .env（.env 按行解析会被截断）；
+ *   留空表示使用内置默认提示词，可在 Web「贾维斯人设」页编辑，保存后下一次对话即时生效
+ */
+export const AI_PERSONA_KEY = 'AI_PERSONA';
+
 /** 启动时补齐的空值配置行（不覆盖用户已设置的值） */
 const ENV_CONFIG_SEEDS = [
   {
@@ -27,6 +34,12 @@ const ENV_CONFIG_SEEDS = [
     group: '定时任务',
     description: 'MySQL 全库服务器落盘备份时间（HH:mm）；留空即不执行，默认留空',
     sortOrder: 92,
+  },
+  {
+    key: AI_PERSONA_KEY,
+    group: 'AI/贾维斯',
+    description: '贾维斯完整 system prompt；留空使用内置默认提示词，保存后下一次对话即时生效',
+    sortOrder: 93,
   },
 ];
 

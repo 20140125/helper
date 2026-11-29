@@ -13,7 +13,7 @@ export type LangCode = 'zh' | 'en';
 
 const LOCALE_STORAGE_KEY = 'helper_locale';
 
-/** 库内语言包缓存键：数据库不可用时用上一次成功加载的数据兜底 */
+/** 库内语言包快照：数据库不可用时用上一次成功加载的数据兜底 */
 const LOCALE_CACHE_KEY = 'helper_i18n_messages';
 
 /** 空兜底：数据库不可用且无缓存时，避免访问 t 报错 */

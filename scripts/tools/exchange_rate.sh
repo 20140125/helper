@@ -31,7 +31,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../project_config.sh"
-LOG_FILE="${SCRIPT_DIR}/tools.log"
+LOG_FILE="tools.log"
 source "${PROJECT_DIR}/log_utils.sh"
 source "${SCRIPT_DIR}/card_utils.sh"
 
@@ -40,7 +40,7 @@ SVG_FILE="/tmp/exchange_rate_card.svg"
 EXTERNAL_SOURCE="exchange_rate"
 
 # store.sh 自带 set -euo pipefail：统一放进子 shell 调用，
-# 既避免改变本脚本的 shell 选项，也不把旧缓存库的函数带进本脚本
+# 既避免改变本脚本的 shell 选项，也不把外部数据采集模块的函数带进本脚本
 _external_data_call() {
     local fn="$1"; shift
     ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )

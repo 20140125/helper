@@ -33,7 +33,7 @@
 <script setup lang="ts">
 import LogOutput from '@/components/common/log-output.vue';
 import type { Locale } from '@/types/locale';
-import type { ScriptResultBase } from '@/types/trigger';
+import type { ScriptResultBase } from '@/types/common';
 
 defineProps<{
   /** i18n 翻译函数（由父组件通过 LocaleStore.t 传入，响应式） */

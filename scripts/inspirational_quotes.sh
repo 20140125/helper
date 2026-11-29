@@ -92,7 +92,7 @@ print(json.dumps(doc, ensure_ascii=False))
 '
 }
 
-# 语录表是否有数据（替代已下线的 cache_db_exists 判断）
+# 语录表是否有数据
 quotes_table_has_rows() {
     [ "$(db_query "SELECT id FROM hp_reminder_quotes LIMIT 1")" != "[]" ]
 }

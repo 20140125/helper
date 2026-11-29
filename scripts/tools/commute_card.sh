@@ -7,7 +7,7 @@
 #   1. 把 .env 里的 AMAP_HOME_ADDR / AMAP_WORK_ADDR 解析成坐标（结果缓存，不重复消耗额度）
 #   2. 调高德驾车路径规划拿实时耗时与距离（duration 已含实时路况）
 #   3. 调圆形区域交通态势拿起点周边的拥堵评价（畅通 / 缓行 / 拥堵）
-#   4. 生成 1080x750 卡片 PNG，输出路径给调用方（推送由 card_skill / 规则 runner 负责）
+#   4. 生成 1080x750 卡片 PNG，输出路径给调用方（图片入库由 trigger_script 负责，定时推送由规则 runner 负责）
 #
 # 卡片形态（已定，勿改）：纯文字 + 色块的 SVG，不嵌入任何地图图片
 #   - 不调用静态地图 API，不下载/合成底图，不额外消耗额度，也不增加渲染耗时
@@ -46,9 +46,9 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../project_config.sh"
-# 缓存数据库通道（放在 project_config.sh 之后）
+# 业务表读写通道（放在 project_config.sh 之后）
 source "${PROJECT_DIR}/cache_db.sh"
-LOG_FILE="${SCRIPT_DIR}/tools.log"
+LOG_FILE="tools.log"
 source "${PROJECT_DIR}/log_utils.sh"
 source "${SCRIPT_DIR}/card_utils.sh"
 

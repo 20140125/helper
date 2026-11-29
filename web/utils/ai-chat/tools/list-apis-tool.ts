@@ -1,5 +1,5 @@
 import { readApiItems } from '@/routes/utils';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /**
  * list_apis 工具实现
@@ -9,19 +9,7 @@ import type { ToolImpl, ToolResult } from '@/types/ai-chat';
  *   - "系统里都接入了哪些接口？"                       → {}
  *   - "有没有跟天气相关的预设接口？"                    → { keyword: '天气' }
  */
-export const listApisTool: ToolImpl = {
-  name: 'list_apis',
-  description: '列出"接口管理"中已配置的可用接口元数据（id、名称、方法、路径、描述）',
-  parameters: {
-    type: 'object',
-    properties: {
-      keyword: {
-        type: 'string',
-        description: '按名称/描述/路径模糊匹配',
-      },
-    },
-  },
-  requiredPermissions: ['api-management:view'],
+export const listApisTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     const kw = typeof args.keyword === 'string' ? args.keyword.toLowerCase().trim() : '';
     const items = await readApiItems();

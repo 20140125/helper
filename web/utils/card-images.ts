@@ -188,25 +188,6 @@ export const getCardImage = async (
 };
 
 /**
- * 按候选文件名查找第一张已入库的卡片图
- * @param {string[]} assetKeys - 候选文件名（按优先级排列）
- * @returns {Promise<string>} 图片地址，都没有则返回空串
- */
-export const findCardImageUrl = async (assetKeys: string[]): Promise<string> => {
-  if (assetKeys.length === 0) return '';
-  const placeholders = assetKeys.map(() => '?').join(', ');
-  const [rows] = await getPool().query<RowDataPacket[]>(
-    `SELECT asset_key, content_hash FROM hp_card_images WHERE asset_key IN (${placeholders})`,
-    assetKeys,
-  );
-  for (const key of assetKeys) {
-    const found = rows.find((row) => String(row.asset_key) === key);
-    if (found) return buildImageUrl(key, String(found.content_hash));
-  }
-  return '';
-};
-
-/**
  * 动态输出库内图片
  * @param {Request} req - Express 请求（:assetKey 为图片文件名）
  * @param {Response} res - Express 响应

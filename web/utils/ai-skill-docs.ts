@@ -1,8 +1,7 @@
 /**
  * md 技能文档写入校验与导入解析
- * @description 管理页 / 导入接口的入参在这里统一夹紧。合法值集合全部来自数据库：
- *   副作用等级查 `hp_ai_skill_dict`、权限码查 `hp_permissions`、工具名查 `hp_ai_tools`，
- *   代码里不再硬编码任何下拉选项清单。
+ * @description 管理页 / 导入接口的入参在这里统一夹紧：副作用等级查 `hp_ai_skill_dict`，
+ *   工具名对照代码注册表 `ALL_TOOLS`，代码里不硬编码任何下拉选项清单。
  */
 import { loadSkillValidationSets } from '@/utils/database/ai-skill-meta';
 import {
@@ -16,7 +15,7 @@ import type {
   AiSkillDocWriteBody,
 } from '@/types/ai-skill-doc';
 
-/** 权限码 / 工具名的合法字符（格式规则，不属于业务选项数据） */
+/** 工具名的合法字符（格式规则，不属于业务选项数据） */
 const LIST_ITEM_PATTERN = /^[a-zA-Z0-9_:.-]+$/;
 
 /**
@@ -44,8 +43,8 @@ const normalizeList = (value: unknown): string[] | null => {
  * @param {unknown} raw - 请求体
  * @param {{ requireName?: boolean }} [options] - requireName=true 时校验技能名（新建用）
  * @returns {Promise<AiSkillDocValidation>} 校验结果与规范化后的写入体
- * @description 三张真源表各查一次集合，逐项比对；集合为空（表尚未初始化）时不做存在性拦截，
- *   避免初始化阶段把合法写入全部拒绝
+ * @description 字典表与代码注册表各取一份集合，逐项比对；等级集合为空（表尚未初始化）时
+ *   不做存在性拦截，避免初始化阶段把合法写入全部拒绝
  */
 export const validateAiSkillDocBody = async (
   raw: unknown,
@@ -73,27 +72,20 @@ export const validateAiSkillDocBody = async (
   }
 
   const effect = typeof body.effect === 'string' ? body.effect.trim().toLowerCase() : '';
-  const permissions = normalizeList(body.permissions);
   const tools = normalizeList(body.tools);
-  if (permissions === null) return fail('权限码必须是数组或逗号分隔文本');
   if (tools === null) return fail('工具名必须是数组或逗号分隔文本');
-  if (permissions.length > AI_SKILL_LIST_MAX || tools.length > AI_SKILL_LIST_MAX) {
-    return fail(`权限码与工具名各不能超过 ${AI_SKILL_LIST_MAX} 项`);
+  if (tools.length > AI_SKILL_LIST_MAX) {
+    return fail(`工具名不能超过 ${AI_SKILL_LIST_MAX} 项`);
   }
-  if (permissions.some((item) => !LIST_ITEM_PATTERN.test(item))) return fail('权限码含非法字符');
   if (tools.some((item) => !LIST_ITEM_PATTERN.test(item))) return fail('工具名含非法字符');
 
   const sets = await loadSkillValidationSets();
   if (sets.effects.size > 0 && !sets.effects.has(effect)) {
     return fail(`副作用等级必须选自字典表 hp_ai_skill_dict，当前值：${effect || '（空）'}`);
   }
-  if (sets.permissions.size > 0) {
-    const unknown = permissions.filter((item) => !sets.permissions.has(item));
-    if (unknown.length > 0) return fail(`权限码不存在于 hp_permissions：${unknown.join('、')}`);
-  }
   if (sets.tools.size > 0) {
     const unknown = tools.filter((item) => !sets.tools.has(item));
-    if (unknown.length > 0) return fail(`工具名未注册或已停用：${unknown.join('、')}`);
+    if (unknown.length > 0) return fail(`工具名未在代码注册表中注册：${unknown.join('、')}`);
   }
   if (typeof body.content !== 'string' || !body.content.trim()) return fail('Markdown 正文不能为空');
   const content = body.content.replace(/\r\n/g, '\n').trim();
@@ -106,11 +98,9 @@ export const validateAiSkillDocBody = async (
     name,
     description,
     effect,
-    permissions,
     tools,
     content,
     enabled,
   };
   return { ok: true, message: '', value };
 };
-

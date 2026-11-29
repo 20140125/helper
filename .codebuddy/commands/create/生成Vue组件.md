@@ -9,7 +9,7 @@ argument-hint: "<组件名> [-t basic|card|drawer|model|service] [--icon ...] [-
 
 > 🎯 适用场景：新建页面/组件/Model/Service 的**第 1 步**。手写从零开始易漏规范，用此命令产出物再做业务即可。
 >
-> 🚦 **何时用 `/新建Web页面` 而不是本命令**：从 0 新建一个完整功能页（涉及路由 / 权限 / `.cache/*.json` 数据配置同步）请用 `/新建Web页面`——它会编排五层架构并在拆组件时调用本命令。本命令仅产出**单个文件**脚手架。
+> 🚦 **何时用 `/新建Web页面` 而不是本命令**：从 0 新建一个完整功能页（涉及路由 / 权限 / 库内数据配置同步）请用 `/新建Web页面`——它会编排五层架构并在拆组件时调用本命令。本命令仅产出**单个文件**脚手架。
 
 ## 📋 执行流程
 
@@ -58,7 +58,7 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 ## ⚠️ 后处理（工具产出后必做）
 
 1. 把 `/**  */`（空 JSDoc）和 `/** TODO: ... 描述 */` 占位**全部填实**
-2. `card` 类型：`t.<i18n-prefix>.title` 这条 i18n key 同步加到 `frontend/src/locales/{zh,en}.ts`
+2. `card` 类型：`t.<i18n-prefix>.title` 这条 i18n key 需在 `hp_i18n_messages` 管理页补 zh / en 两条，同步 `sql/i18n/35_i18n_messages.sql` 种子并跑 `npm run i18n:types`
 3. `model/service` 类型：`@/types/<组件名>` 类型文件需自行新建
 4. 不要直接把工具产出物提交，**至少做一次"业务字段填充"再 commit**
 

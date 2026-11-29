@@ -39,8 +39,8 @@ source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
 # 加载节假日配置
 source "${PROJECT_DIR}/holiday_config.sh" 2>/dev/null
 
-# 定义日志文件路径
-LOG_FILE="${PROJECT_DIR}/monthly_reminder.log"
+# 定义日志来源标识
+LOG_FILE="monthly_reminder.log"
 
 # 引入统一日志工具（必须在定义LOG_FILE之后）
 source "${PROJECT_DIR}/log_utils.sh"

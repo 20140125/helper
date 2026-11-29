@@ -1,6 +1,6 @@
+import { MessagePlugin } from 'tdesign-vue-next';
 import { type RuleFlatFormData, RuleType } from '@/types/rule';
 import { useLocaleStore } from '@/stores/locale';
-import { MessagePlugin } from 'tdesign-vue-next';
 
 export type { RuleFlatFormData } from '@/types/rule';
 

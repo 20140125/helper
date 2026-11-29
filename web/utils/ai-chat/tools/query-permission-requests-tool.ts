@@ -1,5 +1,5 @@
 import { readPermissionRequests } from '@/routes/utils';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /** 可过滤的申请状态 */
 const REQUEST_STATUSES = ['pending', 'approved', 'rejected', 'all'] as const;
@@ -16,26 +16,7 @@ const MAX_ITEMS = 50;
  *   - "有没有待审批的权限申请？"                        → { status: 'pending' }
  *   - "xxx@xx.com 申请过哪些权限"                       → { email: 'xxx@xx.com' }
  */
-export const queryPermissionRequestsTool: ToolImpl = {
-  name: 'query_permission_requests',
-  description:
-    '查询权限申请记录（申请人邮箱、目标页面、原因、状态、审批人与时间）。'
-    + 'status 默认 pending（待审批），可选 approved / rejected / all。只读，不能审批。',
-  parameters: {
-    type: 'object',
-    properties: {
-      status: {
-        type: 'string',
-        enum: [...REQUEST_STATUSES],
-        description: '按状态过滤，默认 pending',
-      },
-      email: {
-        type: 'string',
-        description: '按申请人邮箱模糊匹配',
-      },
-    },
-  },
-  requiredPermissions: ['rbac:requests:view'],
+export const queryPermissionRequestsTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     const status = typeof args.status === 'string' && args.status.trim()
       ? args.status.trim()

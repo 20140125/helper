@@ -1,6 +1,6 @@
 import { readWebServiceStatus, readLauncherStatus } from '@/routes/utils';
 import { WEB_PORT } from '@/types/web-service';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /**
  * 把回调式状态读取包装成 Promise
@@ -19,16 +19,7 @@ const readStatus = <T>(reader: (cb: (status: T) => void) => void): Promise<T> =>
  *   - "web 服务现在是起来的吗？"                       → {}
  *   - "9527 端口有没有在监听？"                         → {}
  */
-export const queryServiceStatusTool: ToolImpl = {
-  name: 'query_service_status',
-  description:
-    `查询 Web 服务运行状态：${WEB_PORT} 主服务进程（web.pid）与 3001 launcher 常驻拉起进程（launcher.pid）是否存活、PID 是多少。`
-    + '只读工具，不能启停服务；查服务器资源/守护进程用 query_system_status。',
-  parameters: {
-    type: 'object',
-    properties: {},
-  },
-  requiredPermissions: ['web-service:view'],
+export const queryServiceStatusTool: ToolImplementation = {
   invoke: async (): Promise<ToolResult> => {
     const web = await readStatus(readWebServiceStatus);
     const launcher = await readStatus(readLauncherStatus);

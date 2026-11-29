@@ -1,4 +1,3 @@
-import type { HandlerRegistry } from '@/types/handler-registry';
 import { RuleType } from '@/types/rule';
 import {
   getRuleTypes,
@@ -10,6 +9,7 @@ import {
 } from '@/constants/rules';
 import { useWebhooksStore } from '@/stores/webhooks';
 import { getLocaleText, type FormData } from './shared';
+import type { HandlerRegistry } from '@/types/handler-registry';
 
 /** 根据触发类型生成 visible 谓词 */
 const visibleOfType = (type: RuleType) => (data: FormData) => data.type === type;

@@ -43,8 +43,8 @@ source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
 # 加载节假日配置（现代化方式，替代TXT文件）
 source "${PROJECT_DIR}/holiday_config.sh" 2>/dev/null
 
-# 设置日志文件
-LOG_FILE="${PROJECT_DIR}/weekly_summary.log"
+# 日志来源标识（仅用于推导 hp_run_logs 的 source，不创建文件）
+LOG_FILE="weekly_summary.log"
 
 # 引入统一日志工具（必须在 holiday/weather 之后、其他业务配置之前）
 source "${PROJECT_DIR}/log_utils.sh"

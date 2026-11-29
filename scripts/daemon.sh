@@ -24,7 +24,7 @@ source "${SCRIPT_DIR}/project_config.sh"
 DAEMON_SCRIPT="${SCRIPT_DIR}/reminder_daemon.sh"
 PID_FILE="${SCRIPT_DIR}/reminder_daemon.pid"
 # LOG_FILE 仅作为日志来源标识（不再指向文件）；守护进程日志统一入库
-LOG_FILE="${PROJECT_DIR}/daemon.log"
+LOG_FILE="daemon.log"
 
 ANNUAL_SCRIPT="${SCRIPT_DIR}/annual_scheduler.sh"
 ANNUAL_PID_FILE="${SCRIPT_DIR}/annual_scheduler.pid"
@@ -183,7 +183,7 @@ stop_annual() {
 
 # 查看运行状态
 # 说明：状态查询是「人手动执行、看一眼就完」的一次性输出，用 echo 打到 stdout 而不用 log_*：
-#   写进 reminder_daemon.log 只会让每次查询都追加一段无历史价值的噪音（日志里曾连续出现三段同样的状态块）。
+#   入库只会让每次查询都追加一段无历史价值的噪音（日志里曾连续出现三段同样的状态块）。
 #   需要留痕的异常（多实例）由 watchdog / daemon 自身的启动分支记录。
 show_status() {
   echo "======================================"

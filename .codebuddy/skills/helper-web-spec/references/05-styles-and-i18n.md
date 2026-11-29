@@ -198,4 +198,4 @@ export class ExampleModel extends BaseModel { }
 
 **修改已有文案一律在 `/i18n-messages` 中英对照编辑**：管理页按 key 把 zh / en 并排展示，一次保存写两条（`PUT /api/i18n/pairs/:keyPath`），缺失的语言会自动补齐，不要只改一种语言。插值函数条目只读。旧的 `PUT /api/i18n/messages/:id` 单条接口保留兼容，但页面不再暴露单语言编辑入口。
 
-种子 SQL 改为手工维护：重复初始化靠 `ON DUPLICATE KEY UPDATE` 只补结构列，不覆盖管理页编辑过的文案。数据保护走每日全库备份（`scripts/backup_mysql.sh`），不再有 `--apply` 回灌。
+种子 SQL 改为手工维护：重复初始化靠 `ON DUPLICATE KEY UPDATE` 只补结构列，不覆盖管理页编辑过的文案。备份分两种：Web「数据库管理」页点「备份数据库」直接流式下载全库（服务器不落备份文件）；服务器落盘备份默认不执行，需在「系统配置 → 定时任务调度」设置 `SCHED_BACKUP_TIME`（存 `hp_env_config`）后由 `scripts/backup_mysql.sh` 每日执行。不再有 `--apply` 回灌。

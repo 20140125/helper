@@ -7,8 +7,11 @@ DROP VIEW IF EXISTS `hp_v_external_latest`;
 DROP TABLE IF EXISTS `hp_external_item`;
 DROP TABLE IF EXISTS `hp_external_batch`;
 
--- 业务状态 KV（新表）：全库重建时先删再重建，保证结构一致；见 sql/state/47_kv_state.sql
+-- 旧库遗留：通用状态 KV 表与上一版模板元数据表已下线，初始化时清理，不再重建；
+-- 运行态与审批单分别由 hp_runtime_state / hp_ai_approvals 维护
 DROP TABLE IF EXISTS `hp_kv_state`;
+DROP TABLE IF EXISTS `hp_runtime_state`;
+DROP TABLE IF EXISTS `hp_template_meta`;
 
 -- 子表 / 中间表（在父表之前删除，避免外键约束报错）
 DROP TABLE IF EXISTS `hp_user_roles`;
@@ -44,12 +47,14 @@ DROP TABLE IF EXISTS `hp_permission_requests`;
 DROP TABLE IF EXISTS `hp_api_categories`;
 
 -- ──────────────── 旧版本遗留表 / 视图清理（初始化时一并清理，不再重建） ────────────────
--- 技能图谱表已下线：运行时清单是代码里的 SKILL_METAS / SKILL_CATEGORIES，23 / 24 号种子已删除
+-- 技能图谱清单已下线，运行时以 scripts/tools/*.sh 为准
 DROP TABLE IF EXISTS `hp_skills`;
 DROP TABLE IF EXISTS `hp_skill_categories`;
 -- 技能库已合并进 hp_ai_skill_docs：未安装技能是 enabled=0 / is_system=0 的说明书行，
 -- 安装 / 卸载只是启停该行，51 号「技能包表」种子已删除
 DROP TABLE IF EXISTS `hp_ai_skill_packages`;
+-- 工具注册表已并入 hp_ai_skill_docs（参数 Schema 与权限码两列），初始化时清理存量库遗留
+DROP TABLE IF EXISTS `hp_ai_tools`;
 
 -- 以下均为旧版本遗留对象，表定义 / 种子文件已删除，仅对存量旧库做兼容清理：
 --   - 11 张 hp_cache_res_* 响应缓存表已下线，抓取结果改走 hp_external_batch / hp_external_item
@@ -80,9 +85,9 @@ DROP TABLE IF EXISTS `hp_trigger_runs`;
 --       避免全库重建把数据库里维护过的文案冲掉；见 sql/i18n/35_i18n_messages.sql
 -- 例外：hp_knowledge_docs 是知识库维护真源（用户文档可在管理页编辑），同样不删除表；
 --       初始化由 38 号种子 SQL 导入：系统文档按种子覆盖、用户文档只补缺失；见 sql/knowledge/38_knowledge_docs.sql
--- 例外：hp_ai_skill_docs 是 md 技能说明书维护真源（Web「技能说明书」页可增删改、停用），同样不删除表；
+-- 例外：hp_ai_skill_docs 是技能说明书维护真源（Web「技能库」页可编辑正文、安装 / 卸载），同样不删除表；
 --       48 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失技能，见 sql/ai/48_ai_skill_docs.sql
--- 例外：hp_ai_skill_dict / hp_ai_tools 是技能表单下拉选项的维护真源（字典文案、工具启用状态可在库里改），同样不删除表；
+-- 例外：hp_ai_skill_dict 是技能表单副作用等级的维护真源（字典文案可在库里改），同样不删除表；
 --       49 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失项，见 sql/ai/49_ai_skill_meta.sql
 -- 例外：hp_nav_groups / hp_nav_items 是导航维护真源（管理页可编辑），同样不删除表；
 --       41 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失项；见 sql/navigation/41_navigation.sql

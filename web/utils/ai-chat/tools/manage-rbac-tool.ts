@@ -1,7 +1,23 @@
 import { readRbacConfig, writeRbacConfig, readAllPermissionCodes } from '@/utils/rbac';
-import type { RoleConfig, UserRole } from '@/types/rbac';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { RbacConfig, RoleConfig, UserRole } from '@/types/rbac';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 import type { Permission } from '@/types/permission';
+
+/** 归一化入参（模块内部使用，不对外暴露） */
+type RbacParams = {
+  action: string;
+  email: string;
+  roleId: string;
+  roleName: string;
+  description: string;
+};
+
+/** 单个 action 的执行上下文（模块内部使用） */
+type RbacCall = {
+  params: RbacParams;
+  config: RbacConfig;
+  args: Record<string, unknown>;
+};
 
 /**
  * 生成「YYYY-MM-DD HH:mm:ss」时间戳
@@ -13,6 +29,26 @@ const nowStamp = (): string => {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} `
     + `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 };
+
+/**
+ * 读取字符串参数并去首尾空白
+ * @param {unknown} value - 原始参数
+ * @returns {string} 非字符串返回空串
+ */
+const paramText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/**
+ * 解析入参：去空白，邮箱统一小写
+ * @param {Record<string, unknown>} args - 工具入参
+ * @returns {RbacParams} 归一化参数
+ */
+const parseParams = (args: Record<string, unknown>): RbacParams => ({
+  action: paramText(args.action),
+  email: typeof args.email === 'string' ? args.email.trim().toLowerCase() : '',
+  roleId: paramText(args.role_id),
+  roleName: paramText(args.role_name),
+  description: paramText(args.description),
+});
 
 /**
  * 解析并校验权限码列表
@@ -39,6 +75,132 @@ const parsePermissions = async (
 };
 
 /**
+ * 组装「角色不存在」错误结果，并列出现有角色
+ * @param {RbacConfig} config - RBAC 配置
+ * @param {string} roleId - 目标角色 ID
+ * @returns {ToolResult} 工具结果
+ */
+const roleNotFound = (config: RbacConfig, roleId: string): ToolResult => ({
+  ok: false,
+  data: `角色 ${roleId || '空'} 不存在。现有角色：${config.roles.map((r) => `${r.id}(${r.name})`).join('、')}`,
+});
+
+// ── 分配 / 改角色 ──
+/**
+ * 分配 / 改角色
+ * @param {RbacCall} call - 执行上下文
+ * @returns {Promise<ToolResult>} 工具结果
+ */
+const assignRole = async (call: RbacCall): Promise<ToolResult> => {
+  const { params, config } = call;
+  if (!params.email || !params.email.includes('@')) {
+    return { ok: false, data: 'email 不能为空且必须是合法邮箱' };
+  }
+  const role = config.roles.find((r) => r.id === params.roleId);
+  if (!role) return roleNotFound(config, params.roleId);
+  const stamp = nowStamp();
+  const idx = config.userRoles.findIndex((u) => u.email === params.email);
+  const binding: UserRole = { email: params.email, roleId: params.roleId, assignedAt: stamp };
+  if (idx === -1) config.userRoles.push(binding);
+  else config.userRoles[idx] = binding;
+  await writeRbacConfig(config);
+  return {
+    ok: true,
+    data: { email: params.email, role_id: params.roleId, role_name: role.name },
+    summary: `已将 ${params.email} 设为「${role.name}」`,
+  };
+};
+
+// ── 收回角色 ──
+/**
+ * 收回角色
+ * @param {RbacCall} call - 执行上下文
+ * @returns {Promise<ToolResult>} 工具结果
+ */
+const revokeRole = async (call: RbacCall): Promise<ToolResult> => {
+  const { params, config } = call;
+  if (!params.email) return { ok: false, data: 'email 不能为空' };
+  const before = config.userRoles.length;
+  config.userRoles = config.userRoles.filter((u) => u.email !== params.email);
+  if (config.userRoles.length === before) {
+    return { ok: false, data: `${params.email} 当前没有分配任何角色，无需收回` };
+  }
+  await writeRbacConfig(config);
+  return { ok: true, data: { email: params.email, revoked: true }, summary: `已收回 ${params.email} 的角色` };
+};
+
+// ── 新建角色 ──
+/**
+ * 新建角色
+ * @param {RbacCall} call - 执行上下文
+ * @returns {Promise<ToolResult>} 工具结果
+ */
+const createRole = async (call: RbacCall): Promise<ToolResult> => {
+  const { params, config, args } = call;
+  if (!params.roleName) return { ok: false, data: 'role_name 不能为空' };
+  const parsed = await parsePermissions(args.permissions);
+  if (!parsed.ok) return { ok: false, data: parsed.reason };
+  const stamp = nowStamp();
+  const id = `role_${Date.now()}`;
+  const role: RoleConfig = {
+    id,
+    name: params.roleName,
+    description: params.description || params.roleName,
+    permissions: parsed.list,
+    builtin: false,
+    created_at: stamp,
+    updated_at: stamp,
+  };
+  config.roles.push(role);
+  await writeRbacConfig(config);
+  return {
+    ok: true,
+    data: { role_id: id, name: role.name, permissions: role.permissions },
+    summary: `已新建角色「${role.name}」（${id}），含 ${role.permissions.length} 项权限`,
+  };
+};
+
+// ── 改角色权限 ──
+/**
+ * 改角色权限
+ * @param {RbacCall} call - 执行上下文
+ * @returns {Promise<ToolResult>} 工具结果
+ */
+const updateRolePermissions = async (call: RbacCall): Promise<ToolResult> => {
+  const { params, config, args } = call;
+  const role = config.roles.find((r) => r.id === params.roleId);
+  if (!role) return roleNotFound(config, params.roleId);
+  const parsed = await parsePermissions(args.permissions);
+  if (!parsed.ok) return { ok: false, data: parsed.reason };
+  role.permissions = parsed.list;
+  role.updated_at = nowStamp();
+  await writeRbacConfig(config);
+  return {
+    ok: true,
+    data: { role_id: role.id, name: role.name, permissions: role.permissions },
+    summary: `角色「${role.name}」权限已更新为 ${role.permissions.length} 项`,
+  };
+};
+
+/**
+ * 组装未知 action 的错误结果
+ * @param {RbacParams} params - 归一化参数
+ * @returns {ToolResult} 工具结果
+ */
+const unknownAction = (params: RbacParams): ToolResult => ({
+  ok: false,
+  data: `未知 action：${params.action || '空'}（可选 assign_role / revoke_role / create_role / update_role_permissions）`,
+});
+
+/** action → 处理函数映射 */
+const HANDLERS: Record<string, (call: RbacCall) => Promise<ToolResult>> = {
+  assign_role: assignRole,
+  revoke_role: revokeRole,
+  create_role: createRole,
+  update_role_permissions: updateRolePermissions,
+};
+
+/**
  * manage_rbac 工具实现（角色与用户授权写能力）
  * @description 把 RBAC 的增删改从 Web 页面开放给贾维斯，并纳入副作用白名单——
  *   严格模式下会先建审批单，由超级管理员通过后生效，避免 AI 擅自改权限。
@@ -48,122 +210,12 @@ const parsePermissions = async (
  *   - "建一个只读角色"                → { action: 'create_role', role_name: '只读', permissions: ['dashboard:view'] }
  *   - "给运营角色加上规则编辑权限"    → { action: 'update_role_permissions', role_id: 'role_ops', permissions: [...] }
  */
-export const manageRbacTool: ToolImpl = {
-  name: 'manage_rbac',
-  description:
-    '管理角色与用户授权：分配 / 收回角色、新建角色、调整角色权限。'
-    + '不确定 role_id 或权限码时先用 query_rbac 查清单，禁止编造。'
-    + '操作口径与影响面（内置角色不可删、改权限影响该角色下所有人）加载 data-write 技能后再调。',
-  parameters: {
-    type: 'object',
-    properties: {
-      action: {
-        type: 'string',
-        enum: ['assign_role', 'revoke_role', 'create_role', 'update_role_permissions'],
-        description: '操作类型',
-      },
-      email: { type: 'string', description: '用户邮箱（assign_role / revoke_role 必填）' },
-      role_id: { type: 'string', description: '角色 ID（assign_role / update_role_permissions 必填）' },
-      role_name: { type: 'string', description: '角色显示名（create_role 必填）' },
-      description: { type: 'string', description: '角色描述（create_role 可选）' },
-      permissions: {
-        type: 'string',
-        description: '权限码，英文逗号分隔（create_role / update_role_permissions 必填）',
-      },
-    },
-    required: ['action'],
-  },
-  requiredPermissions: ['rbac:roles:edit', 'rbac:users:edit'],
+export const manageRbacTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
-    const action = typeof args.action === 'string' ? args.action.trim() : '';
-    const email = typeof args.email === 'string' ? args.email.trim().toLowerCase() : '';
-    const roleId = typeof args.role_id === 'string' ? args.role_id.trim() : '';
-    const roleName = typeof args.role_name === 'string' ? args.role_name.trim() : '';
-    const description = typeof args.description === 'string' ? args.description.trim() : '';
-
+    const params = parseParams(args);
     const config = await readRbacConfig();
-
-    // ── 分配 / 改角色 ──
-    if (action === 'assign_role') {
-      if (!email || !email.includes('@')) return { ok: false, data: 'email 不能为空且必须是合法邮箱' };
-      const role = config.roles.find((r) => r.id === roleId);
-      if (!role) {
-        return {
-          ok: false,
-          data: `角色 ${roleId || '空'} 不存在。现有角色：${config.roles.map((r) => `${r.id}(${r.name})`).join('、')}`,
-        };
-      }
-      const stamp = nowStamp();
-      const idx = config.userRoles.findIndex((u) => u.email === email);
-      const binding: UserRole = { email, roleId, assignedAt: stamp };
-      if (idx === -1) config.userRoles.push(binding);
-      else config.userRoles[idx] = binding;
-      await writeRbacConfig(config);
-      return {
-        ok: true,
-        data: { email, role_id: roleId, role_name: role.name },
-        summary: `已将 ${email} 设为「${role.name}」`,
-      };
-    }
-
-    // ── 收回角色 ──
-    if (action === 'revoke_role') {
-      if (!email) return { ok: false, data: 'email 不能为空' };
-      const before = config.userRoles.length;
-      config.userRoles = config.userRoles.filter((u) => u.email !== email);
-      if (config.userRoles.length === before) {
-        return { ok: false, data: `${email} 当前没有分配任何角色，无需收回` };
-      }
-      await writeRbacConfig(config);
-      return { ok: true, data: { email, revoked: true }, summary: `已收回 ${email} 的角色` };
-    }
-
-    // ── 新建角色 ──
-    if (action === 'create_role') {
-      if (!roleName) return { ok: false, data: 'role_name 不能为空' };
-      const parsed = await parsePermissions(args.permissions);
-      if (!parsed.ok) return { ok: false, data: parsed.reason };
-      const stamp = nowStamp();
-      const id = `role_${Date.now()}`;
-      const role: RoleConfig = {
-        id,
-        name: roleName,
-        description: description || roleName,
-        permissions: parsed.list,
-        builtin: false,
-        created_at: stamp,
-        updated_at: stamp,
-      };
-      config.roles.push(role);
-      await writeRbacConfig(config);
-      return {
-        ok: true,
-        data: { role_id: id, name: role.name, permissions: role.permissions },
-        summary: `已新建角色「${role.name}」（${id}），含 ${role.permissions.length} 项权限`,
-      };
-    }
-
-    // ── 改角色权限 ──
-    if (action === 'update_role_permissions') {
-      const role = config.roles.find((r) => r.id === roleId);
-      if (!role) {
-        return {
-          ok: false,
-          data: `角色 ${roleId || '空'} 不存在。现有角色：${config.roles.map((r) => `${r.id}(${r.name})`).join('、')}`,
-        };
-      }
-      const parsed = await parsePermissions(args.permissions);
-      if (!parsed.ok) return { ok: false, data: parsed.reason };
-      role.permissions = parsed.list;
-      role.updated_at = nowStamp();
-      await writeRbacConfig(config);
-      return {
-        ok: true,
-        data: { role_id: role.id, name: role.name, permissions: role.permissions },
-        summary: `角色「${role.name}」权限已更新为 ${role.permissions.length} 项`,
-      };
-    }
-
-    return { ok: false, data: `未知 action：${action || '空'}（可选 assign_role / revoke_role / create_role / update_role_permissions）` };
+    const handler = HANDLERS[params.action];
+    if (!handler) return unknownAction(params);
+    return handler({ params, config, args });
   },
 };

@@ -1,4 +1,4 @@
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 import { listKnowledgeDocs, readDocByPath, refreshKnowledgeDocs } from '@/utils/knowledge';
 import { buildKnowledgeIndex, resetKnowledgeIndex } from '../knowledge';
 
@@ -12,28 +12,7 @@ import { buildKnowledgeIndex, resetKnowledgeIndex } from '../knowledge';
  *   - "读一下 贾维斯开发规范说明.md"          → { action: 'read', path: 'knowledge/贾维斯开发规范说明.md' }
  *   - "重建知识索引"                         → { action: 'reindex' }
  */
-export const queryKnowledgeDocsTool: ToolImpl = {
-  name: 'query_knowledge_docs',
-  description:
-    '查看 RAG 知识库文档清单、读取文档正文、重建索引。只读管理，不改变文档内容。'
-    + 'list 返回 knowledge/ 与 docs/ 下已索引文档；read 传相对路径；reindex 重建 BM25 索引。'
-    + '要新建/编辑/删除/导入文档请用 manage_knowledge（严格模式需审批）。',
-  parameters: {
-    type: 'object',
-    properties: {
-      action: {
-        type: 'string',
-        enum: ['list', 'read', 'reindex'],
-        description: '操作类型：list 列出文档；read 读取文档正文；reindex 重建索引',
-      },
-      path: {
-        type: 'string',
-        description: '文档相对路径，read 必填（如 knowledge/贾维斯开发规范说明.md）',
-      },
-    },
-    required: ['action'],
-  },
-  requiredPermissions: ['knowledge-base:view'],
+export const queryKnowledgeDocsTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     const action = typeof args.action === 'string' ? args.action.trim() : '';
 

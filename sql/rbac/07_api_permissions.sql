@@ -30,8 +30,6 @@ INSERT IGNORE INTO `hp_api_permissions`
   ('/api/ai-model-configs', 'ai-models:view', 'ai-models:edit', '["/test-model"]', 1),
   ('/api/logs', 'logs:view', 'logs:edit', NULL, 1),
   ('/api/daemon', NULL, 'daemon:edit', NULL, 1),
-  ('/api/update-tools', 'trigger:annual-update:view', 'trigger:annual-update:edit', NULL, 1),
-  ('/api/cache', 'cache:view', 'cache:edit', NULL, 1),
   ('/api/external-data', 'cache:view', 'cache:edit', NULL, 1),
   ('/api/amap-geocode', 'cache:view', 'cache:edit', NULL, 1),
   ('/api/rules', 'rules:view', 'rules:edit', NULL, 1),

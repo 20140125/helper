@@ -1,21 +1,14 @@
 /**
- * 已有业务表 CLI（供 scripts/cache_db.sh 调用）
- * @description shell 通道的 stdout 是数据通道，除 read / list / mtime / query 外不产生任何输出；
- *   exec 从 stdin 读一组参数化写语句，在单事务内执行，专供 shell 直连业务表写入
+ * 业务表 CLI（供 scripts/cache_db.sh 调用）
+ * @description shell 通道的 stdout 是数据通道：query 输出平表行 JSON 数组，exec 不产生输出；
+ *   exec 从 stdin 读一组参数化写语句，在单事务内执行，专供 shell 直连业务表写入。
+ *   通用状态 KV 通道已下线，本 CLI 只保留业务表 query / exec 两个操作。
  */
 import fs from 'fs';
 import path from 'path';
 import type { RowDataPacket } from 'mysql2';
 import dotenv from 'dotenv';
 import { getPool } from '@/utils/database/connection';
-import {
-  deleteTableKey,
-  listTableEntries,
-  readTableBody,
-  tableKeyExists,
-  tableKeyMtime,
-  writeTableBody,
-} from '@/utils/database/cache-tables';
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
@@ -69,36 +62,6 @@ const assertWriteStatement = (item: WriteStatement): void => {
 /** 命令入口 */
 const main = async (): Promise<void> => {
   switch (op) {
-    case 'read': {
-      const body = await readTableBody(key);
-      if (body !== null) process.stdout.write(body);
-      break;
-    }
-    case 'write': {
-      if (!key) throw new Error('缺少缓存键');
-      await writeTableBody(key, fs.readFileSync(0, 'utf-8'));
-      break;
-    }
-    case 'exists': {
-      if (!(await tableKeyExists(key))) process.exitCode = 1;
-      break;
-    }
-    case 'delete': {
-      await deleteTableKey(key);
-      break;
-    }
-    case 'list': {
-      const keys = (await listTableEntries())
-        .map((item) => item.key)
-        .filter((item) => item.startsWith(key))
-        .sort();
-      if (keys.length > 0) process.stdout.write(`${keys.join('\n')}\n`);
-      break;
-    }
-    case 'mtime': {
-      process.stdout.write(String(await tableKeyMtime(key)));
-      break;
-    }
     case 'query': {
       // query 操作时第二个参数为只读 SQL，输出平表行 JSON 数组
       assertReadOnlyQuery(key);
@@ -135,7 +98,7 @@ const main = async (): Promise<void> => {
 
 main()
   .catch((err: unknown) => {
-    process.stderr.write(`缓存访问失败：${(err as Error).message}\n`);
+    process.stderr.write(`业务表访问失败：${(err as Error).message}\n`);
     process.exitCode = 1;
   })
   .finally(async () => {

@@ -24,7 +24,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../project_config.sh"
-LOG_FILE="${SCRIPT_DIR}/tools.log"
+LOG_FILE="tools.log"
 source "${PROJECT_DIR}/log_utils.sh"
 source "${SCRIPT_DIR}/card_utils.sh"
 # 引入星座专属缓存读写函数（horoscope_read_cache / horoscope_write_cache / horoscope_cache_path）

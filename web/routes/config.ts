@@ -6,6 +6,9 @@ import {
   formatEnvValue,
   readEnvConfigMap,
   upsertEnvConfig,
+  AI_PERSONA_KEY,
+  getAiPrompt,
+  refreshAiPrompt,
   returnResponse,
   ErrorCode,
 } from './utils';
@@ -18,7 +21,8 @@ const router = Router();
  * @route GET /api/config
  * @returns 返回 .env 与 hp_env_config 合并后的配置项，并附加 PROJECT_DIR
  * @description 数据库表里的运行时配置（如默认验证码）优先覆盖 .env 同名键；
- *   LLM_* 旧键一律剔除，避免 API Key 明文出现在响应里
+ *   LLM_* 旧键一律剔除，避免 API Key 明文出现在响应里；AI_PERSONA 以运行时快照为准，
+ *   库里留空时返回内置默认全文，保证「贾维斯人设」页看到的与注入 system prompt 的一致
  */
 router.get('/', async (_req, res) => {
   const env = readEnvFile();
@@ -33,14 +37,17 @@ router.get('/', async (_req, res) => {
     console.warn('[config] 读取 hp_env_config 失败，仅返回 .env：', (err as Error).message);
   }
 
-  return returnResponse(res, ErrorCode.SUCCESS, { config: { ...env, ...dbConfig, PROJECT_DIR } }, 'success');
+  const config: Record<string, string> = { ...env, ...dbConfig, PROJECT_DIR };
+  config[AI_PERSONA_KEY] = getAiPrompt();
+  return returnResponse(res, ErrorCode.SUCCESS, { config }, 'success');
 });
 
 /**
  * 更新配置项
  * @route POST /api/config
  * @body {UpdateConfigBody} updates - 需要更新的键值对，禁止修改系统环境变量
- * @description 已在 hp_env_config 登记的配置项写库并立即生效，其余仍写 .env（需重启 Web）
+ * @description 已在 hp_env_config 登记的配置项写库并立即生效，其余仍写 .env（需重启 Web）；
+ *   AI_PERSONA 是多行提示词正文，强制走数据库，写库后刷新内存快照让下一次对话立即生效
  */
 router.post('/', async (req, res) => {
   const { updates } = req.body as UpdateConfigBody;
@@ -64,7 +71,8 @@ router.post('/', async (req, res) => {
   Object.entries(updates).forEach(([key, value]) => {
     if (key.startsWith(LEGACY_LLM_KEY_PREFIX)) return;
     const text = String(value ?? '');
-    if (dbKeys.has(key)) {
+    // 多行文本不能进 .env（按行解析会被截断），无论种子是否补齐都强制写库
+    if (key === AI_PERSONA_KEY || dbKeys.has(key)) {
       dbUpdates[key] = text;
     } else {
       // 值含空格或 | & $ 等字符时补引号，否则脚本 source .env 会被拆成命令
@@ -75,6 +83,7 @@ router.post('/', async (req, res) => {
   try {
     if (Object.keys(dbUpdates).length > 0) await upsertEnvConfig(dbUpdates);
     if (Object.keys(envUpdates).length > 0) writeEnvFile(envUpdates);
+    if (AI_PERSONA_KEY in dbUpdates) await refreshAiPrompt();
     const tip = Object.keys(dbUpdates).length > 0 && Object.keys(envUpdates).length > 0
       ? '配置已保存（数据库项立即生效，.env 项需重启 Web）'
       : '配置已保存';

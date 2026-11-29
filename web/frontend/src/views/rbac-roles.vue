@@ -6,7 +6,13 @@
     :disable-anchor="true"
   >
     <template v-if="isSuperAdmin && canEdit()" #actions>
-      <t-button theme="primary" size="large" @click="handleCreateRole">        <template #icon><t-icon name="add" /></template>
+      <t-button
+        theme="primary"
+        size="large"
+        :aria-label="t.rbac.createRoleBtn"
+        @click="handleCreateRole"
+      >
+        <template #icon><t-icon name="add" /></template>
         {{ t.rbac.createRoleBtn }}
       </t-button>
     </template>

@@ -13,11 +13,12 @@ export const AI_SKILL_DOCS_TABLE = 'hp_ai_skill_docs';
 export const AI_SKILL_DOCS_DDL = `CREATE TABLE IF NOT EXISTS \`${AI_SKILL_DOCS_TABLE}\` (
   \`id\`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   \`name\`        VARCHAR(191) NOT NULL COMMENT '技能名（load_skill 入参，唯一）',
-  \`description\` VARCHAR(500) NOT NULL DEFAULT '' COMMENT '一句话说明，注入 system prompt',
+  \`description\` TEXT NOT NULL COMMENT '完整工具说明，注入 system prompt',
   \`effect\`      VARCHAR(16)  NOT NULL DEFAULT 'read' COMMENT '副作用等级：read / action / mutation',
-  \`permissions\` JSON         NOT NULL COMMENT '加载所需权限码数组（任一命中即可）',
   \`tools\`       JSON         NOT NULL COMMENT '本技能说明的工具名数组',
   \`content\`     LONGTEXT     NOT NULL COMMENT 'Markdown 正文（不含 frontmatter）',
+  \`parameters\`  JSON         NULL COMMENT '工具入参 JSON Schema',
+  \`required_permissions\` JSON NULL COMMENT '工具所需权限码数组',
   \`enabled\`     TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '0=停用，不注入索引也不可加载',
   \`is_system\`   TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '1=由初始化种子导入 / 0=管理页新增',
   \`created_at\`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -49,8 +50,6 @@ export interface AiSkillDocRecord {
   description: string;
   /** 副作用等级 */
   effect: AiSkillEffect;
-  /** 加载所需权限码 */
-  permissions: string[];
   /** 本技能说明的工具名 */
   tools: string[];
   /** Markdown 正文 */
@@ -73,8 +72,6 @@ export interface AiSkillDocWriteBody {
   description: string;
   /** 副作用等级 */
   effect: string;
-  /** 加载所需权限码 */
-  permissions: string[];
   /** 本技能说明的工具名 */
   tools: string[];
   /** Markdown 正文 */

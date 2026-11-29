@@ -1,5 +1,5 @@
 import { readTemplatesFromDb } from '@/utils/database/content-library';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /** 单条模板内容预览长度（字符） */
 const PREVIEW_LEN = 200;
@@ -46,26 +46,7 @@ const extractTemplates = (raw: Record<string, unknown>): Record<string, Record<s
  *   - "早安提醒模板长什么样"                            → { type: 'morning' }
  *   - "看下早安模板的 brief 风格"                       → { type: 'morning', style: 'brief' }
  */
-export const queryMessageTemplatesTool: ToolImpl = {
-  name: 'query_message_templates',
-  description:
-    '查询「消息模板」配置：不传 type 返回所有消息类型（type）及其风格（style）清单；'
-    + '传 type 返回该类型下各风格的内容预览；同时传 style 返回该模板完整内容（超长会截断）。'
-    + '模板里的 {xxx} 是占位符，会在发送时替换为真实数据。',
-  parameters: {
-    type: 'object',
-    properties: {
-      type: {
-        type: 'string',
-        description: '消息类型（如 morning / birthday / holiday）；不传则返回全部类型清单',
-      },
-      style: {
-        type: 'string',
-        description: '模板风格（如 default / brief）；需配合 type 使用',
-      },
-    },
-  },
-  requiredPermissions: ['templates:view'],
+export const queryMessageTemplatesTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     let raw: Record<string, unknown>;
     try {

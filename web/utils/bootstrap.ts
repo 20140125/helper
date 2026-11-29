@@ -3,7 +3,6 @@ import os from 'os';
 import path from 'path';
 import { PROJECT_DIR } from '@/utils/paths';
 import { formatDate } from '@/utils/script';
-import { countCacheFiles } from '@/utils/cache';
 import {
   getOsRelease,
   getMemoryInfo,
@@ -21,8 +20,7 @@ import type { BootstrapData, BootstrapDataKey, SystemStatusSnapshot } from '@/ty
 /**
  * 读取系统状态快照
  * @returns {Promise<SystemStatusSnapshot>} 与 GET /api/system 一致的系统状态
- * @description 抽成公共函数供 /api/system 与 /api/bootstrap 复用，避免两处重复构造；
- *   缓存条目数来自数据库，故本函数为异步
+ * @description 抽成公共函数供 /api/system 与 /api/bootstrap 复用，避免两处重复构造
  */
 export const getSystemStatus = async (): Promise<SystemStatusSnapshot> => {
   const daemonPidFile = path.join(PROJECT_DIR, 'scripts/reminder_daemon.pid');
@@ -36,7 +34,6 @@ export const getSystemStatus = async (): Promise<SystemStatusSnapshot> => {
     daemonPid,
     daemonStartTime,
     annualPid,
-    cacheFiles: await countCacheFiles(),
     serverTime: formatDate(),
     hostname: os.hostname(),
     osRelease: getOsRelease(),

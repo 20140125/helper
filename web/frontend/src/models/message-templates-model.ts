@@ -107,7 +107,7 @@ export class MessageTemplatesModel extends BaseModel {
   /**
    * 消息类型下拉选项
    * @description 用 contentTypeOptions（只含有正文的类型）：本页是编辑模板正文的，
-   *   没有正文的「卡片技能」key 在这里只能是空壳条目。规则表单仍走 store.typeOptions 全量。
+   *   没有正文的「trigger_script」key 在这里只能是空壳条目。规则表单仍走 store.typeOptions 全量。
    * @type {ComputedRef<Array<{ value: string; label: string }>>}
    */
   typeOptions: ComputedRef<Array<{ value: string; label: string }>> = computed(

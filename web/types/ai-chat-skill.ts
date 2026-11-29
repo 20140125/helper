@@ -1,12 +1,12 @@
 /**
  * md 技能（SKILL.md）相关类型
  * @description 技能 = 一份 Markdown 使用说明书 + 结构化元数据，存 `hp_ai_skill_docs`（数据库唯一真源），
- *   在 Web「技能说明书」页维护，改完即时生效、无需改代码发版。
+ *   在 Web「技能库」页维护，改完即时生效、无需改代码发版。
  *   参考 Claude Agent Skills 的「渐进式披露」：平时只把 name + description 挂进提示词，
  *   命中了才由贾维斯调 load_skill 取回全文，避免把 41 个工具的用法一次全塞进上下文。
  *
  * @note 项目里有两套「技能」，不要混用：
- *   1) 卡片技能——`scripts/tools/*.sh` + `@/utils/skill-map`，负责外部数据抓取与出图，走 `card_skill` 工具
+ *   1) 卡片脚本——`scripts/tools/*.sh`，由 `trigger_script` 的 `runScriptWithCard` 执行并入库
  *   2) md 技能——本类型描述的操作说明「业务怎么查、故障怎么排」，走 `load_skill` 工具；
  *      正文与元数据全部存 `hp_ai_skill_docs`，仓库里没有 SKILL.md 副本，运行时零文件依赖
  */
@@ -32,8 +32,6 @@ export interface AiSkillFrontmatter {
   description?: string;
   /** 副作用等级（缺省 read） */
   effect?: string;
-  /** 加载所需权限码（任一命中即可；不填表示所有人可见） */
-  permissions?: string[];
   /** 本技能说明的工具名（用于从工具反查技能，见 findSkillDocByTool） */
   tools?: string[];
 }
@@ -46,8 +44,6 @@ export interface AiSkillMeta {
   description: string;
   /** 副作用等级 */
   effect: AiSkillEffect;
-  /** 加载所需权限码（空数组表示无限制） */
-  permissions: string[];
   /**
    * 本技能说明的工具名
    * @description 用于「工具 → 技能」反查：工具 description 精简后，

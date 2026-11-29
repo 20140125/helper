@@ -20,9 +20,9 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/project_config.sh"
 
-# 配置加载顺序：weather（TZ/date）→ LOG_FILE → log_utils
+# 配置加载顺序：weather（TZ/date）→ LOG_FILE（仅推导日志来源标识）→ log_utils
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
-LOG_FILE="${PROJECT_DIR}/backup_mysql.log"
+LOG_FILE="backup_mysql.log"
 source "${PROJECT_DIR}/log_utils.sh"
 
 set -o pipefail
@@ -32,8 +32,9 @@ umask 077
 BACKUP_DIR="${BACKUP_DIR:-${ROOT_DIR}/backups/mysql}"
 BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-7}"
 
-# 临时客户端配置文件（全局，供 EXIT trap 清理）
+# 临时文件（全局，供 EXIT trap 清理）；DUMP_ERR 暂存 mysqldump 的 stderr，随后入库
 CLIENT_CFG=""
+DUMP_ERR=""
 
 # 从 ENV_FILE 读取指定键的值（保留值内特殊字符，只去成对引号与行尾 \r）
 # 参数：
@@ -80,6 +81,18 @@ clean_old_backups() {
     case "${days}" in ''|*[!0-9]*) days=7 ;; esac
     find "${dir}" -maxdepth 1 -type f -name '*.sql.gz' -mtime "+${days}" -exec rm -f {} + 2>/dev/null
     return 0
+}
+
+# 把 mysqldump 的 stderr 逐行写入 hp_run_logs（运行日志页可查），不保留任何日志文件
+# 参数：无（读全局 DUMP_ERR）
+# 返回：0
+flush_dump_stderr() {
+    [ -n "${DUMP_ERR}" ] && [ -s "${DUMP_ERR}" ] || return 0
+    local line
+    while IFS= read -r line || [ -n "${line}" ]; do
+        [ -n "${line}" ] && log_warning "mysqldump: ${line}"
+    done < "${DUMP_ERR}"
+    : > "${DUMP_ERR}"
 }
 
 main() {
@@ -140,10 +153,16 @@ main() {
         log_info "======================================"
         exit 1
     }
-    trap '[ -n "${CLIENT_CFG}" ] && rm -f "${CLIENT_CFG}"' EXIT INT TERM
+    trap '[ -n "${CLIENT_CFG}" ] && rm -f "${CLIENT_CFG}"; [ -n "${DUMP_ERR}" ] && rm -f "${DUMP_ERR}"' EXIT INT TERM
 
     write_client_config "${CLIENT_CFG}" "${db_host}" "${db_port}" "${db_user}" "${db_password}" || {
         log_error "写入临时客户端配置失败"
+        log_info "======================================"
+        exit 1
+    }
+
+    DUMP_ERR=$(mktemp "${BACKUP_DIR}/.dump_stderr.XXXXXX") || {
+        log_error "无法创建 mysqldump 错误输出暂存文件"
         log_info "======================================"
         exit 1
     }
@@ -155,13 +174,15 @@ main() {
     # --single-transaction 会执行 FLUSH LOCAL TABLES 直接失败；--quick 让大表逐行读取。
     # --databases 带上 CREATE DATABASE / USE，恢复时可直接 mysql < 备份文件
     if ! mysqldump --defaults-extra-file="${CLIENT_CFG}" \
-        --quick --default-character-set=utf8mb4 --databases "${db_name}" 2>> "${LOG_FILE}" \
+        --quick --default-character-set=utf8mb4 --databases "${db_name}" 2> "${DUMP_ERR}" \
         | gzip -c > "${target}"; then
         rm -f "${target}"
+        flush_dump_stderr
         log_error "mysqldump 执行失败，已删除不完整备份"
         log_info "======================================"
         exit 1
     fi
+    flush_dump_stderr
 
     chmod 600 "${target}"
     if ! gzip -t "${target}" 2>/dev/null; then

@@ -19,7 +19,7 @@
 # ======================================
 
 cmd_evening() {
-    LOG_FILE="${PROJECT_DIR}/workday_manager.log"
+    LOG_FILE="workday_manager.log"
     source "${PROJECT_DIR}/log_utils.sh"
 
     log_info "======================================"

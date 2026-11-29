@@ -11,21 +11,17 @@ export interface ToolScopeResult {
   full: boolean;
 }
 
-/** 所有场景都保留的基础工具：说明书、委派、审批、页面链接、当前用户身份、四个方向通用入口 */
+/** 所有场景都保留的基础工具：说明书、委派、审批、页面链接、当前用户身份、技能库 */
 const ALWAYS_TOOL_NAMES: string[] = [
   'load_skill',
   'delegate_task',
   'request_approval',
   'query_pages',
   'query_current_user',
-  'data_read',
-  'data_write',
-  'project_read',
-  'action_run',
   'skill_store',
 ];
 
-/** 各场景工具包，按四份方向说明书（data-read / data-write / project-read / actions）的 tools 声明分组并补充易混工具 */
+/** 各场景工具包，按工具语义分组并补充易混工具 */
 const SCENARIO_TOOL_NAMES: Record<string, string[]> = {
   default: [
     'query_knowledge',
@@ -73,7 +69,7 @@ const SCENARIO_TOOL_NAMES: Record<string, string[]> = {
     'query_conversations',
   ],
   external: [
-    'card_skill',
+    'trigger_script',
     'web_search',
     'query_ip',
     'translate',
@@ -93,7 +89,6 @@ const SCENARIO_TOOL_NAMES: Record<string, string[]> = {
   ],
   write: [
     'update_config',
-    'manage_cache',
     'manage_webhook',
     'manage_rbac',
     'manage_logs',
@@ -113,7 +108,6 @@ const SCENARIO_TOOL_NAMES: Record<string, string[]> = {
     'list_scripts',
     'trigger_script',
     'annual_update',
-    'card_skill',
   ],
 };
 

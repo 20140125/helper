@@ -30,13 +30,11 @@ import assert from 'node:assert/strict';
 import { checkConsent } from '@/utils/ai-chat/tools/_consent-guard';
 import { ALL_TOOLS, getAvailableTools, buildToolDefinitions } from '@/utils/ai-chat/tools';
 import { findTool } from '@/utils/ai-chat/tools/index';
+import { initToolSchemas, getToolSchema, getToolRecord, listToolRecords } from '@/utils/ai-chat/tool-schemas';
 import { queryLogsTool } from '@/utils/ai-chat/tools/query-logs-tool';
 import { queryCacheTool } from '@/utils/ai-chat/tools/query-cache-tool';
 import { translateTool } from '@/utils/ai-chat/tools/translate-tool';
 import { loadSkillTool } from '@/utils/ai-chat/tools/load-skill-tool';
-import { listCapabilities, parseCapabilitySpecs } from '@/utils/ai-chat/tools/_capability-runner';
-import { dataReadTool } from '@/utils/ai-chat/tools/data-read-tool';
-import { dataWriteTool } from '@/utils/ai-chat/tools/data-write-tool';
 import { skillStoreTool } from '@/utils/ai-chat/tools/skill-store-tool';
 import { queryProjectMapTool } from '@/utils/ai-chat/tools/query-project-map-tool';
 import { readProjectFileTool } from '@/utils/ai-chat/tools/read-project-file-tool';
@@ -48,21 +46,20 @@ import {
   parseSkillFrontmatter,
   initAiSkillDocs,
 } from '@/utils/ai-chat/skill-docs';
-import type { ToolContext, ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolContext, ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /**
  * 评测用「全权限」集合：由工具与技能文档声明的权限码推导，不再依赖本地枚举
  * @description 技能真源已改为 hp_ai_skill_docs，快照在 main() 里异步载入后才补齐技能侧权限码
  */
 let ALL_PERMISSION_CODES: string[] = Array.from(new Set(
-  ALL_TOOLS.flatMap((tool) => tool.requiredPermissions ?? []),
+  Array.from(listToolRecords().values()).flatMap((record) => record.requiredPermissions),
 ));
 
 /** 载入技能快照后，把技能声明的权限码并入全权限集合 */
 const refreshPermissionCodes = (): void => {
   ALL_PERMISSION_CODES = Array.from(new Set([
-    ...ALL_TOOLS.flatMap((tool) => tool.requiredPermissions ?? []),
-    ...listSkillDocs().flatMap((doc) => doc.permissions ?? []),
+    ...Array.from(listToolRecords().values()).flatMap((record) => record.requiredPermissions),
   ]));
 };
 
@@ -119,12 +116,12 @@ const ctxWith = (permissions: string[]): ToolContext => ({
 
 /**
  * 调用工具并断言调用成功
- * @param {ToolImpl} tool - 工具实现
+ * @param {ToolImplementation} tool - 工具实现
  * @param {Record<string, unknown>} args - 入参
  * @param {string[]} [permissions] - 权限码，默认给全量
  * @returns {Promise<ToolResult>} 工具返回结果
  */
-const invoke = async (tool: ToolImpl, args: Record<string, unknown>, permissions?: string[]): Promise<ToolResult> => {
+const invoke = async (tool: ToolImplementation, args: Record<string, unknown>, permissions?: string[]): Promise<ToolResult> => {
   return tool.invoke(args, ctxWith(permissions ?? ALL_PERMISSION_CODES));
 };
 
@@ -167,9 +164,10 @@ test('registry/下划线内部模块未被注册成工具', () => {
 
 test('registry/schema 结构合法', () => {
   ALL_TOOLS.forEach((t) => {
-    assert.ok(t.description.trim().length > 0, `${t.name} 的 description 为空，LLM 无法判断何时调用`);
-    assert.equal(t.parameters?.type, 'object', `${t.name} 的 parameters.type 必须是 object`);
-    assert.ok(t.parameters?.properties, `${t.name} 缺少 properties`);
+    assert.ok((getToolRecord(t.name)?.description ?? '').trim().length > 0, `${t.name} 的 description 为空，LLM 无法判断何时调用`);
+    const schema = getToolSchema(t.name);
+    assert.equal(schema?.type, 'object', `${t.name} 的 parameters.type 必须是 object`);
+    assert.ok(schema?.properties, `${t.name} 缺少 properties`);
   });
 });
 
@@ -177,7 +175,7 @@ test('registry/工具声明的权限码格式合法', () => {
   // 权限码真源在 hp_permissions；这里只拦明显拼错，最终是否放行由运行时查库比对决定
   const pattern = /^[a-z0-9-]+:[a-z0-9:-]+$/;
   ALL_TOOLS.forEach((t) => {
-    (t.requiredPermissions ?? []).forEach((p) => {
+    (getToolRecord(t.name)?.requiredPermissions ?? []).forEach((p) => {
       assert.match(p, pattern, `${t.name} 引用了非法权限码：${p}`);
     });
   });
@@ -202,7 +200,7 @@ test('rbac/无权限用户只拿到免权限工具', () => {
   assert.ok(tools.length > 0, '免权限工具不应为空，否则对话完全不可用');
   tools.forEach((t) => {
     assert.ok(
-      !t.requiredPermissions || t.requiredPermissions.length === 0,
+      (getToolRecord(t.name)?.requiredPermissions ?? []).length === 0,
       `无权限用户不应看到 ${t.name}`,
     );
   });
@@ -219,17 +217,17 @@ test('rbac/按权限码精确放行', () => {
 test('rbac/无权限用户拿不到任何副作用工具', () => {
   // 这是 09-9 的硬防线：无权用户连工具定义都收不到，模型无从调用
   const tools = getAvailableTools([]);
-  const sideEffect = tools.filter((t) => Object.prototype.hasOwnProperty.call(t.parameters?.properties ?? {}, 'user_consent_phrase'));
+  const sideEffect = tools.filter((t) => Object.prototype.hasOwnProperty.call(getToolSchema(t.name)?.properties ?? {}, 'user_consent_phrase'));
   assert.equal(sideEffect.length, 0, `无权限用户竟然能看到副作用工具：${sideEffect.map((t) => t.name).join(', ')}`);
 });
 
 test('rbac/副作用工具必须配置权限码', () => {
   // 副作用工具如果没有权限码兜底，就等于把「能不能推消息」完全交给提示词的软约束
   ALL_TOOLS.forEach((t) => {
-    const isSideEffect = Object.prototype.hasOwnProperty.call(t.parameters?.properties ?? {}, 'user_consent_phrase');
+    const isSideEffect = Object.prototype.hasOwnProperty.call(getToolSchema(t.name)?.properties ?? {}, 'user_consent_phrase');
     if (!isSideEffect) return;
     assert.ok(
-      t.requiredPermissions && t.requiredPermissions.length > 0,
+      (getToolRecord(t.name)?.requiredPermissions ?? []).length > 0,
       `副作用工具 ${t.name} 必须配置 requiredPermissions 作为硬约束`,
     );
   });
@@ -337,9 +335,6 @@ test('skill-docs/frontmatter 解析与无 frontmatter 兜底', () => {
     'name: demo',
     'description: 一句话说明',
     'effect: read',
-    'permissions:',
-    '  - rules:view',
-    '  - config:view',
     '---',
     '',
     '# 标题',
@@ -348,7 +343,6 @@ test('skill-docs/frontmatter 解析与无 frontmatter 兜底', () => {
   const { front, body } = parseSkillFrontmatter(raw);
   assert.equal(front.name, 'demo');
   assert.equal(front.effect, 'read');
-  assert.deepEqual(front.permissions, ['rules:view', 'config:view']);
   assert.ok(body.startsWith('# 标题'), '正文应已剥离 frontmatter');
   assert.ok(!body.includes('---'), '正文里不应残留 frontmatter 分隔符');
 
@@ -358,7 +352,7 @@ test('skill-docs/frontmatter 解析与无 frontmatter 兜底', () => {
   assert.ok(plain.body.startsWith('# 没有 frontmatter'));
 });
 
-test('skill-docs/技能索引合法且按权限过滤', () => {
+test('skill-docs/技能索引合法', () => {
   const docs = listSkillDocs();
   if (docs.length === 0) skip('数据库里尚未配置任何 md 技能');
 
@@ -369,11 +363,8 @@ test('skill-docs/技能索引合法且按权限过滤', () => {
     assert.ok(d.description.length > 0, `${d.name} 缺少 description，贾维斯无法判断何时加载`);
   });
 
-  const metas = listSkillMetas(ALL_PERMISSION_CODES);
-  assert.equal(metas.length, docs.length, '全权限应能看到全部技能');
-  // 零权限用户只能看到免权限技能：技能文档也可能含操作流程，不能无条件开放
-  const zero = listSkillMetas([]);
-  assert.ok(zero.every((m) => m.permissions.length === 0), '零权限用户竟能看到声明了权限的技能');
+  const metas = listSkillMetas();
+  assert.equal(metas.length, docs.length, '技能索引应覆盖全部技能');
 });
 
 test('load_skill/不传 name 返回清单', async () => {
@@ -391,21 +382,14 @@ test('load_skill/未知技能名回吐可用清单', async () => {
   }
 });
 
-test('load_skill/正文剥离 frontmatter 且无权限被拦', async () => {
-  const gated = listSkillDocs().find((d) => d.permissions.length > 0);
-  if (!gated) {
-    skip('没有声明权限的技能，无法观测权限拦截');
-    return;
-  }
-
-  const ok = await invoke(loadSkillTool, { name: gated.name });
-  assert.equal(ok.ok, true, `全权限应能加载 ${gated.name}`);
+test('load_skill/正文剥离 frontmatter', async () => {
+  const doc = listSkillDocs()[0];
+  if (!doc) { skip('数据库里尚未配置任何 md 技能'); return; }
+  const ok = await invoke(loadSkillTool, { name: doc.name });
+  assert.equal(ok.ok, true, `应能加载 ${doc.name}`);
   const data = ok.data as { content?: string };
   assert.ok(data.content && data.content.length > 0, '应返回技能正文');
   assert.ok(!data.content.startsWith('---'), '下发的正文不应包含 frontmatter');
-
-  const denied = await invoke(loadSkillTool, { name: gated.name }, ['ai-approvals:view']);
-  expectFailureWithHint(denied, '无权限');
 });
 
 test('load_skill/技能名大小写与连字符容错', async () => {
@@ -434,8 +418,8 @@ test('skill-docs/tools 声明必须是真实存在的工具', () => {
 test('skill-docs/按工具名反查技能', () => {
   if (listSkillDocs().length === 0) skip('尚未配置任何 md 技能');
   const rule = findSkillDocByTool('create_rule');
-  assert.ok(rule, 'create_rule 应能反查到 reminder-rules 技能');
-  assert.equal(rule.name, 'reminder-rules');
+  assert.ok(rule, 'create_rule 应能反查到声明它的技能');
+  assert.ok(rule.tools.includes('create_rule'), '反查结果必须声明该工具');
 
   // 收敛后每个工具只在一个技能里声明；反查契约是「返回的技能确实声明了该工具」，
   // 而不是绑定某一个技能名
@@ -447,99 +431,33 @@ test('skill-docs/按工具名反查技能', () => {
 });
 
 // ──────────────────────────
-// 5b. 方向通用工具 / 数据驱动能力
-// ──────────────────────────
-
-test('capability/四个方向通用工具已注册', () => {
-  ['data_read', 'data_write', 'project_read', 'action_run'].forEach((name) => {
-    assert.ok(ALL_TOOLS.some((t) => t.name === name), `${name} 未注册`);
-  });
-});
-
-test('capability/配置块解析与非法块丢弃', () => {
-  const valid = [
-    '```capability',
-    '{ "name": "demo", "direction": "read", "description": "示例", "steps": [{ "tool": "query_rules" }] }',
-    '```',
-  ].join('\n');
-  const parsed = parseCapabilitySpecs(valid, 'test');
-  assert.equal(parsed.length, 1);
-  assert.equal(parsed[0].name, 'demo');
-
-  // 递归、方向非法、步骤为空：坏配置必须被整块丢弃，不能让工具注册崩掉
-  const invalid = [
-    '```capability',
-    '{ "name": "recursive", "direction": "read", "description": "递归", "steps": [{ "tool": "data_read" }] }',
-    '```',
-    '```capability',
-    '{ "name": "bad-dir", "direction": "unknown", "description": "x", "steps": [{ "tool": "query_rules" }] }',
-    '```',
-    '```capability',
-    '{ "name": "no-steps", "direction": "read", "description": "x", "steps": [] }',
-    '```',
-  ].join('\n');
-  assert.equal(parseCapabilitySpecs(invalid, 'test').length, 0);
-});
-
-test('capability/清单模式与跨方向隔离', async () => {
-  if (listCapabilities().length === 0) skip('尚未配置任何 capability');
-  const listed = await invoke(dataReadTool, {});
-  assert.equal(listed.ok, true);
-  const data = listed.data as { direction: string; total: number };
-  assert.equal(data.direction, 'read');
-  assert.ok(data.total > 0, 'read 方向应至少有已声明的能力');
-  const wrong = await invoke(dataWriteTool, { capability: 'holiday-query' });
-  assert.equal(wrong.ok, false);
-  assert.match(String(wrong.data), /data_read/, '跨方向调用要指回正确的入口');
-});
-
-test('capability/每个专用工具都登记了能力说明', () => {
-  // 能力目录是数据表中的技能说明：新增工具必须同步登记，否则通用入口覆盖不到它
-  const generic = new Set(['data_read', 'data_write', 'project_read', 'action_run']);
-  const declared = new Set(listCapabilities().map((c) => c.name));
-  const missing = ALL_TOOLS
-    .filter((t) => !generic.has(t.name) && !declared.has(t.name))
-    .map((t) => t.name);
-  assert.deepEqual(missing, [], `这些工具还没在数据表里登记能力：${missing.join('、')}`);
-});
-
-test('capability/权限由底层工具强制', async () => {
-  if (listCapabilities().length === 0) skip('尚未配置任何 capability');
-  const denied = await invoke(
-    dataReadTool,
-    { capability: 'holiday-query', params: { date: '2026-01-01' } },
-    [],
-  );
-  assert.equal(denied.ok, false, '说明书不能授予权限：无权用户必须被底层工具权限挡住');
-  assert.match(String(denied.data), /无权限/);
-});
-
-// ──────────────────────────
 // 5c. 技能库：安装 / 卸载
 // ──────────────────────────
 
-test('skill-store/技能库清单与内置说明书保护', async () => {
+test('skill-store/技能库清单与未知技能保护', async () => {
   const ctx: ToolContext = { userEmail: 'test@local', userPermissions: ALL_PERMISSION_CODES, viaApproval: true };
   const listed = await skillStoreTool.invoke({ action: 'list' }, ctx);
   assert.equal(listed.ok, true);
   const data = listed.data as { total: number };
-  assert.ok(data.total > 0, '技能库里应有可安装的技能');
-  const builtin = await skillStoreTool.invoke({ action: 'uninstall', name: 'data-read' }, ctx);
-  assert.equal(builtin.ok, false, '内置说明书不允许卸载');
+  assert.ok(data.total > 0, '技能库里应有技能');
+  const missing = await skillStoreTool.invoke({ action: 'uninstall', name: 'no-such-skill' }, ctx);
+  assert.equal(missing.ok, false, '不存在的技能不能卸载');
 });
 
-test('skill-store/安装后进入技能索引，卸载后能力消失', async () => {
+test('skill-store/安装后进入技能索引，卸载后移除', async () => {
   const ctx: ToolContext = { userEmail: 'test@local', userPermissions: ALL_PERMISSION_CODES, viaApproval: true };
-  const before = listCapabilities().some((c) => c.name === 'quote-search');
+  const name = 'query_pages';
   try {
-    const installed = await skillStoreTool.invoke({ action: 'install', name: 'quote-search' }, ctx);
-    assert.equal(installed.ok, true);
-    assert.ok(listSkillDocs().some((d) => d.name === 'quote-search'), '安装后应出现在技能索引');
-    assert.ok(listCapabilities().some((c) => c.name === 'quote-search'), '安装后能力应可被通用入口发现');
+    const removed = await skillStoreTool.invoke({ action: 'uninstall', name }, ctx);
+    assert.equal(removed.ok, true, '可卸载技能应停用成功');
+    assert.ok(!listSkillDocs().some((d) => d.name === name), '卸载后应从技能索引移除');
+
+    const installed = await skillStoreTool.invoke({ action: 'install', name }, ctx);
+    assert.equal(installed.ok, true, '重新安装应成功');
+    assert.ok(listSkillDocs().some((d) => d.name === name), '安装后应回到技能索引');
   } finally {
-    if (!before) await skillStoreTool.invoke({ action: 'uninstall', name: 'quote-search' }, ctx);
+    await skillStoreTool.invoke({ action: 'install', name }, ctx);
   }
-  assert.equal(listCapabilities().some((c) => c.name === 'quote-search'), before, '卸载应恢复安装前状态');
 });
 
 // ──────────────────────────
@@ -552,7 +470,7 @@ test('project_map/顶层概览返回各目录规模', async () => {
   const data = result.data as { entries: Array<{ path: string; type: string }>; total: number };
   assert.ok(data.total > 0, '顶层概览不应为空');
   const paths = data.entries.map((e) => e.path);
-  ['scripts', 'web', 'docs'].forEach((p) => {
+  ['scripts', 'web', 'sql'].forEach((p) => {
     assert.ok(paths.includes(p), `顶层概览应包含 ${p}`);
   });
 });
@@ -646,8 +564,8 @@ test('amap/新工具已注册且 schema 完整', () => {
   AMAP_TOOL_NAMES.forEach((name) => {
     const tool = findTool(name);
     assert.ok(tool, `工具 ${name} 未注册`);
-    assert.ok(tool.description.length > 20, `${name} 的 description 过短，LLM 无法判断何时调用`);
-    const props = (tool.parameters as { properties?: Record<string, unknown> }).properties ?? {};
+    assert.ok((getToolRecord(name)?.description ?? '').length > 20, `${name} 的 description 过短，LLM 无法判断何时调用`);
+    const props = getToolSchema(name)?.properties ?? {};
     assert.ok(Object.keys(props).length > 0, `${name} 缺少参数定义`);
   });
 });
@@ -716,6 +634,14 @@ const main = async (): Promise<void> => {
     console.log(`技能快照：已载入 ${count} 个 md 技能\n`);
   } catch (err) {
     console.warn(`技能快照载入失败，技能相关用例可能失败：${(err as Error).message}\n`);
+  }
+
+  // 工具参数 Schema 已改为数据库真源，先载入快照，否则 schema / 工具定义用例会读到空值
+  try {
+    const schemaCount = await initToolSchemas();
+    console.log(`工具参数 Schema：已载入 ${schemaCount} 份\n`);
+  } catch (err) {
+    console.warn(`工具参数 Schema 载入失败，相关用例可能失败：${(err as Error).message}\n`);
   }
 
   console.log(`工具层单测：共 ${registry.length} 个用例${filter ? `（过滤：${filter}）` : ''}\n`);

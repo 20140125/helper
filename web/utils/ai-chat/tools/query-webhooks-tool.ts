@@ -1,5 +1,5 @@
 import { readWebhooks } from '@/routes/utils';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /**
  * 对 Webhook URL 做脱敏：只保留协议 + 域名 + 路径，丢弃查询串（含 key 等敏感参数）
@@ -20,16 +20,7 @@ const maskUrl = (url: string): string => {
  *   - "现在配了哪些 webhook？"                         → {}
  *   - "有几个推送群"                                    → {}
  */
-export const queryWebhooksTool: ToolImpl = {
-  name: 'query_webhooks',
-  description:
-    '查询已配置的企业微信 Webhook 列表（名称、消息风格、创建时间）。出于安全考虑 URL 只展示到路径，'
-    + '不含 key 等敏感参数。实际推送消息用 send_wecom_message（需用户明确要求推送）。',
-  parameters: {
-    type: 'object',
-    properties: {},
-  },
-  requiredPermissions: ['webhook:view'],
+export const queryWebhooksTool: ToolImplementation = {
   invoke: async (): Promise<ToolResult> => {
     const list = (await readWebhooks()).map((w) => ({
       id: w.id,

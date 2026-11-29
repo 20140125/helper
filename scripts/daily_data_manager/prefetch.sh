@@ -47,7 +47,7 @@ cmd_collect_external_data() {
 }
 
 cmd_prefetch() {
-    LOG_FILE="${PROJECT_DIR}/daily_data_manager.log"
+    LOG_FILE="daily_data_manager.log"
     source "${PROJECT_DIR}/log_utils.sh"
 
     log_info "======================================"
@@ -189,8 +189,8 @@ PYEOF
         inspirational_quote="> 成功不是终点，失败也不是末日，唯有勇气才能永续。\n> —— 丘吉尔"
     fi
 
-    # 6. 保存到缓存数据库（Python 直接产出 JSON，由 cache_db_write 入库）
-    log_info "6️⃣  保存到缓存数据库..."
+    # 6. 保存到 hp_daily_data（Python 直接产出 JSON，由 db_exec 入库）
+    log_info "6️⃣  保存到业务表..."
 
     local fetch_time payload
     fetch_time="$(date '+%Y-%m-%d %H:%M:%S')"

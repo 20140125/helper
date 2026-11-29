@@ -11,11 +11,11 @@
 #
 # 依赖（由主脚本提供）：
 #   - KEYWORD_MAP          （数组）
-#   - CUSTOM_RULES_KEY     （缓存键）
+#   - CUSTOM_RULES_KEY     （规则来源标识，仅用于日志）
 #   - log_warn             （函数，可降级）
 #
 # 环境变量：
-#   - REMINDER_LOG_RULE_SOURCE=1 时，读 custom_rules.json 失败会 warn；默认静默
+#   - REMINDER_LOG_RULE_SOURCE=1 时，读 hp_custom_rules 失败会 warn；默认静默
 # ======================================
 
 # 关键字归一化：转小写 + 去空格 + 去 / 去 -
@@ -25,15 +25,15 @@ normalize_keyword() {
     echo "$raw" | tr '[:upper:]' '[:lower:]' | tr -d ' \t/-'
 }
 
-# 读取 custom_rules.json 中所有 enabled=true 的规则，输出 "<归一化name>\t<id>\t<原始name>"
-# 静默降级：缓存键不存在 / 数据库不可用 / jq 不可用时，输出空（不会报错，退化为"只有静态关键字"）
+# 读取 hp_custom_rules 中所有 enabled=true 的规则，输出 "<归一化name>\t<id>\t<原始name>"
+# 静默降级：规则表无数据 / 数据库不可用 / jq 不可用时，输出空（不会报错，退化为"只有静态关键字"）
 # 注意：本函数可能被 lookup_script 频繁调用（每次关键字路由都会走一次），因此
 #   日志只记录"异常降级"和"首次读取"，避免刷屏。首次读取的统计由调用方打印。
 read_custom_rule_entries() {
     if [ "$(db_query "SELECT id FROM hp_custom_rules LIMIT 1")" = "[]" ]; then
         # 仅在明确需要动态规则的调用链里（REMINDER_LOG_RULE_SOURCE=1）打 warn，默认静默
         [[ "${REMINDER_LOG_RULE_SOURCE:-0}" == "1" ]] && \
-            log_warn "custom_rules.json 不存在：$CUSTOM_RULES_KEY（动态关键字将为空）"
+            log_warn "hp_custom_rules 无数据：$CUSTOM_RULES_KEY（动态关键字将为空）"
         return 0
     fi
     if ! command -v jq >/dev/null 2>&1; then

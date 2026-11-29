@@ -1,4 +1,10 @@
-import type { SkillStoreListResponse, SkillStoreMutationResponse } from '@/types/skill-store';
+import type {
+  SkillStoreListResponse,
+  SkillStoreMutationResponse,
+  SkillStoreTextPayload,
+  SkillStoreDraftPayload,
+  SkillStoreDraftResponse,
+} from '@/types/skill-store';
 import { BaseService } from './base-service';
 
 // ==============================
@@ -47,6 +53,26 @@ export class SkillStoreService extends BaseService {
    */
   publish = async (name: string): Promise<SkillStoreMutationResponse> => {
     return this.post<SkillStoreMutationResponse>('/skill-store/publish', { name });
+  };
+
+  /**
+   * 编辑技能说明
+   * @param {SkillStoreTextPayload} payload - 技能名、说明与正文
+   * @returns {Promise<SkillStoreMutationResponse>} 更新结果
+   * @description 只提交 description / content，后端不会改动工具定义依赖的其它字段
+   */
+  updateText = async (payload: SkillStoreTextPayload): Promise<SkillStoreMutationResponse> => {
+    return this.post<SkillStoreMutationResponse>('/skill-store/update', payload);
+  };
+
+  /**
+   * AI 帮写技能说明草稿
+   * @param {SkillStoreDraftPayload} payload - 技能名与当前说明、正文
+   * @returns {Promise<SkillStoreDraftResponse>} 建议草稿
+   * @description 只返回建议文本、不写库，用户在编辑抽屉确认后再调用 updateText 保存
+   */
+  aiDraft = async (payload: SkillStoreDraftPayload): Promise<SkillStoreDraftResponse> => {
+    return this.post<SkillStoreDraftResponse>('/skill-store/ai-draft', payload);
   };
 
   /**

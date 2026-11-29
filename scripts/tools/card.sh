@@ -30,7 +30,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # 接入统一日志体系：stderr 输出 + tools.log 落盘，便于排查关键字路由异常
 source "${SCRIPT_DIR}/../project_config.sh"
-LOG_FILE="${SCRIPT_DIR}/tools.log"
+LOG_FILE="tools.log"
 source "${PROJECT_DIR}/log_utils.sh"
 
 # ---------- 关键字 → 脚本 映射表 ----------
@@ -133,7 +133,7 @@ KEYWORD_MAP=(
     # —— 生活 ——
     # 二维码不注册关键词：关键词表只能路由「关键字 → 固定命令」，而二维码的内容必须由调用方
     # 传入（用户说"把 https://x 生成二维码"），硬编码进表里只会出一张内容固定的占位图。
-    # 需要生成二维码请走技能入参：card_skill(skill_key=qrcode, params={content: "..."})，
+    # 需要生成二维码请走 trigger_script：按脚本名执行 qrcode.sh 并带上内容，
     # 或直接 bash scripts/tools/qrcode.sh "<内容>" [尺寸]。
 
     # —— 科技 / 系统 ——
@@ -278,7 +278,7 @@ fi
 # - 其他入口不受影响：
 #   * crontab / 提醒脚本直接调用 tools/*.sh 子脚本时，不经过此处，保持"条件满足才
 #     推送"的既有语义，由上游自行 export PUSH_CARD_IMAGE=1 或显式调用 send_card_image。
-#   * web 后端"生成图片"按钮另行在 skill-map 里注入了同名 env，保持不变。
+#   * 后端 trigger_script 执行工具脚本时会注入 PUSH_CARD_IMAGE=1。
 # 故此处显式不设置 PUSH_CARD_IMAGE。
 
 log_info "card.sh 路由 → $SCRIPT_NAME （关键字: $KEYWORD）"

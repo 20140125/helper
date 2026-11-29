@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { getToolRecord } from '@/utils/ai-chat/tool-schemas';
 import type { Request, Response } from 'express';
 import {
   returnResponse,
@@ -21,7 +22,6 @@ import {
   runAgentLoop,
   handleGenerativeModel,
   isGenerativeModel,
-  listSkills,
   appendRunTrace,
   listRunTraces,
   summarizeTraces,
@@ -41,7 +41,6 @@ import {
   notifyApprovalResult,
   isAdminEmail,
   listSkillMetas,
-  findSkillDoc,
   findSkillDocByTool,
   validateAiChatSkinBody,
   readAiChatSkin,
@@ -321,8 +320,8 @@ router.get('/tools', (req: Request, res: Response) => {
     .filter((t: { name: string }) => t.name !== 'web_search')
     .map((t) => ({
       name: t.name,
-      description: t.description,
-      parameters: t.parameters,
+      description: getToolRecord(t.name)?.description ?? '',
+      parameters: getToolRecord(t.name)?.parameters ?? null,
     }));
   return returnResponse(res, ErrorCode.SUCCESS, { tools } as Record<string, unknown>, '');
 });
@@ -789,12 +788,10 @@ router.post('/send', async (req: Request, res: Response) => {
     ? allTools
     : allTools.filter((t: { name: string }) => t.name !== 'web_search');
 
-  // 用户在输入框显式指定了能力 → 本轮只保留对应工具并锁死调用：
-  //   - "skill:<key>"：只留 card_skill，并锁定 skill_key（老格式「裸 key」同样按技能处理）
+  // 用户在输入框显式指定了工具 → 本轮只保留该工具并锁死调用：
   //   - "tool:<name>"：只留该工具，强制本轮调它（新增的增删改工具也能这样精确指定）
-  // 未选择 / 值未注册 / 无该工具权限时一律退化为「AI 自行判断」，不阻断对话。
+  // 卡片技能选择器已下线，其它取值一律忽略并退化为「AI 自行判断」，不阻断对话。
   const PINNED_TOOL_PREFIX = 'tool:';
-  let pinnedSkill = '';
   let pinnedTool = '';
   if (pinned_skill.startsWith(PINNED_TOOL_PREFIX)) {
     const wanted = pinned_skill.slice(PINNED_TOOL_PREFIX.length).trim();
@@ -804,23 +801,14 @@ router.post('/send', async (req: Request, res: Response) => {
       console.warn(`[ai-chat] 忽略无权限或不存在的 pinned tool=${wanted}，按自动模式处理`);
     }
   } else if (pinned_skill) {
-    const known = listSkills().skills.find((s) => s.key === pinned_skill);
-    if (!known) {
-      console.warn(`[ai-chat] 忽略未知的 pinned_skill=${pinned_skill}，按自动模式处理`);
-    } else if (!availableTools.some((t: { name: string }) => t.name === 'card_skill')) {
-      console.warn(`[ai-chat] pinned_skill=${pinned_skill} 但当前用户无 card_skill 权限，按自动模式处理`);
-    } else {
-      pinnedSkill = pinned_skill;
-    }
+    console.warn(`[ai-chat] 忽略已下线的技能指定 pinned_skill=${pinned_skill}，按自动模式处理`);
   }
-  const finalTools = pinnedSkill
-    ? availableTools.filter((t: { name: string }) => t.name === 'card_skill')
-    : pinnedTool
-      ? availableTools.filter((t: { name: string }) => t.name === pinnedTool)
-      : availableTools;
+  const finalTools = pinnedTool
+    ? availableTools.filter((t: { name: string }) => t.name === pinnedTool)
+    : availableTools;
 
   // 动态裁剪：pinned 场景用户已指定唯一工具，不再按语义裁剪；普通场景按本轮用户消息选工具包
-  const pinned = Boolean(pinnedSkill || pinnedTool);
+  const pinned = Boolean(pinnedTool);
   const toolScope = pinned
     ? { tools: finalTools, scenarios: ['pinned'], full: true }
     : selectToolsByScenario(finalTools, conv.messages);
@@ -837,25 +825,18 @@ router.post('/send', async (req: Request, res: Response) => {
     enable_tools,
     scopedTools.map((t: { name: string; }) => t.name),
     memories,
-    pinned ? [] : listSkillMetas(permissions),
+    pinned ? [] : listSkillMetas(),
   );
-  // pinned_skill 时工具表只剩 card_skill，调不到 load_skill，
-  // 因此把 card-skill 说明书直接拼进提示词，保证模型仍拿得到 key 与参数口径
-  const cardSkillDoc = pinnedSkill ? findSkillDoc('card-skill') : undefined;
+  // pinned 场景工具表只剩一个，调不到 load_skill，直接把该工具的说明书拼进提示词
   const pinnedToolDoc = pinnedTool ? findSkillDocByTool(pinnedTool) : undefined;
   const systemPrompt: ChatMessage = {
     role: 'system',
-    content: pinnedSkill
-      ? `${basePrompt}\n\n## 本轮用户已指定技能\n用户已在输入框选择技能「${pinnedSkill}」。`
-        + `本轮必须调用 card_skill，且 skill_key 固定为 "${pinnedSkill}"，不要再自行挑选其它技能或工具；`
-        + '若该技能确实无法回答用户的问题，如实说明并建议换一个技能。'
-        + (cardSkillDoc ? `\n\n${cardSkillDoc.body}` : '')
-      : pinnedTool
-        ? `${basePrompt}\n\n## 本轮用户已指定工具\n用户已在输入框选择工具「${pinnedTool}」，本轮你只有这一个工具可用。`
-          + `本轮必须调用 ${pinnedTool}，按它的参数要求作答，不要声称没有相关工具；`
-          + `若它确实回答不了用户的问题，如实说明原因并建议用户切回「自动」换个工具。`
-          + (pinnedToolDoc ? `\n\n${pinnedToolDoc.body}` : '')
-        : basePrompt,
+    content: pinnedTool
+      ? `${basePrompt}\n\n## 本轮用户已指定工具\n用户已在输入框选择工具「${pinnedTool}」，本轮你只有这一个工具可用。`
+        + `本轮必须调用 ${pinnedTool}，按它的参数要求作答，不要声称没有相关工具；`
+        + `若它确实回答不了用户的问题，如实说明原因并建议用户切回「自动」换个工具。`
+        + (pinnedToolDoc ? `\n\n${pinnedToolDoc.body}` : '')
+      : basePrompt,
   };
 
   // 4) 配置 SSE 响应头 + abort 监听
@@ -865,9 +846,9 @@ router.post('/send', async (req: Request, res: Response) => {
   writeSse(res, 'meta', {
     conversation_id: conv.id,
     title: conv.title,
-    available_tools: scopedTools.map((t: { name: string; description: string }) => ({ name: t.name, description: t.description })),
+    available_tools: scopedTools.map((t) => ({ name: t.name, description: getToolRecord(t.name)?.description ?? '' })),
     tool_scope: { scenarios: toolScope.scenarios, full: toolScope.full, count: scopedTools.length },
-    pinned_skill: pinnedSkill,
+    pinned_skill: pinnedTool ? `tool:${pinnedTool}` : '',
   });
 
   // 模型被自动切换时给用户一个可见提示（前端以过程提示形式展示在气泡内）

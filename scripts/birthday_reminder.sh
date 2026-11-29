@@ -48,8 +48,8 @@ source "${SCRIPT_DIR}/project_config.sh"
 # 加载统一配置（包含 TZ 和 WECOM_WEBHOOK）
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
 
-# 设置日志文件路径
-LOG_FILE="${PROJECT_DIR}/birthday_reminder.log"
+# 日志来源标识（仅用于推导 hp_run_logs 的 source，不创建文件）
+LOG_FILE="birthday_reminder.log"
 
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"
@@ -86,11 +86,9 @@ ADVANCE_DAYS="${BIRTHDAY_ADVANCE_DAYS:-1}"
 SEND_ON_BIRTHDAY="${BIRTHDAY_SEND_ON_BIRTHDAY:-true}"
 BIRTHDAY_REMINDER_TIME="${BIRTHDAY_REMINDER_TIME:-09:00}"
 BIRTHDAY_WEBHOOK="${WECOM_WEBHOOK}"
-BIRTHDAY_LOG_FILE="${LOG_FILE}"
 
 export MANUAL_MODE BIRTHDAY_LIST BIRTHDAY_TEMPLATE ADVANCE_DAYS
 export SEND_ON_BIRTHDAY BIRTHDAY_REMINDER_TIME BIRTHDAY_WEBHOOK
-export BIRTHDAY_LOG_FILE
 
 # ======================================
 # 加载祝福语和模板工具

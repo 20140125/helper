@@ -56,8 +56,8 @@ SOURCE sql/api_management/21_api_categories.sql;
 SOURCE sql/api_management/22_api_items.sql;
 SOURCE sql/api_management/22_api_item_docs.sql;
 
--- 技能图谱表已下线：运行时清单是 web/types/skill-map.ts 的 SKILL_METAS / SKILL_CATEGORIES，
--- 旧库遗留的 hp_skills / hp_skill_categories 由 01 号脚本清理，不再建表。
+-- 技能图谱清单已彻底下线：卡片脚本以 scripts/tools/*.sh 文件名为准，由 trigger_script 执行；
+-- 旧库遗留表仍由 01 号脚本清理。
 
 -- ──────────────── 贾维斯（AI）运行时数据 ────────────────
 SOURCE sql/ai/25_ai_conversations.sql;
@@ -103,13 +103,13 @@ SOURCE sql/card_images/45_card_images.sql;
 -- ──────────────── 外部数据最终结构层（抓取器唯一写入，替代缓存表） ────────────────
 SOURCE sql/external_data/46_external_data.sql;
 
--- ──────────────── 业务状态 KV（非响应缓存，结构与原 hp_cache_res_other 一致） ────────────────
-SOURCE sql/state/47_kv_state.sql;
+-- ──────────────── 运行态状态（看护节流 / 油价对比，单行结构化表） ────────────────
+SOURCE sql/state/47_runtime_state.sql;
 
 -- ──────────────── md 技能说明书（数据库唯一真源，Web 管理页维护） ────────────────
 SOURCE sql/ai/48_ai_skill_docs.sql;
 
--- ──────────────── 技能表单下拉字典 + 贾维斯工具注册表（数据库真源） ────────────────
+-- ──────────────── 技能表单下拉字典（工具清单与参数 Schema 在代码里） ────────────────
 SOURCE sql/ai/49_ai_skill_meta.sql;
 
 -- ──────────────── 数据库备份脚本正文（Web 下载按钮执行，仅超管可见） ────────────────

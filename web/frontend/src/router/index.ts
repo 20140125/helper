@@ -1,7 +1,6 @@
 import type { Permission } from '@/types/permission';
 import { createRouter, createWebHistory } from 'vue-router';
 import Dashboard from '@/views/dashboard.vue';
-import Trigger from '@/views/trigger.vue';
 import Config from '@/views/config.vue';
 import Logs from '@/views/logs.vue';
 import Rules from '@/views/rules.vue';
@@ -20,9 +19,9 @@ import AiCost from '@/views/ai-cost.vue';
 import AiChatAdmin from '@/views/ai-chat-admin.vue';
 import AiModels from '@/views/ai-models.vue';
 import Knowledge from '@/views/knowledge.vue';
-import AiSkillDocs from '@/views/ai-skill-docs.vue';
 import SkillStore from '@/views/skill-store.vue';
 import AiMemory from '@/views/ai-memory.vue';
+import AiPersona from '@/views/ai-persona.vue';
 import Database from '@/views/database.vue';
 import I18nMessages from '@/views/i18n-messages.vue';
 import ExternalData from '@/views/external-data.vue';
@@ -120,12 +119,6 @@ const router = createRouter({
       meta: { label: 'menu.reminderQuotes', icon: 'chat', inMenu: false, menuGroup: 'features' } satisfies RouteMeta,
     },
     {
-      path: '/trigger',
-      name: 'trigger',
-      component: Trigger,
-      meta: { label: 'menu.trigger', icon: 'play-circle', inMenu: false, menuGroup: 'features' } satisfies RouteMeta,
-    },
-    {
       path: '/approvals',
       name: 'approvals',
       component: Approvals,
@@ -171,17 +164,6 @@ const router = createRouter({
       } satisfies RouteMeta,
     },
     {
-      path: '/ai-skill-docs',
-      name: 'ai-skill-docs',
-      component: AiSkillDocs,
-      meta: {
-        label: 'menu.aiSkillDocs',
-        icon: 'book',
-        inMenu: true,
-        menuGroup: 'features',
-      } satisfies RouteMeta,
-    },
-    {
       path: '/skill-store',
       name: 'skill-store',
       component: SkillStore,
@@ -199,6 +181,17 @@ const router = createRouter({
       meta: {
         label: 'menu.aiMemory',
         icon: 'history',
+        inMenu: true,
+        menuGroup: 'features',
+      } satisfies RouteMeta,
+    },
+    {
+      path: '/ai-persona',
+      name: 'ai-persona',
+      component: AiPersona,
+      meta: {
+        label: 'menu.aiPersona',
+        icon: 'user-talk',
         inMenu: true,
         menuGroup: 'features',
       } satisfies RouteMeta,

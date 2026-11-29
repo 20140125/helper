@@ -11,9 +11,9 @@
 #   4. 如该年份数据已存在，则跳过更新
 #
 # 使用方式：
-#   bash scripts/update-tools/generate_holiday_config.sh <年份> [缓存 key] [特别假日期]
-#   bash scripts/update-tools/generate_holiday_config.sh 2026 holiday_data.json
-#   bash scripts/update-tools/generate_holiday_config.sh 2026 holiday_data.json "2026-01-25,2026-01-26"
+#   bash scripts/update-tools/generate_holiday_config.sh <年份> [数据表标识] [特别假日期]
+#   bash scripts/update-tools/generate_holiday_config.sh 2026 hp_holiday_data
+#   bash scripts/update-tools/generate_holiday_config.sh 2026 hp_holiday_data "2026-01-25,2026-01-26"
 #
 # 作者：智能提醒系统
 # 更新：2026-11-28
@@ -26,35 +26,35 @@ _SELF_DIR="$SCRIPT_DIR"
 # 加载项目路径配置
 source "${SCRIPT_DIR}/../project_config.sh"
 
-# 缓存数据库通道（放在 project_config.sh 之后）
+# 业务表读写通道（放在 project_config.sh 之后）
 source "${PROJECT_DIR}/cache_db.sh"
 
 # 加载统一配置（包含 WECOM_WEBHOOK 等环境变量）
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
 
-# 设置日志文件（仅在直接执行且未设置 LOG_FILE 时生效）
+# 设置日志来源标识（仅在直接执行且未设置 LOG_FILE 时生效）
 if [ -z "$LOG_FILE" ]; then
-    LOG_FILE="${_SELF_DIR}/generate_holiday_config.log"
+    LOG_FILE="generate_holiday_config.log"
 fi
 
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"
 # 参数：
 #   $1 - 年份
-#   $2 - 缓存 key（默认 holiday_data.json）
+#   $2 - 数据表标识（默认 hp_holiday_data）
 #   $3 - 特别假日期（可选，逗号分隔）；不传则自动识别春节前调休日
 # 返回：
 #   成功：返回0
 #   失败：返回1
 generate_company_holiday_config() {
     local year="$1"
-    local cache_key="${2:-holiday_data.json}"
+    local data_label="${2:-hp_holiday_data}"
     local custom_dates="$3"  # 可选：用户指定的日期，逗号分隔
     local config_file="${PROJECT_DIR}/holiday_config.sh"
 
     # 直连 hp_holiday_data 检查数据是否存在
     if [ "$(db_query "SELECT date_key FROM hp_holiday_data LIMIT 1")" = "[]" ]; then
-        log_error "缓存条目不存在: ${cache_key}"
+        log_error "hp_holiday_data 无数据: ${data_label}"
         return 1
     fi
 
@@ -375,15 +375,15 @@ PYEOF
 
 # 主函数：处理命令行参数
 main() {
-    if [ $# -lt 2 ]; then
-        log_error "用法: $0 <年份> <缓存 key> [指定特别假日期（逗号分隔）]"
-        log_info "示例: $0 2026 holiday_data.json          # 自动识别春节前调休日"
-        log_info "示例: $0 2026 holiday_data.json 2026-01-31  # 使用指定日期"
+    if [ $# -lt 1 ]; then
+        log_error "用法: $0 <年份> [数据表标识] [指定特别假日期（逗号分隔）]"
+        log_info "示例: $0 2026 hp_holiday_data          # 自动识别春节前调休日"
+        log_info "示例: $0 2026 hp_holiday_data 2026-01-31  # 使用指定日期"
         exit 1
     fi
 
     local year="$1"
-    local cache_key="$2"
+    local data_label="${2:-hp_holiday_data}"
     local custom_dates="${3:-}"
     
     log_info "======================================"
@@ -393,7 +393,7 @@ main() {
     log_info "======================================"
 
     # 调用生成配置函数
-    if generate_company_holiday_config "$year" "$cache_key" "$custom_dates"; then
+    if generate_company_holiday_config "$year" "$data_label" "$custom_dates"; then
         log_success "脚本执行完成"
         log_info "======================================"
         exit 0

@@ -47,8 +47,8 @@ source "${SCRIPT_DIR}/project_config.sh"
 # 加载统一配置（包含 TZ 和 WECOM_WEBHOOK）
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
 
-# 日志文件
-LOG_FILE="${PROJECT_DIR}/festival_greetings.log"
+# 日志来源标识（仅用于推导 hp_run_logs 的 source，不创建文件）
+LOG_FILE="festival_greetings.log"
 
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"

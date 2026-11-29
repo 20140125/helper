@@ -51,8 +51,8 @@ router.get('/', async (_req: Request, res: Response) => {
     const items = await listAiSkillDocRows();
     const revision = await getAiSkillDocRevision();
     let options: AiSkillDocOptions = {
-      effects: [], scopes: [], permissions: [], tools: [],
-      stats: { effects: 0, scopes: 0, permissions: 0, tools: 0 },
+      effects: [], tools: [],
+      stats: { effects: 0, tools: 0 },
     };
     try {
       options = await getAiSkillDocOptions();
@@ -65,7 +65,7 @@ router.get('/', async (_req: Request, res: Response) => {
   }
 });
 
-// 表单下拉选项（等级字典 / 权限码 / 贾维斯工具），全部从数据库读取
+// 表单下拉选项（等级字典 / 贾维斯工具）：等级来自 hp_ai_skill_dict，工具来自代码注册表
 // 必须注册在 /:name 之前，否则会被当成技能名解析
 router.get('/options', async (_req: Request, res: Response) => {
   try {

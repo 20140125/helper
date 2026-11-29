@@ -1,5 +1,5 @@
 import { getLlmConfigForModel } from '@/utils/ai-chat/llm-client';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /** 智谱 /web_search 接口请求体 */
 interface ZhipuWebSearchBody {
@@ -100,37 +100,7 @@ const callZhipuSearch = async (body: ZhipuWebSearchBody): Promise<ZhipuWebSearch
  *   - "今天 A 股大盘怎么样？"                  → { query: 'A 股 今日大盘' }
  *   - "搜一下 GPT-5 发布会有什么新东西"         → { query: 'GPT-5 发布会', engine: 'search-pro' }
  */
-export const webSearchTool: ToolImpl = {
-  name: 'web_search',
-  description:
-    '联网搜索（适用于search-std,search-pro,search-pro-quark,search-pro-sogou模型的推理）。当用户问到时效性信息（新闻、行情、最新动态、'
-    + '某事件背景）或本地知识不足时使用。默认 search-std 性价比高；需要更高质量结果时用 search-pro。'
-    + '不要用本工具做站内查询（站内日志/规则/缓存请用对应工具）。',
-  parameters: {
-    type: 'object',
-    properties: {
-      query: {
-        type: 'string',
-        description: '检索关键词或自然语言问题',
-      },
-      engine: {
-        type: 'string',
-        enum: ['search-std','search-pro','search-pro-quark','search-pro-sogou'],
-        description: '检索引擎，默认 search-std，search-pro 质量更高，search-pro-quark 和 search-pro-sogou 为特定渠道。',
-      },
-      count: {
-        type: 'number',
-        description: `返回条数，默认 ${DEFAULT_COUNT}，最大 ${MAX_COUNT}`,
-      },
-      recency: {
-        type: 'string',
-        enum: ['oneDay', 'oneWeek', 'oneMonth', 'oneYear', 'noLimit'],
-        description: '时效过滤，默认 noLimit；问"今天/最新"类问题建议传 oneDay 或 oneWeek',
-      },
-    },
-    required: ['query'],
-  },
-  requiredPermissions: ['ai-web-search:view'],
+export const webSearchTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     const query = typeof args.query === 'string' ? args.query.trim() : '';
     if (!query) {

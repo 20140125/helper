@@ -110,6 +110,7 @@
       <div class="execute-section-title">{{ t.apiManagement.executeBodyLabel }}</div>
       <div class="execute-body-editor">
         <file-content
+          :t="t"
           filename="body.json"
           :content="bodyInitial"
           @change="(val: string) => emit('bodyChange', val)"
@@ -174,6 +175,7 @@
         <div class="response-body-label">{{ t.apiManagement.executeResultBody }}</div>
         <div class="response-body-editor">
           <file-content
+            :t="t"
             :filename="responseFilename"
             :content="formattedResponseBody"
             :empty-content-text="t.apiManagement.executeResultEmpty"

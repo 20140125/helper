@@ -18,7 +18,7 @@
 #   - 全部函数可被 source；除 external_data_read / external_data_split_parsed /
 #     external_data_assemble 的数据输出外，不产生任何多余 stdout。
 #   - 出错一律写 stderr（复用 log_utils.sh 的 log_error）并返回非 0。
-#   - 不修改 cache_db.sh / api_archive.sh，旧链路完整保留作过渡期回退。
+#   - 统一经 cache_db.sh 的 db_query / db_exec 直连业务表，无中间归档层。
 #   - 连接配置沿用 log_db.sh 从 web/.env 解析的 DB_* 变量，口令走 MYSQL_PWD。
 #
 # 使用方式：
@@ -44,7 +44,7 @@ fi
 source "${PROJECT_DIR}/log_db.sh"
 # 日志函数复用 log_utils.sh（调用方多已加载，未加载时按自身日志名加载一次）
 if ! command -v log_error >/dev/null 2>&1; then
-    LOG_FILE="${LOG_FILE:-${_EXTERNAL_DATA_DIR}/external_data.log}"
+    LOG_FILE="${LOG_FILE:-external_data.log}"
     # shellcheck source=../log_utils.sh
     source "${PROJECT_DIR}/log_utils.sh"
 fi

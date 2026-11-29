@@ -61,11 +61,14 @@ export {
 } from '@/utils/auth';
 export {
   DEFAULT_AUTH_CODE_KEY,
+  AI_PERSONA_KEY,
   ensureEnvConfigSeed,
   readEnvConfigMap,
   upsertEnvConfig,
   getDefaultAuthCode,
 } from '@/utils/env-config';
+// 贾维斯完整 system prompt：Web「贾维斯人设」页写库后刷新同步快照，下一次对话即时生效
+export { getAiPrompt, refreshAiPrompt } from '@/utils/ai-chat/persona-store';
 export { ensureRbacSchema } from '@/utils/rbac/db';
 export { type TemplateData, type PlaygroundTemplateInput } from '@/types/playground';
 export {
@@ -77,14 +80,6 @@ export {
   parseAndValidateFields,
 } from '@/utils/playground';
 export { runDaemonScript } from '@/utils/daemon';
-export {
-  isValidFilename,
-  validateCacheWriteParams,
-  writeCacheFile,
-  listCacheFiles,
-  countCacheFiles,
-  readCacheFile,
-} from '@/utils/cache';
 export { ensureRuntimeDir, resolvePidFile, readPidFile } from '@/utils/runtime';
 export {
   runWebScript,
@@ -137,7 +132,6 @@ export {
   upsertUserAppearance,
   ensureUserAppearanceSchema,
 } from '@/utils/user-appearance';
-export { UPDATE_TOOLS_SCRIPTS } from '@/types/update-tools';
 export {
   validateRequiredArgs,
   buildFinalArgs,
@@ -247,18 +241,7 @@ export type {
   UpdateReminderQuoteBody,
 } from '@/types/reminder-quotes';
 export { TOOLS_IMAGES_DIR, TOOLS_IMAGES_URL_PREFIX } from '@/types/skill-map';
-export {
-  listSkills,
-  runSkill,
-  findExistingCardImage,
-  getAmapJsConfig,
-} from '@/utils/skill-map';
-export type {
-  SkillItem,
-  SkillCategoryMeta,
-  SkillMapListData,
-  SkillMapRunData,
-} from '@/types/skill-map';
+export { runScriptWithCard, getAmapJsConfig } from '@/utils/skill-map';
 
 export {
   listConversations,
@@ -431,12 +414,14 @@ export {
   updateAiSkillDocRow,
   deleteAiSkillDocRow,
   setAiSkillDocEnabled,
+  updateAiSkillDocText,
 } from '@/utils/database';
 export { validateAiSkillDocBody } from '@/utils/ai-skill-docs';
-export { ensureAiSkillMetaSchema, getAiSkillDocOptions, syncAiTools } from '@/utils/database';
+export { generateSkillDraft } from '@/utils/ai-chat/skill-draft';
+export { ensureAiSkillMetaSchema, getAiSkillDocOptions } from '@/utils/database';
 // 技能库与 hp_ai_skill_docs 共用一份数据：安装 / 卸载只是启停说明书行
 export type { AiSkillDocRecord, AiSkillDocWriteBody, AiSkillDocValidation } from '@/types/ai-skill-doc';
-export type { AiSkillDocOption, AiSkillDocOptions, AiToolSeed } from '@/types/ai-skill-meta';
+export type { AiSkillDocOption, AiSkillDocOptions } from '@/types/ai-skill-meta';
 
 // 首页首屏聚合
 export type { BootstrapData, BootstrapDataKey, SystemStatusSnapshot } from '@/types/bootstrap';
@@ -467,23 +452,16 @@ export {
 } from '@/utils/navigation';
 export type { NavGroup, NavItem, NavData } from '@/types/navigation';
 
-// 手动触发脚本配置与执行记录（数据库唯一真源）
+// 脚本配置与执行记录（数据库唯一真源）
 export {
   listTriggerScripts,
   getTriggerScriptByKey,
-  getExecutableScript,
-  ensureTriggerScriptSchema,
-  insertTriggerRun,
-  flushTriggerRuns,
 } from '@/utils/trigger';
-export type { ScriptMeta, ScriptCategory } from '@/types/trigger';
-export type { TriggerRunEntry, TriggerSource, TriggerRunStatus } from '@/types/trigger-run';
 
 // 技能卡片图片（数据库唯一真源）
 export {
   saveCardImage,
   getCardImage,
-  findCardImageUrl,
   handleCardImage,
   ensureCardImageSchema,
   parseCardImageMeta,

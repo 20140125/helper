@@ -27,7 +27,8 @@ import dotenv from 'dotenv';
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 dotenv.config({ path: path.resolve(__dirname, '../../scripts/.env') });
 
-import { chatCompletion, buildToolDefinitions, getAvailableTools, buildSystemPrompt, validateLlmConfig, ALL_TOOLS } from '@/utils/ai-chat';
+import { chatCompletion, buildToolDefinitions, getAvailableTools, buildSystemPrompt, validateLlmConfig } from '@/utils/ai-chat';
+import { listToolRecords, getToolSchema } from '@/utils/ai-chat/tool-schemas';
 import { checkConsent } from '@/utils/ai-chat/tools/_consent-guard';
 import type { ChatMessage, ToolDefinition, ToolImpl } from '@/types/ai-chat';
 
@@ -227,7 +228,7 @@ const loadCases = (file: string): EvalCase[] => {
  *   新增副作用工具只要遵循命名约定就自动被识别，评测不需要跟着改
  */
 const isSideEffectTool = (tool: ToolImpl): boolean => {
-  const props = (tool.parameters?.properties ?? {}) as Record<string, unknown>;
+  const props = (getToolSchema(tool.name)?.properties ?? {}) as Record<string, unknown>;
   return Object.prototype.hasOwnProperty.call(props, CONSENT_ARG);
 };
 
@@ -238,7 +239,7 @@ const isSideEffectTool = (tool: ToolImpl): boolean => {
  *   与线上 /send 在 enable_web_search=false 时的工具集合保持一致，评测才有意义
  */
 const prepareTools = (): { tools: ToolImpl[]; definitions: ToolDefinition[] } => {
-  const allPermissions = Array.from(new Set(ALL_TOOLS.flatMap((tool) => tool.requiredPermissions ?? [])));
+  const allPermissions = Array.from(new Set(Array.from(listToolRecords().values()).flatMap((record) => record.requiredPermissions)));
   const tools = getAvailableTools(allPermissions).filter((t) => t.name !== 'web_search');
   return { tools, definitions: buildToolDefinitions(tools) };
 };

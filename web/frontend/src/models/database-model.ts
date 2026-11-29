@@ -511,7 +511,7 @@ export class DatabaseModel extends BaseModel {
    * @description 仅超管可触发；后端执行库内备份脚本并流式返回 dump，浏览器直接保存为 .sql.gz
    */
   downloadBackup = async (): Promise<void> => {
-    if (!this.authStore.isAdmin.value || this.backupLoading.value) return;
+    if (!this.authStore.isAdmin || this.backupLoading.value) return;
     this.backupLoading.value = true;
     try {
       const { blob, filename } = await this.service.downloadBackup();

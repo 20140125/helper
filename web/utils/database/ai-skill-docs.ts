@@ -21,8 +21,6 @@ interface AiSkillDocDbRow extends RowDataPacket {
   description: string;
   /** 副作用等级 */
   effect: string;
-  /** 加载所需权限码（JSON） */
-  permissions: unknown;
   /** 本技能说明的工具名（JSON） */
   tools: unknown;
   /** Markdown 正文 */
@@ -86,7 +84,6 @@ const toRecord = (row: AiSkillDocDbRow): AiSkillDocRecord => ({
   name: row.name,
   description: row.description ?? '',
   effect: normalizeEffect(row.effect),
-  permissions: normalizeSkillJsonList(row.permissions),
   tools: normalizeSkillJsonList(row.tools),
   content: row.content ?? '',
   enabled: Number(row.enabled) === 1,
@@ -110,7 +107,7 @@ export const ensureAiSkillDocSchema = async (): Promise<void> => {
  */
 export const listAiSkillDocRows = async (): Promise<AiSkillDocRecord[]> => {
   const [rows] = await getPool().query<AiSkillDocDbRow[]>(
-    `SELECT \`id\`, \`name\`, \`description\`, \`effect\`, \`permissions\`, \`tools\`, \`content\`,
+    `SELECT \`id\`, \`name\`, \`description\`, \`effect\`, \`tools\`, \`content\`,
             \`enabled\`, \`is_system\`,
             DATE_FORMAT(\`created_at\`, '%Y-%m-%d %H:%i:%s') AS \`created_at\`,
             DATE_FORMAT(\`updated_at\`, '%Y-%m-%d %H:%i:%s') AS \`updated_at\`
@@ -126,7 +123,7 @@ export const listAiSkillDocRows = async (): Promise<AiSkillDocRecord[]> => {
  */
 export const getAiSkillDocRow = async (name: string): Promise<AiSkillDocRecord | null> => {
   const [rows] = await getPool().query<AiSkillDocDbRow[]>(
-    `SELECT \`id\`, \`name\`, \`description\`, \`effect\`, \`permissions\`, \`tools\`, \`content\`,
+    `SELECT \`id\`, \`name\`, \`description\`, \`effect\`, \`tools\`, \`content\`,
             \`enabled\`, \`is_system\`,
             DATE_FORMAT(\`created_at\`, '%Y-%m-%d %H:%i:%s') AS \`created_at\`,
             DATE_FORMAT(\`updated_at\`, '%Y-%m-%d %H:%i:%s') AS \`updated_at\`
@@ -159,7 +156,6 @@ export const getAiSkillDocRevision = async (): Promise<string> => {
 const toWriteParams = (body: AiSkillDocWriteBody): Array<string | number> => [
   body.description,
   body.effect,
-  JSON.stringify(body.permissions),
   JSON.stringify(body.tools),
   body.content,
   body.enabled ? 1 : 0,
@@ -175,8 +171,8 @@ const toWriteParams = (body: AiSkillDocWriteBody): Array<string | number> => [
 export const insertAiSkillDocRow = async (name: string, body: AiSkillDocWriteBody): Promise<void> => {
   await getPool().query(
     `INSERT INTO \`${AI_SKILL_DOCS_TABLE}\`
-       (\`name\`, \`description\`, \`effect\`, \`permissions\`, \`tools\`, \`content\`, \`enabled\`, \`is_system\`)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 0)`,
+       (\`name\`, \`description\`, \`effect\`, \`tools\`, \`content\`, \`enabled\`, \`is_system\`)
+     VALUES (?, ?, ?, ?, ?, ?, 0)`,
     [name, ...toWriteParams(body)],
   );
 };
@@ -190,7 +186,7 @@ export const insertAiSkillDocRow = async (name: string, body: AiSkillDocWriteBod
 export const updateAiSkillDocRow = async (name: string, body: AiSkillDocWriteBody): Promise<boolean> => {
   const [result] = await getPool().query<ResultSetHeader>(
     `UPDATE \`${AI_SKILL_DOCS_TABLE}\`
-     SET \`description\` = ?, \`effect\` = ?, \`permissions\` = ?, \`tools\` = ?,
+     SET \`description\` = ?, \`effect\` = ?, \`tools\` = ?,
          \`content\` = ?, \`enabled\` = ?
      WHERE \`name\` = ?`,
     [...toWriteParams(body), name],
@@ -217,11 +213,32 @@ export const deleteAiSkillDocRow = async (name: string): Promise<boolean> => {
  * @param {boolean} enabled - true=安装（启用），false=卸载（停用）
  * @returns {Promise<void>}
  * @description 技能库与本表共用一份数据：安装 / 卸载只是切换 enabled，正文不复制；
- *   内置说明书（is_system=1）由「技能说明书」页维护，技能库不能改写。
+ *   内置说明书（is_system=1）可在「技能库」页编辑，但不能安装 / 卸载。
  */
 export const setAiSkillDocEnabled = async (name: string, enabled: boolean): Promise<void> => {
   await getPool().query(
     `UPDATE \`${AI_SKILL_DOCS_TABLE}\` SET \`enabled\` = ? WHERE \`name\` = ? AND \`is_system\` = 0`,
     [enabled ? 1 : 0, name],
   );
+};
+
+/**
+ * 只更新技能说明与正文
+ * @param {string} name - 技能名
+ * @param {string} description - 一句话说明
+ * @param {string} content - Markdown 正文
+ * @returns {Promise<boolean>} 命中行数
+ * @description 只碰 description / content 两列：工具定义依赖的 name / effect / tools /
+ *   parameters / required_permissions / enabled 一律不改，人工编辑不会影响工具调用
+ */
+export const updateAiSkillDocText = async (
+  name: string,
+  description: string,
+  content: string,
+): Promise<boolean> => {
+  const [result] = await getPool().query<ResultSetHeader>(
+    `UPDATE \`${AI_SKILL_DOCS_TABLE}\` SET \`description\` = ?, \`content\` = ? WHERE \`name\` = ?`,
+    [description, content, name],
+  );
+  return result.affectedRows > 0;
 };

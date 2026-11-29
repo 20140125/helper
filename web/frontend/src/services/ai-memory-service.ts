@@ -50,7 +50,7 @@ export class AiMemoryService extends BaseService {
    * 清空目标用户的全部记忆
    * @param {string} [user] - 目标用户邮箱
    * @returns {Promise<AiMemoryActionResponse>} 清空结果响应
-   * @description 直接删除用户的记忆缓存键，不可撤销
+   * @description 直接删除用户的记忆条目，不可撤销
    */
   clearAll = async (user?: string): Promise<AiMemoryActionResponse> => {
     return this.del<AiMemoryActionResponse>('/ai-memory', { params: user ? { user } : {} });

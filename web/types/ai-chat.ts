@@ -1,11 +1,5 @@
 import type { AiSkillEffect } from './ai-chat-skill';
 
-/**
- * AI 副作用操作审批单缓存键
- * @description 真源为 已有业务表，值为审批单数组，全局共用一条记录
- */
-export const AI_APPROVALS_KEY = 'ai-approvals.json';
-
 /** LLM 服务提供方（custom 为用户在配置页新增的自定义模型） */
 export type LlmProvider = 'zhipu' | 'custom';
 
@@ -279,26 +273,20 @@ export interface ToolResult {
   summary?: string;
 }
 
-/** 工具触发样例（同时供人类参考 + 注入到 description 末尾让 LLM 学习触发条件） */
-export interface ToolExample {
-  /** 用户的典型自然语言提问 */
-  user: string;
-  /** 命中本工具时应使用的参数（不含工具名，工具名以 ToolImpl.name 为准） */
-  args: Record<string, unknown>;
+/** 工具文件里只需实现的部分（name / 说明 / 权限 / 参数都来自 hp_ai_skill_docs） */
+export interface ToolImplementation {
+  /** 执行实现 */
+  invoke: (args: Record<string, unknown>, ctx: ToolContext) => Promise<ToolResult>;
 }
 
-/** 工具实现接口 */
+/** 工具实现接口（loadTools 补齐 name 后的运行时契约） */
 export interface ToolImpl {
-  /** 工具名（与 LLM 调用名称一致，必须英文蛇形） */
+  /** 工具名（由文件名推导，与 hp_ai_skill_docs.name 一致） */
   name: string;
-  /** 描述（给 LLM 看，决定它何时选用） */
-  description: string;
-  /** 参数 JSON Schema */
-  parameters: ToolDefinition['function']['parameters'];
-  /** 调用此工具所需的权限码（任一即可），不填则无需特殊权限 */
+  /** 描述（真源 hp_ai_skill_docs.description；工具文件不再声明） */
+  description?: string;
+  /** 所需权限码（真源 hp_ai_skill_docs.required_permissions；工具文件不再声明） */
   requiredPermissions?: string[];
-  /** 触发样例（可选；buildToolDefinitions 会把它们序列化拼到 description 末尾给 LLM 看） */
-  examples?: ToolExample[];
   /** 执行实现 */
   invoke: (args: Record<string, unknown>, ctx: ToolContext) => Promise<ToolResult>;
 }
@@ -325,9 +313,9 @@ export interface SendMessageBody {
    */
   enable_planning?: boolean;
   /**
-   * 用户在输入框显式选择的技能 key（可选）
-   * @description 传值时本轮只保留 card_skill 工具，并在 system prompt 中锁定该 skill_key，
-   *   AI 不再自行挑选技能；不传（空）则由 AI 按语义自行判断。
+   * 用户在输入框显式指定的工具（可选）
+   * @description 取值形如 tool:<name>，传值时本轮只保留该工具并在 system prompt 中锁定；
+   *   卡片技能指定已下线；不传（空）则由 AI 按语义自行判断。
    */
   pinned_skill?: string;
   /** 本次请求使用的模型 ID（可选，不传则使用后端默认） */
@@ -648,14 +636,10 @@ export const SIDE_EFFECT_TOOLS: string[] = [
   'update_config',
   'manage_rbac',
   'manage_logs',
-  'manage_cache',
   'manage_webhook',
   'manage_knowledge',
   'update_api_item_doc',
   'create_skill_doc',
-  // 方向通用入口：具体步骤由说明书声明，写 / 动作一律串行执行、可挂审批
-  'data_write',
-  'action_run',
   // 技能库：安装 / 卸载会改库，串行执行且允许挂审批（严格模式在工具内部拦）
   'skill_store',
 ];
@@ -673,14 +657,11 @@ export const MUTATION_TOOLS: string[] = [
   'update_config',
   'manage_rbac',
   'manage_logs',
-  'manage_cache',
   'manage_webhook',
   'annual_update',
   'manage_knowledge',
   'update_api_item_doc',
   'create_skill_doc',
-  // 方向通用写入口：严格模式整单挂起，审批通过后由执行器按步骤底层工具再校验权限
-  'data_write',
 ];
 
 /**

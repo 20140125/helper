@@ -1,5 +1,5 @@
 import { listLogSources, isLogSourceValid, readSourceLogRows } from '@/routes/utils';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /**
  * query_logs 工具实现
@@ -10,26 +10,7 @@ import type { ToolImpl, ToolResult } from '@/types/ai-chat';
  *   - "系统里都有哪些日志可以看？"      → {}（list 模式）
  *   - "看一下 web_server 最近 100 行"   → { log_key: 'web_server', lines: 100 }
  */
-export const queryLogsTool: ToolImpl = {
-  name: 'query_logs',
-  description:
-    '查系统运行日志。不传 log_key 先返回库里实际存在的来源清单（source / rows / bytes / latest），'
-    + '再传 log_key 读末尾 N 行；log_key 必须是清单里的 source 原值。'
-    + '排查套路（缓存 / 接口原始响应、长日志提炼）见 data-read 技能。',
-  parameters: {
-    type: 'object',
-    properties: {
-      log_key: {
-        type: 'string',
-        description: 'hp_run_logs.source 原值，不传则列出库里全部来源',
-      },
-      lines: {
-        type: 'number',
-        description: '末尾行数，默认 50，最大 500',
-      },
-    },
-  },
-  requiredPermissions: ['logs:view'],
+export const queryLogsTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     const source = typeof args.log_key === 'string' ? args.log_key.trim() : '';
     const lines = Math.min(Math.max(Number(args.lines) || 50, 1), 500);

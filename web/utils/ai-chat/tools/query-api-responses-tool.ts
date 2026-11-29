@@ -1,5 +1,5 @@
 import { readApiResponseEntriesFromDb } from '@/utils/database/calendar-cache';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /** 单个文件返回的内容上限（字符），防止上下文爆炸 */
 const MAX_CONTENT_LEN = 3000;
@@ -109,6 +109,37 @@ const buildListResult = (
   };
 };
 
+/** 缓存内容摘要结构（summarizeEntries 的输出） */
+type EntriesSummary = { summary: string; entry_keys: string[] };
+
+/**
+ * 组装单个批次文件的详细结果
+ * @param {string} filename - 文件名
+ * @param {string} body - 原始文件全文
+ * @param {number} updatedAt - 文件 mtime
+ * @param {unknown} data - 解析后的内容
+ * @param {EntriesSummary | null} entriesSummary - 条目摘要（可为 null）
+ * @returns {ToolResult} 详细结果
+ */
+const buildDetailResult = (
+  filename: string,
+  body: string,
+  updatedAt: number,
+  data: unknown,
+  entriesSummary: EntriesSummary | null,
+): ToolResult => ({
+  ok: true,
+  data: {
+    filename,
+    api: apiTypeOf(filename),
+    ...statOfEntry(body, updatedAt),
+    entry_count: entriesSummary?.entry_keys.length ?? null,
+    entry_keys: entriesSummary?.entry_keys ?? null,
+    content: truncate(JSON.stringify(data)),
+  },
+  summary: `${filename}${entriesSummary ? `（${entriesSummary.summary}）` : ''}（数据来自数据库）`,
+});
+
 /**
  * 查库实现：从 hp_external_batch / hp_external_item 读取抓取批次
  * @description 原 api_responses 原始响应归档已随 11 张分类表下线，清单改由外部数据最终结构层提供
@@ -137,18 +168,7 @@ const queryFromDb = async (args: Record<string, unknown>): Promise<ToolResult> =
     data = null;
   }
   const entriesSummary = summarizeEntries(data);
-  return {
-    ok: true,
-    data: {
-      filename,
-      api: apiTypeOf(filename),
-      ...statOfEntry(found.body, found.updatedAt),
-      entry_count: entriesSummary?.entry_keys.length ?? null,
-      entry_keys: entriesSummary?.entry_keys ?? null,
-      content: truncate(JSON.stringify(data)),
-    },
-    summary: `${filename}${entriesSummary ? `（${entriesSummary.summary}）` : ''}（数据来自数据库）`,
-  };
+  return buildDetailResult(filename, found.body, found.updatedAt, data, entriesSummary);
 };
 
 /**
@@ -162,35 +182,7 @@ const queryFromDb = async (args: Record<string, unknown>): Promise<ToolResult> =
  *   - "有没有跟双子座有关的数据"                      → { keyword: '双子座' }
  *   - "打开 weather__shenzhen__2026-11-28.json 看看" → { filename: 'weather__shenzhen__2026-11-28.json' }
  */
-export const queryApiResponsesTool: ToolImpl = {
-  name: 'query_api_responses',
-  description:
-    '查询外部接口抓取结果（天气/黄历/星座/热搜/行情等数据源的最终落库数据，来自 hp_external_batch / hp_external_item）。'
-    + '不传 filename 时列出可用抓取批次（来源类型、大小、更新时间），可用 api / keyword 过滤；'
-    + '传 filename 返回该批次内容（超长会截断）。只查库里已有的抓取结果，不会发起新的网络请求；'
-    + '要最新数据请用 card_skill 重新执行对应技能。',
-  parameters: {
-    type: 'object',
-    properties: {
-      api: {
-        type: 'string',
-        description: '按来源类型过滤文件名，如 almanac / horoscope / weather / dailyword',
-      },
-      keyword: {
-        type: 'string',
-        description: '按文件名模糊过滤，如 "双子座"',
-      },
-      filename: {
-        type: 'string',
-        description: '精确读取某个缓存文件（含 .json），如 almanac_2026-10.json；不传则列清单',
-      },
-      limit: {
-        type: 'number',
-        description: '清单模式返回条数，默认 50，最大 100',
-      },
-    },
-  },
-  requiredPermissions: ['cache:view'],
+export const queryApiResponsesTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     try {
       return await queryFromDb(args);

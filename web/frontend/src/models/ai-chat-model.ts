@@ -2,7 +2,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, type ComputedRef, 
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { AiChatService } from '@/services/ai-chat-service';
-import skillMapService from '@/services/skill-map-service';
 import type {
   AiToolMeta,
   ChatConversation,
@@ -50,13 +49,6 @@ export class AiChatModel extends BaseModel {
    * @description 封装 REST 与 SSE 流式发送
    */
   service: AiChatService = new AiChatService();
-
-  /**
-   * 技能地图服务实例
-   * @type {SkillMapService}
-   * @description 用于拉取技能清单，供输入框的「指定技能」选择器使用
-   */
-  skillService: typeof skillMapService = skillMapService;
 
   // ==============================
   // 状态变量（ref）
@@ -138,19 +130,11 @@ export class AiChatModel extends BaseModel {
   availableModels: Ref<LlmModelOption[]> = ref([]);
 
   /**
-   * 可选的卡片技能列表（供输入框「指定技能」选择器使用）
-   * @type {Ref<{ key: string; label: string; icon: string; desc: string }[]>}
-   * @description 由 /api/skill-map 拉取：label / desc 取 i18n 文案（缺失时 label 退化成 key、desc 留空），
-   *              icon 直接用后端 SKILL_METAS 的 emoji（缺失时用通用图标兜底）
-   */
-  availableSkills: Ref<{ key: string; label: string; icon: string; desc: string }[]> = ref([]);
-
-  /**
    * 当前指定的能力（空串 = 不指定，由 AI 自行判断）
    * @type {Ref<string>}
-   * @description 两种取值：
-   *   - `skill:<key>`（或历史格式的裸 skill key）→ 本轮只跑该卡片技能
-   *   - `tool:<name>` → 本轮只保留该工具（新增的 manage_* / query_pages 等都能这样指定）
+   * @description 取值：
+   *   - `tool:<name>` → 本轮只保留该运维工具（manage_* / query_pages 等都能这样指定）
+   *   - 空串 → 自动模式，由 AI 按语义自行判断使用哪个工具
    */
   pinnedSkill: Ref<string> = ref('');
 
@@ -245,7 +229,7 @@ export class AiChatModel extends BaseModel {
   /**
    * 首次唤起时的数据加载 Promise
    * @type {Promise<void> | null}
-   * @description 保证 health 心跳及模型/技能/工具/会话只在用户首次打开 AI 助手时加载一次
+   * @description 保证 health 心跳及模型/工具/会话只在用户首次打开 AI 助手时加载一次
    */
   private initPromise: Promise<void> | null = null;
 
@@ -442,27 +426,6 @@ export class AiChatModel extends BaseModel {
     }
   };
   
-  /**
-   * 加载可选技能列表
-   * @returns {Promise<void>}
-   * @description 拉取 /api/skill-map 技能集合，按 i18n 文案映射展示名，供「指定技能」选择器使用；
-   *              拉取失败不阻断主流程（退化为不显示选择器）。
-   */
-  loadSkills = async (): Promise<void> => {
-    try {
-      const res = await this.skillService.fetchSkills();
-      const dict = this.localeStore.t.skillMap?.skills ?? {};
-      this.availableSkills.value = (res.data.skills ?? []).map((s) => ({
-        key: s.key,
-        label: dict[s.key]?.label ?? s.key,
-        icon: s.icon || '🔧',
-        desc: dict[s.key]?.desc ?? '',
-      }));
-    } catch {
-      // 技能清单拉取失败不阻断主流程
-    }
-  };
-
   /**
    * 加载当前用户可用的 AI 工具清单
    * @returns {Promise<void>}
@@ -993,16 +956,15 @@ export class AiChatModel extends BaseModel {
    * @returns {Promise<void>}
    * @description 未打开助手时不发起任何 AI 请求（含 /ai-chat/health 心跳）；
    *   通过 in-flight Promise 复用，多次打开/关闭只加载一次；
-   *   模型/技能/工具/会话列表并发拉取，health 在列表就绪后才更新，
+   *   模型/工具/会话列表并发拉取，health 在列表就绪后才更新，
    *   保证输入区在下拉数据加载完成前保持禁用
    */
   private loadOnFirstOpen = async (): Promise<void> => {
     if (this.initPromise) return this.initPromise;
     this.initPromise = (async (): Promise<void> => {
-      // 四个列表接口互不依赖，并发发出，避免首次打开时的串行瀑布
+      // 三个列表接口互不依赖，并发发出，避免首次打开时的串行瀑布
       await Promise.all([
         this.loadModels(),
-        this.loadSkills(),
         this.loadTools(),
         this.loadConversations(),
       ]);

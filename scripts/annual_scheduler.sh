@@ -37,7 +37,7 @@ source "${SCRIPT_DIR}/project_config.sh"
 # 加载统一配置（包含 TZ）
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
 
-LOG_FILE="${PROJECT_DIR}/annual_scheduler.log"
+LOG_FILE="annual_scheduler.log"
 
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"
@@ -158,7 +158,7 @@ while true; do
         if "${PROJECT_DIR}/backup_mysql.sh" > /dev/null 2>&1; then
             log_success "MySQL 全库备份执行完成"
         else
-            log_warning "MySQL 全库备份执行失败，详见 backup_mysql.log"
+            log_warning "MySQL 全库备份执行失败，详见运行日志页 backup_mysql 来源（hp_run_logs）"
         fi
         last_backup_date="$current_date_full"
         sleep 120

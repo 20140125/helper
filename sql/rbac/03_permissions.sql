@@ -36,7 +36,7 @@ INSERT INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `lab
   ('WEBHOOK_EDIT', 'webhook:edit', 'webhook', 'Webhook', '编辑 Webhook', '增删改企业微信 Webhook', 'edit', NULL),
   ('RULES_VIEW', 'rules:view', 'rules', '自定义规则', '查看规则', '查看规则列表', 'view', '/rules'),
   ('RULES_EDIT', 'rules:edit', 'rules', '自定义规则', '编辑规则', '增删改、启用/禁用、测试规则', 'edit', NULL),
-  ('TRIGGER_VIEW', 'trigger:view', 'trigger', '手动触发', '查看手动触发页面', '进入手动触发页面（页面级入口权限）', 'view', '/trigger'),
+  ('TRIGGER_VIEW', 'trigger:view', 'trigger', '手动触发', '查看手动触发页面', '进入手动触发页面（页面级入口权限）', 'view', NULL),
   ('TRIGGER_WORKDAY_VIEW', 'trigger:workday:view', 'trigger-daily', '手动触发·日常提醒', '查看工作日管理', '查看工作日管理脚本卡片', 'view', NULL),
   ('TRIGGER_WORKDAY_EDIT', 'trigger:workday:edit', 'trigger-daily', '手动触发·日常提醒', '执行工作日管理', '手动触发工作日管理脚本', 'edit', NULL),
   ('TRIGGER_BIRTHDAY_VIEW', 'trigger:birthday:view', 'trigger-daily', '手动触发·日常提醒', '查看生日提醒', '查看生日提醒脚本卡片', 'view', NULL),
@@ -57,8 +57,8 @@ INSERT INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `lab
   ('TRIGGER_ANNUAL_UPDATE_EDIT', 'trigger:annual-update:edit', 'trigger-system', '手动触发·系统工具', '执行年度数据更新', '手动触发公司年度数据更新工具', 'edit', NULL),
   ('LOGS_VIEW', 'logs:view', 'logs', '运行日志', '查看运行日志', '查看各脚本运行日志', 'view', '/logs'),
   ('LOGS_EDIT', 'logs:edit', 'logs', '运行日志', '编辑日志文件', '清空运行日志文件', 'edit', NULL),
-  ('CACHE_VIEW', 'cache:view', 'cache', '缓存数据', '查看缓存数据', '查看数据库中 hp_cache_* 表的缓存条目', 'view', '/cache-admin'),
-  ('CACHE_EDIT', 'cache:edit', 'cache', '缓存数据', '编辑缓存数据', '编辑或删除数据库中 hp_cache_* 表的缓存条目', 'edit', NULL),
+  ('CACHE_VIEW', 'cache:view', 'cache', '缓存数据', '查看缓存数据', '查看外部抓取批次、地理编码等缓存类业务表', 'view', '/external-data'),
+  ('CACHE_EDIT', 'cache:edit', 'cache', '缓存数据', '编辑缓存数据', '编辑或删除外部抓取批次、地理编码等缓存类业务表', 'edit', NULL),
   ('PLAYGROUND_VIEW', 'playground:view', 'playground', '表单调试', '查看 Playground', '查看 Playground 模板列表', 'view', '/auto-form-playground'),
   ('PLAYGROUND_EDIT', 'playground:edit', 'playground', '表单调试', '编辑 Playground', '管理 Playground 模板', 'edit', NULL),
   ('TEMPLATES_VIEW', 'templates:view', 'templates', '消息模板', '查看消息模板', '查看消息模板内容', 'view', '/message-templates'),
@@ -80,8 +80,8 @@ INSERT INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `lab
   ('GREETINGS_EDIT', 'greetings:edit', 'greetings', '节日祝福语', '编辑节日祝福语', '增删改节日祝福语条目', 'edit', NULL),
   ('REMINDER_QUOTES_VIEW', 'reminder-quotes:view', 'reminder-quotes', '提醒寄语', '查看提醒寄语', '查看提醒寄语列表', 'view', '/reminder-quotes'),
   ('REMINDER_QUOTES_EDIT', 'reminder-quotes:edit', 'reminder-quotes', '提醒寄语', '编辑提醒寄语', '增删改提醒寄语条目', 'edit', NULL),
-  ('SKILL_MAP_VIEW', 'skill-map:view', 'skill-map', '技能地图', '查看技能地图', '查看 scripts/tools 下的技能脚本列表及已生成的图片', 'view', '/skill-map'),
-  ('SKILL_MAP_EDIT', 'skill-map:edit', 'skill-map', '技能地图', '执行技能脚本', '在页面上执行 scripts/tools 下的脚本，生成图片到 tools/images', 'edit', NULL),
+  ('SKILL_MAP_VIEW', 'skill-map:view', 'skill-map', '地图选点配置', '查看地图选点配置', '读取高德 JS API 配置（/api/skill-map/amap-config）供地图选点组件使用', 'view', NULL),
+  ('SKILL_MAP_EDIT', 'skill-map:edit', 'skill-map', '脚本执行', '执行工具脚本', '允许 trigger_script 执行 scripts/ 与 scripts/tools/ 下的脚本并生成卡片图片', 'edit', NULL),
   ('AI_CHAT_VIEW', 'ai-chat:view', 'ai-chat', 'AI 智能助手', '使用 AI 智能助手', '进入 AI 智能助手页面，与大模型对话；工具调用能力按用户其他权限自动启用', 'view', '/ai-cost'),
   ('AI_WEB_SEARCH_VIEW', 'ai-web-search:view', 'ai-chat', 'AI 智能助手', '使用 AI 智能助手 进行网页搜索', '进入 AI 智能助手页面，与大模型对话；工具调用能力按用户其他权限自动启用', 'view', NULL),
   ('AI_APPROVALS_VIEW', 'ai-approvals:view', 'ai-approvals', 'AI 审批', '查看 AI 审批单', '进入 AI 审批页面，查看贾维斯创建的副作用操作审批单及其执行结果', 'view', '/approvals'),
@@ -99,5 +99,5 @@ INSERT IGNORE INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name
 
 -- ── md 技能说明书（幂等补充，见 sql/ai/48_ai_skill_docs.sql）──────────
 INSERT IGNORE INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `label`, `description`, `type`, `route`) VALUES
-  ('AI_SKILL_DOCS_VIEW', 'ai-skill-docs:view', 'ai-skill-docs', '技能说明书', '查看技能说明书', '进入技能说明书页，查看贾维斯按需加载的 md 技能列表与正文', 'view', '/ai-skill-docs'),
+  ('AI_SKILL_DOCS_VIEW', 'ai-skill-docs:view', 'ai-skill-docs', '技能说明书', '查看技能说明书', '进入技能库页，查看贾维斯按需加载的技能卡片、说明书正文与安装状态', 'view', '/skill-store'),
   ('AI_SKILL_DOCS_EDIT', 'ai-skill-docs:edit', 'ai-skill-docs', '技能说明书', '维护技能说明书', '新增、编辑、删除、停用 md 技能与重载快照', 'edit', NULL);

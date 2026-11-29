@@ -26,8 +26,6 @@ export default tseslint.config(
     ignores: [
       '**/node_modules/**',
       'public/**',
-      'frontend/dist/**',
-      'data/**',
       '**/*.config.js',
       '**/*.config.cjs',
       '**/*.config.mjs',

@@ -6,9 +6,9 @@
       size="medium"
       :add-able="false"
       drag-sort
-      @change="(val: string) => emit('navigate', val)"
-      @remove="({ value }: { value: string }) => emit('close', value)"
-      @drag-sort="({ currentIndex, targetIndex }: { currentIndex: number; targetIndex: number }) => emit('reorder', currentIndex, targetIndex)"
+      @change="handleChange"
+      @remove="handleRemove"
+      @drag-sort="handleDragSort"
     >
       <t-tab-panel
         v-for="tab in tabs"
@@ -47,6 +47,17 @@ const emit = defineEmits<{
   /** 拖拽标签页换位，参数为拖起下标与目标下标 */
   (e: 'reorder', fromIndex: number, toIndex: number): void;
 }>();
+
+/** 点击标签跳转路由 */
+const handleChange = (val: string): void => emit('navigate', val);
+
+/** 关闭标签页 */
+const handleRemove = ({ value }: { value: string }): void => emit('close', value);
+
+/** 拖拽标签页换位 */
+const handleDragSort = (
+  { currentIndex, targetIndex }: { currentIndex: number; targetIndex: number },
+): void => emit('reorder', currentIndex, targetIndex);
 </script>
 
 <style scoped>

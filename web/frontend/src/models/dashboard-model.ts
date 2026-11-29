@@ -464,15 +464,6 @@ export class DashboardModel extends BaseModel {
   };
 
   /**
-   * 跳转到手动触发页面
-   * @returns {void}
-   * @description 导航到手动触发提醒页面
-   */
-  goToTrigger = (): void => {
-    this.router.push({ name: 'trigger' });
-  };
-
-  /**
    * 初始化页面数据
    * @returns {Promise<void>}
    * @description 首屏数据优先复用路由守卫触发的 /api/bootstrap 聚合结果；

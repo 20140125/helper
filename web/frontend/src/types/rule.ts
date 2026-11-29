@@ -35,7 +35,7 @@ export interface Rule {
   template_id?: string;
   /** 是否使用自定义内容（true 用 message，false 用 template_id） */
   custom_content?: boolean;
-  /** 卡片技能的输出形态：text=数据文本（默认）/ card=图片卡片 */
+  /** trigger_script 的输出形态：text=数据文本（默认）/ card=图片卡片 */
   output_mode?: 'text' | 'card';
   enabled: boolean;
   webhookIds: string[];

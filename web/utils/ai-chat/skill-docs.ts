@@ -21,8 +21,8 @@ import {
   listAiSkillDocRows,
 } from '@/utils/database/ai-skill-docs';
 
-/** 单个技能描述的最大长度（字符），防止写得太长把提示词撑爆 */
-const MAX_DESCRIPTION_CHARS = 200;
+/** 单个技能描述的最大长度（字符）；描述由数据库维护，上限覆盖完整工具说明 */
+const MAX_DESCRIPTION_CHARS = 1000;
 
 /** 轮询间隔下限（毫秒），避免配置过小打爆数据库 */
 const MIN_REFRESH_INTERVAL_MS = 2000;
@@ -77,7 +77,6 @@ export const parseSkillFrontmatter = (
       name: asString(fields.name),
       description: asString(fields.description),
       effect: asString(fields.effect),
-      permissions: asArray(fields.permissions),
       tools: asArray(fields.tools),
     },
     body: lines.slice(end + 1).join('\n').trim(),
@@ -105,7 +104,6 @@ const toSkillDoc = (row: import('@/types/ai-skill-doc').AiSkillDocRecord): AiSki
   name: row.name,
   description: row.description.slice(0, MAX_DESCRIPTION_CHARS),
   effect: row.effect,
-  permissions: row.permissions,
   tools: row.tools,
   source: `db:hp_ai_skill_docs/${row.name}`,
   body: row.content.trim(),
@@ -191,16 +189,12 @@ export const listSkillDocs = (): AiSkillDoc[] => cached;
 
 /**
  * 列出可注入提示词的技能索引
- * @param {string[]} [permissions] - 当前用户权限码，用于过滤无权加载的技能
  * @param {AiSkillEffect} [effect] - 只看某一副作用等级的技能（如巡检只传 'read'）
  * @returns {AiSkillMeta[]} 技能索引列表（不含正文）
  */
-export const listSkillMetas = (permissions?: string[], effect?: AiSkillEffect): AiSkillMeta[] => {
+export const listSkillMetas = (effect?: AiSkillEffect): AiSkillMeta[] => {
   return listSkillDocs()
     .filter((d) => (effect ? d.effect === effect : true))
-    .filter((d) => (
-      d.permissions.length === 0 || d.permissions.some((p) => (permissions ?? []).includes(p))
-    ))
     .map(({ body: _body, ...meta }) => meta);
 };
 

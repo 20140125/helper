@@ -194,7 +194,7 @@ print(json.dumps(payload, ensure_ascii=False))
 # ======================================
 # 企微消息日志辅助函数
 # ======================================
-# 把企微消息体按行完整打印到当前日志文件，便于离线排查。
+# 把企微消息体按行写入 hp_run_logs，便于排查。
 # 仅在当前 shell 已 source 过 log_utils.sh（即 log_info 可用）时才打印，
 # 避免在未初始化日志环境的场景下调用未定义函数。
 #
@@ -233,7 +233,7 @@ export -f _log_wecom_message_body
 send_wecom_message() {
     local message="$1"
 
-    # 推送前：将完整消息体落盘到当前日志文件
+    # 推送前：把完整消息体逐行写入 hp_run_logs
     _log_wecom_message_body "$message"
 
     # 注意：按 webhook 粒度的成功/失败日志已由 send_wecom_notify 内部统一打印，

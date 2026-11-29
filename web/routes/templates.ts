@@ -28,7 +28,7 @@ router.get('/', async (_req, res) => {
 
 /**
  * GET /raw
- * @description 读取 hp_kv_state 中保真的模板配置全文，供前端 JSON 编辑器展示
+ * @description 读取三张模板业务表合成的原始全文，供前端 JSON 编辑器展示
  * @returns {{ ok: boolean; data: string }} 原始 JSON 字符串
  */
 router.get('/raw', async (_req, res) => {
@@ -42,7 +42,7 @@ router.get('/raw', async (_req, res) => {
 
 /**
  * PUT /raw
- * @description 将前端编辑器中的完整 JSON 字符串写回：全文保真 + 同步三张 hp_template* 业务表
+ * @description 将前端编辑器中的完整 JSON 字符串写回：解析后展开到三张 hp_template* 业务表
  * @body {{ content: string }} 完整的 JSON 字符串内容
  * @returns {{ ok: boolean; message: string }} 保存结果
  */
@@ -57,25 +57,11 @@ router.put('/raw', async (req, res) => {
     await writeRawTemplates(content);
     return returnResponse(res, ErrorCode.SUCCESS, {}, '保存成功');
   } catch (error) {
-    // JSON 格式错误属于参数问题（400）；缓存库写入失败属于服务端异常（500）
+    // JSON 格式错误属于参数问题（400）；业务表写入失败属于服务端异常（500）
     if (error instanceof SyntaxError) {
       return returnResponse(res, ErrorCode.BAD_REQUEST, {}, `JSON 格式错误：${error.message}`);
     }
     return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, error instanceof Error ? error.message : '保存失败');
-  }
-});
-
-/**
- * GET /meta/placeholders
- * @description 获取所有支持的模板占位符及其描述
- * @returns {{ ok: boolean; data: Record<string, string> }} 占位符键值映射
- */
-router.get('/meta/placeholders', async (_req, res) => {
-  try {
-    const templates = await readTemplates();
-    return returnResponse(res, ErrorCode.SUCCESS, { placeholders: templates.placeholders ?? {} }, 'success');
-  } catch (error) {
-    return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, error instanceof Error ? error.message : '读取失败');
   }
 });
 

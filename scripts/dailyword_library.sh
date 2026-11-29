@@ -5,12 +5,10 @@
 # ======================================
 #
 # 背景：
-#   hp_cache_res_* 的 api_responses/dailyword_<YYYY-MM>.json 是「原始响应归档」，
-#   定位是日内复用，按 prune_api_archive() 只保留最近 1 个自然月。
-#   但每日一言是内容素材（金山词霸每日英语 + 一言语录），历史越久越值钱，
-#   不该随归档一起被清掉 —— 因此单独沉淀一份历史库：
+#   每日一言是内容素材（金山词霸每日英语 + 一言语录），历史越久越值钱，
+#   外部数据采集只保留当日响应，因此单独沉淀一份历史库：
 #
-#     dailyword_library.json 对应的已有业务表
+#     hp_cache_dailyword_library 业务表结构
 #     {
 #       "updated_at": "2026-10-14",
 #       "entries": {
@@ -21,8 +19,8 @@
 #
 # 最终落地：每日一词 → 每日励志
 #   历史库只解决「留档」，取数后还要让句子真正被用起来：
-#   每日一词的中文名言（quote）会追加进 reminder_quotes.json 对应的已有业务表 的
-#   quotes.quotes（每日励志语录库，get_quote_* 系列与 Web 管理端共用），
+#   每日一词的中文名言（quote）会追加进 hp_reminder_quotes 语录库
+#   （get_quote_* 系列与 Web 管理端共用），
 #   之后早安播报 / 工作日提醒等场景就能随机取到这些句子。
 #   英文部分只进历史库，不混进中文励志库。
 #
@@ -40,7 +38,7 @@
 #      （2026-10-28 起 open.iciba.com/dsapi/ 失效，取数兜底曾把只有 quote
 #       的 JSON 沉淀进来，导致历史库连续多天空英文）
 #   7. 顶层只保留 updated_at / entries：description 之类说明文字属于元信息，
-#      同步到 hp_cache_* 表会多出一行无用记录，不写入缓存条目
+#      同步到 hp_cache_* 表会多出一行无用记录，不写入该表
 #
 # 使用方式：
 #   source "${PROJECT_DIR}/dailyword_library.sh"
@@ -60,7 +58,7 @@ _DAILYWORD_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ -z "${PROJECT_DIR:-}" ]; then
     source "${_DAILYWORD_LIB_DIR}/project_config.sh"
 fi
-if ! declare -F cache_db_read >/dev/null 2>&1; then
+if ! declare -F db_query >/dev/null 2>&1; then
     source "${PROJECT_DIR}/cache_db.sh"
 fi
 
@@ -189,7 +187,7 @@ else:
     doc['entries'][today] = entry
 doc['updated_at'] = today
 
-# 输出合并后的全文，由 shell 交给 cache_db_write 入库
+# 输出合并后的全文，由 shell 交给 db_exec 写入业务表
 print(json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=False))
 PYEOF
 )"

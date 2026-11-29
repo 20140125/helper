@@ -96,9 +96,9 @@ export const readReminderQuotesFromDb = async (): Promise<ReminderQuoteItem[]> =
   flattenQuotes(await readReminderQuotesFile());
 
 /**
- * 从 KV 读取消息模板配置
+ * 读取消息模板配置
  * @returns {Promise<Record<string, unknown>>} 含 version / templates / styles / template_names 等原始字段
- * @description 返回模板配置（三张业务表结构 + hp_kv_state 里的额外字段）
+ * @description 返回模板配置（三张 hp_template* 业务表合成）
  */
 export const readTemplatesFromDb = async (): Promise<Record<string, unknown>> =>
   await readTemplates();

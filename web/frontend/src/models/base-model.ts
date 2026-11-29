@@ -42,7 +42,7 @@ import { useNavigationStore } from '@/stores/navigation';
  * };
  * ```
  *
- * 如需将 pageLoading 改为 computed 语义（如 TriggerModel、DashboardModel），
+ * 如需将 pageLoading 改为 computed 语义（如 DashboardModel），
  * 子类可用 computed override 覆盖：
  * ```typescript
  * override pageLoading = computed(() => this.toolsLoading.value || this.runningKey.value);

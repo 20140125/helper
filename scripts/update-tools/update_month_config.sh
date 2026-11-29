@@ -7,13 +7,13 @@
 # 功能说明：
 #   1. 生成月份配置JSON，包含月份名称和天数
 #   2. 动态计算闰年2月天数（28天或29天）
-#   3. 数据写入 month_config.json 对应的已有业务表（KV，运行时不落盘）
+#   3. 数据写入 hp_month_config 业务表（运行时不落盘）
 #   4. 支持中英文月份名称和描述信息
 #
 # 使用方式：
-#   bash scripts/update-tools/update_month_config.sh <年份> [缓存 key]
+#   bash scripts/update-tools/update_month_config.sh <年份> [数据表标识]
 #   bash scripts/update-tools/update_month_config.sh 2026
-#   bash scripts/update-tools/update_month_config.sh 2026 month_config.json
+#   bash scripts/update-tools/update_month_config.sh 2026 hp_month_config
 #
 # 作者：智能提醒系统
 # 更新：2026-11-28
@@ -26,28 +26,28 @@ _SELF_DIR="$SCRIPT_DIR"
 # 加载项目路径配置
 source "${SCRIPT_DIR}/../project_config.sh"
 
-# 缓存数据库通道（放在 project_config.sh 之后）
+# 业务表读写通道（放在 project_config.sh 之后）
 source "${PROJECT_DIR}/cache_db.sh"
 
 # 加载统一配置（包含环境变量）
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
 
-# 设置日志文件（仅在直接执行且未设置LOG_FILE时生效）
+# 设置日志来源标识（仅在直接执行且未设置 LOG_FILE 时生效）
 if [ -z "$LOG_FILE" ]; then
-    LOG_FILE="${_SELF_DIR}/update_month_config.log"
+    LOG_FILE="update_month_config.log"
 fi
 
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"
 # 参数：
 #   $1 - 年份
-#   $2 - 缓存 key（可选，默认：month_config.json）
+#   $2 - 数据表标识（可选，默认：hp_month_config）
 # 返回：
 #   成功：返回0
 #   失败：返回1
 update_month_config() {
     local year="$1"
-    local cache_key="${2:-month_config.json}"
+    local data_label="${2:-hp_month_config}"
 
     log_info "📅 生成 ${year} 年月份配置..."
 
@@ -184,7 +184,7 @@ print(json.dumps([
 
     if [ -n "$month_payload" ] && printf '%s' "$month_payload" | db_exec >/dev/null 2>&1; then
         log_success "月份配置生成成功"
-        log_info "📁 已保存到: ${cache_key}"
+        log_info "📁 已保存到: ${data_label}"
 
         # 显示配置摘要
         log_info "=== 月份配置摘要 ==="
@@ -204,14 +204,14 @@ print(json.dumps([
 # 主函数：处理命令行参数
 main() {
     if [ $# -lt 1 ]; then
-        log_error "用法: $0 <年份> [缓存 key]"
+        log_error "用法: $0 <年份> [数据表标识]"
         log_info "示例: $0 2026"
-        log_info "示例: $0 2026 month_config.json"
+        log_info "示例: $0 2026 hp_month_config"
         exit 1
     fi
 
     local year="$1"
-    local cache_key="${2:-}"
+    local data_label="${2:-hp_month_config}"
 
     log_info "======================================"
     log_info "🚀 月份配置更新脚本启动"
@@ -220,7 +220,7 @@ main() {
     log_info "======================================"
 
     # 调用更新配置函数
-    if update_month_config "$year" "$cache_key"; then
+    if update_month_config "$year" "$data_label"; then
         log_success "脚本执行完成"
         log_info "======================================"
         exit 0

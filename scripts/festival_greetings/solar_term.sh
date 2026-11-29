@@ -96,7 +96,7 @@ check_and_send_solar_term() { _check_and_send_solar_term "$@"; }
 export -f check_and_send_solar_term
 
 cmd_solar_term() {
-    LOG_FILE="${PROJECT_DIR}/festival_greetings.log"
+    LOG_FILE="festival_greetings.log"
     source "${PROJECT_DIR}/log_utils.sh"
 
     log_info "======================================"

@@ -14,7 +14,7 @@
 # ======================================
 
 # 按需加载缓存数据库通道（主脚本已加载时直接复用）
-if ! declare -F cache_db_read >/dev/null 2>&1; then
+if ! declare -F db_query >/dev/null 2>&1; then
     _CR_SENDER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     if [ -z "${PROJECT_DIR:-}" ]; then
         source "${_CR_SENDER_DIR}/project_config.sh"
@@ -31,7 +31,7 @@ send_wecom_message() {
         return 1
     fi
 
-    # 推送前：将完整消息体落盘到当前日志文件（依赖 weather_config.sh 提供的辅助函数）
+    # 推送前：把完整消息体逐行写入 hp_run_logs（依赖 weather_config.sh 提供的辅助函数）
     if command -v _log_wecom_message_body >/dev/null 2>&1; then
         _log_wecom_message_body "$message" "webhook_ids=${webhook_ids:-<all>}"
     fi

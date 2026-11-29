@@ -158,7 +158,7 @@ PYEOF
 if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "collect" ]; then
     _ALM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     source "${_ALM_DIR}/../project_config.sh"
-    LOG_FILE="${PROJECT_DIR}/external_data.log"
+    LOG_FILE="external_data.log"
     source "${PROJECT_DIR}/log_utils.sh"
     if [ -f "${ENV_FILE:-}" ]; then
         set -a

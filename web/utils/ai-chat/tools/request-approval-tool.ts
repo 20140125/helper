@@ -1,4 +1,4 @@
-import { APPROVABLE_TOOLS, type ToolImpl, type ToolResult } from '@/types/ai-chat';
+import { APPROVABLE_TOOLS, type ToolImplementation, type ToolResult } from '@/types/ai-chat';
 import { createApproval, listApprovals } from '../approval-store';
 
 /**
@@ -10,31 +10,7 @@ import { createApproval, listApprovals } from '../approval-store';
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
  *   - "拟一条重启守护进程的通知，等我批准再发"  → { tool: 'send_wecom_message', args: { content: '...', user_consent_phrase: '等我批准再发' }, reason: '用户要求审批后再推送' }
  */
-export const requestApprovalTool: ToolImpl = {
-  name: 'request_approval',
-  description:
-    '为一次副作用操作创建人工审批单（不立即执行）。'
-    + '当用户明确要求「先别执行 / 等我确认 / 走审批」，或你判断该操作影响面较大时，用它建单而不是直接执行。'
-    + '建单后告知用户审批单 ID 与待执行内容，由用户在审批列表里通过或驳回。',
-  parameters: {
-    type: 'object',
-    properties: {
-      tool: {
-        type: 'string',
-        description: `待审批的工具名，必须是副作用工具之一：${APPROVABLE_TOOLS.join(' / ')}`,
-      },
-      args: {
-        type: 'object',
-        description: '该工具的完整参数（与直接调用时一致）',
-      },
-      reason: {
-        type: 'string',
-        description: '申请理由：为什么要做这件事、影响面是什么',
-      },
-    },
-    required: ['tool', 'args', 'reason'],
-  },
-  requiredPermissions: ['ai-approvals:edit'],
+export const requestApprovalTool: ToolImplementation = {
   invoke: async (args, ctx): Promise<ToolResult> => {
     const tool = typeof args.tool === 'string' ? args.tool.trim() : '';
     if (!APPROVABLE_TOOLS.includes(tool)) {

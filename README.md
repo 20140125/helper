@@ -57,7 +57,7 @@ bash scripts/start_web.sh status    # 查看状态
 |--------|------|
 | `workday_manager.sh` | 工作日管理：调休提醒、早安/午餐/下班提醒 |
 | `festival_greetings.sh` | 节日祝福：节假日、农历节日、二十四节气、特殊节日 |
-| `daily_data_manager.sh` | 每日数据：凌晨预获取、缓存读取、早安数据组装 |
+| `daily_data_manager.sh` | 每日数据：凌晨预获取、查库读取、早安数据组装 |
 | `custom_rules.sh` | 自定义规则：触发判断、模板渲染、消息发送 |
 | `view_logs.sh` | 日志管理：查看/筛选/统计/清理 |
 
@@ -113,7 +113,8 @@ bash scripts/start_web.sh status    # 查看状态
 | 运行日志 | 按记录查看 `hp_run_logs`：来源类型 / 级别 / 关键词筛选、分页、展开详情；列表直接显示请求地址 |
 | 自定义规则 | 规则 CRUD 与测试 |
 | AI 审批 | 贾维斯增删改审批单：通过执行 / 驳回（仅超级管理员） |
-| 缓存文件 | 查看/编辑 `hp_kv_state` 里的杂项状态键与模板全文（原 13 张 `hp_cache_*` 分类表已下线） |
+| 技能库 | 贾维斯技能唯一入口（`hp_ai_skill_docs`）：安装 / 卸载、编辑说明书正文与 AI 帮写 |
+| 贾维斯人设 | 编辑贾维斯完整 system prompt（正文存 `hp_env_config.AI_PERSONA`），保存后下一次对话生效 |
 | 导航数据管理 | 维护侧边栏分组、页面入口与贾维斯页面注册表（数据库唯一真源） |
 | 数据库管理 | MySQL 连接状态、库表结构与数据预览、SQL 执行、建表脚本初始化（仅超级管理员） |
 

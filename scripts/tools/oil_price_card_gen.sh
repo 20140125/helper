@@ -20,17 +20,16 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../project_config.sh"
-LOG_FILE="${SCRIPT_DIR}/tools.log"
+LOG_FILE="tools.log"
 source "${PROJECT_DIR}/log_utils.sh"
 source "${SCRIPT_DIR}/card_utils.sh"
-# 上次价格存库内缓存条目（card_utils.sh 经 api_archive.sh 已加载通道，这里做幂等兜底）
-if ! declare -F cache_db_read >/dev/null 2>&1; then
+# 上次价格存 hp_runtime_state（数据库通道按需加载，这里做幂等兜底）
+if ! declare -F db_query >/dev/null 2>&1; then
     source "${PROJECT_DIR}/cache_db.sh"
 fi
 
 OUTPUT_FILE="${CARD_OUTPUT_DIR}/oil_price_card.png"
 SVG_FILE="/tmp/oil_price_card.svg"
-LAST_PRICE_KEY='oil_price_last.json'
 
 # 1) 抓取数据：当前油价 + 缓存价格 + 调价信息 → JSON
 fetch_data() {
@@ -47,9 +46,10 @@ fetch_data() {
         return 1
     fi
 
-    # 上次价格：从库内缓存条目读取，缺失时用本次价格（展示持平）
+    # 上次价格：从 hp_runtime_state 读取，缺失时用本次价格（展示持平）
     local lp92="$p92" lp95="$p95" lp98="$p98" cached c92 c95 c98
-    cached="$(cache_db_read "$LAST_PRICE_KEY" 2>/dev/null | jq -r '[.p92 // "", .p95 // "", .p98 // ""] | @tsv' 2>/dev/null || printf '')"
+    cached="$(db_query "SELECT oil_price_p92, oil_price_p95, oil_price_p98 FROM hp_runtime_state WHERE id = 1" 2>/dev/null \
+        | jq -r '[.[0].oil_price_p92 // "", .[0].oil_price_p95 // "", .[0].oil_price_p98 // ""] | @tsv' 2>/dev/null || printf '')"
     if [ -n "$cached" ]; then
         IFS=$'\t' read -r c92 c95 c98 <<< "$cached"
         lp92="${c92:-$lp92}"
@@ -57,11 +57,11 @@ fetch_data() {
         lp98="${c98:-$lp98}"
     fi
     # 本次价格入库，供下次对比
-    local current
-    current="$(jq -n --arg p92 "$p92" --arg p95 "$p95" --arg p98 "$p98" \
-        '{p92:$p92,p95:$p95,p98:$p98}')"
-    cache_db_write "$LAST_PRICE_KEY" "$current" 2>/dev/null \
-        || log_warning "上次油价写入缓存失败，不影响本次卡片"
+    jq -n --arg p92 "$p92" --arg p95 "$p95" --arg p98 "$p98" \
+        --argjson ts "$(( $(date +%s) * 1000 ))" \
+        '[{sql:"UPDATE hp_runtime_state SET oil_price_p92 = ?, oil_price_p95 = ?, oil_price_p98 = ?, oil_price_updated_at = ? WHERE id = 1",params:[$p92,$p95,$p98,$ts]}]' \
+        | db_exec >/dev/null 2>&1 \
+        || log_warning "上次油价入库失败，不影响本次卡片"
 
     # 调价信息
     local home adjust_date adjust_change adjust_info

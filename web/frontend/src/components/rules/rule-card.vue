@@ -3,7 +3,7 @@
     class="rule-card"
     :class="{ 'rule-card--disabled': disabled, 'rule-card--testing': testing, 'rule-card--has-result': result }"
   >
-    <!-- 顶部渐变装饰线（hover 时显示，与 trigger-card 一致） -->
+    <!-- 顶部渐变装饰线（hover 时显示） -->
     <div class="rule-card__top-line" />
 
     <!-- 卡片头部：名称 + 类型标签 + 开关 -->
@@ -109,7 +109,7 @@
 
 <script setup lang="ts">
 import ScriptResult from '@/components/common/script-result.vue';
-import type { ScriptResultBase } from '@/types/trigger';
+import type { ScriptResultBase } from '@/types/common';
 import type { Locale } from '@/types/locale';
 
 /** 标签主题色（与 t-tag 主题保持一致） */

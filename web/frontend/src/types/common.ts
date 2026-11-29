@@ -44,3 +44,15 @@ export interface LogEntry {
   /** 请求体摘要或完整 JSON */
   body: string;
 }
+
+/** 脚本/工具执行结果的最小公共字段（供通用结果展示组件使用） */
+export interface ScriptResultBase {
+  /** 状态码，0 表示成功 */
+  code: number;
+  /** 执行时间文本 */
+  time: string;
+  /** 标准错误输出 */
+  stderr: string;
+  /** 标准输出（部分场景由父组件单独提供，故设为可选） */
+  stdout?: string;
+}

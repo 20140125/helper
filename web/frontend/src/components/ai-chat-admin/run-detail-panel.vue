@@ -146,7 +146,7 @@ const metrics = computed<Array<{ label: string; value: string }>>(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
+  margin: 12px 0;
 }
 
 .message-scope-count {

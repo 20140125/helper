@@ -48,12 +48,6 @@ export class StatusStore {
   projectDir = ref('');
 
   /**
-   * 缓存文件数量
-   * @description 当前缓存目录中的文件总数
-   */
-  cacheFiles = ref(0);
-
-  /**
    * 服务器时间
    * @description 服务端返回的当前时间字符串（原始值）
    */
@@ -310,7 +304,6 @@ export class StatusStore {
     this.annualPid.value = data.annualPid ?? null;
     this.daemonStartTime.value = data.daemonStartTime ?? null;
     this.projectDir.value = data.projectDir;
-    this.cacheFiles.value = data.cacheFiles;
     this.serverTime.value = data.serverTime;
     this.startServerTimeTimer(data.serverTime);
     this.hostname.value = data.hostname ?? '';

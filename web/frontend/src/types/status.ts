@@ -9,7 +9,6 @@ export interface SystemStatusData {
   annualPid: number | null;
   /** 守护进程启动时间戳（毫秒），进程未运行时为 null */
   daemonStartTime: number | null;
-  cacheFiles: number;
   serverTime: string;
   /** 主机名 */
   hostname: string;

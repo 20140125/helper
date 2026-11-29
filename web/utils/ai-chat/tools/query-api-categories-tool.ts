@@ -1,5 +1,5 @@
 import { readApiCategories, readApiItems } from '@/routes/utils';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /**
  * query_api_categories 工具实现
@@ -10,21 +10,7 @@ import type { ToolImpl, ToolResult } from '@/types/ai-chat';
  *   - "接口都分了哪些类？"                             → {}
  *   - "天气类的接口有几个"                              → { keyword: '天气' }
  */
-export const queryApiCategoriesTool: ToolImpl = {
-  name: 'query_api_categories',
-  description:
-    '查询「接口管理」的接口分类列表（category_key、名称、描述）及各分类下已启用的接口数量。'
-    + '查具体接口条目用 list_apis。',
-  parameters: {
-    type: 'object',
-    properties: {
-      keyword: {
-        type: 'string',
-        description: '按分类名或描述模糊匹配',
-      },
-    },
-  },
-  requiredPermissions: ['api-category:view'],
+export const queryApiCategoriesTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     const kw = typeof args.keyword === 'string' ? args.keyword.toLowerCase().trim() : '';
     const [categories, items] = await Promise.all([readApiCategories(), readApiItems()]);

@@ -61,7 +61,7 @@ print(json.dumps(out, ensure_ascii=False))
 '
 }
 
-# 规则表是否有数据（替代已下线的 cache_db_exists 判断）
+# 规则表是否有数据
 rules_table_has_rows() {
     [ "$(db_query "SELECT id FROM hp_custom_rules LIMIT 1")" != "[]" ]
 }

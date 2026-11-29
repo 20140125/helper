@@ -63,7 +63,7 @@ export const extractToolParameterDocs = (
 
 /**
  * 从工具调用结果中安全地解析出 `image_url` 字段
- * @param {unknown} result - 工具调用结果（仅 card_skill 等少量工具会带）
+ * @param {unknown} result - 工具调用结果（仅 trigger_script 等少量工具会带）
  * @returns {string} 图片 URL；不存在或类型不符时为空串
  */
 export const extractToolImageUrl = (result: unknown): string => {

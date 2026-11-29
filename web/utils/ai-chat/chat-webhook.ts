@@ -106,7 +106,7 @@ export const handleIncomingMessage = async (
         true,
         tools.map((t) => t.name),
         undefined,
-        listSkillMetas(permissions, allowSideEffects ? undefined : 'read'),
+        listSkillMetas(allowSideEffects ? undefined : 'read'),
       ),
     },
     { role: 'user', content: text },

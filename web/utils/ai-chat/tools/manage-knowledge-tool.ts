@@ -1,4 +1,4 @@
-import type { ToolContext, ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolContext, ToolImplementation, ToolResult } from '@/types/ai-chat';
 import { KNOWLEDGE_MAX_DOC_BYTES } from '@/types/knowledge';
 import {
   deleteKnowledgeDoc,
@@ -9,6 +9,32 @@ import {
   writeKnowledgeDoc,
 } from '@/utils/knowledge';
 import { buildKnowledgeIndex, resetKnowledgeIndex } from '../knowledge';
+
+/** 文档名解析结果：通过携带归一化文档名，失败携带错误工具结果 */
+type NameVerdict =
+  | { ok: true; name: string }
+  | { ok: false; error: ToolResult };
+
+/** 文档写操作的执行上下文（模块内部使用） */
+type DocCall = {
+  action: string;
+  name: string;
+  args: Record<string, unknown>;
+};
+
+/**
+ * 读取字符串参数并去首尾空白
+ * @param {unknown} value - 原始参数
+ * @returns {string} 非字符串返回空串
+ */
+const trimmedText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/**
+ * 读取字符串参数（保留原文，不去空白）
+ * @param {unknown} value - 原始参数
+ * @returns {string} 非字符串返回空串
+ */
+const rawText = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 /**
  * 校验 Markdown 正文大小
@@ -34,6 +60,144 @@ const refreshIndex = async (): Promise<number> => {
 };
 
 /**
+ * 解析 action（去首尾空白）
+ * @param {Record<string, unknown>} args - 工具入参
+ * @returns {string} 归一化后的 action
+ */
+const parseAction = (args: Record<string, unknown>): string => trimmedText(args.action);
+
+/**
+ * 校验知识库编辑权限
+ * @param {ToolContext} ctx - 工具执行上下文
+ * @returns {ToolResult | null} 无权时返回错误结果，有权返回 null
+ */
+const validatePermission = (ctx: ToolContext): ToolResult | null => {
+  const canEdit = (ctx.userPermissions ?? []).includes('knowledge-base:edit');
+  if (!canEdit) {
+    return { ok: false, data: '当前用户没有知识库编辑权限，无法执行写操作' };
+  }
+  return null;
+};
+
+/**
+ * 解析并校验文档名
+ * @param {Record<string, unknown>} args - 工具入参
+ * @returns {NameVerdict} 校验结果
+ */
+const resolveName = (args: Record<string, unknown>): NameVerdict => {
+  const rawName = trimmedText(args.name);
+  const name = normalizeDocName(rawName);
+  if (!name) {
+    return { ok: false, error: { ok: false, data: `非法文档名：${rawName || '(空)'}；不能含路径分隔符、.. 或控制字符` } };
+  }
+  return { ok: true, name };
+};
+
+/**
+ * import：导入系统文档副本并重建索引
+ * @param {Record<string, unknown>} args - 工具入参
+ * @returns {Promise<ToolResult>} 工具结果
+ */
+const handleImport = async (args: Record<string, unknown>): Promise<ToolResult> => {
+  const docPath = trimmedText(args.path);
+  if (!docPath) return { ok: false, data: 'path 不能为空' };
+  if (isUserDocPath(docPath)) {
+    return { ok: false, data: 'import 只能导入系统文档；用户文档无需导入' };
+  }
+  const doc = await importSystemDoc(docPath);
+  if (!doc) return { ok: false, data: `导入失败：${docPath} 不存在、不可访问或 knowledge/ 下已有同名文档` };
+  const chunkCount = await refreshIndex();
+  return {
+    ok: true,
+    data: { doc, chunkCount },
+    summary: `已导入系统文档副本 ${doc.path}，索引已重建（${chunkCount} 个片段）`,
+  };
+};
+
+/**
+ * delete：删除用户文档并重建索引
+ * @param {DocCall} call - 执行上下文
+ * @returns {Promise<ToolResult>} 工具结果
+ */
+const handleDelete = async (call: DocCall): Promise<ToolResult> => {
+  const existed = readKnowledgeDoc(call.name) !== null;
+  if (!existed) return { ok: false, data: `用户文档不存在：${call.name}.md` };
+  await deleteKnowledgeDoc(call.name);
+  const chunkCount = await refreshIndex();
+  return {
+    ok: true,
+    data: { name: call.name, chunkCount },
+    summary: `已删除用户文档 ${call.name}.md，索引已重建（${chunkCount} 个片段）`,
+  };
+};
+
+/**
+ * create / update 与文档是否已存在的交叉校验
+ * @param {string} action - 归一化后的 action
+ * @param {string} name - 归一化后的文档名
+ * @param {boolean} exists - 文档是否已存在
+ * @returns {ToolResult | null} 冲突时返回错误结果，否则返回 null
+ */
+const validateExistence = (action: string, name: string, exists: boolean): ToolResult | null => {
+  if (action === 'create' && exists) {
+    return { ok: false, data: `用户文档已存在：${name}.md；如需覆盖请改用 update` };
+  }
+  if (action === 'update' && !exists) {
+    return { ok: false, data: `用户文档不存在：${name}.md；如需新建请改用 create` };
+  }
+  return null;
+};
+
+/**
+ * 组装 create / update 的 summary
+ * @param {string} action - 归一化后的 action
+ * @param {string} name - 归一化后的文档名
+ * @param {number} chunkCount - 重建后的片段数
+ * @returns {string} summary 文案
+ */
+const buildWriteSummary = (action: string, name: string, chunkCount: number): string =>
+  `${action === 'create' ? '已新建' : '已更新'}用户文档 knowledge/${name}.md，索引已重建（${chunkCount} 个片段）`;
+
+/**
+ * create / update：写入用户文档并重建索引
+ * @param {DocCall} call - 执行上下文
+ * @returns {Promise<ToolResult>} 工具结果
+ */
+const handleWrite = async (call: DocCall): Promise<ToolResult> => {
+  const content = rawText(call.args.content);
+  const invalid = validateContent(content);
+  if (invalid) return { ok: false, data: invalid };
+  const exists = readKnowledgeDoc(call.name) !== null;
+  const existenceError = validateExistence(call.action, call.name, exists);
+  if (existenceError) return existenceError;
+  await writeKnowledgeDoc(call.name, content);
+  const chunkCount = await refreshIndex();
+  return {
+    ok: true,
+    data: { name: call.name, path: `knowledge/${call.name}.md`, bytes: Buffer.byteLength(content, 'utf-8'), chunkCount },
+    summary: buildWriteSummary(call.action, call.name, chunkCount),
+  };
+};
+
+/** action → 文档写操作处理函数映射（create / update 共用一个实现） */
+const DOC_HANDLERS: Record<string, (call: DocCall) => Promise<ToolResult>> = {
+  delete: handleDelete,
+  create: handleWrite,
+  update: handleWrite,
+};
+
+/**
+ * 按 action 分发文档写操作
+ * @param {DocCall} call - 执行上下文
+ * @returns {Promise<ToolResult>} 工具结果
+ */
+const dispatchDoc = async (call: DocCall): Promise<ToolResult> => {
+  const handler = DOC_HANDLERS[call.action];
+  if (!handler) return { ok: false, data: `不支持的 action：${call.action}` };
+  return handler(call);
+};
+
+/**
  * manage_knowledge 工具实现（RAG 知识库写入）
  * @description 只负责 create/update/delete/import 四类写操作；list/read/reindex 已拆到 query_knowledge_docs。
  *   docs/ 下的系统文档只读，只能通过 import 复制成 knowledge/ 用户文档后修改。
@@ -43,103 +207,14 @@ const refreshIndex = async (): Promise<number> => {
  *   - "把刚才的结论写入知识库，名字叫 Web自动主题规范" → { action: 'create', name: 'Web自动主题规范', content: '# ...' }
  *   - "把这份文档导入后编辑"                           → { action: 'import', path: 'docs/12-扩展开发.md' }
  */
-export const manageKnowledgeTool: ToolImpl = {
-  name: 'manage_knowledge',
-  description:
-    '写入 RAG 知识库：新建/编辑/删除 knowledge/ 下的用户文档，或导入系统文档副本。'
-    + '所有 action 都会改变知识库内容，strict 模式下需审批。'
-    + 'docs/ 系统文档只读，不能删除或覆盖；要改先 import 成 knowledge/ 用户文档。'
-    + '新建文档名不含 .md，建议使用中文短标题；写完会自动重建索引，新内容本轮即可被 query_knowledge 命中。'
-    + '只查看文档清单/正文或重建索引用 query_knowledge_docs。',
-  parameters: {
-    type: 'object',
-    properties: {
-      action: {
-        type: 'string',
-        enum: ['create', 'update', 'delete', 'import'],
-        description:
-          '操作类型：create 新建用户文档；update 覆盖用户文档；'
-          + 'delete 删除用户文档；import 导入系统文档副本',
-      },
-      name: {
-        type: 'string',
-        description: '用户文档名（不含 .md），create/update/delete 必填',
-      },
-      path: {
-        type: 'string',
-        description: '系统文档相对路径，import 必填（如 docs/12-扩展开发.md）',
-      },
-      content: {
-        type: 'string',
-        description: 'Markdown 正文，create/update 必填；建议按标题分节以便检索切块',
-      },
-    },
-    required: ['action'],
-  },
-  requiredPermissions: ['knowledge-base:edit'],
+export const manageKnowledgeTool: ToolImplementation = {
   invoke: async (args, ctx: ToolContext): Promise<ToolResult> => {
-    const action = typeof args.action === 'string' ? args.action.trim() : '';
-    const canEdit = (ctx.userPermissions ?? []).includes('knowledge-base:edit');
-    if (!canEdit) {
-      return { ok: false, data: '当前用户没有知识库编辑权限，无法执行写操作' };
-    }
-
-    if (action === 'import') {
-      const docPath = typeof args.path === 'string' ? args.path.trim() : '';
-      if (!docPath) return { ok: false, data: 'path 不能为空' };
-      if (isUserDocPath(docPath)) {
-        return { ok: false, data: 'import 只能导入系统文档；用户文档无需导入' };
-      }
-      const doc = await importSystemDoc(docPath);
-      if (!doc) return { ok: false, data: `导入失败：${docPath} 不存在、不可访问或 knowledge/ 下已有同名文档` };
-      const chunkCount = await refreshIndex();
-      return {
-        ok: true,
-        data: { doc, chunkCount },
-        summary: `已导入系统文档副本 ${doc.path}，索引已重建（${chunkCount} 个片段）`,
-      };
-    }
-
-    const rawName = typeof args.name === 'string' ? args.name.trim() : '';
-    const name = normalizeDocName(rawName);
-    if (!name) {
-      return { ok: false, data: `非法文档名：${rawName || '(空)'}；不能含路径分隔符、.. 或控制字符` };
-    }
-
-    if (action === 'delete') {
-      const existed = readKnowledgeDoc(name) !== null;
-      if (!existed) return { ok: false, data: `用户文档不存在：${name}.md` };
-      await deleteKnowledgeDoc(name);
-      const chunkCount = await refreshIndex();
-      return {
-        ok: true,
-        data: { name, chunkCount },
-        summary: `已删除用户文档 ${name}.md，索引已重建（${chunkCount} 个片段）`,
-      };
-    }
-
-    if (action === 'create' || action === 'update') {
-      const content = typeof args.content === 'string' ? args.content : '';
-      const invalid = validateContent(content);
-      if (invalid) return { ok: false, data: invalid };
-
-      const exists = readKnowledgeDoc(name) !== null;
-      if (action === 'create' && exists) {
-        return { ok: false, data: `用户文档已存在：${name}.md；如需覆盖请改用 update` };
-      }
-      if (action === 'update' && !exists) {
-        return { ok: false, data: `用户文档不存在：${name}.md；如需新建请改用 create` };
-      }
-
-      await writeKnowledgeDoc(name, content);
-      const chunkCount = await refreshIndex();
-      return {
-        ok: true,
-        data: { name, path: `knowledge/${name}.md`, bytes: Buffer.byteLength(content, 'utf-8'), chunkCount },
-        summary: `${action === 'create' ? '已新建' : '已更新'}用户文档 knowledge/${name}.md，索引已重建（${chunkCount} 个片段）`,
-      };
-    }
-
-    return { ok: false, data: `不支持的 action：${action}` };
+    const action = parseAction(args);
+    const denied = validatePermission(ctx);
+    if (denied) return denied;
+    if (action === 'import') return handleImport(args);
+    const verdict = resolveName(args);
+    if (!verdict.ok) return verdict.error;
+    return dispatchDoc({ action, name: verdict.name, args });
   },
 };

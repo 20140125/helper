@@ -90,7 +90,7 @@
 </template>
 
 <script setup lang="ts">
-import { useApiCategoryModel } from '@/models/api-categories-model';
+import { useApiCategoriesModel } from '@/models/api-categories-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
@@ -114,7 +114,7 @@ const {
   removeCategory,
   categoryColumns,
   categoryFormFields,
-} = useApiCategoryModel();
+} = useApiCategoriesModel();
 </script>
 
 <style scoped>

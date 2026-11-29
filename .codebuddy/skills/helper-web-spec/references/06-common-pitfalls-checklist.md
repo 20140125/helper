@@ -116,22 +116,22 @@ import type { RuleFlatFormData } from '@/utils/rules'; // interface 不应在 ut
 
 ---
 
-## 6.7 新建页面·4 个 `.cache/*.json` 必改（**最高频漏点**）
+## 6.7 新建页面·数据库表必补（**最高频漏点**）
 
-**写完代码 ≠ 接入完成**。页面功能依赖以下运行时数据配置，任何一个漏改都会让用户看不到/用不上新功能：
+**写完代码 ≠ 接入完成**。页面与接口还依赖库内配置，任何一个漏补都会让用户看不到/用不上新功能。运行时数据全部以 MySQL 结构化业务表为唯一真源，`.cache/*.json` 缓存文件、按缓存键整文件覆写的适配层、`hp_kv_state` 通用状态表与 `/api/cache` 通道均已下线：
 
-| 文件 | 漏改后果 |
+| 表 | 漏补后果 |
 |------|----------|
-| `.cache/permission_metas.json` | 权限管理页看不到新权限 |
-| `.cache/rbac.json`（admin / viewer） | 这些角色用户菜单缺入口 |
-| `.cache/api_categories.json` | 接口管理页分类缺失 |
-| `.cache/api_items.json` | **每条新后端 API 都要登记**，否则接口管理页查不到 |
+| `hp_permissions` | 权限管理页看不到新权限，无法分配 |
+| `hp_roles` / `hp_role_permissions` | `admin` / `viewer` 菜单缺入口 |
+| `hp_api_categories` | 接口管理页分类缺失（能复用就复用） |
+| `hp_api_items` | **每条新后端 API 都要登记**，否则接口管理页查不到 |
+| `hp_api_permissions` | `withPermission` 挂载的路由前缀未登记映射会拒绝放行 |
+| `hp_nav_groups` / `hp_nav_items` | 侧边栏无入口；前端路由守卫的权限 / 超管规则也由 `hp_nav_items` 下发 |
 
-字段规范与必补数据表见 `07-cache-json-sync.md`。
+字段规范与种子位置见 `07-cache-json-sync.md`。
 
-**一句话**：新增 Permission 枚举值 → 追加 `permission_metas` + `rbac`；新增 `router.<method>('<path>')` → 追加 `api_items`（必要时新建 `api_categories`）。
-
-> 6.7 为历史记录：权限与接口元数据现已迁库，以 `hp_permissions` / `hp_roles` / `hp_api_categories` / `hp_api_items` 为唯一真源，不再维护 `.cache/*.json`（详见 `07-cache-json-sync.md` 顶部迁移状态）。
+**一句话**：新增权限码 → 补 `hp_permissions` + `hp_role_permissions`；新增 `router.<method>('<path>')` → 补 `hp_api_items` + `hp_api_permissions`；新增页面 → 补 `hp_nav_items`。三处都在 Web 管理页或 `sql/` 种子维护，不再有 JSON 原子写脚本。
 
 ---
 

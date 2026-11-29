@@ -6,30 +6,12 @@
 export { readDatabaseConfig, getPool, executeSql, getDatabaseStatus } from './connection';
 export { toDateText, normalizeDbDateTime } from './datetime';
 export {
-  normalizeCacheKey,
-  readTableBody,
-  writeTableBody,
-  tableKeyExists,
-  deleteTableKey,
-  listTableEntries,
-  tableKeyMtime,
-  readCacheBody,
-  readCacheJson,
-  writeCacheBody,
-  writeCacheJson,
-  deleteCacheKey,
-  cacheKeyExists,
-  listCacheKeys,
-  listCacheEntries,
-} from './cache-tables';
-export {
   readGreetingsFromDb,
   readReminderQuotesFromDb,
   readTemplatesFromDb,
 } from './content-library';
 export {
   readCalendarCacheJson,
-  listCalendarCacheKeys,
   listApiResponseFilesFromDb,
   listDailyDataFilesFromDb,
   readApiResponseEntriesFromDb,
@@ -79,14 +61,13 @@ export {
   updateAiSkillDocRow,
   deleteAiSkillDocRow,
   setAiSkillDocEnabled,
+  updateAiSkillDocText,
   normalizeSkillJsonList,
 } from './ai-skill-docs';
 export {
   ensureAiSkillMetaSchema,
   getAiSkillDocOptions,
   listAiSkillDictItems,
-  listAiToolRecords,
   loadSkillValidationSets,
-  syncAiTools,
 } from './ai-skill-meta';
 // 技能库与 hp_ai_skill_docs 共用一份数据：安装 / 卸载只是启停说明书行

@@ -74,7 +74,7 @@ const statusLabel = computed(() => {
 const iconName = computed(() => TOOL_NAME_ICON[props.tc.name] ?? 'tools');
 
 /**
- * 从 tc.result 安全地解析出 image_url（仅 card_skill 等工具会带）
+ * 从 tc.result 安全地解析出 image_url（仅 trigger_script 等工具会带）
  * @description 仅做组件层 props 解包，纯解析逻辑见 utils/ai-chat/extractToolImageUrl
  */
 const imageUrl = computed((): string => extractToolImageUrl(props.tc.result));

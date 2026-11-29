@@ -1,6 +1,6 @@
 # Web 管理界面
 
-基于 **Node.js + Express**（后端）和 **Vue 3 + TDesign**（前端）的可视化管理界面，提供守护进程控制、日志查看（含请求地址列）、配置管理（含全站系统背景图）、自定义规则、AI 审批、状态 KV 管理、消息模板、接口管理、祝福语管理、提醒寄语、RBAC 权限管理、表单调试等能力。
+基于 **Node.js + Express**（后端）和 **Vue 3 + TDesign**（前端）的可视化管理界面，提供守护进程控制、日志查看（含请求地址列）、配置管理（含全站系统背景图）、自定义规则、AI 审批、消息模板、接口管理、祝福语管理、提醒寄语、RBAC 权限管理、表单调试等能力。
 
 ---
 
@@ -85,7 +85,7 @@ web/
 │
 ├── routes/                # 后端路由模块（每个模块一个文件）
 ├── types/                 # 后端类型定义
-├── utils/                 # 后端工具（auth / cache / logger / rbac / access-log / …）
+├── utils/                 # 后端工具（auth / database / ai-chat / logger / rbac / access-log / …）
 │
 ├── public/                # 前端构建产物 + favicon（生产环境静态托管）
 │   ├── index.html
@@ -105,7 +105,7 @@ web/
         ├── components/        # 公共组件 + 按业务分组（common/layout/rbac/…）
         ├── router/            # 路由配置（带权限元数据）
         ├── types/             # 前端类型定义（locale.ts 由数据库导出）
-        ├── constants/         # 常量（access-log/auth/rules/trigger/…）
+        ├── constants/         # 常量（access-log/auth/rules/…）
         ├── data/              # 静态数据（city-data.ts 等）
         ├── styles/            # 公共样式（common / panel-layout / scrollbar / style.css / app-background.css）
         └── utils/             # 工具函数（format/ · handler-registry/ · rbac/ · greetings/ · …）
@@ -133,13 +133,13 @@ web/
 | `/greetings` | 祝福语管理 | 节日祝福语分组、Markdown 编辑 |
 | `/reminder-quotes` | 提醒寄语 | 早安/午餐/下班等寄语库 |
 | `/approvals` | AI 审批 | 贾维斯增删改审批单：通过执行 / 驳回（仅超级管理员可决策） |
-| `/ai-skill-docs` | 技能说明书 | 维护贾维斯按需加载的 md 技能（`hp_ai_skill_docs`）：编辑、停用、删除、重载快照，保存后即时生效 |
+| `/skill-store` | 技能库 | 唯一技能入口（`hp_ai_skill_docs`）：卡片式展示每个技能，安装 = 启用、卸载 = 停用（不删数据），可编辑说明书正文、AI 帮写草稿、查看详情与刷新快照，保存后即时生效 |
+| `/ai-persona` | 贾维斯人设 | Markdown 编辑贾维斯完整 system prompt（人设 / 职责 / 风格 / 安全边界 / 工具规则），正文存 `hp_env_config.AI_PERSONA`，可恢复默认，保存后下一次对话生效 |
 
 ### 系统运维
 | 路径 | 页面 | 功能 |
 |------|------|------|
 | `/logs` | 运行日志 | 按记录查看 `hp_run_logs`：筛选、分页、展开详情，列表直接显示请求地址 |
-| `/cache` | 状态 KV | 查看/编辑 `hp_kv_state` 里的杂项状态键与模板全文 |
 | `/navigation-admin` | 导航数据管理 | 维护侧边栏分组、页面入口与贾维斯页面注册表（`hp_nav_groups` / `hp_nav_items`） |
 | `/amap-geocode` | 高德地理编码缓存 | 地址与经纬度的缓存映射 |
 | `/database` | 数据库管理 | 连接状态、库表结构与数据预览、SQL 控制台、建表脚本查看、全库备份下载与初始化（仅超级管理员；备份流式下载，服务器不落备份文件） |
@@ -168,7 +168,7 @@ web/
 
 - **登录方式**：邮箱 + 验证码（验证码通过 `MAIL_*` 配置的邮箱发出）
 - **JWT 鉴权**：除 `/api/auth/*` 外所有 `/api/*` 路径强制校验 `Authorization: Bearer <token>`
-- **RBAC 权限**：`server.ts` 通过 `withPermission(router)` 挂接统一中间件，按请求地址查 `hp_api_permissions` 得到所需权限码，再与查库得到的用户权限比对；路由内部按需追加细粒度校验（如 `/api/trigger` 按脚本判权、`/api/skill-map` POST 额外校验 `SKILL_MAP_EDIT`），未登记映射的接口拒绝放行。「仅超管」由接口层身份兜底：`ai-models:*` / `database:*` 对应导航项 `super_admin_only=1`，`withPermission` 除权限码外额外要求 `hp_users.is_admin`；前端路由守卫的权限/超管规则由 `hp_nav_items` 随 `/api/navigation` 下发，不再写在路由 `meta` 上
+- **RBAC 权限**：`server.ts` 通过 `withPermission(router)` 挂接统一中间件，按请求地址查 `hp_api_permissions` 得到所需权限码，再与查库得到的用户权限比对；路由内部按需追加细粒度校验，未登记映射的接口拒绝放行。「仅超管」由接口层身份兜底：`ai-models:*` / `database:*` 对应导航项 `super_admin_only=1`，`withPermission` 除权限码外额外要求 `hp_users.is_admin`；前端路由守卫的权限/超管规则由 `hp_nav_items` 随 `/api/navigation` 下发，不再写在路由 `meta` 上
 - **Access Log**：所有 API 请求记录用户、方法、路径、状态码、响应体；可在仪表盘查看
 
 ---
@@ -188,9 +188,6 @@ web/
 | `/api/webhooks` | 企业微信机器人管理 | `CONFIG_VIEW` / `WEBHOOK_EDIT` |
 | `/api/logs` | 日志来源列表、记录分页检索 / 单条详情 / 清空（`hp_run_logs`）；列表行含 `message` / `context`，前端据此解析请求地址 | `LOGS_VIEW` / `LOGS_EDIT` |
 | `/api/daemon` | 守护进程 start / stop / restart | — / `DAEMON_EDIT` |
-| `/api/trigger` | 手动触发脚本 + 自定义规则 | 路由内细粒度判权 |
-| `/api/update-tools` | 年度更新工具列表 / 执行 | `TRIGGER_ANNUAL_UPDATE_VIEW` / `..._EDIT` |
-| `/api/cache` | `hp_kv_state` 状态键读取 / 保存 | `CACHE_VIEW` / `CACHE_EDIT` |
 | `/api/amap-geocode` | 高德地理编码缓存独立页的地址坐标列表、新增 / 编辑 / 删除 | `CACHE_VIEW` / `CACHE_EDIT` |
 | `/api/rules` | 自定义规则 CRUD / 测试 | `RULES_VIEW` / `RULES_EDIT` |
 | `/api/templates` | 消息模板 CRUD / 预览 | `TEMPLATES_VIEW` / `TEMPLATES_EDIT` |
@@ -198,8 +195,9 @@ web/
 | `/api/api-management/items` | API 条目 CRUD / execute | `API_MANAGEMENT_VIEW` / `API_MANAGEMENT_EDIT` |
 | `/api/greetings` | 祝福语管理 | `GREETINGS_VIEW` / `GREETINGS_EDIT` |
 | `/api/reminder-quotes` | 提醒寄语管理 | `REMINDER_QUOTES_VIEW` / `REMINDER_QUOTES_EDIT` |
-| `/api/skill-map` | 技能地图列表 / 生成 | `SKILL_MAP_VIEW`（POST 额外校验 EDIT） |
-| `/api/ai-skill-docs` | md 技能说明书 CRUD / 导入 / 快照重载 | `AI_SKILL_DOCS_VIEW` / `AI_SKILL_DOCS_EDIT` |
+| `/api/skill-map/amap-config` | 高德地图选点配置（供配置页 / 地理编码页地图选点）；端点由 `app.use('/api/skill-map', ...)` 挂载，依赖 `/api/skill-map` 前缀权限映射 | `SKILL_MAP_VIEW` |
+| `/api/ai-skill-docs` | 技能说明书查询 / 表单选项 / 保存 / 快照重载（列表、装卸、正文编辑与 AI 帮写见 `/api/skill-store`） | `AI_SKILL_DOCS_VIEW` / `AI_SKILL_DOCS_EDIT` |
+| `/api/skill-store` | 技能库列表 / 安装 / 卸载 / 发布 / AI 帮写草稿 / 正文更新 / 快照重载 | `AI_SKILL_DOCS_VIEW` / `AI_SKILL_DOCS_EDIT` |
 | `/api/playground` | AutoForm 调试 / 模板 | `PLAYGROUND_VIEW` / `PLAYGROUND_EDIT` |
 | `/api/upload` | 文件上传 | — / `UPLOAD_EDIT` |
 | `/api/launcher` | web-launcher 状态 / 控制 | `WEB_SERVICE_VIEW` / `WEB_SERVICE_EDIT` |
@@ -242,23 +240,30 @@ Type (types/*.ts)               TypeScript 类型定义（interface 归此处）
 - **utils 拆分阈值**：单文件 > 200 行拆子目录
 - **i18n**：文案统一维护在 MySQL `hp_i18n_messages`（管理页 `/i18n-messages`）；日常修改在管理页按 key 中英对照编辑，一次保存写 zh / en 两条，不要只改一种语言；新增 key 先写 zh / en 两条、手工补 `sql/i18n/35_i18n_messages.sql` 种子，再 `cd web && npm run i18n:types` 生成 `types/locale.ts`（生成文件，勿手改）；前端启动读库并用 localStorage 缓存兜底
 - **权限码与接口鉴权**：`hp_permissions` 是权限码真源，`hp_api_permissions` 是「接口地址 → 所需权限码」映射真源。`withPermission(router)` 不再接收读写配置，按 `req.baseUrl` + HTTP 方法查映射得到所需权限码，再与查库得到的 `req.userPermissions` 比对；未登记映射或映射加载失败一律拒绝放行（fail-closed），避免漏配越权。新增接口只需在 `hp_api_permissions` 登记一条映射，无需改代码。建表与初始播种只由 `sql/rbac/07_api_permissions.sql` 负责（全库初始化由 `helper_database.sql` SOURCE，存量库升级手工 SOURCE 一次），运行时代码不建表、不写种子，只加载内存快照。映射按最长路径前缀匹配，快照 60 秒自动刷新，种子 / 管理页改完无需重启。前后端 `types/permission.ts` 只导出 `Permission = string`；导航管理页权限码下拉读 `GET /api/navigation/permission-codes`（登录即可，直接查库）
-- **手动触发**：可触发脚本清单与可执行路径白名单在 `hp_trigger_scripts`（种子 `sql/trigger/43_trigger_scripts.sql`），所有脚本执行（含卡片技能 / 技能地图 / 规则测试 / 服务管理）的完整 stdout/stderr 写 `hp_trigger_runs`（`sql/trigger/44_trigger_runs.sql`），触发来源分 `manual / ai / system`；`GET/POST /api/trigger` 与贾维斯 `list_scripts` / `annual_update` 全部查库，前端不硬编码脚本列表
-- **卡片图片**：技能脚本产出的图片先落 `web/public/skill-images/` 临时目录，Web 侧立即转存 `hp_card_images`（`LONGBLOB` + MD5 + 按文件头探测的 MIME）并删除本地文件；对外地址 `/card-images/<文件名>?v=<md5>`，旧 `/skill-images` 链接兼容；启动时把遗留本地图片一次性迁移入库。shell 脚本的 `CARD_OUTPUT_DIR` 契约不变
+- **脚本执行**：可触发脚本清单与可执行路径白名单在 `hp_trigger_scripts`（种子 `sql/trigger/43_trigger_scripts.sql`），所有脚本执行（含卡片技能 / 技能地图 / 规则测试 / 服务管理 / AI 工具）的完整 stdout/stderr 写 `hp_trigger_runs`（`sql/trigger/44_trigger_runs.sql`），触发来源分 `manual / ai / system`；贾维斯 `list_scripts` / `annual_update` 工具直接查库
+- **卡片图片**：`trigger_script` 是唯一脚本执行 / 出图工具，按用户提示词执行 `scripts/` / `scripts/tools/` 下的工具脚本 → PNG 落盘（`web/public/skill-images/` 临时目录）后由后端转存 `hp_card_images`（`LONGBLOB` + MD5 + 按文件头探测的 MIME）并删除本地文件（项目目录不留存）、返回 `image_url` → 对外地址 `/card-images/<文件名>?v=<md5>`，旧 `/skill-images` 链接兼容；启动时把遗留本地图片一次性迁移入库。shell 脚本的 `CARD_OUTPUT_DIR` 契约不变
   - 有上游地址的脚本（如必应壁纸）同时把 `source_url / copyright / source_date` 作为元数据入库：脚本 stdout 输出 `SOURCE_URL=` 等三行，末行仍保持图片路径；这些字段只作留档，页面展示用同源 `/card-images`，不依赖外链有效期与可达性
 - **AI 聊天皮肤背景**：`hp_ai_chat_skins.background_url` 只存 `/card-images/<asset>?v=<md5>` 短地址，图片本体同样在 `hp_card_images`；上传接口用 `memoryStorage` 拿到 buffer 后直接写库并返回短地址，启动时把历史 base64 data URL 自动迁移，前端同时保留历史值的兼容逻辑
 - **双向绑定**：Vue 3.4+ `defineModel` 优先，消除 `computed` 桥接
 
 ---
 
-### md 技能说明书（数据库唯一真源）
+### 技能库（数据库唯一真源）
 
-贾维斯通过 `load_skill` 按需加载的操作说明书，正文与 frontmatter 元数据全部存 `hp_ai_skill_docs`：
+贾维斯通过 `load_skill` 按需加载的操作说明书，正文与 frontmatter 元数据全部存 `hp_ai_skill_docs`；Web「技能库」页（`/skill-store`）是唯一入口：一个技能一张卡片，安装 / 卸载只切换 `enabled` 状态，卸载不删数据。
 
-- **在 Web「技能说明书」页维护**：编辑、停用、删除；写入成功后后端立即刷新内存快照，下一次对话即生效，不用改代码、重启或发版。页面不提供「新建」：新建由贾维斯 `create_skill_doc` 工具经人工审批完成（字段白名单 + 超管在「AI 审批」页通过后写库），用法见 `skill-doc-create` 说明书
-- **运行时零文件依赖**：仓库里不再保留 `SKILL.md` 副本，初始化数据由 `sql/ai/48_ai_skill_docs.sql` 种子导入；服务启动时从库载入，并用 10 秒轮询兜底外部直连改库（管理页也可点「重载」）
-- **字段即分发控制**：`effect`（read / action / mutation）决定巡检与群消息能否注入，`permissions` 做加载硬拦截，`tools` 支持「工具 → 技能」反查，因此这些元数据单独成列而不是塞进正文
-- **下拉选项也在库里**：`GET /api/ai-skill-docs` 与 `GET /api/ai-skill-docs/options` 都返回副作用等级（`hp_ai_skill_dict`）、权限码（`hp_permissions`）、贾维斯工具（`hp_ai_tools`）；列表接口随数据一并返回，避免管理页依赖第二次请求导致下拉为空。编辑表单三个字段都是必填下拉框，前端不硬编码任何选项。服务启动会把代码注册表里新增的工具 `INSERT IGNORE` 补齐入库，标签、顺序与启用状态都可在库里维护（`sql/ai/49_ai_skill_meta.sql`），写入校验同样查这三张表
-- **种子幂等**：48 号脚本用 `CREATE TABLE IF NOT EXISTS` + `INSERT IGNORE`，全库重建不删表，也不会覆盖管理页里已改过的技能
+- **在 Web「技能库」页维护**：查看详情、启用 / 停用（即安装 / 卸载）、刷新；写入成功后后端立即刷新内存快照，下一次对话即生效，不用改代码、重启或发版。页面不提供「新建」与「删除」：新建由贾维斯 `create_skill_doc` 工具经人工审批完成（字段白名单 + 超管在「AI 审批」页通过后写库），用法见 `create_skill_doc` 说明书
+- **运行时零文件依赖**：仓库里不再保留 `SKILL.md` 副本，初始化数据由 `sql/ai/48_ai_skill_docs.sql` 种子导入；服务启动时从库载入，并用 10 秒轮询兜底外部直连改库（页面点「刷新」即可）
+- **字段即分发控制**：`effect`（read / action / mutation）决定巡检与群消息能否注入，`tools` 支持「工具 → 技能」反查，因此这些元数据单独成列而不是塞进正文
+- **下拉选项分两处维护**：`GET /api/ai-skill-docs` 与 `GET /api/ai-skill-docs/options` 都返回副作用等级（`hp_ai_skill_dict`，库内可改）与贾维斯工具清单（代码注册表 `web/utils/ai-chat/tools`）；列表接口随数据一并返回，避免编辑表单依赖第二次请求导致下拉为空。写入校验同样按这两处比对，工具名需在代码注册表中已注册
+- **技能与说明书共用本表**：全部技能由 48 号种子播种，安装 = 启用该行、卸载 = 停用该行，正文始终只有一份；专题卡、多步套路与单工具别名模板等重复说明书全部删除，现在 51 个底层工具各一份说明书、全部可装卸
+- **通用能力机制已下线**：4 个方向通用入口（`data_read` / `data_write` / `project_read` / `action_run`）、`_capability-runner.ts` 与所有 capability 配置块、能力目录行全部删除；51 个底层工具各对应一份独立说明书入库，默认已安装、可卸载，正文只声明工具与参数
+- **AI 帮写**：编辑抽屉可让 LLM 依据参数 Schema 生成说明与正文草稿，只回填表单不直接写库，人工确认保存后才生效
+- **说明与正文可编辑**：卡片「编辑」抽屉只放开 `description` / `content` 两列，保存后刷新技能与工具快照，工具名、参数 Schema、权限码与启用状态不变；详情抽屉仍只读
+- **技能说明完整可读**：每份说明书的 `description` 即完整工具描述（列已改 TEXT，不再截断），正文包含参数语义表与调用步骤；详情页头部与说明书正文都展示完整内容
+- **工具参数真源在库里**：`hp_ai_skill_docs` 每行自带 `parameters`（function calling 入参 Schema）与 `required_permissions`（工具权限码），由 48 号种子播种，启动时由 `tool-schemas.ts` 载入内存快照并 10 秒轮询；`hp_ai_tools` 表已下线，代码里的 `*-tool.ts` 只剩 `invoke`，技能库详情页的「参数」区由结构化数据渲染
+- **种子幂等**：48 号脚本用 `CREATE TABLE IF NOT EXISTS` + `INSERT IGNORE`，全库重建不删表，也不会覆盖页面里已改过的技能
+- **脚本执行 / 出图唯一入口**：`trigger_script` 是唯一脚本执行 / 出图工具，按脚本名执行 `scripts/` / `scripts/tools/` 下的 `.sh`，生成的 PNG 入库 `hp_card_images`、返回 `image_url` 后删除本地文件；`card_skill` 已退役不再注册，md 技能说明书只讲「业务怎么查、怎么用」，不负责执行或出图
 
 ## 详细文档
 

@@ -1,5 +1,5 @@
 import { listConversations, readConversation } from '@/routes/utils';
-import type { ToolImpl, ToolContext, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolContext, ToolResult } from '@/types/ai-chat';
 
 /** 清单模式默认返回条数 */
 const DEFAULT_LIMIT = 20;
@@ -40,30 +40,7 @@ const toTime = (ts: number): string =>
  *   - "有没有聊过天气相关的"                          → { keyword: '天气' }
  *   - "打开刚才那个会话看看"                          → { conversation_id: 'xxx' }
  */
-export const queryConversationsTool: ToolImpl = {
-  name: 'query_conversations',
-  description:
-    '查询当前用户自己的 AI 历史会话记录（即左侧「历史会话」的数据）。'
-    + '不传 conversation_id 时列出会话清单（标题、消息数、创建/更新时间），可用 keyword 按标题过滤；'
-    + '传 conversation_id 返回该会话最近的消息（内容会截断）。'
-    + '只能查询当前登录用户本人的会话，无法读取他人会话；只读，不能新建/删除会话。',
-  parameters: {
-    type: 'object',
-    properties: {
-      keyword: {
-        type: 'string',
-        description: '按会话标题模糊过滤',
-      },
-      conversation_id: {
-        type: 'string',
-        description: '会话 ID；传入则读取该会话的消息，不传则列清单',
-      },
-      limit: {
-        type: 'number',
-        description: '清单模式返回条数，默认 20，最大 50',
-      },
-    },
-  },
+export const queryConversationsTool: ToolImplementation = {
   invoke: async (args, ctx: ToolContext): Promise<ToolResult> => {
     const email = ctx.userEmail;
     if (!email) {

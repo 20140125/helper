@@ -23,8 +23,6 @@ export interface SystemStatusSnapshot {
   daemonStartTime: number | null;
   /** 年度调度器 PID */
   annualPid: number | null;
-  /** 缓存文件数量 */
-  cacheFiles: number;
   /** 服务器时间 */
   serverTime: string;
   /** 主机名 */

@@ -71,7 +71,7 @@ export const runSubAgent = async (input: SubAgentInput): Promise<SubAgentResult>
     tools.length > 0,
     tools.map((t) => t.name),
     undefined,
-    listSkillMetas(input.context.userPermissions, 'read'),
+    listSkillMetas('read'),
   )}\n`
     + '## 你正在作为子 Agent 执行一个子任务\n'
     + '- 只完成下面这一件事，不扩展范围、不向用户提问\n'

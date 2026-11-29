@@ -1,6 +1,6 @@
 
 -- ============================================================
--- 5. 角色-权限关联表 (rbac.json → roles.permissions)
+-- 5. 角色-权限关联表 (hp_roles ↔ hp_permissions)
 -- ============================================================
 CREATE TABLE `hp_role_permissions` (
   `id`            INT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '自增主键',
@@ -14,7 +14,7 @@ CREATE TABLE `hp_role_permissions` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色-权限关联表';
 
 -- 通过子查询插入，自动解析 role_key → role_id、permission code → permission_id
--- 权限数量以 .cache/rbac.json 为准：super_admin 70 / admin 63 / viewer 34
+-- 权限清单以 hp_permissions 为准；本表按角色播种授权，super_admin 运行时自愈为全权限
 -- 数据以本表为唯一真源，由领域模块直连读写
 INSERT INTO `hp_role_permissions` (`role_id`, `permission_id`)
 SELECT r.id, p.id FROM `hp_roles` r, `hp_permissions` p

@@ -55,8 +55,6 @@ const LANGS: Lang[] = ['zh', 'en'];
 const DYNAMIC_NODE_TYPES: Record<string, string> = {
   'logs.labels': 'Record<string, string>',
   'reminderQuotes.bucketLabels': 'Record<string, string>',
-  'skillMap.skills': 'Record<string, { label: string; desc: string }>',
-  'skillMap.categories': 'Record<string, string>',
   'messageTemplates.templateNames': 'Record<string, string>',
   'messageTemplates.styleNames': 'Record<string, string>',
   'aiChat.welcomeCapabilities': 'Array<{ icon: string; title: string; desc: string; prompt: string }>',
@@ -64,7 +62,6 @@ const DYNAMIC_NODE_TYPES: Record<string, string> = {
   'rules.weekdays': 'string[]',
   'rules.lunarMonths': 'string[]',
   'rules.lunarDays': 'string[]',
-  'trigger.scripts': 'Record<string, { label: string; desc: string }>',
   menu: 'Record<string, string>',
 };
 

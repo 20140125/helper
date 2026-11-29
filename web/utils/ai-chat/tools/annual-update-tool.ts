@@ -9,7 +9,7 @@ import {
   resolveUpdateScriptPath,
   updateScriptExists,
 } from '@/routes/utils';
-import type { ToolImpl, ToolContext, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolContext, ToolResult } from '@/types/ai-chat';
 import { checkConsent } from './_consent-guard';
 
 /**
@@ -128,6 +128,71 @@ const runAnnualUpdateScript = async (
   }
 };
 
+/** 解析 tool 参数：字符串去首尾空白，非字符串返回空串 */
+const parseToolKey = (args: Record<string, unknown>): string =>
+  (typeof args.tool === 'string' ? args.tool.trim() : '');
+
+/**
+ * 执行模式前置校验：edit 权限 + 用户意图短语
+ * @param {Record<string, unknown>} args - 工具入参
+ * @param {ToolContext} ctx - 工具上下文
+ * @returns {ToolResult | null} 校验不通过返回错误结果，通过返回 null
+ */
+const validateExecution = (
+  args: Record<string, unknown>,
+  ctx: ToolContext,
+): ToolResult | null => {
+  if (!(ctx.userPermissions ?? []).includes('trigger:annual-update:edit')) {
+    return {
+      ok: false,
+      data: `当前用户无权限执行年度更新脚本（需 ${'trigger:annual-update:edit'}）`,
+    };
+  }
+  const phrase = typeof args.user_consent_phrase === 'string' ? args.user_consent_phrase : '';
+  const consent = checkConsent(phrase, 'exec');
+  if (!consent.ok) {
+    return { ok: false, data: consent.reason };
+  }
+  return null;
+};
+
+/**
+ * 执行主脚本分支：查注册表 → 执行
+ * @param {ToolContext} ctx - 工具上下文
+ * @returns {Promise<ToolResult>} 执行结果
+ */
+const runMainScript = async (ctx: ToolContext): Promise<ToolResult> => {
+  const meta = await getTriggerScriptByKey(ANNUAL_UPDATE_SCRIPT_KEY);
+  if (!meta) {
+    return { ok: false, data: `脚本未注册：${ANNUAL_UPDATE_SCRIPT_KEY}` };
+  }
+  return runAnnualUpdateScript(meta.scriptPath, meta.args ?? [], ctx.userEmail || null);
+};
+
+/**
+ * 执行 update-tools 子工具分支：查配置 → 归一化位置参数 → 执行
+ * @param {string} toolKey - 工具 key
+ * @param {Record<string, unknown>} args - 工具入参
+ * @param {ToolContext} ctx - 工具上下文
+ * @returns {Promise<ToolResult>} 执行结果
+ */
+const runSubTool = async (
+  toolKey: string,
+  args: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolResult> => {
+  const toolInfo = UPDATE_TOOLS_SCRIPTS[toolKey];
+  if (!toolInfo) {
+    return {
+      ok: false,
+      data: `未知 tool=${toolKey}。可用：${ANNUAL_UPDATE_SCRIPT_KEY}、${Object.keys(UPDATE_TOOLS_SCRIPTS).join(', ')}`,
+    };
+  }
+  const rawArgs = Array.isArray(args.args) ? args.args : [];
+  const strArgs = rawArgs.map((a) => (typeof a === 'string' ? a : String(a ?? '')));
+  return runUpdateTool(toolKey, toolInfo, strArgs, ctx.userEmail || null);
+};
+
 /**
  * annual_update 工具实现
  * @description 执行「年度数据更新」相关脚本（一年只用一两次，Web 上对应手动触发页的年度更新卡片）：
@@ -141,69 +206,19 @@ const runAnnualUpdateScript = async (
  *   - "生成一下明年的节假日配置"                        → { tool: 'generate_holiday_config', args: ['2027-01-02'], user_consent_phrase: '生成节假日配置' }
  *   - "发一下年度更新通知"                              → { tool: 'send_update_notification', args: ['✅ 成功', '', '✅ 成功'], user_consent_phrase: '发一下年度更新通知' }
  */
-export const annualUpdateTool: ToolImpl = {
-  name: 'annual_update',
-  description:
-    '执行「年度数据更新」脚本（跨年维护专用，平时不要调用）；不传 tool 只返回清单。'
-    + 'tool：annual_update（主脚本，无参数）/ get_holidays / generate_holiday_config（args[0]=特别假日期）'
-    + '/ update_month_config / send_update_notification（args=[holiday_status, special_holiday, month_status]，'
-    + '状态只能填「✅ 成功」或「❌ 失败」）。'
-    + 'args 按声明顺序传，多日期用英文逗号连接成一个字符串；年份由系统取当前年，不要传。',
-  parameters: {
-    type: 'object',
-    properties: {
-      tool: {
-        type: 'string',
-        description: '工具 key，不传则返回清单；取值见描述',
-      },
-      args: {
-        type: 'array',
-        items: { type: 'string' },
-        description: '按该工具 params 顺序传入的参数；无参数工具不要传',
-      },
-      user_consent_phrase: {
-        type: 'string',
-        description: '从用户原话中摘录、能体现执行意图的短语，禁止编造',
-      },
-    },
-  },
-  requiredPermissions: ['trigger:annual-update:view'],
+export const annualUpdateTool: ToolImplementation = {
   invoke: async (args, ctx: ToolContext): Promise<ToolResult> => {
-    const toolKey = typeof args.tool === 'string' ? args.tool.trim() : '';
+    const toolKey = parseToolKey(args);
     // list 模式（不传 tool）无副作用，只读清单，view 权限即可
     if (!toolKey) {
       return buildToolListResult();
     }
     // 执行模式有副作用，必须持有年度更新的 edit 权限
-    if (!(ctx.userPermissions ?? []).includes('trigger:annual-update:edit')) {
-      return {
-        ok: false,
-        data: `当前用户无权限执行年度更新脚本（需 ${'trigger:annual-update:edit'}）`,
-      };
-    }
-    const phrase = typeof args.user_consent_phrase === 'string' ? args.user_consent_phrase : '';
-    const consent = checkConsent(phrase, 'exec');
-    if (!consent.ok) {
-      return { ok: false, data: consent.reason };
-    }
+    const invalid = validateExecution(args, ctx);
+    if (invalid) return invalid;
 
-    if (toolKey === ANNUAL_UPDATE_SCRIPT_KEY) {
-      const meta = await getTriggerScriptByKey(ANNUAL_UPDATE_SCRIPT_KEY);
-      if (!meta) {
-        return { ok: false, data: `脚本未注册：${ANNUAL_UPDATE_SCRIPT_KEY}` };
-      }
-      return runAnnualUpdateScript(meta.scriptPath, meta.args ?? [], ctx.userEmail || null);
-    }
-
-    const toolInfo = UPDATE_TOOLS_SCRIPTS[toolKey];
-    if (!toolInfo) {
-      return {
-        ok: false,
-        data: `未知 tool=${toolKey}。可用：${ANNUAL_UPDATE_SCRIPT_KEY}、${Object.keys(UPDATE_TOOLS_SCRIPTS).join(', ')}`,
-      };
-    }
-    const rawArgs = Array.isArray(args.args) ? args.args : [];
-    const strArgs = rawArgs.map((a) => (typeof a === 'string' ? a : String(a ?? '')));
-    return runUpdateTool(toolKey, toolInfo, strArgs, ctx.userEmail || null);
+    return toolKey === ANNUAL_UPDATE_SCRIPT_KEY
+      ? runMainScript(ctx)
+      : runSubTool(toolKey, args, ctx);
   },
 };

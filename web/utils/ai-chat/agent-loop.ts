@@ -24,6 +24,7 @@ import {
   type UsageInfo,
 } from './llm-client';
 import { buildToolDefinitions, findTool } from './tools';
+import { getToolSchema } from './tool-schemas';
 import {
   advancePlanStep,
   formatPlanAsMessage,
@@ -370,7 +371,7 @@ const buildMinimalArgs = (
   tool: ToolImpl,
   args: Record<string, unknown>,
 ): Record<string, unknown> | null => {
-  const required = tool.parameters.required ?? [];
+  const required = getToolSchema(tool.name)?.required ?? [];
   const minimal: Record<string, unknown> = {};
   for (const key of required) {
     if (args[key] !== undefined) minimal[key] = args[key];

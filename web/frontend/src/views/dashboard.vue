@@ -40,7 +40,6 @@
       :t="t"
       :status-store="statusStore"
       :server-info-items="serverInfoItems"
-      @go-to-trigger="goToTrigger"
       @go-to-logs="goToLogs"
     />
   </page-layout>
@@ -68,7 +67,6 @@ const {
   daemonStop,
   daemonRestart,
   goToLogs,
-  goToTrigger,
   webRunning,
   webPid,
   launcherPid,

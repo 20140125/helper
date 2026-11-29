@@ -1,6 +1,6 @@
-import type { FormData, Predicate } from '@/types/handler-registry';
 import { useLocaleStore } from '@/stores/locale';
 import { PermissionType } from '@/types/rbac';
+import type { FormData, Predicate } from '@/types/handler-registry';
 
 export type { FormData, Predicate } from '@/types/handler-registry';
 

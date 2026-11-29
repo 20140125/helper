@@ -54,7 +54,7 @@ argument-hint: "[文件或目录路径，留空则全量；可加 --only=style|i
 
 **AI 二次处理**：
 - 工具产出的 `dashboard.保存` 是中文 key，AI 必须改为英文驼峰 `dashboard.save`
-- 工具只输出 zh 建议，**en.ts 翻译需 AI/人工补**
+- 工具只输出待入库的 key 建议，**zh / en 两条文案需在 `hp_i18n_messages` 管理页（或 35 号种子）补齐**，en 翻译由 AI/人工提供
 - 工具**不**自动替换源代码硬编码（`--fix` 是占位 stub），仍需手动改为 `t.value.xxx`
 - 工具会把"模板 `{{ }}` 中的中文"、"TS 文件 console.log 中文"误报，需 AI 排除
 

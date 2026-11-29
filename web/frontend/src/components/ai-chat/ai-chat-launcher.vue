@@ -146,7 +146,6 @@
           :streaming="streaming"
           :can-send="canSend"
           :available-models="availableModels"
-          :available-skills="availableSkills"
           :available-tools="availableTools"
           @send="sendMessage"
           @stop="stopStreaming"
@@ -190,7 +189,6 @@ const {
   canSend,
   availableModels,
   currentModel,
-  availableSkills,
   pinnedSkill,
   pendingImages,
   attachImages,

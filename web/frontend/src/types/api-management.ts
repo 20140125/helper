@@ -107,7 +107,10 @@ export interface HeaderEntry {
  * API 条目表单数据类型
  * @description 用于 API 条目管理抽屉（新增/编辑）的 v-model 绑定值
  */
-export type IApiItemFormData = Partial<ApiItem>;
+export type IApiItemFormData = Partial<ApiItem> & {
+  /** Markdown 使用说明必填字符串，供 markdown-editor 的 v-model 绑定 */
+  doc_markdown: string;
+};
 
 /**
  * API 分类表单数据类型

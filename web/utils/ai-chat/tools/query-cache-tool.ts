@@ -15,7 +15,7 @@ import { readPermissionMetas, readRbacConfig } from '@/utils/rbac';
 import { readUsers } from '@/utils/auth';
 import { getPool } from '@/utils/database/connection';
 import type { RowDataPacket } from 'mysql2';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 // ──────────────────────────
 // query_cache 工具实现
@@ -193,38 +193,7 @@ const CACHE_HANDLER_MAP: Record<string, (args: Record<string, unknown>, keyword:
   api_response: (args) => handleApiResponse(args.filename),
 };
 
-export const queryCacheTool: ToolImpl = {
-  name: 'query_cache',
-  description:
-    '查系统缓存数据（全部来自数据库缓存表；不含对话记录）。不传 target 返回可用类型列表。'
-    + '查 API 接口用 list_apis；查提醒寄语用 query_reminder_quotes；查自定义规则用 query_rules。',
-  parameters: {
-    type: 'object',
-    properties: {
-      target: {
-        type: 'string',
-        enum: [...CACHE_TARGETS],
-        description: '缓存类型；holiday=节假日、rbac=角色权限、greetings=节日祝福语、daily_data=每日数据、api_response=API 响应、daemon_sent_state=守护进程发送状态，其他同名',
-      },
-      date: {
-        type: 'string',
-        description: 'daily_data 专用，YYYY-MM-DD，默认今天',
-      },
-      filename: {
-        type: 'string',
-        description: 'api_response 专用；不传则列文件',
-      },
-      keyword: {
-        type: 'string',
-        description: 'greetings 过滤词',
-      },
-      limit: {
-        type: 'number',
-        description: '返回条数，默认 20，最大 200',
-      },
-    },
-  },
-  requiredPermissions: ['cache:view'],
+export const queryCacheTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     const target = typeof args.target === 'string' ? args.target.trim() : '';
 

@@ -12,7 +12,7 @@
 #   1 - 非工作日
 #
 # 使用方式：
-#   bash scripts/tools/scripts/is_cn_workday.sh
+#   bash scripts/tools/is_cn_workday.sh
 #
 # 作者：智能提醒系统
 # 更新：2026-04-25

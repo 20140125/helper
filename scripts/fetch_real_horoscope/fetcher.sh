@@ -11,7 +11,7 @@
 #   - collect_horoscope：直接 curl -f 抓接口 → 最终结果写 hp_external_*
 #     source=horoscope，channel=<星座>_<周期>，slot=YYYY-MM-DD
 #   - get_real_horoscope：优先 external_data_read 读新表，读不到才直接 curl -f 回退
-#   - 不再调用 cached_curl / cache_db_read / cache_db_write / 不写 api_responses 归档
+#   - 不再走缓存键通道，也不写 api_responses 归档
 # ======================================
 
 EXTERNAL_SOURCE="horoscope"
@@ -287,7 +287,7 @@ get_real_horoscope() {
 if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "collect" ]; then
     _HORO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     source "${_HORO_DIR}/../project_config.sh"
-    LOG_FILE="${PROJECT_DIR}/external_data.log"
+    LOG_FILE="external_data.log"
     source "${PROJECT_DIR}/log_utils.sh"
     if [ -f "${ENV_FILE:-}" ]; then
         set -a

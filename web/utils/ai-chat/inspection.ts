@@ -131,7 +131,7 @@ export const runInspection = async (input: InspectionInput): Promise<InspectionR
         true,
         tools.map((t) => t.name),
         undefined,
-        listSkillMetas(input.userPermissions, 'read'),
+        listSkillMetas('read'),
       ),
     },
     { role: 'user', content: buildInspectionPrompt(input.focus) },

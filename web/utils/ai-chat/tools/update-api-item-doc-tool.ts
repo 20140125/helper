@@ -3,7 +3,7 @@
  * @description AI 通过 request_approval 提交文档内容进入审批记录；管理员通过后由 executeApproval 调用本工具，
  *  把 Markdown 写回 hp_api_items.doc_markdown
  */
-import type { ToolContext, ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolContext, ToolImplementation, ToolResult } from '@/types/ai-chat';
 import { updateApiItemDoc } from '@/utils/api-management/storage';
 import { formatDate } from '@/utils/script';
 
@@ -14,35 +14,7 @@ const MAX_API_DOC_BYTES = 64 * 1024;
  * update_api_item_doc 工具实现
  * @description 只负责审批通过后的单条写库；不生成文档、不直接建审批单
  */
-export const updateApiItemDocTool: ToolImpl = {
-  name: 'update_api_item_doc',
-  description:
-    '把审批通过的 Markdown 使用说明写回 hp_api_items.doc_markdown。'
-    + 'AI 不直接调用本工具，应使用 request_approval 提交申请；管理员在 AI 审批页通过后由系统执行。'
-    + 'item_key 必须来自 list_apis，doc_markdown 必填且首行必须是 Markdown 标题。',
-  parameters: {
-    type: 'object',
-    properties: {
-      item_key: {
-        type: 'string',
-        description: 'API 条目 item_key，必须来自 list_apis，不可猜测',
-      },
-      doc_markdown: {
-        type: 'string',
-        description: '完整的 Markdown 使用说明，必填，首行必须是 # 标题',
-      },
-      summary: {
-        type: 'string',
-        description: '一句话摘要，便于审批列表阅读；不会写入数据库',
-      },
-      reason: {
-        type: 'string',
-        description: '申请理由，便于审批列表阅读；不会写入数据库',
-      },
-    },
-    required: ['item_key', 'doc_markdown'],
-  },
-  requiredPermissions: ['api-management:edit'],
+export const updateApiItemDocTool: ToolImplementation = {
   invoke: async (args, ctx: ToolContext): Promise<ToolResult> => {
     const canEdit = (ctx.userPermissions ?? []).includes('api-management:edit');
     if (!canEdit) return { ok: false, data: '当前用户没有接口管理编辑权限，无法更新文档' };

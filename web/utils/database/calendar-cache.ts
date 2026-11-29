@@ -2,14 +2,13 @@
  * 业务键 / 外部抓取结果的查询薄封装
  *
  * 设计说明：
- *   - 每日数据直连 hp_daily_data，其余杂项状态键走 hp_kv_state；
+ *   - 每日数据直连 hp_daily_data，未知键直接返回 null（通用状态 KV 已下线）；
  *   - 原 api_responses/ 下的「API 原始响应归档」已随 11 张 hp_cache_res_* 分类表下线，
  *     这里改为读外部数据最终结构层 hp_external_batch / hp_external_item：
  *     每个抓取批次映射为一个「文件」，正文是该批次的最终条目，时间取 fetched_at；
  *   - 对外函数名与返回结构保持不变，query_cache / query_api_responses 工具无需改动引用。
  */
 import type { RowDataPacket } from 'mysql2';
-import { readCacheJson, listCacheKeys } from './cache-tables';
 import { getPool } from './connection';
 
 /** 原 API 响应归档的键前缀，现作为外部数据批次清单的虚拟前缀 */
@@ -193,26 +192,7 @@ export const readCalendarCacheJson = async (key: string): Promise<unknown | null
       return null;
     }
   }
-  return readCacheJson<unknown>(key);
-};
-
-/**
- * 列出 KV 里指定前缀的文件键
- * @param {string} prefix - 键前缀
- * @returns {Promise<string[]>} 排序后的键列表
- */
-export const listCalendarCacheKeys = async (prefix: string): Promise<string[]> => {
-  if (prefix.startsWith(API_PREFIX)) {
-    const wanted = prefix.slice(API_PREFIX.length);
-    return (await listApiResponseFilesFromDb())
-      .filter((file) => file.startsWith(wanted))
-      .map((file) => `${API_PREFIX}${file}`)
-      .sort();
-  }
-  if (prefix.startsWith(DAILY_PREFIX)) {
-    return (await listDailyDataKeys()).filter((key) => key.startsWith(prefix)).sort();
-  }
-  return listCacheKeys(prefix);
+  return null;
 };
 
 /**

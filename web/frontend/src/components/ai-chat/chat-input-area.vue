@@ -47,7 +47,7 @@
             trigger="click"
             placement="top-left"
             :overlay-style="{ minWidth: '200px', padding: '4px' }"
-            :disabled="availableSkills.length === 0"
+            :disabled="availableTools.length === 0"
           >
             <button
               type="button"
@@ -55,7 +55,7 @@
               :class="{ 'is-pinned': Boolean(pinnedSkill) }"
               :aria-label="t.aiChat.selectSkill"
               :title="t.aiChat.skillTooltip"
-              :disabled="availableSkills.length === 0"
+              :disabled="availableTools.length === 0"
             >
               <span v-if="currentSkillIcon" class="ai-chat-input__skill-emoji">{{ currentSkillIcon }}</span>
               <t-icon v-else name="app" class="ai-chat-input__model-icon" />
@@ -78,28 +78,7 @@
                   </div>
                   <t-icon v-if="!pinnedSkill" name="check" class="ai-chat-model-item__check" />
                 </div>
-                <!-- 卡片技能分组 -->
-                <div v-if="availableSkills.length > 0" class="ai-chat-model-group">
-                  {{ t.aiChat.skillGroupTitle }}
-                </div>
-                <div
-                  v-for="s in availableSkills"
-                  :key="s.key"
-                  class="ai-chat-model-item"
-                  :class="{ 'is-active': s.key === pinnedSkill }"
-                  @click="onSelectSkill(s.key)"
-                >
-                  <div class="ai-chat-model-item__main">
-                    <div class="ai-chat-model-item__title">
-                      <span class="ai-chat-model-item__skill-emoji">{{ s.icon }}</span>
-                      <span>{{ s.label }}</span>
-                    </div>
-                    <div v-if="s.desc" class="ai-chat-model-item__desc">{{ s.desc }}</div>
-                  </div>
-                  <t-icon v-if="s.key === pinnedSkill" name="check" class="ai-chat-model-item__check" />
-                </div>
-
-                <!-- 运维工具分组：新增的增删改工具（manage_rule / manage_logs / manage_cache …）也在这里 -->
+                <!-- 运维工具分组：新增的增删改工具（manage_rule / manage_logs …）也在这里 -->
                 <div v-if="availableTools.length > 0" class="ai-chat-model-group">
                   {{ t.aiChat.toolGroupTitle }}
                 </div>
@@ -283,8 +262,6 @@ const props = defineProps<{
   canSend: boolean;
   /** 可选模型列表 */
   availableModels: LlmModelOption[];
-  /** 可选技能列表（供「指定技能」选择器使用；空数组时选择器禁用） */
-  availableSkills: { key: string; label: string; icon: string; desc: string }[];
   /** 当前用户可用的 AI 工具列表（供「运维工具」分组使用） */
   availableTools: { name: string; description: string }[];
 }>();
@@ -367,7 +344,6 @@ const TOOL_ICONS: Record<string, string> = {
   update: '✏️',
   trigger: '⚡',
   send: '📤',
-  card_skill: '🃏',
   annual_update: '🗓️',
   amap: '🗺️',
   translate: '🌐',
@@ -399,14 +375,13 @@ const toolDesc = (tool: { name: string; description: string }): string => {
 
 /**
  * 当前指定能力的展示名称（未指定时显示「自动」）
- * @description 兼容两种取值：技能 key，或 `tool:<name>`
+ * @description 兼容两种取值：`tool:<name>`，或空串自动模式
  */
 const currentSkillLabel = computed((): string => {
   const pinned = pinnedSkill.value;
   if (!pinned) return props.t.aiChat.skillAuto;
   if (pinned.startsWith('tool:')) return pinned.slice('tool:'.length);
-  const matched = props.availableSkills.find((s) => s.key === pinned);
-  return matched?.label ?? pinned;
+  return pinned;
 });
 
 /** 当前指定能力的 emoji 图标（未指定时为空串，按钮退化为通用图标） */
@@ -414,13 +389,12 @@ const currentSkillIcon = computed((): string => {
   const pinned = pinnedSkill.value;
   if (!pinned) return '';
   if (pinned.startsWith('tool:')) return toolIcon(pinned.slice('tool:'.length));
-  const matched = props.availableSkills.find((s) => s.key === pinned);
-  return matched?.icon ?? '';
+  return '';
 });
 
 /**
- * 指定技能并关闭下拉面板
- * @param {string} key - 技能 key；空串表示取消指定（交给 AI 自行判断）
+ * 指定能力并关闭下拉面板
+ * @param {string} key - `tool:<name>`；空串表示取消指定（交给 AI 自行判断）
  * @returns {void}
  */
 const onSelectSkill = (key: string): void => {
@@ -759,7 +733,7 @@ const onSelectModel = (id: string): void => {
   text-overflow: ellipsis;
 }
 
-/* 下拉内的分组标题（卡片技能 / 运维工具） */
+/* 下拉内的分组标题（运维工具） */
 .ai-chat-model-group {
   margin: 4px 0 2px;
   padding: 0 8px;

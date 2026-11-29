@@ -31,7 +31,7 @@ source "${SCRIPT_DIR}/project_config.sh"
 
 WEB_DIR="$(cd "${SCRIPT_DIR}/../web" && pwd)"
 # LOG_FILE 只是来源标识，不再是落盘路径；本脚本的启停操作与 Web 服务日志同归 web_server 来源
-LOG_FILE="${SCRIPT_DIR}/web_server.log"
+LOG_FILE="web_server.log"
 source "${SCRIPT_DIR}/log_utils.sh"
 
 PID_FILE="${SCRIPT_DIR}/web.pid"

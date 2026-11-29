@@ -114,14 +114,18 @@
         </span>
       </template>
 
-      <div class="knowledge-search-bar">
+      <div class="filter-bar knowledge-search-bar">
         <t-input
           v-model="searchQuery"
           :placeholder="t.knowledgeBase.searchPlaceholder"
           clearable
+          size="large"
+          style="width: 260px;"
           @enter="handleSearch"
-        />
-        <t-button theme="primary" :loading="searching" @click="handleSearch">
+        >
+          <template #prefix-icon><t-icon name="search" /></template>
+        </t-input>
+        <t-button theme="primary" size="large" :loading="searching" @click="handleSearch">
           {{ t.knowledgeBase.searchBtn }}
         </t-button>
       </div>
@@ -147,7 +151,9 @@
               {{ hit.source }} · {{ t.knowledgeBase.scoreLabel }} {{ hit.score.toFixed(3) }}
             </span>
           </div>
-          <pre class="hit-text">{{ hit.text }}</pre>
+          <div class="hit-text">
+            <markdown-preview :t="t" :content="hit.text" />
+          </div>
         </div>
       </div>
     </card-panel>
@@ -177,6 +183,7 @@ import { useKnowledgeModel } from '@/models/knowledge-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
+import MarkdownPreview from '@/components/common/markdown-preview.vue';
 import KnowledgeDocEditor from '@/components/knowledge/knowledge-doc-editor.vue';
 
 const {
@@ -211,8 +218,6 @@ const {
 @import "@/styles/common.css";
 
 .knowledge-search-bar {
-  display: flex;
-  gap: 12px;
   margin-bottom: 16px;
 }
 
@@ -240,12 +245,15 @@ const {
 }
 
 .hit-text {
-  max-height: 220px;
+  max-height: 260px;
   margin: 0;
   overflow: auto;
-  white-space: pre-wrap;
   word-break: break-word;
   font-size: 13px;
   line-height: 1.7;
+}
+
+.hit-text :deep(.markdown-preview-wrap) {
+  height: auto;
 }
 </style>

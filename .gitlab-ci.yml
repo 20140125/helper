@@ -83,8 +83,8 @@ shell:test:
         "scripts/log_utils.sh"
         "scripts/daemon.sh"
         "scripts/reminder_daemon.sh"
-        "scripts/workday_reminder.sh"
-        "scripts/holiday_greetings.sh"
+        "scripts/workday_manager.sh"
+        "scripts/festival_greetings.sh"
         "scripts/birthday_reminder.sh"
       )
       for script in "${REQUIRED_SCRIPTS[@]}"; do
@@ -139,7 +139,7 @@ web:build:
     - echo "✅ 构建完成"
   artifacts:
     paths:
-      - web/frontend/dist/
+      - web/public/
     expire_in: 1 week
   rules:
     - if: $CI_COMMIT_BRANCH == "master"
@@ -165,7 +165,6 @@ deploy:production:
       rsync -avz --delete \
         --exclude='.git' \
         --exclude='scripts/.env' \
-        --exclude='.cache/' \
         --exclude='web/node_modules/' \
         --exclude='web/frontend/node_modules/' \
         ./ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH"

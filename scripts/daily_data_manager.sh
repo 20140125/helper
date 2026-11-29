@@ -53,7 +53,7 @@ source "${PROJECT_DIR}/cache_db.sh"
 # 加载统一配置（包含 TZ 和 API Keys）
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null || true
 
-# 缓存键（按日期命名）
+# 数据键（按日期命名，供库表查询与日志标识）
 TODAY=$(date +%Y-%m-%d)
 CACHE_KEY="daily_data_${TODAY}.json"
 

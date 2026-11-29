@@ -34,7 +34,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../project_config.sh"
 # 与项目其它脚本一致：cron 由 systemd/UTC 启动时显式切回项目时区
 export TZ=Asia/Shanghai
-LOG_FILE="${SCRIPT_DIR}/external_data.log"
+LOG_FILE="external_data.log"
 source "${PROJECT_DIR}/log_utils.sh"
 
 # 每项：日志标签（通常就是 source key）| 相对 ${PROJECT_DIR} 的脚本路径

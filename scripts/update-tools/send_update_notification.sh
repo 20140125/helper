@@ -28,9 +28,9 @@ source "${SCRIPT_DIR}/../project_config.sh"
 # 加载统一配置（包含 WECOM_WEBHOOK 等环境变量）
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
 
-# 设置日志文件
+# 日志来源标识（仅用于推导 hp_run_logs 的 source，不创建文件）
 if [ -z "$LOG_FILE" ]; then
-    LOG_FILE="${_SELF_DIR}/send_update_notification.log"
+    LOG_FILE="send_update_notification.log"
 fi
 
 # 引入统一日志工具

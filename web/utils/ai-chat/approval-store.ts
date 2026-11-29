@@ -1,10 +1,10 @@
 import {
-  AI_APPROVALS_KEY,
   type ApprovalRequest,
   type ApprovalStatus,
   type ToolContext,
 } from '@/types/ai-chat';
-import { readCacheJson, writeCacheJson } from '@/utils/database/cache-tables';
+import type { RowDataPacket } from 'mysql2';
+import { getPool } from '@/utils/database/connection';
 import { findTool } from './tools';
 import { appendMessage } from './conversation-store';
 import { getUserPermissionsByEmail } from '@/utils/rbac';
@@ -15,11 +15,46 @@ import { readEnvFile } from '@/utils/env';
  * 副作用操作审批单
  * @description Human-in-the-loop 的落点：LLM 不直接执行副作用，而是开一张单子等人批。
  *   审批人点「通过」时才真正 invoke 工具，且用的是**审批人自己的权限**——
- *   发起人权限不足时，不能靠 AI 绕过。全部审批单共用 ai-approvals.json 一条缓存记录。
+ *   发起人权限不足时，不能靠 AI 绕过。审批单逐行落在 hp_ai_approvals 业务表。
  */
 
-/** 审批单列表上限（超出丢弃最旧的已终结单） */
-const MAX_APPROVALS = 200;
+/** 列表查询上限（逐行落库，不再整表覆写，也不再因单条 JSON 体积而截断历史） */
+const LIST_LIMIT = 200;
+
+/** 允许局部更新的列（id / created_at 不可改） */
+const PATCH_COLUMNS = [
+  'user', 'conversation_id', 'tool', 'args', 'reason',
+  'status', 'decided_at', 'decided_by', 'result',
+] as const;
+
+/**
+ * 数据库行还原为审批单
+ * @param {RowDataPacket} row - hp_ai_approvals 的一行
+ * @returns {ApprovalRequest} 审批单
+ * @description args 列存 JSON 文本，损坏时回落空对象，避免一张坏单拖垮整个审批队列
+ */
+const toApproval = (row: RowDataPacket): ApprovalRequest => {
+  let args: Record<string, unknown> = {};
+  try {
+    args = row.args ? JSON.parse(String(row.args)) as Record<string, unknown> : {};
+  } catch {
+    args = {};
+  }
+  const request: ApprovalRequest = {
+    id: String(row.id),
+    user: String(row.user ?? ''),
+    conversation_id: String(row.conversation_id ?? ''),
+    tool: String(row.tool ?? ''),
+    args,
+    reason: String(row.reason ?? ''),
+    status: String(row.status ?? 'pending') as ApprovalStatus,
+    created_at: Number(row.created_at ?? 0),
+  };
+  if (row.decided_at !== null && row.decided_at !== undefined) request.decided_at = Number(row.decided_at);
+  if (row.decided_by !== null && row.decided_by !== undefined) request.decided_by = String(row.decided_by);
+  if (row.result !== null && row.result !== undefined) request.result = String(row.result);
+  return request;
+};
 
 /**
  * 是否开启「严格副作用模式」
@@ -36,31 +71,17 @@ export const isStrictSideEffects = (): boolean => {
 
 /**
  * 读取全部审批单
- * @returns {Promise<ApprovalRequest[]>} 按创建时间倒序
- * @description 直接读 ai-approvals.json 对应的已有业务表；库不可用或内容损坏时返回空列表
+ * @returns {Promise<ApprovalRequest[]>} 按创建时间倒序，最多 200 条
+ * @description 直接读 hp_ai_approvals 业务表；库不可用或表不存在时返回空列表
  */
 export const listApprovals = async (): Promise<ApprovalRequest[]> => {
   try {
-    const list = await readCacheJson<ApprovalRequest[]>(AI_APPROVALS_KEY);
-    return Array.isArray(list) ? list.sort((a, b) => b.created_at - a.created_at) : [];
+    const rows = (await getPool().query<RowDataPacket[]>(
+      'SELECT * FROM hp_ai_approvals ORDER BY created_at DESC LIMIT ?', [LIST_LIMIT],
+    ))[0];
+    return rows.map(toApproval);
   } catch {
     return [];
-  }
-};
-
-/**
- * 写入审批单列表
- * @param {ApprovalRequest[]} list - 审批单列表
- * @returns {Promise<void>}
- */
-const writeApprovals = async (list: ApprovalRequest[]): Promise<void> => {
-  const trimmed = list
-    .sort((a, b) => b.created_at - a.created_at)
-    .slice(0, MAX_APPROVALS);
-  try {
-    await writeCacheJson(AI_APPROVALS_KEY, trimmed);
-  } catch (err) {
-    console.warn(`[ai-approval] 写入失败：${(err as Error).message}`);
   }
 };
 
@@ -93,9 +114,15 @@ export const createApproval = async (input: {
     status: 'pending',
     created_at: now,
   };
-  const list = await listApprovals();
-  list.unshift(request);
-  await writeApprovals(list);
+  await getPool().execute(
+    `INSERT INTO hp_ai_approvals
+       (id, user, conversation_id, tool, args, reason, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      request.id, request.user, request.conversation_id, request.tool,
+      JSON.stringify(request.args), request.reason, request.status, request.created_at,
+    ],
+  );
   return request;
 };
 
@@ -104,11 +131,19 @@ export const createApproval = async (input: {
  * @param {string} id - 审批单 ID
  * @returns {Promise<ApprovalRequest | undefined>} 审批单
  */
-export const findApproval = async (id: string): Promise<ApprovalRequest | undefined> =>
-  (await listApprovals()).find((a) => a.id === id);
+export const findApproval = async (id: string): Promise<ApprovalRequest | undefined> => {
+  try {
+    const rows = (await getPool().query<RowDataPacket[]>(
+      'SELECT * FROM hp_ai_approvals WHERE id = ?', [id],
+    ))[0];
+    return rows[0] ? toApproval(rows[0]) : undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 /**
- * 更新审批单（合并字段后整体写回）
+ * 更新审批单（只更新传入的列）
  * @param {string} id - 审批单 ID
  * @param {Partial<ApprovalRequest>} patch - 要合并的字段
  * @returns {Promise<ApprovalRequest | null>} 更新后的审批单；不存在返回 null
@@ -117,12 +152,22 @@ export const updateApproval = async (
   id: string,
   patch: Partial<ApprovalRequest>,
 ): Promise<ApprovalRequest | null> => {
-  const list = await listApprovals();
-  const idx = list.findIndex((a) => a.id === id);
-  if (idx === -1) return null;
-  list[idx] = { ...list[idx], ...patch };
-  await writeApprovals(list);
-  return list[idx];
+  const existing = await findApproval(id);
+  if (!existing) return null;
+  const entries = Object.entries(patch).filter(
+    ([key, value]) => PATCH_COLUMNS.includes(key as (typeof PATCH_COLUMNS)[number]) && value !== undefined,
+  );
+  if (entries.length === 0) return existing;
+  const sets = entries.map(([key]) => `\`${key}\` = ?`).join(', ');
+  const values: Array<string | number | null> = entries.map(([key, value]) => {
+    if (key === 'args') return JSON.stringify(value ?? {});
+    if (value === null || value === undefined) return null;
+    return typeof value === 'number' || typeof value === 'string' ? value : String(value);
+  });
+  await getPool().execute(
+    `UPDATE hp_ai_approvals SET ${sets} WHERE id = ?`, [...values, id],
+  );
+  return (await findApproval(id)) ?? null;
 };
 
 /**

@@ -2,7 +2,6 @@ import path from 'path';
 import os from 'os';
 import {
   PROJECT_DIR,
-  countCacheFiles,
   getOsRelease,
   getMemoryInfo,
   getDiskInfo,
@@ -10,7 +9,7 @@ import {
   readDaemonPidInfo,
   readAnnualPid,
 } from '@/routes/utils';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /** 提醒守护进程 PID 文件 */
 const DAEMON_PID_FILE = path.join(PROJECT_DIR, 'scripts/reminder_daemon.pid');
@@ -48,23 +47,13 @@ const toTimeText = (ts: number | null): string => {
 /**
  * query_system_status 工具实现
  * @description 查询系统运行状态（对应「仪表盘/概览」页）：主机与操作系统、内存磁盘占用、
- *              运行时长、提醒守护进程与年度调度进程是否在跑、状态键数量。
+ *              运行时长、提醒守护进程与年度调度进程是否在跑。
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
  *   - "服务器现在状态怎么样？"                         → {}
  *   - "提醒守护进程还活着吗？"                          → {}
  */
-export const querySystemStatusTool: ToolImpl = {
-  name: 'query_system_status',
-  description:
-    '查询系统运行状态：主机名/操作系统/CPU 核数、内存与磁盘占用、系统运行时长、'
-    + '提醒守护进程（reminder_daemon）与年度调度进程（annual_scheduler）是否在跑、状态键数量。'
-    + '查 Web 服务（9527/3001 端口）进程状态用 query_service_status。',
-  parameters: {
-    type: 'object',
-    properties: {},
-  },
-  requiredPermissions: ['dashboard:view', 'daemon:view'],
+export const querySystemStatusTool: ToolImplementation = {
   invoke: async (): Promise<ToolResult> => {
     const memory = getMemoryInfo();
     const disk = getDiskInfo();
@@ -104,7 +93,6 @@ export const querySystemStatusTool: ToolImpl = {
           pid: annualPid,
         },
       },
-      cache_files: await countCacheFiles(),
     };
 
     return {

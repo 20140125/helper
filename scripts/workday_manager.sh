@@ -49,8 +49,8 @@ source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
 # 加载节假日配置（提供 is_adjust_workday / is_holiday / is_workday 函数）
 source "${PROJECT_DIR}/holiday_config.sh" 2>/dev/null
 
-# 日志文件配置
-LOG_FILE="${PROJECT_DIR}/workday_manager.log"
+# 日志来源标识配置（不创建文件）
+LOG_FILE="workday_manager.log"
 
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"

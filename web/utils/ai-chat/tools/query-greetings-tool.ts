@@ -1,7 +1,7 @@
 import { GREETINGS_GROUPS } from '@/routes/utils';
 import { readGreetingsFromDb } from '@/utils/database/content-library';
 import type { GreetingsGroup } from '@/types/greetings';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /** 单条祝福语默认返回条数 */
 const DEFAULT_ITEMS = 20;
@@ -18,30 +18,7 @@ const MAX_ITEMS = 50;
  *   - "立春的祝福语是什么"                              → { keyword: '立春' }
  *   - "看看生日模板"                                    → { group: 'birthday' }
  */
-export const queryGreetingsTool: ToolImpl = {
-  name: 'query_greetings',
-  description:
-    '查询「节日祝福语」库内容。group 可选：solar_terms=节气、holidays=节日、'
-    + 'lunar_festivals=农历节日、special_days=特殊日子、birthday=生日模板；keyword 按名称/内容模糊匹配。',
-  parameters: {
-    type: 'object',
-    properties: {
-      group: {
-        type: 'string',
-        enum: [...GREETINGS_GROUPS],
-        description: '按分组过滤；不传则查全部',
-      },
-      keyword: {
-        type: 'string',
-        description: '按名称或祝福语内容模糊匹配，如 "立春"',
-      },
-      limit: {
-        type: 'number',
-        description: '返回条数，默认 20，最大 50',
-      },
-    },
-  },
-  requiredPermissions: ['greetings:view'],
+export const queryGreetingsTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     try {
       const group = typeof args.group === 'string' ? args.group.trim() : '';

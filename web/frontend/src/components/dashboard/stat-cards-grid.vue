@@ -69,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Permission } from './permission';
+import type { Permission } from '@/types/permission';
 import ServiceStatusCard from '@/components/dashboard/service-status-card.vue';
 import InfoStatCard from '@/components/dashboard/info-stat-card.vue';
 import StatCard from '@/components/common/stat-card.vue';

@@ -1,5 +1,5 @@
 import { findSkillDoc, listSkillMetas } from '@/utils/ai-chat/skill-docs';
-import type { ToolImpl, ToolContext, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolContext, ToolResult } from '@/types/ai-chat';
 
 /** 技能正文返回上限（字符），防止长文档把上下文撑爆 */
 const MAX_BODY_CHARS = 8000;
@@ -12,36 +12,19 @@ const MAX_BODY_CHARS = 8000;
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
  *   - "都有哪几个技能可以用？"                         → {}
- *   - "系统里配了哪些规则"                              → { name: 'data-read' }
- *   - "9527 服务起不来了，帮我排查"                     → { name: 'data-read' }
+ *   - "系统里配了哪些规则"                              → { name: 'query_rules' }
+ *   - "9527 服务起不来了，帮我排查"                     → { name: 'query_service_status' }
  */
-export const loadSkillTool: ToolImpl = {
-  name: 'load_skill',
-  description:
-    '列出或加载「md 技能」说明书（SKILL.md）：问「有哪些技能 / 都有哪几个技能可以用」时用本工具；'
-    + '不传 name 返回可用技能清单（名称 + 一句话说明）；'
-    + '传 name 返回该技能的完整操作步骤，按文档里写的工具与顺序执行。'
-    + '说明书按能力方向收敛：data-read / data-write / project-read / actions，另有 amap / card-skill / reminder-rules 等专题卡；适用多步套路与易混场景，单条查询不必加载。'
-    + '与 card_skill 区分：card_skill 跑脚本取外部数据/出图，本工具只取回 hp_ai_skill_docs 里的说明书正文，无副作用。',
-  parameters: {
-    type: 'object',
-    properties: {
-      name: {
-        type: 'string',
-        description: '技能名（清单里的 name，如 data-read）；不传则返回技能清单',
-      },
-    },
-  },
+export const loadSkillTool: ToolImplementation = {
   invoke: async (args, ctx: ToolContext): Promise<ToolResult> => {
-    const permissions = ctx.userPermissions ?? [];
     const allowedEffects = ctx.allowedSkillEffects ?? [];
     const isEffectAllowed = (effect: string): boolean =>
       allowedEffects.length === 0 || allowedEffects.includes(effect as never);
 
-    // 清单模式：只列该用户有权、且本轮场景允许加载的技能
+    // 清单模式：只列本轮场景允许加载的技能
     const rawName = typeof args.name === 'string' ? args.name.trim() : '';
     if (!rawName) {
-      const metas = listSkillMetas(permissions).filter((m) => isEffectAllowed(m.effect));
+      const metas = listSkillMetas().filter((m) => isEffectAllowed(m.effect));
       if (metas.length === 0) {
         return { ok: true, data: { skills: [], total: 0 }, summary: '当前没有可用的 md 技能' };
       }
@@ -56,7 +39,7 @@ export const loadSkillTool: ToolImpl = {
     }
 
     const doc = findSkillDoc(rawName);
-    const available = listSkillMetas(permissions)
+    const available = listSkillMetas()
       .filter((m) => isEffectAllowed(m.effect))
       .map((m) => m.name)
       .join('、');
@@ -65,9 +48,6 @@ export const loadSkillTool: ToolImpl = {
         ok: false,
         data: `未找到可加载的技能 "${rawName}"${available ? `。当前可用：${available}` : '（当前没有可用技能）'}`,
       };
-    }
-    if (doc.permissions.length > 0 && !doc.permissions.some((p) => permissions.includes(p))) {
-      return { ok: false, data: `当前用户无权限加载技能 ${doc.name}` };
     }
 
     const truncated = doc.body.length > MAX_BODY_CHARS;

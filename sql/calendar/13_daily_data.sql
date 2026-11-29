@@ -1,6 +1,6 @@
 
 -- ============================================================
--- 13. 每日数据缓存表 (daily_data_*.json)
+-- 13. 每日数据表 (hp_daily_data)
 -- ============================================================
 CREATE TABLE `hp_daily_data` (
   `id`                   INT UNSIGNED    NOT NULL AUTO_INCREMENT COMMENT '自增主键',

@@ -1,5 +1,5 @@
 import { readEnvFile } from '@/routes/utils';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /**
  * 敏感配置键名特征
@@ -35,21 +35,7 @@ const MASKED = '***（已脱敏）';
  *   - "当前系统配置是什么？"                           → {}
  *   - "现在用的是哪个大模型"                            → { keyword: 'LLM' }
  */
-export const queryConfigTool: ToolImpl = {
-  name: 'query_config',
-  description:
-    '查询「系统配置」（.env）的键与值。含 KEY / SECRET / TOKEN / PASSWORD / WEBHOOK 等敏感特征的键只返回脱敏值，'
-    + '不泄露真实密钥。只读，不能修改配置。',
-  parameters: {
-    type: 'object',
-    properties: {
-      keyword: {
-        type: 'string',
-        description: '按键名模糊过滤，如 LLM / EMAIL / CITY',
-      },
-    },
-  },
-  requiredPermissions: ['config:view'],
+export const queryConfigTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     const kw = typeof args.keyword === 'string' ? args.keyword.toLowerCase().trim() : '';
     const env = readEnvFile();

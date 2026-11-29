@@ -137,8 +137,8 @@ render_card() {
 send_card_image() {
   local img="$1" webhook_ids="${2:-}"
 
-  # 缓存数据库通道按需加载（card_utils.sh 上游通常已通过 api_archive.sh 加载过）
-  if ! declare -F cache_db_read >/dev/null 2>&1; then
+  # 数据库通道按需加载（上游未加载 cache_db.sh 时在此兜底）
+  if ! declare -F db_query >/dev/null 2>&1; then
     source "${PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/cache_db.sh"
   fi
 

@@ -199,7 +199,7 @@ export interface SendMessagePayload {
   enable_planning?: boolean;
   /**
    * 用户在输入框显式选择的技能 key（可选）
-   * @description 传值时后端本轮只保留 card_skill 并锁定该 skill_key；
+   * @description 传值时后端本轮只保留 trigger_script 并锁定该 skill_key；
    *   不传（空）则由 AI 按语义自行判断使用哪个技能。
    */
   pinned_skill?: string;

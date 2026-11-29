@@ -121,7 +121,6 @@ export interface Locale {
     serverInfo: string;
     shortcuts: string;
     shortcutLogs: string;
-    shortcutTrigger: string;
     ruleStats: string;
     daemonLogs: string;
     serviceRunning: string;
@@ -1195,7 +1194,6 @@ export interface Locale {
     loadFailed: string;
   };
   skillMap: {
-    skills: Record<string, { label: string; desc: string }>;
     mapPickOnMap: string;
     mapDialogTitle: string;
     mapSearchPlaceholder: string;
@@ -1205,7 +1203,6 @@ export interface Locale {
     mapNoResult: string;
     mapRecent: string;
     mapPicked: string;
-    categories: Record<string, string>;
   };
   messageTemplates: {
     templateNames: Record<string, string>;
@@ -1294,7 +1291,6 @@ export interface Locale {
     skillTooltip: string;
     skillAuto: string;
     skillAutoDesc: string;
-    skillGroupTitle: string;
     toolGroupTitle: string;
     modelFree: string;
     modelBonus: string;
@@ -1369,73 +1365,6 @@ export interface Locale {
     loadingHistory: string;
     noMoreHistory: string;
     loadHistoryFailed: string;
-  };
-  trigger: {
-    pageTitle: string;
-    subtitle: string;
-    sectionDaily: string;
-    sectionFestival: string;
-    sectionSpecial: string;
-    sectionSystem: string;
-    runBtn: string;
-    loadFailed: string;
-    runSuccess: (arg0: unknown) => string;
-    runFailed: (arg0: unknown) => string;
-    execFailed: string;
-    annualUpdate: string;
-    annualUpdateDesc: string;
-    annualUpdateLabel: string;
-    annualUpdateSuccess: string;
-    annualUpdateFailed: string;
-    loadToolsFailed: string;
-    toolParamRequired: (arg0: unknown) => string;
-    loadingTools: string;
-    scriptCount: (arg0: unknown) => string;
-    scripts: Record<string, { label: string; desc: string }>;
-  };
-  cacheAdmin: {
-    pageTitle: string;
-    subtitle: string;
-    listTitle: string;
-    filterTable: string;
-    filterPeriod: string;
-    filterKeyword: string;
-    keywordPlaceholder: string;
-    allTables: string;
-    allPeriods: string;
-    periodDay: string;
-    periodMonth: string;
-    periodYear: string;
-    periodStatic: string;
-    colTable: string;
-    colSection: string;
-    colKey: string;
-    colPreview: string;
-    colPeriod: string;
-    colSize: string;
-    colUpdated: string;
-    colActions: string;
-    emptyHint: string;
-    totalLabel: string;
-    deleteConfirm: string;
-    editHeader: string;
-    createHeader: string;
-    fieldTable: string;
-    fieldSection: string;
-    fieldKey: string;
-    fieldBody: string;
-    fieldBodyPlaceholder: string;
-    flatHint: string;
-    invalidJson: string;
-    metaTitle: string;
-    previewTitle: string;
-    tabJson: string;
-    tabMarkdown: string;
-    formatBtn: string;
-    formatSuccess: string;
-    formatFailed: string;
-    previewNotJson: string;
-    truncatedHint: string;
   };
   amapGeocode: {
     pageTitle: string;
@@ -1618,6 +1547,10 @@ export interface Locale {
     extraJsonLabel: string;
     backBtn: string;
     colImage: string;
+    tabJson: string;
+    tabMarkdown: string;
+    previewNotJson: string;
+    truncatedHint: string;
   };
   aiSkillDocs: {
     pageTitle: string;
@@ -1640,12 +1573,10 @@ export interface Locale {
     fieldName: string;
     fieldDescription: string;
     fieldEffect: string;
-    fieldPermissions: string;
     fieldTools: string;
     fieldContent: string;
     fieldEnabled: string;
     helpName: string;
-    helpPermissions: string;
     helpTools: string;
     helpContent: string;
     editHeader: string;
@@ -1671,7 +1602,6 @@ export interface Locale {
     statusInstalled: string;
     statusUninstalled: string;
     statusBuiltin: string;
-    statusUnavailable: string;
     installBtn: string;
     uninstallBtn: string;
     publishBtn: string;
@@ -1685,10 +1615,25 @@ export interface Locale {
     reloadSuccess: string;
     detailHeader: string;
     fieldTools: string;
-    fieldPermissions: string;
     fieldContent: string;
     totalLabel: string;
     installedLabel: string;
     sourceHint: string;
+    fieldParameters: string;
+    aiDraftBtn: string;
+    aiDrafting: string;
+    aiDraftSuccess: string;
+    aiDraftFailed: string;
+  };
+  aiPersona: {
+    pageTitle: string;
+    subtitle: string;
+    cardTitle: string;
+    fieldLabel: string;
+    fieldHelp: string;
+    sourceHint: string;
+    resetBtn: string;
+    resetConfirm: string;
+    charCount: string;
   };
 };

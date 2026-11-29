@@ -32,8 +32,8 @@ source "${SCRIPT_DIR}/project_config.sh"
 # 加载配置
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null || true
 
-# 日志文件配置
-LOG_FILE="${PROJECT_DIR}/history_today.log"
+# 日志来源标识配置（不创建文件）
+LOG_FILE="history_today.log"
 
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"

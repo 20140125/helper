@@ -186,7 +186,7 @@ fetch_gtimg_quotes() {
 # 独立执行 collect 时的最小自举（被 card_utils.sh source 时不触发）
 if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "collect" ]; then
     source "${_GTIMG_DIR}/../../project_config.sh"
-    LOG_FILE="${PROJECT_DIR}/external_data.log"
+    LOG_FILE="external_data.log"
     source "${PROJECT_DIR}/log_utils.sh"
     # 独立 collect 入口：写库时开启全字段（标准列 + raw + __compact）
     FULL_FIELDS=1 collect_finance

@@ -75,7 +75,7 @@ print(json.dumps(payload, ensure_ascii=False))
 
 ```
 get_message(type, style, key=value...)
-    ├── load_template(type, style)     → jq 读取 .cache/message_templates.json
+    ├── load_template(type, style)     → 经 scripts/cache_db.sh db_query 读 hp_message_templates / hp_template_styles / hp_template_names
     └── render_template(template, key=value...)  → python3 替换 {key}
 ```
 

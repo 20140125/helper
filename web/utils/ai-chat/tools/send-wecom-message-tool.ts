@@ -1,5 +1,5 @@
 import { notifyAllWebhooks } from '@/routes/utils';
-import type { ToolImpl, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 import { checkConsent } from './_consent-guard';
 
 /**
@@ -10,29 +10,7 @@ import { checkConsent } from './_consent-guard';
  *   - "把刚才的查询结果发到群里"                        → { content: '## 今日规则触发情况\n- ...', user_consent_phrase: '发到群里' }
  *   - "提醒一下大家明天放假"                            → { content: '📢 明天为节假日', user_consent_phrase: '提醒一下大家' } // 仅当含"通知/告诉大家"等词才有效
  */
-export const sendWecomMessageTool: ToolImpl = {
-  name: 'send_wecom_message',
-  description:
-    '把【已有的】查询结果或对话内容【立即】推送到企微群，需 user_consent_phrase（摘录用户原话，禁止编造）。'
-    + '「查看 / 有没有」类查询禁止调用本工具，改用查询工具。'
-    + '【定时 / 每天 / 某时刻推送】禁止用本工具，只能用 create_rule 建规则，建完不要补发。'
-    + 'content 必须来自上游工具返回或用户原文，禁止自造。'
-    + '推送规范与企微排版限制见 actions 技能。',
-  parameters: {
-    type: 'object',
-    properties: {
-      content: {
-        type: 'string',
-        description: '推送内容（Markdown），须来自上游工具返回或用户原文',
-      },
-      user_consent_phrase: {
-        type: 'string',
-        description: '从用户原话中摘录、能体现推送意图的短语，禁止编造',
-      },
-    },
-    required: ['content', 'user_consent_phrase'],
-  },
-  requiredPermissions: ['webhook:edit'],
+export const sendWecomMessageTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     const rawContent = typeof args.content === 'string' ? args.content.trim() : '';
     // 模型偶尔会把换行双重转义成字面 \n 存进参数，推送前还原为真实换行

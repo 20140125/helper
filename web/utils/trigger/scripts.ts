@@ -1,5 +1,5 @@
 /**
- * 手动触发脚本配置读取
+ * 脚本配置读取
  * @description hp_trigger_scripts 是脚本清单与可执行路径白名单的唯一真源；
  *              每次请求直接查库、不做内存缓存，数据库里改配置即时生效。
  */
@@ -69,20 +69,6 @@ export const listTriggerScripts = async (): Promise<ScriptMeta[]> => {
 export const getTriggerScriptByKey = async (key: string): Promise<ScriptMeta | null> => {
   const [rows] = await getPool().query<RowDataPacket[]>(
     `SELECT ${COLUMNS} FROM hp_trigger_scripts WHERE script_key = ? AND enabled = 1`,
-    [key],
-  );
-  return rows.length > 0 ? toScriptMeta(rows[0]) : null;
-};
-
-/**
- * 按 key 读取可由通用触发路由执行的脚本
- * @param {string} key - 脚本标识
- * @returns {Promise<ScriptMeta | null>} 不在白名单或已停用返回 null
- * @description 保留原 SCRIPT_META_MAP 的安全语义：只有库里登记且列表可见的脚本才能执行
- */
-export const getExecutableScript = async (key: string): Promise<ScriptMeta | null> => {
-  const [rows] = await getPool().query<RowDataPacket[]>(
-    `SELECT ${COLUMNS} FROM hp_trigger_scripts WHERE script_key = ? AND in_list = 1 AND enabled = 1`,
     [key],
   );
   return rows.length > 0 ? toScriptMeta(rows[0]) : null;

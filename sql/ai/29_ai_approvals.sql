@@ -1,5 +1,5 @@
 -- ============================================================
--- 29. 贾维斯副作用审批单表 (ai-approvals.json)
+-- 29. 贾维斯副作用审批单表（逐行落库，替代原 ai-approvals.json 单条 KV 记录）
 -- ============================================================
 DROP TABLE IF EXISTS `hp_ai_approvals`;
 CREATE TABLE `hp_ai_approvals` (

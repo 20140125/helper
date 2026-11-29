@@ -5,7 +5,7 @@
 # ======================================
 # 
 # 功能说明：
-#   1. 获取国务院节假日数据并保存到缓存库
+#   1. 获取国务院节假日数据并保存到 hp_holiday_data
 #   2. 生成公司定制版节假日配置文件（自动识别春节前调休日应用公司特别假政策）
 #   3. 更新月份配置数据（动态计算闰年2月天数）
 #   4. 发送企业微信更新通知
@@ -32,14 +32,14 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/project_config.sh"
 
-# 缓存数据库通道（放在 project_config.sh 之后）
+# 业务表读写通道（放在 project_config.sh 之后）
 source "${PROJECT_DIR}/cache_db.sh"
 
 # 加载统一配置（包含 TZ 和 WECOM_WEBHOOK）
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
 
-# 日志文件
-LOG_FILE="${PROJECT_DIR}/annual_update.log"
+# 日志来源标识（仅用于推导 hp_run_logs 的 source，不创建文件）
+LOG_FILE="annual_update.log"
 
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"
@@ -62,22 +62,22 @@ log_info "🏢 放假标准: 公司员工福利政策"
 # ======================================
 # 说明：
 #   - 调用独立工具文件获取节假日数据
-#   - 优先使用缓存库中已有的数据
+#   - 优先使用 hp_holiday_data 中已有的数据
 #   - 如无数据，则从API获取
 #   - 支持多个备用API，提高成功率
-#   - 数据保存到 holiday_data.json KV
+#   - 数据保存到 hp_holiday_data
 # ======================================
 
 log_info "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 log_info "【1️⃣  获取国务院节假日基础数据】"
 log_info "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
-# 节假日数据缓存 key（不带年份，每年覆盖最新数据）
-HOLIDAY_CACHE_KEY="holiday_data.json"
+# 节假日数据表标识（不带年份，每年覆盖最新数据）
+HOLIDAY_DATA_LABEL="hp_holiday_data"
 
 # 调用独立工具文件获取节假日数据
 log_info "🔧 调用独立工具获取节假日数据..."
-if "${PROJECT_DIR}/update-tools/get_holidays.sh" "$NEXT_YEAR" "$HOLIDAY_CACHE_KEY"; then
+if "${PROJECT_DIR}/update-tools/get_holidays.sh" "$NEXT_YEAR" "$HOLIDAY_DATA_LABEL"; then
     holiday_api_data="$(db_query "SELECT date_key FROM hp_holiday_data LIMIT 1" | jq -c 'if length > 0 then {code:0} else empty end' 2>/dev/null)"
     if [ -n "$holiday_api_data" ]; then
         holiday_data_status="成功"
@@ -110,7 +110,7 @@ log_info "━━━━━━━━━━━━━━━━━━━━━━━�
 
 # 调用独立工具文件生成节假日配置（自动识别公司特别假）
 log_info "🔧 调用独立工具生成节假日配置..."
-if "${PROJECT_DIR}/update-tools/generate_holiday_config.sh" "$NEXT_YEAR" "$HOLIDAY_CACHE_KEY"; then
+if "${PROJECT_DIR}/update-tools/generate_holiday_config.sh" "$NEXT_YEAR" "$HOLIDAY_DATA_LABEL"; then
     holiday_config_status="成功"
     log_success "节假日配置生成成功"
 else
@@ -182,7 +182,7 @@ log_success "年度自动更新完成"
 log_info "======================================"
 log_info "📅 目标年份: ${NEXT_YEAR}"
 log_info "⏱️  执行时间: $(date '+%Y-%m-%d %H:%M:%S')"
-log_info "📝 日志文件: $LOG_FILE"
+log_info "📝 运行日志已写入 hp_run_logs（来源：annual_update）"
 log_info ""
 log_info "💡 提示："
 log_info "   - 请检查各配置文件是否正确更新"

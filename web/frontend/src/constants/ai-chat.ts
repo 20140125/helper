@@ -32,7 +32,6 @@ export const TOOL_NAME_ICON: Record<string, string> = {
   trigger_script: 'play-circle',
   list_apis: 'api',
   send_wecom_message: 'send',
-  card_skill: 'image',
   annual_update: 'setting',
   web_search: 'search',
   query_cache: 'file-search',

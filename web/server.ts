@@ -37,8 +37,9 @@ import { ensureTriggerScriptSchema, flushTriggerRuns } from '@/utils/trigger';
 import { ensureAppBackgroundSchema } from '@/utils/app-background';
 import { initKnowledgeDocs } from '@/utils/knowledge';
 import { initAiSkillDocs, startAiSkillDocsAutoRefresh } from '@/utils/ai-chat/skill-docs';
-import { ALL_TOOLS } from '@/utils/ai-chat/tools';
-import { ensureAiSkillMetaSchema, syncAiTools } from '@/utils/database/ai-skill-meta';
+import { initAiPrompt, startAiPromptAutoRefresh, isUsingDefaultAiPrompt } from '@/utils/ai-chat/persona-store';
+import { initToolSchemas, startToolSchemasAutoRefresh } from '@/utils/ai-chat/tool-schemas';
+import { ensureAiSkillMetaSchema } from '@/utils/database/ai-skill-meta';
 import { ensureBackupScriptSchema } from '@/utils/database';
 
 setupTimestampLogger();
@@ -51,9 +52,6 @@ import navigationRouter from '@/routes/navigation';
 import aiModelConfigsRouter from '@/routes/ai-model-configs';
 import logsRouter from '@/routes/logs';
 import daemonRouter from '@/routes/daemon';
-import triggerRouter from '@/routes/trigger';
-import updateToolsRouter from '@/routes/update-tools';
-import cacheRouter from '@/routes/cache';
 import externalDataRouter from '@/routes/external-data';
 import amapGeocodeRouter from '@/routes/amap-geocode';
 import rulesRouter from '@/routes/rules';
@@ -268,15 +266,6 @@ app.use('/api/logs', ...withPermission(logsRouter));
 
 // 守护进程相关路由（仅 POST 操作）
 app.use('/api/daemon', ...withPermission(daemonRouter));
-
-// 触发器相关路由（GET 按 view 权限过滤脚本列表，POST 按 edit 权限校验执行——均在路由内部做细粒度检查）
-app.use('/api/trigger', triggerRouter);
-
-// 更新工具相关路由
-app.use('/api/update-tools', ...withPermission(updateToolsRouter));
-
-// 缓存相关路由
-app.use('/api/cache', ...withPermission(cacheRouter));
 
 // 外部数据管理页（按批次检索 hp_external_batch / hp_external_item，删除整批数据）
 app.use('/api/external-data', ...withPermission(externalDataRouter));
@@ -530,15 +519,10 @@ void (async (): Promise<void> => {
   } catch (err) {
     console.warn('[DB] 知识库初始化失败，相关接口将返回错误（不再降级读文件），请检查 DB_* 配置：', (err as Error).message);
   }
-  // 技能表单下拉真源：字典表与工具注册表就绪后，把代码里新增的工具幂等补齐入库
+  // 技能表单下拉真源：副作用等级字典表；工具清单与参数 Schema 都在代码里
   try {
     await ensureAiSkillMetaSchema();
-    const synced = await syncAiTools(ALL_TOOLS.map((tool) => ({
-      name: tool.name,
-      description: String(tool.description ?? ''),
-      requiredPermissions: tool.requiredPermissions ?? [],
-    })));
-    console.log(`🧰 贾维斯工具注册表就绪 ${ALL_TOOLS.length} 个（本次新增 ${synced} 个）`);
+    console.log('🧰 技能表单选项就绪（等级字典 hp_ai_skill_dict，工具来自代码注册表）');
   } catch (err) {
     console.warn('[DB] 技能下拉选项初始化失败，选项接口将返回错误：', (err as Error).message);
   }
@@ -549,6 +533,23 @@ void (async (): Promise<void> => {
     console.log(`🧠 md 技能已加载 ${aiSkillDocCount} 个`);
   } catch (err) {
     console.warn('[DB] md 技能初始化失败，贾维斯暂不注入技能索引（仍可正常对话），请检查 DB_* 配置：', (err as Error).message);
+  }
+  // 贾维斯完整 system prompt：真源为 hp_env_config.AI_PERSONA，启动载入内存快照并开启轮询兜底
+  try {
+    await initAiPrompt();
+    startAiPromptAutoRefresh();
+    const promptSource = isUsingDefaultAiPrompt() ? '内置默认提示词' : 'hp_env_config.AI_PERSONA 自定义';
+    console.log(`🧠 贾维斯人设已加载（${promptSource}）`);
+  } catch (err) {
+    console.warn('[DB] 贾维斯人设初始化失败，暂用内置默认提示词：', (err as Error).message);
+  }
+  // 工具参数 Schema：真源为 hp_ai_skill_docs.parameters，启动载入内存快照并开启轮询兜底外部改库
+  try {
+    const toolSchemaCount = await initToolSchemas();
+    startToolSchemasAutoRefresh();
+    console.log(`🧰 工具参数 Schema 已加载 ${toolSchemaCount} 份`);
+  } catch (err) {
+    console.warn('[DB] 工具参数 Schema 初始化失败，工具定义将缺少参数，请检查 hp_ai_skill_docs.parameters：', (err as Error).message);
   }
   startWebServer();
 })();

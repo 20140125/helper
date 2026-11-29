@@ -40,7 +40,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # 第2步：加载项目路径配置
 source "${SCRIPT_DIR}/project_config.sh"
 
-# 第2.1步：缓存数据库通道（放在 project_config.sh 之后）
+# 第2.1步：业务表读写通道（放在 project_config.sh 之后）
 source "${PROJECT_DIR}/cache_db.sh"
 
 # 第3步：加载统一配置（包含 TZ 和 WECOM_WEBHOOK）
@@ -56,8 +56,8 @@ BIRTHDAY_SCRIPT="${PROJECT_DIR}/birthday_reminder.sh"
 HOLIDAY_SCRIPT="${PROJECT_DIR}/festival_greetings.sh"
 CUSTOM_RULES_SCRIPT="${PROJECT_DIR}/custom_rules.sh"
 
-# 第4步：设置日志文件
-LOG_FILE="${PROJECT_DIR}/reminder_daemon.log"
+# 第4步：设置日志来源标识
+LOG_FILE="reminder_daemon.log"
 
 # 第5步：引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"
@@ -101,7 +101,7 @@ log_info "======================================"
 
 # 发送标记直连 hp_daemon_sent_state，重启后自动恢复；不再经缓存键
 
-# 从缓存条目恢复发送标记（防止重启后重复发送或遗漏）
+# 从 hp_daemon_sent_state 恢复发送标记（防止重启后重复发送或遗漏）
 _load_sent_state() {
     local body
     body="$(db_query "SELECT state_key, state_value FROM hp_daemon_sent_state")" || body=''
@@ -162,7 +162,7 @@ CUSTOM_RULES_KEY="custom_rules.json"
 # 加载自定义规则读取工具（提供 get_matching_rule_ids、update_last_triggered_at、get_rule_name_by_id 等函数）
 # shellcheck source=custom_rules/rule_reader.sh
 # 说明：rule_reader.sh / custom_rules.sh 已统一直连 hp_custom_rules 业务表，
-#       不再需要 RULES_FILE 磁盘路径，运行时按缓存键读写数据库。
+#       不再需要 RULES_FILE 磁盘路径，运行时直连 hp_custom_rules 业务表。
 source "${PROJECT_DIR}/custom_rules/rule_reader.sh"
 
 ## 辅助函数：判断当前时间是否在指定小时:分钟的触发窗口内

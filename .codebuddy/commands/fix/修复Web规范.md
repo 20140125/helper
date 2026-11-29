@@ -61,7 +61,7 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 3. 改 AI 手修（参考 `references/11-vue-props-emits-comments.md` 的 N1~N5 迁移表）
 
 ### ✅ 注意
-- 修 i18n：先补 `locales/{zh,en}.ts` key，再改引用；`template` 用 `t.xxx`、`script` 用 `t.value.xxx`
+- 修 i18n：先在 `hp_i18n_messages`（`/i18n-messages` 管理页）补 zh / en 两条文案与 `sql/i18n/35_i18n_messages.sql` 种子，再跑 `npm run i18n:types` 生成静态类型，最后改引用；`template` 用 `t.xxx`、`script` 用 `t.value.xxx`
 - 修样式：优先引用已有公共类（`custom-scrollbar` / `panel-layout` / `markdown-body`）
 - 改常量/i18n：全量搜索同步所有引用
 
