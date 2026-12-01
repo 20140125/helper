@@ -10,12 +10,6 @@
           <template #icon><t-icon name="refresh" /></template>
           {{ t.common.refresh }}
         </t-button>
-        <t-popconfirm :content="t.aiPersona.resetConfirm" @confirm="resetToDefault">
-          <t-button v-if="canEdit('config:view')" variant="outline" theme="warning" size="large">
-            <template #icon><t-icon name="rollback" /></template>
-            {{ t.aiPersona.resetBtn }}
-          </t-button>
-        </t-popconfirm>
         <t-button
           v-if="canEdit('config:view')"
           theme="primary"
@@ -65,7 +59,6 @@ const {
   saving,
   loadPrompt,
   savePrompt,
-  resetToDefault,
 } = useAiPersonaModel();
 </script>
 

@@ -1632,8 +1632,6 @@ export interface Locale {
     fieldLabel: string;
     fieldHelp: string;
     sourceHint: string;
-    resetBtn: string;
-    resetConfirm: string;
     charCount: string;
   };
 };

@@ -17,7 +17,8 @@ export const SCHED_BACKUP_TIME_KEY = 'SCHED_BACKUP_TIME';
 /**
  * 由数据库管理的配置项键名：贾维斯完整 system prompt 正文
  * @description 多行文本只能存 hp_env_config.TEXT，不能写进 .env（.env 按行解析会被截断）；
- *   留空表示使用内置默认提示词，可在 Web「贾维斯人设」页编辑，保存后下一次对话即时生效
+ *   这是唯一真源，代码里不保留任何提示词正文，初始正文由 sql/config/32_env_config.sql 写入；
+ *   正文为空时贾维斯没有 system prompt，可在 Web「贾维斯人设」页编辑，保存后下一次对话即时生效
  */
 export const AI_PERSONA_KEY = 'AI_PERSONA';
 
@@ -38,7 +39,7 @@ const ENV_CONFIG_SEEDS = [
   {
     key: AI_PERSONA_KEY,
     group: 'AI/贾维斯',
-    description: '贾维斯完整 system prompt；留空使用内置默认提示词，保存后下一次对话即时生效',
+    description: '贾维斯完整 system prompt；数据库为唯一真源，正文为空时请到人设页填写，保存后下一次对话即时生效',
     sortOrder: 93,
   },
 ];

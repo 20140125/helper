@@ -8,14 +8,14 @@ import { BaseService } from './base-service';
 
 /**
  * 贾维斯人设服务类
- * @description 复用系统配置接口读写 hp_env_config.AI_PERSONA：留空表示恢复内置默认提示词，
+ * @description 复用系统配置接口读写 hp_env_config.AI_PERSONA（唯一真源，代码里无内置默认提示词），
  *   写库后后端会刷新内存快照，下一次对话立即生效，无需重启服务
  */
 export class AiPersonaService extends BaseService {
   /**
    * 读取当前生效的完整提示词正文
    * @returns {Promise<AiPersonaResult>} 系统配置响应
-   * @description 后端在库值为空时回退为内置默认全文，因此这里拿到的永远是实际注入的正文
+   * @description 后端直接返回 hp_env_config.AI_PERSONA 的库值，不做任何回退
    */
   fetchPrompt = async (): Promise<AiPersonaResult> => {
     return this.get<AiPersonaResult>('/config');
@@ -23,7 +23,7 @@ export class AiPersonaService extends BaseService {
 
   /**
    * 保存完整提示词正文
-   * @param {string} prompt - 页面编辑后的整段文本；传空串恢复内置默认提示词
+   * @param {string} prompt - 页面编辑后的整段文本；不允许为空，后端会拒绝空值
    * @returns {Promise<AiPersonaSaveResult>} 保存结果响应
    * @description 多行文本强制走数据库配置表，不会写入 .env
    */

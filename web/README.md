@@ -134,7 +134,7 @@ web/
 | `/reminder-quotes` | 提醒寄语 | 早安/午餐/下班等寄语库 |
 | `/approvals` | AI 审批 | 贾维斯增删改审批单：通过执行 / 驳回（仅超级管理员可决策） |
 | `/skill-store` | 技能库 | 唯一技能入口（`hp_ai_skill_docs`）：卡片式展示每个技能，安装 = 启用、卸载 = 停用（不删数据），可编辑说明书正文、AI 帮写草稿、查看详情与刷新快照，保存后即时生效 |
-| `/ai-persona` | 贾维斯人设 | Markdown 编辑贾维斯完整 system prompt（人设 / 职责 / 风格 / 安全边界 / 工具规则），正文存 `hp_env_config.AI_PERSONA`，可恢复默认，保存后下一次对话生效 |
+| `/ai-persona` | 贾维斯人设 | Markdown 编辑贾维斯完整 system prompt（人设 / 职责 / 风格 / 安全边界 / 工具规则），正文唯一真源是 `hp_env_config.AI_PERSONA`（代码里无内置默认），保存后下一次对话生效 |
 
 ### 系统运维
 | 路径 | 页面 | 功能 |

@@ -29,7 +29,7 @@ export class AiPersonaModel extends BaseModel {
   /**
    * 编辑器中的完整提示词正文
    * @type {Ref<string>}
-   * @description 与 markdown-editor 双向绑定；加载或恢复默认时整体替换
+   * @description 与 markdown-editor 双向绑定；加载时整体替换
    */
   promptBody: Ref<string> = ref('');
 
@@ -46,7 +46,7 @@ export class AiPersonaModel extends BaseModel {
 
   /**
    * 加载当前生效的提示词正文
-   * @description 后端在配置留空时返回内置默认全文，因此页面打开即可看到实际生效内容
+   * @description 后端直接返回 hp_env_config.AI_PERSONA 的库值，页面打开即可看到实际注入的正文
    */
   loadPrompt = async (): Promise<void> => {
     this.pageLoading.value = true;
@@ -62,7 +62,7 @@ export class AiPersonaModel extends BaseModel {
 
   /**
    * 提交正文并重新加载
-   * @param {string} text - 待写入的完整正文；空串表示恢复内置默认提示词
+   * @param {string} text - 待写入的完整正文；不能为空，后端会拒绝空值
    * @description 保存成功后重新拉取，确保页面展示的是后端实际生效的文本
    */
   private submitPrompt = async (text: string): Promise<void> => {
@@ -83,14 +83,6 @@ export class AiPersonaModel extends BaseModel {
    */
   savePrompt = async (): Promise<void> => {
     await this.submitPrompt(this.promptBody.value);
-  };
-
-  /**
-   * 恢复内置默认提示词
-   * @description 提交空串，后端快照回退到默认全文；下次加载会显示默认内容
-   */
-  resetToDefault = async (): Promise<void> => {
-    await this.submitPrompt('');
   };
 
   // ==============================

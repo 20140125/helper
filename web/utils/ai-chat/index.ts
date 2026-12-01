@@ -139,7 +139,6 @@ export { buildSystemPrompt } from './system-prompt';
 // 完整提示词正文（hp_env_config.AI_PERSONA 为唯一真源，同步内存快照）
 export {
   getAiPrompt,
-  isUsingDefaultAiPrompt,
   refreshAiPrompt,
   initAiPrompt,
   startAiPromptAutoRefresh,

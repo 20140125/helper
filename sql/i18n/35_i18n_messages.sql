@@ -3552,12 +3552,8 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'aiPersona.fieldLabel', 'aiPersona', '["aiPersona","fieldLabel"]', '提示词正文', 'text', 6264),
   ('en', 'aiPersona.fieldHelp', 'aiPersona', '["aiPersona","fieldHelp"]', 'This field is the whole system prompt; no prompt text is hard-coded anymore. Place {{AVAILABLE_TOOLS}}, {{SKILL_INDEX}} and {{MEMORY_ITEMS}} anywhere to insert the current tool list, skill index and long-term memory; move them freely, or delete one to stop injecting that data.', 'text', 6265),
   ('zh', 'aiPersona.fieldHelp', 'aiPersona', '["aiPersona","fieldHelp"]', '这个字段就是完整的 system prompt，代码里不再保留任何写死的提示词。在任意位置写 {{AVAILABLE_TOOLS}} / {{SKILL_INDEX}} / {{MEMORY_ITEMS}} 即可插入本轮的可用工具、技能索引与长期记忆；可自由移动，删掉某个占位符就不再注入对应数据', 'text', 6265),
-  ('en', 'aiPersona.sourceHint', 'aiPersona', '["aiPersona","sourceHint"]', 'Stored in hp_env_config.AI_PERSONA; save an empty value to restore the built-in default prompt', 'text', 6266),
-  ('zh', 'aiPersona.sourceHint', 'aiPersona', '["aiPersona","sourceHint"]', '真源 hp_env_config.AI_PERSONA；留空保存即恢复内置默认提示词', 'text', 6266),
-  ('en', 'aiPersona.resetBtn', 'aiPersona', '["aiPersona","resetBtn"]', 'Restore default', 'text', 6267),
-  ('zh', 'aiPersona.resetBtn', 'aiPersona', '["aiPersona","resetBtn"]', '恢复默认', 'text', 6267),
-  ('en', 'aiPersona.resetConfirm', 'aiPersona', '["aiPersona","resetConfirm"]', 'Clear the custom prompt and restore the built-in default?', 'text', 6268),
-  ('zh', 'aiPersona.resetConfirm', 'aiPersona', '["aiPersona","resetConfirm"]', '将清空自定义内容并恢复内置默认提示词，确定继续？', 'text', 6268),
+  ('en', 'aiPersona.sourceHint', 'aiPersona', '["aiPersona","sourceHint"]', 'Single source of truth: hp_env_config.AI_PERSONA; the field must not be empty and changes apply to the next conversation', 'text', 6266),
+  ('zh', 'aiPersona.sourceHint', 'aiPersona', '["aiPersona","sourceHint"]', '唯一真源 hp_env_config.AI_PERSONA；正文不能为空，保存后下一次对话即时生效', 'text', 6266),
   ('en', 'aiPersona.charCount', 'aiPersona', '["aiPersona","charCount"]', 'Characters', 'text', 6269),
   ('zh', 'aiPersona.charCount', 'aiPersona', '["aiPersona","charCount"]', '字符数', 'text', 6269)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);

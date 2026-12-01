@@ -3,11 +3,11 @@ import { getAiPrompt } from './persona-store';
 
 /**
  * AI Chat 的 system prompt 组装
- * @description 全部提示词文案（人设 / 安全边界 / 工具规则 / 技能与记忆说明 / 无工具兜底）
+ * @description 全部提示词文案（人设 / 安全边界 / 工具规则 / 技能与记忆说明）
  *   都放在 `hp_env_config.AI_PERSONA`，在 Web「贾维斯人设」页维护；本文件不保留任何写死的
- *   提示词句子，只把正文里的占位符替换成本轮会话的纯数据。
+ *   提示词句子，只把库里正文里的占位符替换成本轮会话的纯数据。
  * @note 占位符写在正文里，位置可自由移动；删掉某个占位符就表示不再注入对应数据，
- *   完全由页面上的那个字段决定最终 system prompt。
+ *   完全由数据库里那个字段决定最终 system prompt。库里为空时正文为空，启动日志会告警。
  * @note 保持同步签名是有意为之：主会话 / 巡检 / 群消息 / 子 Agent / 评测都在同步上下文里构建提示词。
  */
 
@@ -36,7 +36,7 @@ const fillPlaceholder = (text: string, placeholder: string, value: string): stri
  * @param {AiSkillMeta[]} skillMetas - 当前用户有权加载的技能索引
  * @returns {string} 每行一条「技能名：说明」；无技能时返回空串
  * @description 【渐进式披露】只列名字与一句话说明，命中后由模型调 load_skill 取全文；
- *   使用规则写在可配置正文里，不在代码里
+ *   使用规则写在数据库正文里，不在代码里
  */
 const buildSkillIndex = (skillMetas: AiSkillMeta[]): string =>
   skillMetas.map((m) => `- ${m.name}：${m.description}`).join('\n');
@@ -45,7 +45,7 @@ const buildSkillIndex = (skillMetas: AiSkillMeta[]): string =>
  * 长期记忆纯数据
  * @param {string[]} memories - 记忆条目正文列表
  * @returns {string} 每行一条记忆；无记忆时返回空串
- * @description 「记忆可能过时、不得当作工具结果」的声明写在可配置正文里
+ * @description 「记忆可能过时、不得当作工具结果」的声明写在数据库正文里
  */
 const buildMemoryItems = (memories: string[]): string =>
   memories.map((m) => `- ${m}`).join('\n');
@@ -57,8 +57,8 @@ const buildMemoryItems = (memories: string[]): string =>
  * @param {string[]} [memories] - 长期记忆条目（可选）
  * @param {AiSkillMeta[]} [skillMetas] - 当前用户有权加载的 md 技能索引（可选）
  * @returns {string} 完整 system prompt
- * @description 直接取可配置正文并填充占位符，不再追加任何代码里的段落；正文为空时由
- *   persona-store 回退到内置默认全文，避免误清空后贾维斯失去人设与护栏
+ * @description 直接取 hp_env_config.AI_PERSONA 的正文并填充占位符，不再追加任何代码里的段落；
+ *   库里为空时返回空串，由启动日志与配置页提示管理员填写
  */
 export const buildSystemPrompt = (
   enableTools: boolean,

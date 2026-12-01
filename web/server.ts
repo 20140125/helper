@@ -37,7 +37,7 @@ import { ensureTriggerScriptSchema, flushTriggerRuns } from '@/utils/trigger';
 import { ensureAppBackgroundSchema } from '@/utils/app-background';
 import { initKnowledgeDocs } from '@/utils/knowledge';
 import { initAiSkillDocs, startAiSkillDocsAutoRefresh } from '@/utils/ai-chat/skill-docs';
-import { initAiPrompt, startAiPromptAutoRefresh, isUsingDefaultAiPrompt } from '@/utils/ai-chat/persona-store';
+import { initAiPrompt, startAiPromptAutoRefresh, getAiPrompt } from '@/utils/ai-chat/persona-store';
 import { initToolSchemas, startToolSchemasAutoRefresh } from '@/utils/ai-chat/tool-schemas';
 import { ensureAiSkillMetaSchema } from '@/utils/database/ai-skill-meta';
 import { ensureBackupScriptSchema } from '@/utils/database';
@@ -448,108 +448,121 @@ const startWebServer = (): void => {
   });
 };
 
-// 启动前补齐迁库所需的表结构与数据库配置种子；失败只告警，请检查 DB_* 配置
-void (async (): Promise<void> => {
+// =================================================
+// 启动前数据库初始化
+// =================================================
+
+/**
+ * 执行单个启动初始化步骤
+ * @param {() => Promise<void>} task - 该步骤要执行的初始化动作
+ * @param {string} failureMessage - 失败时的告警前缀
+ * @returns {Promise<void>}
+ * @description 每步独立 try/catch：失败只告警，不阻断后续初始化与 Web 服务启动
+ */
+const runInitStep = async (task: () => Promise<void>, failureMessage: string): Promise<void> => {
   try {
+    await task();
+  } catch (err) {
+    console.warn(failureMessage, (err as Error).message);
+  }
+};
+
+/**
+ * 初始化鉴权表结构与接口权限映射
+ * @returns {Promise<void>}
+ * @description 配置种子与接口映射都只载入内存快照，建表播种由 sql/ 下的种子脚本负责
+ */
+const initCoreSchemas = async (): Promise<void> => {
+  await runInitStep(async () => {
     await ensureRbacSchema();
     await ensureEnvConfigSeed();
-  } catch (err) {
-    console.warn('[DB] 鉴权表结构/配置种子初始化失败，数据库不可用请检查 DB_* 配置：', (err as Error).message);
-  }
-  // 接口地址 → 所需权限码映射：只加载内存快照，建表与播种由 07 号 SQL 负责
-  try {
+  }, '[DB] 鉴权表结构/配置种子初始化失败，数据库不可用请检查 DB_* 配置：');
+  await runInitStep(async () => {
     const apiPermissionRuleCount = await loadApiPermissionRules();
     if (apiPermissionRuleCount === 0) {
       console.warn('[DB] hp_api_permissions 为空，请执行 SOURCE sql/rbac/07_api_permissions.sql；未登记映射的接口将拒绝放行');
     } else {
       console.log(`🔐 接口权限映射已加载 ${apiPermissionRuleCount} 条`);
     }
-  } catch (err) {
-    console.warn('[DB] 接口权限映射加载失败（表不存在请执行 SOURCE sql/rbac/07_api_permissions.sql）：', (err as Error).message);
-  }
-  // 皮肤表结构与预设种子独立执行，避免前面任一初始化失败时连皮肤表都不创建
-  try {
-    await ensureAiChatSkinSchema();
-  } catch (err) {
-    console.warn('[DB] 皮肤表结构/预设种子初始化失败，皮肤将使用内置兜底：', (err as Error).message);
-  }
-  // 按用户外观偏好表结构与顶栏文案种子
-  try {
-    await ensureUserAppearanceSchema();
-  } catch (err) {
-    console.warn('[DB] 外观偏好表结构初始化失败，遮挡层将使用默认不透明度：', (err as Error).message);
-  }
-  // 卡片图片：必须先于系统背景建表，系统背景迁移要写入 hp_card_images
-  try {
+  }, '[DB] 接口权限映射加载失败（表不存在请执行 SOURCE sql/rbac/07_api_permissions.sql）：');
+};
+
+/**
+ * 初始化外观相关表结构
+ * @returns {Promise<void>}
+ * @description 卡片图片必须先于系统背景建表，系统背景迁移要写入 hp_card_images
+ */
+const initAppearanceSchemas = async (): Promise<void> => {
+  await runInitStep(async () => { await ensureAiChatSkinSchema(); }, '[DB] 皮肤表结构/预设种子初始化失败，皮肤将使用内置兜底：');
+  await runInitStep(async () => { await ensureUserAppearanceSchema(); }, '[DB] 外观偏好表结构初始化失败，遮挡层将使用默认不透明度：');
+  await runInitStep(async () => {
     const migrated = await ensureCardImageSchema();
     if (migrated > 0) console.log(`🖼️  已迁移 ${migrated} 张卡片图片到数据库`);
-  } catch (err) {
-    console.warn('[DB] 卡片图片表初始化/旧图迁移失败，新图片将回退本地文件：', (err as Error).message);
-  }
-  // 系统背景图：把旧 hp_app_background 引用表合并进 hp_user_appearance 后删除
-  try {
-    await ensureAppBackgroundSchema();
-  } catch (err) {
-    console.warn('[DB] 系统背景表初始化/旧图迁移失败，背景将回退默认主题：', (err as Error).message);
-  }
-  // 侧边栏导航与页面注册表：幂等建表（初始种子由 41 号 SQL 播种）
-  try {
+  }, '[DB] 卡片图片表初始化/旧图迁移失败，新图片将回退本地文件：');
+  await runInitStep(async () => { await ensureAppBackgroundSchema(); }, '[DB] 系统背景表初始化/旧图迁移失败，背景将回退默认主题：');
+};
+
+/**
+ * 初始化导航、触发脚本与备份脚本注册表
+ * @returns {Promise<void>}
+ * @description 导航表就绪后重载接口映射，让 super_admin_only 标记进入超管专属接口兜底快照
+ */
+const initRegistrySchemas = async (): Promise<void> => {
+  await runInitStep(async () => {
     await ensureNavigationSchema();
-    // 导航表就绪后重载接口映射，让 super_admin_only 标记进入超管专属接口兜底快照
     await loadApiPermissionRules();
-  } catch (err) {
-    console.warn('[DB] 导航表结构初始化失败，菜单将回退到路由派生：', (err as Error).message);
-  }
-  // 手动触发脚本配置与执行记录：幂等建表（初始种子由 43 / 44 号 SQL 播种）
-  try {
-    await ensureTriggerScriptSchema();
-  } catch (err) {
-    console.warn('[DB] 触发脚本表结构初始化失败，手动触发相关接口将返回错误：', (err as Error).message);
-  }
-  // 数据库备份脚本正文：幂等建表并从仓库副本补齐初始正文（库内为运行时真源）
-  try {
-    await ensureBackupScriptSchema();
-  } catch (err) {
-    console.warn('[DB] 备份脚本表初始化失败，下载备份接口将返回错误：', (err as Error).message);
-  }
-  // 知识库文档：真源为 hp_knowledge_docs，启动全量加载数据库快照；异常不再降级读本地文件
-  try {
+  }, '[DB] 导航表结构初始化失败，菜单将回退到路由派生：');
+  await runInitStep(async () => { await ensureTriggerScriptSchema(); }, '[DB] 触发脚本表结构初始化失败，手动触发相关接口将返回错误：');
+  await runInitStep(async () => { await ensureBackupScriptSchema(); }, '[DB] 备份脚本表初始化失败，下载备份接口将返回错误：');
+};
+
+/**
+ * 载入知识库、技能、人设与工具参数 Schema 的内存快照
+ * @returns {Promise<void>}
+ * @description 各真源表分别启动轮询兜底外部改库；人设为空时告警，不再回退内置正文
+ */
+const initAiSnapshots = async (): Promise<void> => {
+  await runInitStep(async () => {
     const knowledgeDocCount = await initKnowledgeDocs();
     console.log(`📚 知识库文档已加载 ${knowledgeDocCount} 篇`);
-  } catch (err) {
-    console.warn('[DB] 知识库初始化失败，相关接口将返回错误（不再降级读文件），请检查 DB_* 配置：', (err as Error).message);
-  }
-  // 技能表单下拉真源：副作用等级字典表；工具清单与参数 Schema 都在代码里
-  try {
+  }, '[DB] 知识库初始化失败，相关接口将返回错误（不再降级读文件），请检查 DB_* 配置：');
+  await runInitStep(async () => {
     await ensureAiSkillMetaSchema();
     console.log('🧰 技能表单选项就绪（等级字典 hp_ai_skill_dict，工具来自代码注册表）');
-  } catch (err) {
-    console.warn('[DB] 技能下拉选项初始化失败，选项接口将返回错误：', (err as Error).message);
-  }
-  // md 技能说明书：真源为 hp_ai_skill_docs，启动载入内存快照并开启轮询兜底外部改库
-  try {
+  }, '[DB] 技能下拉选项初始化失败，选项接口将返回错误：');
+  await runInitStep(async () => {
     const aiSkillDocCount = await initAiSkillDocs();
     startAiSkillDocsAutoRefresh();
     console.log(`🧠 md 技能已加载 ${aiSkillDocCount} 个`);
-  } catch (err) {
-    console.warn('[DB] md 技能初始化失败，贾维斯暂不注入技能索引（仍可正常对话），请检查 DB_* 配置：', (err as Error).message);
-  }
-  // 贾维斯完整 system prompt：真源为 hp_env_config.AI_PERSONA，启动载入内存快照并开启轮询兜底
-  try {
+  }, '[DB] md 技能初始化失败，贾维斯暂不注入技能索引（仍可正常对话），请检查 DB_* 配置：');
+  await runInitStep(async () => {
     await initAiPrompt();
     startAiPromptAutoRefresh();
-    const promptSource = isUsingDefaultAiPrompt() ? '内置默认提示词' : 'hp_env_config.AI_PERSONA 自定义';
-    console.log(`🧠 贾维斯人设已加载（${promptSource}）`);
-  } catch (err) {
-    console.warn('[DB] 贾维斯人设初始化失败，暂用内置默认提示词：', (err as Error).message);
-  }
-  // 工具参数 Schema：真源为 hp_ai_skill_docs.parameters，启动载入内存快照并开启轮询兜底外部改库
-  try {
+    const personaLength = getAiPrompt().trim().length;
+    if (personaLength > 0) {
+      console.log(`🧠 贾维斯人设已加载（hp_env_config.AI_PERSONA，${personaLength} 字）`);
+    } else {
+      console.warn('[DB] 贾维斯人设未配置：hp_env_config.AI_PERSONA 为空，请到 Web「贾维斯人设」页填写完整 system prompt');
+    }
+  }, '[DB] 贾维斯人设初始化失败，暂沿用上一次内存快照：');
+  await runInitStep(async () => {
     const toolSchemaCount = await initToolSchemas();
     startToolSchemasAutoRefresh();
     console.log(`🧰 工具参数 Schema 已加载 ${toolSchemaCount} 份`);
-  } catch (err) {
-    console.warn('[DB] 工具参数 Schema 初始化失败，工具定义将缺少参数，请检查 hp_ai_skill_docs.parameters：', (err as Error).message);
-  }
+  }, '[DB] 工具参数 Schema 初始化失败，工具定义将缺少参数，请检查 hp_ai_skill_docs.parameters：');
+};
+
+/**
+ * 启动前补齐迁库所需的表结构与数据库配置种子
+ * @returns {Promise<void>}
+ * @description 按依赖顺序串行初始化，单步失败只告警；全部完成后启动 Web 服务
+ */
+const bootstrap = async (): Promise<void> => {
+  await initCoreSchemas();
+  await initAppearanceSchemas();
+  await initRegistrySchemas();
+  await initAiSnapshots();
   startWebServer();
-})();
+};
+
+void bootstrap();
