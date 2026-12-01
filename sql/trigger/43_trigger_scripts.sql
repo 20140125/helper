@@ -5,7 +5,7 @@
 -- 说明：script_path 同时是可执行脚本白名单，只有本表登记且 enabled=1 的脚本才能被触发；
 --       in_list=0 表示不出现在脚本列表。
 --       本脚本不 DROP 表，用 INSERT IGNORE 只补缺失项，避免全库重建冲掉管理页维护过的配置。
---       存量库由 web/utils/trigger/scripts.ts 的 ensureTriggerScriptSchema() 幂等建表。
+--       表结构由本脚本一次性初始化；存量库需执行本脚本补齐。
 -- ============================================================
 SET NAMES utf8mb4;
 

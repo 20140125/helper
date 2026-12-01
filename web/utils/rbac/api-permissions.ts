@@ -41,8 +41,8 @@ let superAdminPrefixes: Set<string> = new Set();
 /**
  * 从导航表加载超管专属页面的权限码前缀
  * @returns {Promise<void>}
- * @description 导航表由 41 号 SQL 播种、启动时幂等建表；表尚未就绪时只告警并保持空集合，
- *   不阻断接口权限映射加载，导航表初始化后由启动流程重载一次即可生效
+ * @description 导航表由 41 号 SQL 一次性初始化；表不存在时只告警并保持空集合，
+ *   不阻断接口权限映射加载，补齐表结构后需重启服务重新加载快照
  */
 const loadSuperAdminPrefixes = async (): Promise<void> => {
   try {

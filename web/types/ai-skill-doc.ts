@@ -9,24 +9,6 @@ import type { AiSkillEffect } from '@/types/ai-chat-skill';
 /** 技能文档表名 */
 export const AI_SKILL_DOCS_TABLE = 'hp_ai_skill_docs';
 
-/** 技能文档表 DDL（种子 SQL 与运行时 ensure 共用同一份定义） */
-export const AI_SKILL_DOCS_DDL = `CREATE TABLE IF NOT EXISTS \`${AI_SKILL_DOCS_TABLE}\` (
-  \`id\`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  \`name\`        VARCHAR(191) NOT NULL COMMENT '技能名（load_skill 入参，唯一）',
-  \`description\` TEXT NOT NULL COMMENT '完整工具说明，注入 system prompt',
-  \`effect\`      VARCHAR(16)  NOT NULL DEFAULT 'read' COMMENT '副作用等级：read / action / mutation',
-  \`tools\`       JSON         NOT NULL COMMENT '本技能说明的工具名数组',
-  \`content\`     LONGTEXT     NOT NULL COMMENT 'Markdown 正文（不含 frontmatter）',
-  \`parameters\`  JSON         NULL COMMENT '工具入参 JSON Schema',
-  \`required_permissions\` JSON NULL COMMENT '工具所需权限码数组',
-  \`enabled\`     TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '0=停用，不注入索引也不可加载',
-  \`is_system\`   TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '1=由初始化种子导入 / 0=管理页新增',
-  \`created_at\`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  \`updated_at\`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (\`id\`),
-  UNIQUE KEY \`uk_skill_name\` (\`name\`),
-  KEY \`idx_enabled\` (\`enabled\`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='md 技能说明书（SKILL.md）数据库真源'`;
 
 /** 技能名格式：小写字母 / 数字开头，仅含小写字母、数字、连字符与下划线 */
 export const AI_SKILL_NAME_PATTERN = /^[a-z0-9][a-z0-9_-]{1,63}$/;

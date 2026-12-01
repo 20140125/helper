@@ -6,6 +6,5 @@
 export {
   listTriggerScripts,
   getTriggerScriptByKey,
-  ensureTriggerScriptSchema,
 } from './scripts';
 export { insertTriggerRun, recordScriptRun, flushTriggerRuns } from './runs';

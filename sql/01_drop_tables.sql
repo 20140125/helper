@@ -94,9 +94,9 @@ DROP TABLE IF EXISTS `hp_trigger_runs`;
 -- 例外：hp_trigger_scripts 是手动触发脚本配置真源（管理页可编辑），同样不删除表；
 --       43 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失项；见 sql/trigger/43_trigger_scripts.sql
 -- 例外：hp_card_images 是卡片图片本体真源，同样不删除表，避免全库重建丢图；
---       45 号脚本用 CREATE TABLE IF NOT EXISTS，存量库由 ensureCardImageSchema() 迁移旧文件
+--       45 号脚本用 CREATE TABLE IF NOT EXISTS，旧文件迁移已完成，运行时不再处理
 -- 例外：hp_ai_chat_skins 是用户皮肤配置真源（背景图本体已存 hp_card_images），同样不删除表；
---       36 号脚本用 CREATE TABLE IF NOT EXISTS，存量库由 ensureAiChatSkinSchema() 迁移历史 data URL；
+--       36 号脚本用 CREATE TABLE IF NOT EXISTS，历史 data URL 迁移已完成，运行时不再处理；
 --       hp_card_images 也不删，避免全库重建丢图
 DROP TABLE IF EXISTS `hp_ai_chat_skin_presets`;
 DROP TABLE IF EXISTS `hp_user_appearance`;

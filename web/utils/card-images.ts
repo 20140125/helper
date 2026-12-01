@@ -5,34 +5,14 @@
  */
 
 import fs from 'fs';
-import path from 'path';
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from '@/utils/database/connection';
-import { CARD_IMAGES_URL_PREFIX, TOOLS_IMAGES_DIR } from '@/types/skill-map';
+import { CARD_IMAGES_URL_PREFIX } from '@/types/skill-map';
 import type { CardImageMeta } from '@/types/card-image';
 
-/** 建表语句（与 sql/card_images/45_card_images.sql 一致，存量库幂等升级） */
-const CREATE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS hp_card_images (
-  asset_key VARCHAR(191) NOT NULL,
-  mime VARCHAR(32) NOT NULL DEFAULT 'image/png',
-  image_data LONGBLOB NOT NULL,
-  content_hash CHAR(32) NOT NULL,
-  source_url VARCHAR(512) NULL,
-  copyright VARCHAR(512) NULL,
-  source_date VARCHAR(16) NULL,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (asset_key),
-  KEY idx_content_hash (content_hash)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='技能卡片图片本体（数据库唯一真源）'`;
 
-/** 存量库需要补齐的元数据列（列名 → 列定义） */
-const META_COLUMNS: Array<[string, string]> = [
-  ['source_url', 'VARCHAR(512) NULL'],
-  ['copyright', 'VARCHAR(512) NULL'],
-  ['source_date', 'VARCHAR(16) NULL'],
-];
 
 /** PNG 文件头（8 字节） */
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -217,35 +197,4 @@ export const handleCardImage = async (
   } catch {
     next();
   }
-};
-
-/**
- * 启动时幂等建表、补列并迁移旧本地图片
- * @returns {Promise<number>} 本次迁移入库的文件数
- * @description 兼容命令行 / crontab 直接执行脚本留下的本地文件：转存后删除；
- *              旧库缺 source_url 等元数据列时自动 ALTER 补齐
- */
-export const ensureCardImageSchema = async (): Promise<number> => {
-  const pool = getPool();
-  await pool.query(CREATE_TABLE_SQL);
-  const [cols] = await pool.query<RowDataPacket[]>(
-    `SELECT COLUMN_NAME FROM information_schema.COLUMNS
-     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'hp_card_images'`,
-  );
-  const existing = new Set(cols.map((col) => String(col.COLUMN_NAME)));
-  for (const [name, ddl] of META_COLUMNS) {
-    if (!existing.has(name)) {
-      await pool.query(`ALTER TABLE hp_card_images ADD COLUMN ${name} ${ddl}`);
-    }
-  }
-  if (!fs.existsSync(TOOLS_IMAGES_DIR)) return 0;
-  let migrated = 0;
-  for (const name of fs.readdirSync(TOOLS_IMAGES_DIR)) {
-    if (!/\.(png|jpe?g|webp|gif)$/i.test(name)) continue;
-    const abs = path.join(TOOLS_IMAGES_DIR, name);
-    if (!fs.statSync(abs).isFile()) continue;
-    await saveCardImage(name, abs);
-    migrated += 1;
-  }
-  return migrated;
 };

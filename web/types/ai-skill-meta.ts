@@ -10,21 +10,6 @@ export const AI_SKILL_DICT_TABLE = 'hp_ai_skill_dict';
 /** 字典类型：副作用等级 */
 export const AI_SKILL_DICT_EFFECT = 'skill_effect';
 
-/** 字典表 DDL（与 49 号种子脚本共用） */
-export const AI_SKILL_DICT_DDL = `CREATE TABLE IF NOT EXISTS \`${AI_SKILL_DICT_TABLE}\` (
-  \`id\`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  \`dict_type\`   VARCHAR(64)  NOT NULL COMMENT '字典类型：skill_effect',
-  \`item_key\`    VARCHAR(64)  NOT NULL COMMENT '选项值',
-  \`label_zh\`    VARCHAR(100) NOT NULL COMMENT '中文标签',
-  \`label_en\`    VARCHAR(100) NOT NULL COMMENT '英文标签',
-  \`sort_order\`  INT          NOT NULL DEFAULT 0 COMMENT '展示顺序',
-  \`enabled\`     TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '0=停用，不出现在下拉且校验拒绝',
-  \`created_at\`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  \`updated_at\`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (\`id\`),
-  UNIQUE KEY \`uk_dict_item\` (\`dict_type\`, \`item_key\`),
-  KEY \`idx_dict_type\` (\`dict_type\`, \`enabled\`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='技能表单下拉选项字典（数据库真源）'`;
 
 /** 字典项 */
 export interface AiSkillDictItem {

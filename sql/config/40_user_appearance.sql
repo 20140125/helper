@@ -7,7 +7,7 @@
 -- background_url 为该用户的系统背景图短地址 /card-images/...?v=<md5>，空串表示默认主题；
 -- 图片二进制本体统一存 hp_card_images，本表只存引用。
 -- 注意：本脚本会 DROP 重建，仅用于初始化或明确要重置时执行；
---       存量库由 web/utils/user-appearance.ts 的 ensureUserAppearanceSchema 幂等建表并补列。
+--       表结构与补列由本脚本一次性初始化；存量库需执行本脚本补齐。
 -- ============================================================
 SET NAMES utf8mb4;
 

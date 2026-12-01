@@ -8,7 +8,7 @@ import {
   type KnowledgeDocEntry,
   type KnowledgeDocRecord,
 } from '@/types/knowledge';
-import { ensureKnowledgeDocSchema, listKnowledgeDocRows } from '@/utils/database';
+import { listKnowledgeDocRows } from '@/utils/database';
 import { normalizeKnowledgeDocPath } from './files';
 
 /** 从数据库加载的知识文档快照 */
@@ -29,13 +29,12 @@ const toKnowledgeDoc = (row: KnowledgeDocRecord): KnowledgeDoc => ({
 });
 
 /**
- * 初始化知识库：建表 → 加载数据库快照
+ * 初始化知识库：加载数据库快照
  * @returns {Promise<number>} 载入的文档数；数据库不可用时错误直接向上抛出
- * @description 文档真源是 hp_knowledge_docs，项目根不再保留 Markdown 镜像，
- *   因此不再扫描文件回灌；全新库由 sql/knowledge/38_knowledge_docs.sql 导入种子
+ * @description 文档真源是 hp_knowledge_docs；表结构与种子由 sql/knowledge/38_knowledge_docs.sql
+ *   一次性初始化，运行时只做只读加载，不再执行 DDL 自检
  */
 export const initKnowledgeDocs = async (): Promise<number> => {
-  await ensureKnowledgeDocSchema();
   snapshot = await listKnowledgeDocRows();
   return snapshot.length;
 };

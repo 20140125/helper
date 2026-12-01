@@ -4,12 +4,8 @@
  *              运行时只查库、不读文件，仓库 .sh 仅作为初始正文快照与参考副本。
  */
 
-import fs from 'fs';
-import path from 'path';
 import type { RowDataPacket } from 'mysql2';
-import { PROJECT_DIR } from '@/utils/paths';
 import {
-  DATABASE_BACKUP_SCRIPT_KEY,
   DATABASE_BACKUP_SCRIPT_PREFIX,
   type DatabaseBackupScript,
   type DatabaseScriptFile,
@@ -17,44 +13,8 @@ import {
 import { badRequest, notFound } from '@/utils/response';
 import { getPool } from './connection';
 
-/** 幂等建表 DDL（与 sql/database/50_database_backup_scripts.sql 保持一致） */
-const CREATE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS hp_database_backup_scripts (
-  script_key VARCHAR(64) NOT NULL,
-  script_name VARCHAR(255) NOT NULL,
-  description VARCHAR(512) NOT NULL DEFAULT '',
-  content LONGTEXT NOT NULL,
-  is_system TINYINT(1) NOT NULL DEFAULT 1,
-  enabled TINYINT(1) NOT NULL DEFAULT 1,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (script_key)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='数据库备份脚本正文（仅超管可见，Web 下载按钮执行）'`;
 
-/** 脚本正文初始快照（仓库参考副本；初始化种子见 50 号 SQL） */
-const SCRIPT_SOURCE_FILE = path.join(PROJECT_DIR, 'scripts', 'backup_mysql_download.sh');
 
-/**
- * 幂等建表并补齐初始脚本正文
- * @returns {Promise<void>}
- * @description 存量库未执行 50 号种子时也能开箱即用；INSERT IGNORE 不覆盖库内维护过的正文
- */
-export const ensureBackupScriptSchema = async (): Promise<void> => {
-  const pool = getPool();
-  await pool.query(CREATE_TABLE_SQL);
-  if (!fs.existsSync(SCRIPT_SOURCE_FILE)) return;
-  const content = fs.readFileSync(SCRIPT_SOURCE_FILE, 'utf8');
-  await pool.query(
-    `INSERT IGNORE INTO hp_database_backup_scripts
-      (script_key, script_name, description, content, is_system, enabled)
-     VALUES (?, ?, ?, ?, 1, 1)`,
-    [
-      DATABASE_BACKUP_SCRIPT_KEY,
-      'scripts/backup_mysql_download.sh',
-      '按需导出全库备份：mysqldump 只写 stdout，后端 gzip 后直接下载，不在服务器生成备份文件',
-      content,
-    ],
-  );
-};
 
 /**
  * 列出库内备份脚本，供数据库管理页脚本清单展示

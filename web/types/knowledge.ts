@@ -61,38 +61,7 @@ export const KNOWLEDGE_DOCS_TABLE = 'hp_knowledge_docs';
 export const KNOWLEDGE_DOCS_COLUMNS =
   '(`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`)';
 
-/**
- * 知识文档表 DDL（单一来源：生成脚本与运行时建表共用）
- * @description 不 DROP 表，避免全库初始化冲掉管理页编辑过的用户文档；
- *   doc_path 不入库，由 source_dir + '/' + name 派生，唯一性由 (source_dir, name) 保证
- */
-export const KNOWLEDGE_DOCS_DDL = `CREATE TABLE IF NOT EXISTS \`hp_knowledge_docs\` (
-  \`id\`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '自增主键',
-  \`name\`         VARCHAR(191) NOT NULL COMMENT '文件名（含 .md）',
-  \`source_dir\`   VARCHAR(64)  NOT NULL COMMENT '文档分组（如 docs / knowledge）',
-  \`is_system\`    TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '1=系统文档（种子 SQL 覆盖）/ 0=用户文档可编辑（库为真源）',
-  \`content\`      LONGTEXT     NOT NULL COMMENT 'Markdown 全文',
-  \`content_hash\` CHAR(64)     NOT NULL DEFAULT '' COMMENT '正文 SHA-256，用于文件变更检测',
-  \`size_bytes\`   INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '正文 UTF-8 字节数',
-  \`file_mtime\`   DATETIME     NULL COMMENT '最近一次同步的源文件修改时间',
-  \`created_at\`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  \`updated_at\`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (\`id\`),
-  UNIQUE KEY \`uk_doc\` (\`source_dir\`, \`name\`),
-  KEY \`idx_source_dir\` (\`source_dir\`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='项目知识库文档全文（docs/ + knowledge/）';`;
 
-/**
- * 幂等 UPSERT 后缀（种子 SQL 与运行时写库共用）
- * @description 系统文档按种子覆盖全文；用户文档只在缺失时插入，
- *   不覆盖管理页 / 贾维斯在数据库里编辑过的正文
- */
-export const KNOWLEDGE_DOCS_UPSERT = 'ON DUPLICATE KEY UPDATE '
-  + '`name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), '
-  + '`content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), '
-  + '`content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), '
-  + '`size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), '
-  + '`file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`)';
 
 /**
  * 知识文档数据库记录

@@ -16,7 +16,6 @@ import type {
   AiSkillMeta,
 } from '@/types/ai-chat-skill';
 import {
-  ensureAiSkillDocSchema,
   getAiSkillDocRevision,
   listAiSkillDocRows,
 } from '@/utils/database/ai-skill-docs';
@@ -132,14 +131,11 @@ export const refreshAiSkillDocs = async (): Promise<number> => {
 };
 
 /**
- * 初始化技能文档（服务启动时调用）
+ * 初始化技能文档（兼容评测脚本入口）
  * @returns {Promise<number>} 启用技能数量
- * @description 幂等建表后全量载入；表为空时技能索引不注入，Agent 仍可正常对话
+ * @description 表结构由 sql/ai/48_ai_skill_docs.sql 初始化，这里只做只读快照加载
  */
-export const initAiSkillDocs = async (): Promise<number> => {
-  await ensureAiSkillDocSchema();
-  return refreshAiSkillDocs();
-};
+export const initAiSkillDocs = async (): Promise<number> => refreshAiSkillDocs();
 
 /**
  * 启动后台轮询（兜底其它进程 / 直连数据库改动）

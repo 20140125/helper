@@ -1,7 +1,7 @@
 /**
  * 侧边栏导航与页面注册表访问层
  * @description hp_nav_groups / hp_nav_items 是菜单显隐、分组、图标、顺序与贾维斯入口导航的唯一真源；
- *   启动时幂等建表，初始种子由 sql/navigation/41_navigation.sql 维护，读写全部走参数化 SQL。
+ *   表结构与初始种子由 sql/navigation/41_navigation.sql 一次性初始化，读写全部走参数化 SQL。
  */
 import type { Permission } from '@/types/permission';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
@@ -257,43 +257,3 @@ export const deleteNavItem = async (routeName: string): Promise<boolean> => {
   );
   return result.affectedRows > 0;
 };
-
-/**
- * 启动时幂等建表
- * @returns {Promise<void>}
- * @description 存量库无需全库重建；初始种子统一由 sql/navigation/41_navigation.sql 播种（INSERT IGNORE，不覆盖管理页编辑）
- */
-export const ensureNavigationSchema = async (): Promise<void> => {
-  const pool = getPool();
-  await pool.execute(
-    `CREATE TABLE IF NOT EXISTS hp_nav_groups (
-      group_key VARCHAR(32) NOT NULL,
-      label_key VARCHAR(64) NOT NULL,
-      icon VARCHAR(32) NOT NULL DEFAULT '',
-      sort_order INT NOT NULL DEFAULT 0,
-      enabled TINYINT(1) NOT NULL DEFAULT 1,
-      PRIMARY KEY (group_key)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='侧边栏菜单分组'`,
-  );
-  await pool.execute(
-    `CREATE TABLE IF NOT EXISTS hp_nav_items (
-      id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-      route_name VARCHAR(64) NOT NULL,
-      path VARCHAR(128) NOT NULL,
-      label_key VARCHAR(64) NOT NULL,
-      label_zh VARCHAR(128) NOT NULL DEFAULT '',
-      icon VARCHAR(32) NOT NULL DEFAULT '',
-      group_key VARCHAR(32) NOT NULL DEFAULT '',
-      in_menu TINYINT(1) NOT NULL DEFAULT 0,
-      sort_order INT NOT NULL DEFAULT 0,
-      permission_code VARCHAR(64) NOT NULL DEFAULT '',
-      super_admin_only TINYINT(1) NOT NULL DEFAULT 0,
-      description VARCHAR(255) NOT NULL DEFAULT '',
-      covered_by_tools JSON NULL,
-      enabled TINYINT(1) NOT NULL DEFAULT 1,
-      PRIMARY KEY (id),
-      UNIQUE KEY uk_route_name (route_name)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='侧边栏菜单与页面入口注册表'`,
-  );
-};
-

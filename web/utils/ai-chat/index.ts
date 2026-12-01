@@ -93,7 +93,6 @@ export {
   validateAiChatSkinBody,
   readAiChatSkin,
   upsertAiChatSkin,
-  ensureAiChatSkinSchema,
 } from './skin-store';
 
 export {

@@ -69,7 +69,6 @@ export {
 } from '@/utils/env-config';
 // 贾维斯完整 system prompt：Web「贾维斯人设」页写库后刷新同步快照，下一次对话即时生效
 export { getAiPrompt, refreshAiPrompt } from '@/utils/ai-chat/persona-store';
-export { ensureRbacSchema } from '@/utils/rbac/db';
 export { type TemplateData, type PlaygroundTemplateInput } from '@/types/playground';
 export {
   listTemplates,
@@ -124,13 +123,11 @@ export {
   saveAppBackground,
   clearAppBackground,
   isSafeAppBackgroundUrl,
-  ensureAppBackgroundSchema,
 } from '@/utils/app-background';
 export {
   normalizeSurfaceOpacity,
   readUserAppearance,
   upsertUserAppearance,
-  ensureUserAppearanceSchema,
 } from '@/utils/user-appearance';
 export {
   validateRequiredArgs,
@@ -406,7 +403,6 @@ export {
   stopAiSkillDocsAutoRefresh,
 } from '@/utils/ai-chat/skill-docs';
 export {
-  ensureAiSkillDocSchema,
   listAiSkillDocRows,
   getAiSkillDocRow,
   getAiSkillDocRevision,
@@ -418,7 +414,7 @@ export {
 } from '@/utils/database';
 export { validateAiSkillDocBody } from '@/utils/ai-skill-docs';
 export { generateSkillDraft } from '@/utils/ai-chat/skill-draft';
-export { ensureAiSkillMetaSchema, getAiSkillDocOptions } from '@/utils/database';
+export { getAiSkillDocOptions } from '@/utils/database';
 // 技能库与 hp_ai_skill_docs 共用一份数据：安装 / 卸载只是启停说明书行
 export type { AiSkillDocRecord, AiSkillDocWriteBody, AiSkillDocValidation } from '@/types/ai-skill-doc';
 export type { AiSkillDocOption, AiSkillDocOptions } from '@/types/ai-skill-meta';
@@ -448,7 +444,6 @@ export {
   saveNavItem,
   deleteNavGroup,
   deleteNavItem,
-  ensureNavigationSchema,
 } from '@/utils/navigation';
 export type { NavGroup, NavItem, NavData } from '@/types/navigation';
 
@@ -463,7 +458,6 @@ export {
   saveCardImage,
   getCardImage,
   handleCardImage,
-  ensureCardImageSchema,
   parseCardImageMeta,
 } from '@/utils/card-images';
 export { CARD_IMAGES_URL_PREFIX } from '@/types/skill-map';

@@ -5,7 +5,6 @@
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { getPool } from './connection';
 import {
-  AI_SKILL_DOCS_DDL,
   AI_SKILL_DOCS_TABLE,
 } from '@/types/ai-skill-doc';
 import type { AiSkillDocRecord, AiSkillDocWriteBody } from '@/types/ai-skill-doc';
@@ -92,14 +91,6 @@ const toRecord = (row: AiSkillDocDbRow): AiSkillDocRecord => ({
   updatedAt: row.updated_at,
 });
 
-/**
- * 确保技能文档表结构就绪
- * @returns {Promise<void>}
- * @description 与 48 号种子脚本共用 DDL；重复执行安全，不会删除或覆盖已有数据
- */
-export const ensureAiSkillDocSchema = async (): Promise<void> => {
-  await getPool().query(AI_SKILL_DOCS_DDL);
-};
 
 /**
  * 读取全部技能文档（含停用项，供管理页展示）

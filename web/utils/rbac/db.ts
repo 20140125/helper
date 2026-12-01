@@ -23,36 +23,6 @@ const toDateText = (value: unknown): string => {
   return String(value);
 };
 
-/**
- * 确保 hp_permissions 具备权限元信息所需的列
- * @returns {Promise<void>}
- * @description 存量库只建了基础列，运行时补齐 type / route，避免必须重跑建表脚本；
- *   字段真实值以 hp_permissions 库表为唯一真源，不再从本地 JSON 快照回填；
- *   同时在启动阶段按 MAIL_USERNAME 对齐 hp_users.is_admin 并加载身份快照
- */
-export const ensureRbacSchema = async (): Promise<void> => {
-  const pool = getPool();
-  const [cols] = await pool.query<RowDataPacket[]>(
-    `SELECT COLUMN_NAME FROM information_schema.COLUMNS
-     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'hp_permissions'`,
-  );
-  const names = new Set(cols.map((col) => String(col.COLUMN_NAME)));
-  if (!names.has('type')) {
-    await pool.execute("ALTER TABLE `hp_permissions` ADD COLUMN `type` VARCHAR(10) NOT NULL DEFAULT 'view' COMMENT '权限类型 view/edit'");
-  }
-  if (!names.has('route')) {
-    await pool.execute("ALTER TABLE `hp_permissions` ADD COLUMN `route` VARCHAR(255) NULL COMMENT '页面路由（仅 view）'");
-  }
-
-  // 身份对齐放在启动初始化的首步：按 MAIL_USERNAME 写 hp_users.is_admin 并加载快照，
-  // 保证 startWebServer() 之前所有鉴权路径读到的都是库表口径，而非各自比对环境变量
-  try {
-    await syncSuperAdminFromEnv();
-  } catch (err) {
-    console.warn('[DB] 超级管理员身份对齐失败，将沿用库中现有 is_admin：', (err as Error).message);
-    await refreshSuperAdminEmails().catch(() => undefined);
-  }
-};
 
 /**
  * 从数据库读取权限元信息

@@ -6,7 +6,6 @@
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from './connection';
 import {
-  AI_SKILL_DICT_DDL,
   AI_SKILL_DICT_EFFECT,
   AI_SKILL_DICT_TABLE,
 } from '@/types/ai-skill-meta';
@@ -34,14 +33,6 @@ interface AiSkillDictRow extends RowDataPacket {
   enabled: number;
 }
 
-/**
- * 确保字典表结构就绪
- * @returns {Promise<void>}
- * @description 与 49 号种子脚本共用 DDL，重复执行不会删除或覆盖已有数据
- */
-export const ensureAiSkillMetaSchema = async (): Promise<void> => {
-  await getPool().query(AI_SKILL_DICT_DDL);
-};
 
 /**
  * 读取指定类型的启用字典项

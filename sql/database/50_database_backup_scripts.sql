@@ -5,8 +5,8 @@
 --   1. 本表存 Web「数据库管理」页「备份数据库」按钮实际执行的 Shell 脚本正文，
 --      运行时只查库、不读文件；正文快照来自 scripts/backup_mysql_download.sh
 --   2. 脚本把 mysqldump 结果写 stdout，后端 gzip 后直接下载，服务器不落任何备份文件
---   3. 服务启动时 ensureBackupScriptSchema() 会 INSERT IGNORE 从 .sh 文件补齐缺失记录，
---      存量库无需手工执行本脚本；本脚本的 ON DUPLICATE KEY UPDATE 不覆盖库内已有正文
+--   3. 初始正文由本脚本一次性写入，运行时只查库、不读 .sh 文件；存量库需执行本脚本补齐，
+--      本脚本的 ON DUPLICATE KEY UPDATE 不覆盖库内已维护的正文
 --   4. 权限：接口挂在 /api/database 下（database:view + super_admin_only 兜底），
 --      路由内再校验 req.userIsAdmin，只有超管能查看正文与触发下载
 --   5. 本表与 hp_ai_skill_docs 一样不 DROP，全库重建时保留库内维护过的正文

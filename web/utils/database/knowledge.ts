@@ -6,7 +6,6 @@ import type { RowDataPacket } from 'mysql2';
 import { getPool } from './connection';
 import {
   KNOWLEDGE_DOCS_COLUMNS,
-  KNOWLEDGE_DOCS_DDL,
   KNOWLEDGE_DOCS_TABLE,
   type KnowledgeDocRecord,
 } from '@/types/knowledge';
@@ -51,27 +50,6 @@ const toParams = (row: KnowledgeDocRecord): Array<string | number | null> => [
   row.file_mtime,
 ];
 
-/**
- * 确保知识文档表结构就绪
- * @returns {Promise<void>} 无返回值
- * @description 与 38 号建表脚本共用 DDL；旧库若仍保留派生列 doc_path 则就地迁移（可重复执行）
- */
-export const ensureKnowledgeDocSchema = async (): Promise<void> => {
-  const pool = getPool();
-  await pool.query(KNOWLEDGE_DOCS_DDL);
-  const [columns] = await pool.query<RowDataPacket[]>(
-    `SELECT COLUMN_NAME FROM information_schema.COLUMNS
-     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'doc_path'`,
-    [KNOWLEDGE_DOCS_TABLE],
-  );
-  if (columns.length === 0) return;
-  await pool.query(
-    `ALTER TABLE \`${KNOWLEDGE_DOCS_TABLE}\`
-       DROP INDEX \`uk_doc_path\`,
-       DROP COLUMN \`doc_path\`,
-       ADD UNIQUE KEY \`uk_doc\` (\`source_dir\`, \`name\`)`,
-  );
-};
 
 /**
  * 读取全部知识文档

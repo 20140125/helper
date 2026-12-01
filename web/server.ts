@@ -15,32 +15,25 @@ import { setupTimestampLogger } from '@/utils/logger';
 import { getLocalIp } from '@/utils/network';
 import {
   PROJECT_DIR,
-  verifyJwt, 
-  attachUserInfo, 
-  withPermission, 
-  accessLogMiddleware, 
-  returnResponse, 
+  verifyJwt,
+  attachUserInfo,
+  withPermission,
+  accessLogMiddleware,
+  returnResponse,
   ErrorCode,
   handleCardImage,
   CARD_IMAGES_URL_PREFIX,
-  ensureCardImageSchema,
 } from '@/routes/utils';
 import { AI_CHAT_SEND_BODY_LIMIT } from '@/types/ai-chat';
 import { AI_CHAT_SKIN_BODY_LIMIT } from '@/types/ai-chat-skin';
-import { ensureRbacSchema } from '@/utils/rbac/db';
+import { syncSuperAdminFromEnv } from '@/utils/rbac/db';
 import { loadApiPermissionRules } from '@/utils/rbac';
 import { ensureEnvConfigSeed } from '@/utils/env-config';
-import { ensureAiChatSkinSchema } from '@/utils/ai-chat/skin-store';
-import { ensureUserAppearanceSchema } from '@/utils/user-appearance';
-import { ensureNavigationSchema } from '@/utils/navigation';
-import { ensureTriggerScriptSchema, flushTriggerRuns } from '@/utils/trigger';
-import { ensureAppBackgroundSchema } from '@/utils/app-background';
+import { flushTriggerRuns } from '@/utils/trigger';
 import { initKnowledgeDocs } from '@/utils/knowledge';
-import { initAiSkillDocs, startAiSkillDocsAutoRefresh } from '@/utils/ai-chat/skill-docs';
+import { refreshAiSkillDocs, startAiSkillDocsAutoRefresh } from '@/utils/ai-chat/skill-docs';
 import { initAiPrompt, startAiPromptAutoRefresh, getAiPrompt } from '@/utils/ai-chat/persona-store';
 import { initToolSchemas, startToolSchemasAutoRefresh } from '@/utils/ai-chat/tool-schemas';
-import { ensureAiSkillMetaSchema } from '@/utils/database/ai-skill-meta';
-import { ensureBackupScriptSchema } from '@/utils/database';
 
 setupTimestampLogger();
 import systemRouter from '@/routes/system';
@@ -449,119 +442,118 @@ const startWebServer = (): void => {
 };
 
 // =================================================
-// 启动前数据库初始化
+// 启动前初始化
 // =================================================
+// 表结构、字典与种子数据由 sql/ 下的建表脚本一次性初始化，运行时不再做 DDL 自检与历史迁移。
+// 这里只做进程重启后必须重新完成的事：加载内存快照、对齐超管身份、补齐配置种子行。
+
+/**
+ * 单个启动初始化步骤
+ */
+interface InitStep {
+  /** 该步骤要执行的初始化动作 */
+  task: () => Promise<void>;
+  /** 失败时的告警前缀 */
+  failureMessage: string;
+}
 
 /**
  * 执行单个启动初始化步骤
- * @param {() => Promise<void>} task - 该步骤要执行的初始化动作
- * @param {string} failureMessage - 失败时的告警前缀
+ * @param {InitStep} step - 待执行的步骤
  * @returns {Promise<void>}
- * @description 每步独立 try/catch：失败只告警，不阻断后续初始化与 Web 服务启动
+ * @description 每步独立 try/catch：失败只告警，不阻断同批其它步骤与 Web 服务启动
  */
-const runInitStep = async (task: () => Promise<void>, failureMessage: string): Promise<void> => {
+const runInitStep = async (step: InitStep): Promise<void> => {
   try {
-    await task();
+    await step.task();
   } catch (err) {
-    console.warn(failureMessage, (err as Error).message);
+    console.warn(step.failureMessage, (err as Error).message);
   }
 };
 
 /**
- * 初始化鉴权表结构与接口权限映射
+ * 并发执行运行时状态初始化
+ * @param {InitStep[]} steps - 步骤清单
  * @returns {Promise<void>}
- * @description 配置种子与接口映射都只载入内存快照，建表播种由 sql/ 下的种子脚本负责
+ * @description 各步骤互不依赖，单个失败不会让 Promise.all 短路
  */
-const initCoreSchemas = async (): Promise<void> => {
-  await runInitStep(async () => {
-    await ensureRbacSchema();
-    await ensureEnvConfigSeed();
-  }, '[DB] 鉴权表结构/配置种子初始化失败，数据库不可用请检查 DB_* 配置：');
-  await runInitStep(async () => {
-    const apiPermissionRuleCount = await loadApiPermissionRules();
-    if (apiPermissionRuleCount === 0) {
-      console.warn('[DB] hp_api_permissions 为空，请执行 SOURCE sql/rbac/07_api_permissions.sql；未登记映射的接口将拒绝放行');
-    } else {
-      console.log(`🔐 接口权限映射已加载 ${apiPermissionRuleCount} 条`);
-    }
-  }, '[DB] 接口权限映射加载失败（表不存在请执行 SOURCE sql/rbac/07_api_permissions.sql）：');
+const runInitWave = async (steps: InitStep[]): Promise<void> => {
+  await Promise.all(steps.map((step) => runInitStep(step)));
 };
 
 /**
- * 初始化外观相关表结构
+ * 载入运行时状态
  * @returns {Promise<void>}
- * @description 卡片图片必须先于系统背景建表，系统背景迁移要写入 hp_card_images
+ * @description 六项互不依赖、全部并发；接口权限映射只加载一次，导航表已由 41 号脚本建好，
+ *   首次加载即可读到 super_admin_only，无需二次重载
  */
-const initAppearanceSchemas = async (): Promise<void> => {
-  await runInitStep(async () => { await ensureAiChatSkinSchema(); }, '[DB] 皮肤表结构/预设种子初始化失败，皮肤将使用内置兜底：');
-  await runInitStep(async () => { await ensureUserAppearanceSchema(); }, '[DB] 外观偏好表结构初始化失败，遮挡层将使用默认不透明度：');
-  await runInitStep(async () => {
-    const migrated = await ensureCardImageSchema();
-    if (migrated > 0) console.log(`🖼️  已迁移 ${migrated} 张卡片图片到数据库`);
-  }, '[DB] 卡片图片表初始化/旧图迁移失败，新图片将回退本地文件：');
-  await runInitStep(async () => { await ensureAppBackgroundSchema(); }, '[DB] 系统背景表初始化/旧图迁移失败，背景将回退默认主题：');
+const initRuntimeState = async (): Promise<void> => {
+  await runInitWave([
+    {
+      task: async () => {
+        await syncSuperAdminFromEnv();
+        await ensureEnvConfigSeed();
+      },
+      failureMessage: '[DB] 超级管理员身份对齐/配置种子初始化失败，请检查 DB_* 配置：',
+    },
+    {
+      task: async () => {
+        const apiPermissionRuleCount = await loadApiPermissionRules();
+        if (apiPermissionRuleCount === 0) {
+          console.warn('[DB] hp_api_permissions 为空，请执行 SOURCE sql/rbac/07_api_permissions.sql；未登记映射的接口将拒绝放行');
+        } else {
+          console.log(`🔐 接口权限映射已加载 ${apiPermissionRuleCount} 条`);
+        }
+      },
+      failureMessage: '[DB] 接口权限映射加载失败（表不存在请执行 SOURCE sql/rbac/07_api_permissions.sql）：',
+    },
+    {
+      task: async () => {
+        const knowledgeDocCount = await initKnowledgeDocs();
+        console.log(`📚 知识库文档已加载 ${knowledgeDocCount} 篇`);
+      },
+      failureMessage: '[DB] 知识库初始化失败，相关接口将返回错误（不再降级读文件），请检查 DB_* 配置：',
+    },
+    {
+      task: async () => {
+        const aiSkillDocCount = await refreshAiSkillDocs();
+        startAiSkillDocsAutoRefresh();
+        console.log(`🧠 md 技能已加载 ${aiSkillDocCount} 个`);
+      },
+      failureMessage: '[DB] md 技能初始化失败，贾维斯暂不注入技能索引（仍可正常对话），请检查 DB_* 配置：',
+    },
+    {
+      task: async () => {
+        await initAiPrompt();
+        startAiPromptAutoRefresh();
+        const personaLength = getAiPrompt().trim().length;
+        if (personaLength > 0) {
+          console.log(`🧠 贾维斯人设已加载（hp_env_config.AI_PERSONA，${personaLength} 字）`);
+        } else {
+          console.warn('[DB] 贾维斯人设未配置：hp_env_config.AI_PERSONA 为空，请到 Web「贾维斯人设」页填写完整 system prompt');
+        }
+      },
+      failureMessage: '[DB] 贾维斯人设初始化失败，暂沿用上一次内存快照：',
+    },
+    {
+      task: async () => {
+        const toolSchemaCount = await initToolSchemas();
+        startToolSchemasAutoRefresh();
+        console.log(`🧰 工具参数 Schema 已加载 ${toolSchemaCount} 份`);
+      },
+      failureMessage: '[DB] 工具参数 Schema 初始化失败，工具定义将缺少参数，请检查 hp_ai_skill_docs.parameters：',
+    },
+  ]);
 };
 
 /**
- * 初始化导航、触发脚本与备份脚本注册表
+ * 启动入口
  * @returns {Promise<void>}
- * @description 导航表就绪后重载接口映射，让 super_admin_only 标记进入超管专属接口兜底快照
- */
-const initRegistrySchemas = async (): Promise<void> => {
-  await runInitStep(async () => {
-    await ensureNavigationSchema();
-    await loadApiPermissionRules();
-  }, '[DB] 导航表结构初始化失败，菜单将回退到路由派生：');
-  await runInitStep(async () => { await ensureTriggerScriptSchema(); }, '[DB] 触发脚本表结构初始化失败，手动触发相关接口将返回错误：');
-  await runInitStep(async () => { await ensureBackupScriptSchema(); }, '[DB] 备份脚本表初始化失败，下载备份接口将返回错误：');
-};
-
-/**
- * 载入知识库、技能、人设与工具参数 Schema 的内存快照
- * @returns {Promise<void>}
- * @description 各真源表分别启动轮询兜底外部改库；人设为空时告警，不再回退内置正文
- */
-const initAiSnapshots = async (): Promise<void> => {
-  await runInitStep(async () => {
-    const knowledgeDocCount = await initKnowledgeDocs();
-    console.log(`📚 知识库文档已加载 ${knowledgeDocCount} 篇`);
-  }, '[DB] 知识库初始化失败，相关接口将返回错误（不再降级读文件），请检查 DB_* 配置：');
-  await runInitStep(async () => {
-    await ensureAiSkillMetaSchema();
-    console.log('🧰 技能表单选项就绪（等级字典 hp_ai_skill_dict，工具来自代码注册表）');
-  }, '[DB] 技能下拉选项初始化失败，选项接口将返回错误：');
-  await runInitStep(async () => {
-    const aiSkillDocCount = await initAiSkillDocs();
-    startAiSkillDocsAutoRefresh();
-    console.log(`🧠 md 技能已加载 ${aiSkillDocCount} 个`);
-  }, '[DB] md 技能初始化失败，贾维斯暂不注入技能索引（仍可正常对话），请检查 DB_* 配置：');
-  await runInitStep(async () => {
-    await initAiPrompt();
-    startAiPromptAutoRefresh();
-    const personaLength = getAiPrompt().trim().length;
-    if (personaLength > 0) {
-      console.log(`🧠 贾维斯人设已加载（hp_env_config.AI_PERSONA，${personaLength} 字）`);
-    } else {
-      console.warn('[DB] 贾维斯人设未配置：hp_env_config.AI_PERSONA 为空，请到 Web「贾维斯人设」页填写完整 system prompt');
-    }
-  }, '[DB] 贾维斯人设初始化失败，暂沿用上一次内存快照：');
-  await runInitStep(async () => {
-    const toolSchemaCount = await initToolSchemas();
-    startToolSchemasAutoRefresh();
-    console.log(`🧰 工具参数 Schema 已加载 ${toolSchemaCount} 份`);
-  }, '[DB] 工具参数 Schema 初始化失败，工具定义将缺少参数，请检查 hp_ai_skill_docs.parameters：');
-};
-
-/**
- * 启动前补齐迁库所需的表结构与数据库配置种子
- * @returns {Promise<void>}
- * @description 按依赖顺序串行初始化，单步失败只告警；全部完成后启动 Web 服务
+ * @description 运行时状态就绪后监听端口；若某环境缺表缺列，请单独执行 sql/ 下对应建表脚本，
+ *   不要执行 helper_database.sql 全量初始化（会 DROP 所有表）
  */
 const bootstrap = async (): Promise<void> => {
-  await initCoreSchemas();
-  await initAppearanceSchemas();
-  await initRegistrySchemas();
-  await initAiSnapshots();
+  await initRuntimeState();
   startWebServer();
 };
 

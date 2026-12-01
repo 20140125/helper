@@ -20,7 +20,6 @@ export { listTables, describeTable, previewTableRows } from './schema';
 export { runReadOnlyQuery, runWriteQuery } from './sql-runner';
 export { listSqlScripts, readSqlScript, expandInitScript, initializeDatabase } from './scripts';
 export {
-  ensureBackupScriptSchema,
   listBackupScripts,
   readBackupScript,
 } from './backup-scripts';
@@ -47,13 +46,11 @@ export {
 } from './amap-geocode';
 export type { AmapGeocodeEntry, AmapGeocodeWriteBody } from '@/types/amap-geocode';
 export {
-  ensureKnowledgeDocSchema,
   listKnowledgeDocRows,
   saveUserKnowledgeDoc,
   deleteKnowledgeDocRow,
 } from './knowledge';
 export {
-  ensureAiSkillDocSchema,
   listAiSkillDocRows,
   getAiSkillDocRow,
   getAiSkillDocRevision,
@@ -65,7 +62,6 @@ export {
   normalizeSkillJsonList,
 } from './ai-skill-docs';
 export {
-  ensureAiSkillMetaSchema,
   getAiSkillDocOptions,
   listAiSkillDictItems,
   loadSkillValidationSets,
