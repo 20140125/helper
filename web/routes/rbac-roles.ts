@@ -11,8 +11,12 @@ const router = Router();
  */
 router.get('/', async (_req, res) => {
   try {
-    const config = await readRbacConfig();
-    const usersStore = await readUsers();
+    const [config, usersStore, permissionMetas, allPermissions] = await Promise.all([
+      readRbacConfig(),
+      readUsers(),
+      readPermissionMetas(),
+      readAllPermissionCodes(),
+    ]);
 
     // 标记哪些用户是超级管理员
     const users = usersStore.users.map((u) => ({
@@ -28,8 +32,8 @@ router.get('/', async (_req, res) => {
     return returnResponse(res, ErrorCode.SUCCESS, {
       roles: config.roles,
       users,
-      permissionMetas: await readPermissionMetas(),
-      allPermissions: await readAllPermissionCodes(),
+      permissionMetas,
+      allPermissions,
     }, 'success');
   } catch (err) {
     return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, (err as Error).message);

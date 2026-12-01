@@ -123,8 +123,7 @@ router.post('/', async (req: Request, res: Response) => {
 router.put('/:id', async (req: Request, res: Response) => {
   const { id } = req.params;
   const { category_id, name, method, path: apiPath, description, doc_markdown, enabled } = req.body as UpdateApiItemBody;
-  const categories = await readApiCategories();
-  const items = await readApiItems();
+  const [categories, items] = await Promise.all([readApiCategories(), readApiItems()]);
   const index = items.findIndex((item) => item.item_key === id);
   if (index === -1) {
     return returnResponse(res, ErrorCode.NOT_FOUND, {}, 'API 条目不存在');

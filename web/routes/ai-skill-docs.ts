@@ -48,17 +48,18 @@ const normalizeName = (raw: string): string => (raw ?? '').trim().toLowerCase();
 // 一并返回表单下拉选项：避免管理页依赖第二次请求，列表能打开就一定能拿到下拉数据
 router.get('/', async (_req: Request, res: Response) => {
   try {
-    const items = await listAiSkillDocRows();
-    const revision = await getAiSkillDocRevision();
-    let options: AiSkillDocOptions = {
+    const emptyOptions: AiSkillDocOptions = {
       effects: [], tools: [],
       stats: { effects: 0, tools: 0 },
     };
-    try {
-      options = await getAiSkillDocOptions();
-    } catch (err) {
-      console.warn('[ai-skill-docs] 下拉选项读取失败，列表仍正常返回：', (err as Error).message);
-    }
+    const [items, revision, options] = await Promise.all([
+      listAiSkillDocRows(),
+      getAiSkillDocRevision(),
+      getAiSkillDocOptions().catch((err: unknown) => {
+        console.warn('[ai-skill-docs] 下拉选项读取失败，列表仍正常返回：', (err as Error).message);
+        return emptyOptions;
+      }),
+    ]);
     return returnResponse(res, ErrorCode.SUCCESS, { items, total: items.length, revision, options }, 'success');
   } catch (err) {
     return handleError(res, err);

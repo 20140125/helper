@@ -194,8 +194,7 @@ export const queryRbacTool: ToolImplementation = {
     if (denied) return denied;
 
     const kw = parseKeyword(args);
-    const config = await readRbacConfig();
-    const metas = await readPermissionMetas();
+    const [config, metas] = await Promise.all([readRbacConfig(), readPermissionMetas()]);
 
     return target === 'overview'
       ? buildOverviewResult(config)

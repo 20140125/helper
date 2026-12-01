@@ -180,8 +180,7 @@ router.post('/update', async (req: Request, res: Response) => {
     const doc = await getAiSkillDocRow(name);
     if (!doc) return returnResponse(res, ErrorCode.NOT_FOUND, {}, `未找到技能「${name}」`);
     await updateAiSkillDocText(name, description, content);
-    const total = await refreshAiSkillDocs();
-    await refreshToolSchemas();
+    const [total] = await Promise.all([refreshAiSkillDocs(), refreshToolSchemas()]);
     return returnResponse(res, ErrorCode.SUCCESS, { name, total }, '技能说明已更新并生效');
   } catch (err) {
     return handleError(res, err);

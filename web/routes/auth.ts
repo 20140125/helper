@@ -165,8 +165,10 @@ router.post('/verify-token', async (req: Request, res: Response) => {
   if (!req.userEmail) req.userEmail = payload.email;
 
   const isAdmin = isAdminEmail(payload.email);
-  const permissions = await getUserPermissionsByEmail(payload.email, isAdmin);
-  const roleId = await getUserRoleId(payload.email, isAdmin);
+  const [permissions, roleId] = await Promise.all([
+    getUserPermissionsByEmail(payload.email, isAdmin),
+    getUserRoleId(payload.email, isAdmin),
+  ]);
 
   // Token 验证通过同时刷新 Cookie，保证存量用户也能享受地址栏直访能力
   setAuthCookie(res, token);

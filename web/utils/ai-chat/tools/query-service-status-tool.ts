@@ -21,8 +21,10 @@ const readStatus = <T>(reader: (cb: (status: T) => void) => void): Promise<T> =>
  */
 export const queryServiceStatusTool: ToolImplementation = {
   invoke: async (): Promise<ToolResult> => {
-    const web = await readStatus(readWebServiceStatus);
-    const launcher = await readStatus(readLauncherStatus);
+    const [web, launcher] = await Promise.all([
+      readStatus(readWebServiceStatus),
+      readStatus(readLauncherStatus),
+    ]);
 
     const data = {
       web_service: {

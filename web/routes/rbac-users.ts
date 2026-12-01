@@ -11,8 +11,7 @@ const router = Router();
  */
 router.get('/', async (_req, res) => {
   try {
-    const config = await readRbacConfig();
-    const usersStore = await readUsers();
+    const [config, usersStore] = await Promise.all([readRbacConfig(), readUsers()]);
 
     const users = usersStore.users.map((u) => ({
       ...u,

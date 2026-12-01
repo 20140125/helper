@@ -65,9 +65,11 @@ export const listTables = async (): Promise<DatabaseTable[]> => {
 export const describeTable = async (name: string): Promise<DatabaseTableSchema> => {
   const quoted = quoteIdentifier(name);
   await assertTableExists(name);
-  const columnsResult = await executeSql(`SHOW FULL COLUMNS FROM ${quoted}`, [], DATABASE_QUERY_ROWS_LIMIT);
-  const indexesResult = await executeSql(`SHOW INDEX FROM ${quoted}`, [], DATABASE_QUERY_ROWS_LIMIT);
-  const createResult = await executeSql(`SHOW CREATE TABLE ${quoted}`, [], 1);
+  const [columnsResult, indexesResult, createResult] = await Promise.all([
+    executeSql(`SHOW FULL COLUMNS FROM ${quoted}`, [], DATABASE_QUERY_ROWS_LIMIT),
+    executeSql(`SHOW INDEX FROM ${quoted}`, [], DATABASE_QUERY_ROWS_LIMIT),
+    executeSql(`SHOW CREATE TABLE ${quoted}`, [], 1),
+  ]);
 
   const columns: DatabaseColumn[] = columnsResult.rows.map((row) => ({
     field: String(row[0] ?? ''),

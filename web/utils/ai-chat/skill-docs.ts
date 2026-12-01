@@ -116,6 +116,8 @@ const toSkillDoc = (row: import('@/types/ai-skill-doc').AiSkillDocRecord): AiSki
 export const refreshAiSkillDocs = async (): Promise<number> => {
   if (refreshPromise) return refreshPromise;
   refreshPromise = (async () => {
+    // 必须先读签名再拉全量：保证内存 revision 不超前于 cached 数据。若改成并发，
+    // 出现「新签名 + 旧数据」时轮询 next !== revision 恒为 false，缓存会永久陈旧。
     const nextRevision = await getAiSkillDocRevision();
     const rows = await listAiSkillDocRows();
     cached = rows
