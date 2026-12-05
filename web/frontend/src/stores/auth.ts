@@ -1,5 +1,5 @@
-import { defineStore } from 'pinia';
 import { ref, computed, nextTick } from 'vue';
+import { defineStore } from 'pinia';
 import { AuthService } from '@/services/auth-service';
 import { usePermissionStore } from '@/stores/permission';
 import { useLocaleStore } from '@/stores/locale';

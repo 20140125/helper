@@ -1,0 +1,25 @@
+/*
+  全局样式（非 scoped）：
+  当 ai-chat 抽屉打开时（body[data-ai-chat-open="1"]），隐藏全局水印。
+  -----------------------------------------------------------------
+  背景：watermark.vue 用 position:fixed; z-index:9999; pointer-events:none
+  铺满整个视口，导致打开 t-drawer 后水印纹理直接糊在聊天内容（包括星座卡片
+  的图）之上，严重影响可读性。最低成本修复：聊天抽屉打开期间临时隐藏水印；
+  关闭抽屉立即恢复——不影响其他页面与原本的安全审计能力。
+  -----------------------------------------------------------------
+*/
+body[data-ai-chat-open="1"] .watermark-container {
+  display: none !important;
+}
+
+/*
+  全屏展示：抽屉宽度由 size=100vw 驱动，这里兜底覆盖内容容器，
+  并去掉侧滑抽屉的圆角与投影，避免全屏时边缘仍露出底层页面。
+*/
+.ai-chat-drawer--fullscreen .t-drawer__content-wrapper {
+  width: 100vw !important;
+  max-width: 100vw !important;
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}

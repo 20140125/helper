@@ -42,10 +42,12 @@
       </template>
 
       <!-- 空状态 -->
-      <div v-if="rulesStore.rules.length === 0" class="card-body flex flex-col items-center py-12" style="color: var(--text-muted);">
-        <t-icon name="list" size="40px" style="opacity: 0.3; margin-bottom: 12px;" />
-        <p class="text-sm">{{ t.rules.noRules }}</p>
-      </div>
+      <empty-state
+        v-if="rulesStore.rules.length === 0"
+        class="card-body"
+        icon="list"
+        :text="t.rules.noRules"
+      />
 
       <!-- 规则卡片网格（挂载后由 Model 初始化 Sortable 实现拖拽排序） -->
       <div v-else :ref="setGridRef" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -83,7 +85,7 @@
 
     <!-- 新建/编辑抽屉 -->
     <rule-form-drawer
-      v-model:drawer-visible="ruleDrawerVisible"
+      v-model:visible="ruleDrawerVisible"
       v-model:form-data="ruleFormData"
       :header="ruleDrawerHeader"
       :t="t"
@@ -101,6 +103,7 @@
 import { useRulesModel } from '@/models/rules-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import EmptyState from '@/components/common/empty-state.vue';
 import RuleCard from '@/components/rules/rule-card.vue';
 import RuleFormDrawer from '@/components/rules/rule-form-drawer.vue';
 
@@ -136,5 +139,4 @@ const {
 } = useRulesModel();
 </script>
 
-<style scoped>
-</style>
+

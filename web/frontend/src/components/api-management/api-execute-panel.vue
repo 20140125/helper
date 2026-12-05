@@ -1,7 +1,7 @@
 <template>
   <div class="execute-panel">
     <!-- 方法 + URL 行 -->
-    <div class="execute-url-row">
+    <div class="execute-url-row flex items-center gap-2">
       <t-tag
         :theme="METHOD_THEME[executingItem?.method ?? 'GET']"
         variant="light"
@@ -27,7 +27,7 @@
     </div>
 
     <!-- Query 参数 -->
-    <div class="execute-section">
+    <div class="execute-section flex flex-col gap-2">
       <div class="execute-section-header">
         <span class="execute-section-title">{{ t.apiManagement.executeParamsLabel }}</span>
         <t-button variant="text" size="small" @click="emit('addParam')">
@@ -38,7 +38,7 @@
       <div
         v-for="(param, index) in params"
         :key="index"
-        class="header-row"
+        class="header-row flex items-center gap-2"
       >
         <t-checkbox v-model="param.enabled" />
         <t-input
@@ -65,7 +65,7 @@
     </div>
 
     <!-- 请求头 -->
-    <div class="execute-section">
+    <div class="execute-section flex flex-col gap-2">
       <div class="execute-section-header">
         <span class="execute-section-title">{{ t.apiManagement.executeHeadersLabel }}</span>
         <t-button variant="text" size="small" @click="emit('addHeader')">
@@ -76,7 +76,7 @@
       <div
         v-for="(header, index) in headers"
         :key="index"
-        class="header-row"
+        class="header-row flex items-center gap-2"
       >
         <t-checkbox v-model="header.enabled" />
         <t-input
@@ -105,7 +105,7 @@
     <!-- 请求体（非 GET/DELETE 时显示，使用 JSON 编辑器） -->
     <div
       v-if="executingItem && !['GET', 'DELETE'].includes(executingItem.method)"
-      class="execute-section"
+      class="execute-section flex flex-col gap-2"
     >
       <div class="execute-section-title">{{ t.apiManagement.executeBodyLabel }}</div>
       <div class="execute-body-editor">
@@ -119,7 +119,7 @@
     </div>
 
     <!-- 响应结果 -->
-    <div class="execute-section">
+    <div class="execute-section flex flex-col gap-2">
       <div class="execute-section-title">{{ t.apiManagement.executeResultTitle }}</div>
 
       <!-- 无结果提示 -->
@@ -150,7 +150,7 @@
           <t-tag :theme="isResponseSuccess ? 'success' : 'danger'" variant="light">
             {{ result.status }} {{ result.statusText }}
           </t-tag>
-          <span class="result-duration" style="color: var(--text-muted);">
+          <span class="result-duration text-xs" style="color: var(--text-muted);">
             {{ result.duration }}ms
           </span>
         </div>
@@ -158,7 +158,7 @@
         <!-- 响应头折叠 -->
         <t-collapse :default-value="[]">
           <t-collapse-panel value="headers" :header="t.apiManagement.executeResultHeaders">
-            <div class="response-headers">
+            <div class="response-headers flex-col flex gap-1">
               <div
                 v-for="(val, key) in result.headers"
                 :key="key"
@@ -249,114 +249,5 @@ const urlModel = defineModel<string>('url', { required: true
 </script>
 
 <style scoped>
-.execute-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 4px 0;
-}
-
-.execute-url-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.method-tag {
-  flex-shrink: 0;
-  font-weight: 600;
-  font-size: 13px;
-}
-
-.execute-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.execute-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.execute-section-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.header-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.execute-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 32px 0;
-  color: var(--text-muted);
-}
-
-.result-meta {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.result-duration {
-  font-size: 12px;
-}
-
-.response-headers {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.header-item {
-  display: flex;
-  gap: 8px;
-  font-size: 12px;
-  font-family: monospace;
-}
-
-.header-key {
-  color: var(--accent-primary);
-  min-width: 160px;
-  flex-shrink: 0;
-}
-
-.header-val {
-  color: var(--text-secondary);
-  word-break: break-all;
-}
-
-.response-body-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin-top: 8px;
-}
-
-.execute-body-editor {
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  overflow: hidden;
-  height: 200px;
-  display: flex;
-  flex-direction: column;
-}
-
-.response-body-editor {
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  overflow: hidden;
-  height: 300px;
-  display: flex;
-  flex-direction: column;
-}
+@import "@/styles/components/api-management/api-execute-panel.css";
 </style>

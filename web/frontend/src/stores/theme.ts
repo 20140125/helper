@@ -1,7 +1,7 @@
-import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import type { ThemeId, ThemeStyle, CustomThemeColor, AutoThemeTimes } from '@/types/theme';
+import { defineStore } from 'pinia';
 import { THEME_STYLES, getThemeStyles } from '@/constants/theme';
+import type { ThemeId, ThemeStyle, CustomThemeColor, AutoThemeTimes } from '@/types/theme';
 
 const STORAGE_KEY = 'helper-theme';
 const STORAGE_CUSTOM_COLOR_KEY = 'helper-custom-color';

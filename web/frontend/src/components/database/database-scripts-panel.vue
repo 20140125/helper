@@ -28,7 +28,7 @@
           />
         </div>
       </div>
-      <div class="db-scripts-content">
+      <div class="db-scripts-content min-w-0">
         <div class="db-sub-title">{{ t.database.scriptPreviewTitle }}</div>
         <sql-editor
           v-if="selectedScript"
@@ -47,7 +47,7 @@
 import CardPanel from '@/components/common/card-panel.vue';
 import SideListItem from '@/components/common/side-list-item.vue';
 import SqlEditor from '@/components/common/sql-editor.vue';
-import { formatBytes } from '@/utils/database';
+import { formatSize } from '@/utils/format';
 import type { Locale } from '@/types/locale';
 import type { DatabaseScriptFile } from '@/types/database';
 
@@ -74,69 +74,10 @@ const metaText = (script: DatabaseScriptFile): string => {
   const moduleName = script.module === 'entry'
     ? props.t.database.scriptEntry
     : script.module;
-  return `${moduleName} · ${formatBytes(script.size)}`;
+  return `${moduleName} · ${formatSize(script.size)}`;
 };
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-@import "@/styles/scrollbar.css";
-
-.db-scripts {
-  display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  gap: 16px;
-  align-items: stretch;
-}
-
-/* 左侧搜索框 + 列表跟随右侧内容高度填满，避免底部留出空缺 */
-.db-scripts-side {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  contain: size;
-  height: 0;
-  min-height: 100%;
-  overflow: hidden;
-}
-
-.db-scripts-side :deep(.t-input) {
-  flex-shrink: 0;
-}
-
-.db-scripts-list {
-  flex: 1;
-  min-height: 0;
-  margin-top: 10px;
-  overflow-y: auto;
-}
-
-.db-scripts-content {
-  min-width: 0;
-}
-
-.db-sub-title {
-  margin-bottom: 8px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-@media (max-width: 900px) {
-  .db-scripts {
-    grid-template-columns: 1fr;
-  }
-
-  /* 单列时没有右侧可跟随：解除 contain/0 高度，列表改回限高滚动 */
-  .db-scripts-side {
-    contain: none;
-    height: auto;
-    min-height: 0;
-    overflow: visible;
-  }
-
-  .db-scripts-list {
-    flex: none;
-    max-height: min(380px, 50vh);
-  }
-}
+@import "@/styles/components/database/database-scripts-panel.css";
 </style>

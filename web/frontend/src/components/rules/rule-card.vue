@@ -10,7 +10,7 @@
     <div class="flex items-start justify-between gap-2 mb-3">
       <div class="flex items-center gap-2 flex-1 min-w-0">
         <!-- 拖拽排序把手（仅有编辑权限时显示，作为 Sortable 的 handle） -->
-        <span v-if="showActions" class="rule-card__drag-handle" :title="t.rules.dragSortHint">
+        <span v-if="showActions" class="rule-card__drag-handle u-drag-handle" :title="t.rules.dragSortHint">
           <t-icon name="drag-move" size="14px" />
         </span>
         <span class="rule-card__icon">{{ icon }}</span>
@@ -95,19 +95,19 @@
             <template #icon><t-icon name="edit" /></template>
           </t-button>
         </t-tooltip>
-        <t-popconfirm :content="t.rules.deleteConfirm" @confirm="$emit('delete')">
-          <t-tooltip :content="t.common.delete">
-            <t-button variant="text" theme="danger" size="medium">
-              <template #icon><t-icon name="delete" /></template>
-            </t-button>
-          </t-tooltip>
-        </t-popconfirm>
+        <confirm-icon-button
+          :content="t.rules.deleteConfirm"
+          :tooltip="t.common.delete"
+          size="medium"
+          @confirm="$emit('delete')"
+        />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
 import ScriptResult from '@/components/common/script-result.vue';
 import type { ScriptResultBase } from '@/types/common';
 import type { Locale } from '@/types/locale';
@@ -192,86 +192,5 @@ defineEmits<{
 </script>
 
 <style scoped>
-.rule-card {
-  position: relative;
-  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
-}
-
-.rule-card--testing {
-  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.03);
-  border-color: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.15);
-}
-
-/* 脚本执行结果区域的进入/离开动画 */
-.result-enter-active {
-  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-  overflow: hidden;
-}
-
-.result-leave-active {
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  overflow: hidden;
-}
-
-.result-enter-from,
-.result-leave-to {
-  opacity: 0;
-  max-height: 0;
-}
-
-.result-enter-to,
-.result-leave-from {
-  opacity: 1;
-  max-height: 400px;
-}
-
-/* 顶部渐变装饰线 */
-.rule-card__top-line {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--accent-primary, rgba(99, 102, 241, 0.6)), transparent);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.rule-card:hover .rule-card__top-line {
-  opacity: 1;
-}
-
-/* 图标 hover 缩放 */
-.rule-card__icon {
-  font-size: 1rem;
-  display: inline-block;
-  transition: transform 0.25s ease;
-}
-
-.rule-card:hover .rule-card__icon {
-  transform: scale(1.12);
-}
-
-/* 拖拽排序把手（配合 Sortable handle 使用） */
-.rule-card__drag-handle {
-  cursor: grab;
-  color: var(--text-muted);
-  opacity: 0.55;
-  display: inline-flex;
-  flex-shrink: 0;
-  transition: opacity 0.2s ease;
-}
-
-.rule-card__drag-handle:hover {
-  opacity: 1;
-}
-
-.rule-card__drag-handle:active {
-  cursor: grabbing;
-}
-
-/* 拖拽中的占位样式（Sortable ghostClass） */
-.rule-card--drag-ghost {
-  opacity: 0.4;
-}
+@import "@/styles/components/rules/rule-card.css";
 </style>

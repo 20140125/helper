@@ -2,18 +2,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, type ComputedRef, 
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { AiChatService } from '@/services/ai-chat-service';
-import type {
-  AiToolMeta,
-  ChatConversation,
-  ChatConversationSummary,
-  ChatMessage,
-  LlmModelOption,
-  UiMessage,
-  UiPlan,
-  UiPlanStep,
-  UiReflection,
-  UiToolCall,
-} from '@/types/ai-chat';
 import { ChatRole } from '@/types/ai-chat';
 import {
   buildAiChatRenderItems,
@@ -31,6 +19,18 @@ import {
 import { formatChatTime } from '@/utils/format';
 import { writeClipboard } from '@/utils/clipboard';
 import { DEFAULT_CONVERSATION_TITLE, MAX_INPUT_LENGTH } from '@/constants/ai-chat';
+import type {
+  AiToolMeta,
+  ChatConversation,
+  ChatConversationSummary,
+  ChatMessage,
+  LlmModelOption,
+  UiMessage,
+  UiPlan,
+  UiPlanStep,
+  UiReflection,
+  UiToolCall,
+} from '@/types/ai-chat';
 
 export type { AiChatRenderItem };
 

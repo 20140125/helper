@@ -1,7 +1,7 @@
 <template>
-  <div class="amap-picker">
+  <div class="amap-picker w-full">
     <!-- 输入框：显示已选地名，可直接手输地址（未配置地图时的兜底用法） -->
-    <div class="amap-picker__row">
+    <div class="amap-picker__row flex items-center gap-2">
       <t-input
         :model-value="displayText"
         :placeholder="placeholder"
@@ -53,7 +53,7 @@
       @opened="initMap"
       @confirm="confirmPick"
     >
-      <div class="amap-picker__dialog">
+      <div class="amap-picker__dialog flex flex-col gap-2">
         <div class="amap-picker__search">
           <t-input
             v-model="keyword"
@@ -74,7 +74,7 @@
             @click="pickSuggestion(s)"
           >
             <span class="amap-picker__suggest-name">{{ s.name }}</span>
-            <span class="amap-picker__suggest-addr">{{ s.address }}</span>
+            <span class="amap-picker__suggest-addr u-meta-caption">{{ s.address }}</span>
           </div>
         </div>
         <p v-else-if="searched" class="amap-picker__empty">{{ t.skillMap.mapNoResult }}</p>
@@ -104,7 +104,7 @@ import {
 } from '@/utils/map/amap-loader';
 import type { AmapRecentPlace } from '@/types/skill-map';
 
-/** 组件值（v-model）：格式为「地名|经度,纬度」，兼容纯地址 / 纯坐标 / 别名 */
+/** 组件值（v-model，Vue 3.4+ defineModel 语法糖）：格式为「地名|经度,纬度」，兼容纯地址 / 纯坐标 / 别名 */
 const model = defineModel<string>({ default: '' });
 
 defineProps<{
@@ -415,124 +415,9 @@ void loadConfig();
 </script>
 
 <style scoped>
-.amap-picker {
-  width: 100%;
-}
-
-.amap-picker__row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.amap-picker__row :deep(.t-input) {
-  flex: 1;
-  min-width: 0;
-}
-
-/* 未就绪提示 */
-.amap-picker__hint {
-  margin: 4px 0 0;
-  font-size: 11px;
-  color: var(--text-muted);
-  line-height: 1.5;
-}
-
-/* 常用地点快捷入口 */
-.amap-picker__recent {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 2px;
-  margin-top: 2px;
-}
-
-.amap-picker__recent-label {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-right: 2px;
-}
-
-.amap-picker__recent-item {
-  font-size: 11px;
-  --td-comp-paddingLR-s: 6px;
-}
-
-/* 对话框内部 */
-.amap-picker__dialog {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.amap-picker__map {
-  width: 100%;
-  height: 380px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  overflow: hidden;
-}
-
-/* 搜索结果列表 */
-.amap-picker__suggest {
-  max-height: 150px;
-  overflow-y: auto;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-}
-
-.amap-picker__suggest-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px 10px;
-  cursor: pointer;
-}
-
-.amap-picker__suggest-item:hover {
-  background: var(--bg-secondary);
-}
-
-.amap-picker__suggest-name {
-  font-size: 13px;
-  color: var(--text-primary);
-}
-
-.amap-picker__suggest-addr {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.amap-picker__empty,
-.amap-picker__tip {
-  margin: 0;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.amap-picker__picked {
-  margin: 0;
-  font-size: 12px;
-  color: var(--accent-green);
-}
-
-/* 移动端：地图高度收敛 */
-@media (max-width: 768px) {
-  .amap-picker__map {
-    height: 280px;
-  }
-}
+@import "@/styles/components/auto-form/auto-map-picker-scoped.css";
 </style>
 
 <style>
-/* 地图信息窗文案（由 SDK 注入到非 scoped 的 DOM 中） */
-.amap-picker__iw {
-  padding: 4px 8px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #333;
-  background: #fff;
-  border-radius: 4px;
-  max-width: 240px;
-}
+@import "@/styles/components/auto-form/auto-map-picker-global.css";
 </style>

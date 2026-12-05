@@ -1,0 +1,18 @@
+.i18n-pair-hint {
+  margin-bottom: 16px;
+}
+
+.i18n-filter-field--grow {
+  flex: 0 0 240px;
+}
+
+.i18n-filter-ns {
+  width: 200px;
+}
+
+@media (max-width: 768px) {
+  .i18n-filter-actions,
+  .i18n-filter-ns {
+    width: 100%;
+  }
+}

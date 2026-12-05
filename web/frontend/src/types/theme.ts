@@ -1,3 +1,9 @@
+/** TDesign 标签主题色（状态/类型标签共用） */
+export type TagTheme = 'default' | 'primary' | 'warning' | 'danger' | 'success';
+
+/** 面板图标主题色，对应 card-icon-wrap--{theme} */
+export type IconTheme = 'primary' | 'secondary' | 'amber' | 'green' | 'cyan';
+
 /** 底层主题 ID（对应 CSS data-theme 值） */
 export type ThemeId = 'dark' | 'light' | 'eye-care' | 'eye-care-light' | 'custom';
 

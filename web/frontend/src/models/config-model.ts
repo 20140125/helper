@@ -8,15 +8,15 @@ import { useWebhooksStore } from '@/stores/webhooks';
 import { useTemplatesStore } from '@/stores/templates';
 import { useStatusStore } from '@/stores/status';
 import { usePlaygroundStore } from '@/stores/playground';
-import type { TemplateItem } from '@/types/playground';
-import type { AutoFormField } from '@/types/auto-form';
 import { enhanceFields, type HandlerRegistry } from '@/utils/field-enhancer';
 import { createConfigHandlers, mergeHandlerRegistries } from '@/utils/handler-registry';
 import { readSectionColumns, writeSectionColumns } from '@/utils/config-section-order';
-import type { AutoFormRef, ConfigWebHook } from '@/types/config';
-import type { WebhookPayload } from '@/types/webhook';
 import { BaseModel } from '@/models/base-model';
 import { WebhookInlineFormData } from '@/data/initiate-data';
+import type { TemplateItem } from '@/types/playground';
+import type { AutoFormField } from '@/types/auto-form';
+import type { AutoFormRef, ConfigWebHook } from '@/types/config';
+import type { WebhookPayload } from '@/types/webhook';
 
 /** 系统配置页单个分区（sections 数组元素） */
 interface ConfigSectionItem {

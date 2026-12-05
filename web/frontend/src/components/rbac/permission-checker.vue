@@ -1,5 +1,5 @@
 <template>
-  <div class="permissions-section" :class="{ 'permissions-section--readonly': readonly }">
+  <div class="permissions-section w-full" :class="{ 'permissions-section--readonly': readonly }">
     <!-- 顶部操作栏：全选 + 统计 -->
     <div class="permissions-toolbar">
       <t-checkbox
@@ -10,7 +10,7 @@
       >
         <span class="text-sm font-medium">{{ t.rbac.selectAll }}</span>
       </t-checkbox>
-      <span class="permissions-count-inline">
+      <span class="permissions-count-inline muted-caption">
         {{ t.rbac.selectedCount(selectedCount, totalCount) }}
       </span>
     </div>
@@ -24,7 +24,7 @@
             :disabled="readonly"
             @change="(val: boolean) => emit('toggleGroup', group, val)"
           >
-            <span class="permissions-group-name">{{ group.group_name }}</span>
+            <span class="permissions-group-name u-section-title">{{ group.group_name }}</span>
           </t-checkbox>
           <span class="permissions-group-badge">{{ groupCheckedCount(group) }}/{{ group.items.length }}</span>
         </div>
@@ -96,122 +96,5 @@ const groupCheckedCount = (group: PermissionGroup): number => {
 </script>
 
 <style scoped>
-/* 权限配置区域 */
-.permissions-section {
-  width: 100%;
-}
-
-/* 顶部操作栏：全选 + 已选统计 */
-.permissions-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--bg-secondary);
-}
-
-.permissions-count-inline {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.permissions-count-inline strong {
-  color: var(--accent-primary);
-  font-weight: 600;
-}
-
-/* 分组列表容器 */
-.permissions-group-list {
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-}
-
-/* 单个分组 */
-.permissions-group {
-  border-bottom: 1px solid var(--border-color);
-}
-
-.permissions-group:last-child {
-  border-bottom: none;
-}
-
-/* 分组头部 */
-.permissions-group-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
-  background: var(--bg-secondary);
-  border-top: 1px solid var(--border-color);
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-
-.permissions-group-header--first {
-  border-top: none;
-}
-
-.permissions-group-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.permissions-group-badge {
-  font-size: 11px;
-  color: var(--text-muted);
-  background: var(--bg-tertiary, rgba(0, 0, 0, 0.04));
-  padding: 1px 8px;
-  border-radius: 10px;
-  flex-shrink: 0;
-}
-
-/* 子项网格 */
-.permissions-group-items {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2px;
-  padding: 8px 12px;
-}
-
-/* 单个权限项 */
-.permissions-item {
-  display: flex;
-  align-items: center;
-  padding: 6px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background-color 0.15s;
-}
-
-.permissions-item:hover {
-  background: var(--bg-secondary);
-}
-
-.permissions-item--checked {
-  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.06);
-}
-
-.permissions-item--checked:hover {
-  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.1);
-}
-
-.permissions-item-label {
-  font-size: 12px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-.permissions-item--checked .permissions-item-label {
-  color: var(--text-primary);
-}
-
-@media (max-width: 768px) {
-  .permissions-group-items {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
+@import "@/styles/components/rbac/permission-checker.css";
 </style>

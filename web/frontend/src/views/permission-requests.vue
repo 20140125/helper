@@ -12,7 +12,7 @@
     </template>
 
     <!-- 状态 Tab 切换 -->
-    <div class="pr-tabs">
+    <div class="pr-tabs u-tab-row">
       <t-radio-group v-model="statusFilter" variant="default-filled" size="large" @change="onStatusChange">
         <t-radio-button value="all">
           {{ t.permissionRequests.statusAll }}
@@ -29,7 +29,7 @@
 
     <!-- 数据表格 -->
     <card-panel :title="t.permissionRequests.tableTitle" icon="user-setting" icon-theme="primary" style="margin-top: 16px;">
-      <t-table
+      <paginated-table
         :data="items"
         :columns="columns"
         row-key="id"
@@ -37,6 +37,12 @@
         :empty="t.permissionRequests.noRecords"
         hover
         stripe
+        remote
+        :total="total"
+        v-model:page="page"
+        :page-size="pageSize"
+        pager-size="small"
+        @page-change="onPageChange"
       >
         <!-- 申请人 -->
         <template #applicant="{ row }">
@@ -45,7 +51,7 @@
 
         <!-- 申请页面 -->
         <template #fromPath="{ row }">
-          <code class="pr-path">{{ row.fromPath }}</code>
+          <code class="pr-path u-code-chip">{{ row.fromPath }}</code>
         </template>
 
         <!-- 申请原因 -->
@@ -76,7 +82,7 @@
 
         <!-- 操作 -->
         <template #actions="{ row }">
-          <div v-if="row.status === 'pending'" class="pr-actions">
+          <div v-if="row.status === 'pending'" class="pr-actions gap-2 flex">
             <t-button
               theme="success"
               variant="outline"
@@ -98,20 +104,7 @@
             {{ row.resolvedAt ?? '—' }}
           </span>
         </template>
-      </t-table>
-
-      <!-- 分页 -->
-      <div v-if="total > pageSize" class="pr-pagination">
-        <t-pagination
-          v-model="page"
-          :total="total"
-          :page-size="pageSize"
-          :total-content="false"
-          :show-page-size="false"
-          size="small"
-          @change="onPageChange"
-        />
-      </div>
+      </paginated-table>
     </card-panel>
 
     <!-- 拒绝对话框 -->
@@ -131,6 +124,7 @@
 import { usePermissionRequestsModel } from '@/models/permission-requests-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import PaginatedTable from '@/components/common/paginated-table.vue';
 import RejectFormDrawer from '@/components/permission-requests/reject-form-drawer.vue';
 
 const {
@@ -160,42 +154,5 @@ const {
 </script>
 
 <style scoped>
-.pr-tabs {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.pr-total {
-  font-size: 13px;
-  color: var(--text-muted);
-  margin-left: auto;
-}
-
-.pr-email {
-  font-weight: 500;
-  color: var(--accent-primary);
-}
-
-.pr-path {
-  font-size: 12px;
-  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.08);
-  color: var(--accent-secondary);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.pr-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.pr-pagination {
-  display: flex;
-  justify-content: center;
-  padding-top: 16px;
-}
-
-
+@import "@/styles/views/permission-requests.css";
 </style>

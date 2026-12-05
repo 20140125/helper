@@ -41,7 +41,7 @@
         v-if="isAddingTemplate"
         :value="newTemplateName"
         size="large"
-        class="template-name-input"
+        class="template-name-input u-w-120"
         autofocus
         @keydown.enter="$emit('add-template')"
         @keydown.esc="$emit('cancel-add-template')"
@@ -132,59 +132,5 @@ const setFileContentRef = (el: unknown): void => {
 </script>
 
 <style scoped>
-.playground-editor {
-  width: 600px;
-  flex-shrink: 0;
-  overflow: hidden;
-}
-
-.panel-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.template-tabs {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--border-color);
-  flex-shrink: 0;
-}
-
-.template-tag {
-  cursor: pointer;
-  user-select: none;
-}
-
-.template-name-input {
-  width: 120px;
-}
-
-.editor-wrap {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-@media (max-width: 900px) {
-  .playground-editor {
-    width: 100%;
-    height: 400px;
-  }
-
-  .panel-actions {
-    flex-wrap: wrap;
-  }
-
-  .template-tabs {
-    padding: 8px 12px;
-    gap: 4px;
-  }
-}
+@import "@/styles/components/playground-form/playground-editor-panel.css";
 </style>

@@ -14,7 +14,7 @@
 
     <card-panel :title="t.logs.fileListTitle" icon="file-paste" icon-theme="primary">
       <template #title-extra>
-        <span class="logs-total">{{ t.logs.logCount(total) }}</span>
+        <span class="logs-total muted-caption">{{ t.logs.logCount(total) }}</span>
       </template>
 
       <!-- 筛选栏 -->
@@ -53,7 +53,7 @@
       </div>
 
       <!-- 日志记录表格 -->
-      <t-table
+      <paginated-table
         :data="items"
         :columns="columns"
         row-key="id"
@@ -63,13 +63,18 @@
         :expand-icon="false"
         hover
         stripe
+        remote
+        :total="total"
+        v-model:page="page"
+        :page-size="pageSize"
+        @page-change="onPageChange"
         @row-click="onRowClick"
       >
         <template #level="{ row }">
           <t-tag :theme="levelTheme(row.level)" variant="light" size="small">{{ row.level }}</t-tag>
         </template>
         <template #source="{ row }">
-          <span class="logs-source">{{ sourceLabel(row.source) }}</span>
+          <span class="logs-source u-text-13">{{ sourceLabel(row.source) }}</span>
         </template>
         <template #address="{ row }">
           <span class="logs-address" :title="addressOf(row)">{{ addressOf(row) || '-' }}</span>
@@ -91,20 +96,7 @@
             />
           </div>
         </template>
-      </t-table>
-
-      <!-- 分页 -->
-      <div v-if="total > pageSize" class="logs-pagination">
-        <t-pagination
-          v-model="page"
-          :total="total"
-          :page-size="pageSize"
-          :total-content="false"
-          :show-page-size="false"
-          size="large"
-          @change="onPageChange"
-        />
-      </div>
+      </paginated-table>
     </card-panel>
   </page-layout>
 </template>
@@ -114,6 +106,7 @@ import { useLogsModel } from '@/models/logs-model';
 import LogDetailPanel from '@/components/logs/log-detail-panel.vue';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import PaginatedTable from '@/components/common/paginated-table.vue';
 
 const {
   t,
@@ -144,64 +137,5 @@ const {
 </script>
 
 <style scoped>
-.logs-total {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.logs-filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.logs-level-select,
-.logs-source-type-select {
-  width: 150px;
-}
-
-.logs-keyword-input {
-  width: 260px;
-  flex: 0 1 260px;
-  min-width: 180px;
-}
-
-.logs-source {
-  font-size: 13px;
-}
-
-.logs-address {
-  display: block;
-  overflow: hidden;
-  min-width: 0;
-  font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
-  font-size: 12px;
-  color: var(--text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.logs-expanded-row {
-  padding: 8px 0 12px;
-}
-
-.logs-pagination {
-  display: flex;
-  /* justify-content: center; */
-  padding-top: 16px;
-}
-
-@media (max-width: 768px) {
-  .logs-source-type-select,
-  .logs-level-select {
-    width: 100%;
-  }
-
-  .logs-keyword-input {
-    width: 100%;
-    flex: 1 1 100%;
-  }
-}
+@import "@/styles/views/logs.css";
 </style>

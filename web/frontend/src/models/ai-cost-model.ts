@@ -1,14 +1,8 @@
 import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
+import { formatDuration, formatNumber, formatPercent } from '@/utils/format';
 import { BaseModel } from '@/models/base-model';
-import type { Permission } from '@/types/permission';
 import { AiCostService } from '@/services/ai-cost-service';
-import type {
-  AiCostSummary,
-  AiInspectionResult,
-  AiInspectionRunRecord,
-  AiInspectionStatus,
-} from '@/types/ai-cost';
 import {
   AI_COST_DAYS_OPTIONS,
   AI_COST_SCOPE_ALL,
@@ -18,6 +12,14 @@ import {
   AI_INSPECTION_POLL_INTERVAL_MS,
   AI_INSPECTION_POLL_MAX_ROUNDS,
 } from '@/constants/ai-cost';
+import type { TableColumn } from '@/types/table';
+import type { Permission } from '@/types/permission';
+import type {
+  AiCostSummary,
+  AiInspectionResult,
+  AiInspectionRunRecord,
+  AiInspectionStatus,
+} from '@/types/ai-cost';
 
 /**
  * AI 成本看板页数据模型
@@ -114,7 +116,7 @@ export class AiCostModel extends BaseModel {
    * @returns {string} 形如「3.2%」
    */
   get failureRateText(): string {
-    return `${(this.summary.value.tool_failure_rate * 100).toFixed(1)}%`;
+    return formatPercent(this.summary.value.tool_failure_rate);
   }
 
   /**
@@ -123,7 +125,7 @@ export class AiCostModel extends BaseModel {
    */
   get avgDurationText(): string {
     const ms = this.summary.value.avg_duration_ms;
-    return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`;
+    return formatDuration(ms);
   }
 
   /**
@@ -132,7 +134,7 @@ export class AiCostModel extends BaseModel {
    */
   get p95DurationText(): string {
     const ms = this.summary.value.p95_duration_ms;
-    return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`;
+    return formatDuration(ms);
   }
 
   /**
@@ -160,7 +162,7 @@ export class AiCostModel extends BaseModel {
     const t = this.t.value.aiCost;
     return [
       { key: 'runs', icon: 'task', label: t.statRuns, value: String(this.summary.value.runs) },
-      { key: 'tokens', icon: 'internet', label: t.statTokens, value: (this.summary.value.total_tokens ?? 0).toLocaleString() },
+      { key: 'tokens', icon: 'internet', label: t.statTokens, value: formatNumber(this.summary.value.total_tokens ?? 0) },
       { key: 'cost', icon: 'money', label: t.statCost, value: this.costText },
       { key: 'avg', icon: 'time', label: t.statAvgDuration, value: this.avgDurationText },
       { key: 'p95', icon: 'hourglass', label: t.statP95Duration, value: this.p95DurationText },
@@ -173,7 +175,7 @@ export class AiCostModel extends BaseModel {
    * @returns {unknown[]} TDesign 表格列配置
    * @description 历史脏数据会聚出 model='unknown' 的桶，展示时翻译为「未知」
    */
-  get modelColumns(): unknown[] {
+  get modelColumns(): TableColumn[] {
     const t = this.t.value.aiCost;
     return [
       {
@@ -185,13 +187,13 @@ export class AiCostModel extends BaseModel {
       { colKey: 'runs', title: t.colRuns },
       { colKey: 'total_tokens', title: t.colTokens,
         cell: (_h: unknown, ctx: { row: { total_tokens: number } }) =>
-          Number(ctx.row.total_tokens ?? 0).toLocaleString(), },
+          formatNumber(ctx.row.total_tokens ?? 0), },
       { colKey: 'cost_cny', title: t.colCost },
       {
         colKey: 'avg_duration_ms',
         title: t.colAvgDuration,
         cell: (_h: unknown, ctx: { row: { avg_duration_ms: number } }) =>
-          Number(ctx.row.avg_duration_ms ?? 0).toLocaleString(),
+          formatNumber(ctx.row.avg_duration_ms ?? 0),
       },
     ];
   }
@@ -201,7 +203,7 @@ export class AiCostModel extends BaseModel {
    * @returns {unknown[]} TDesign 表格列配置
    * @description 同上：name='unknown' 的桶展示为「未知工具」；耗时加千分位
    */
-  get toolColumns(): unknown[] {
+  get toolColumns(): TableColumn[] {
     const t = this.t.value.aiCost;
     return [
       {
@@ -216,7 +218,40 @@ export class AiCostModel extends BaseModel {
         colKey: 'avg_duration_ms',
         title: t.colAvgDuration,
         cell: (_h: unknown, ctx: { row: { avg_duration_ms: number } }) =>
-          Number(ctx.row.avg_duration_ms ?? 0).toLocaleString(),
+          formatNumber(ctx.row.avg_duration_ms ?? 0),
+      },
+    ];
+  }
+
+  /**
+   * 按天表格的列定义
+   * @returns {unknown[]} TDesign 表格列配置
+   * @description 列头已标注单位，单元格只放数值；数值列右对齐便于逐日对比
+   */
+  get dayColumns(): TableColumn[] {
+    const t = this.t.value.aiCost;
+    return [
+      { colKey: 'date', title: t.colDate, width: 140 },
+      {
+        colKey: 'runs',
+        title: t.colRuns,
+        align: 'right',
+        cell: (_h: unknown, ctx: { row: { runs: number } }) =>
+          formatNumber(ctx.row.runs ?? 0),
+      },
+      {
+        colKey: 'total_tokens',
+        title: t.colTokens,
+        align: 'right',
+        cell: (_h: unknown, ctx: { row: { total_tokens: number } }) =>
+          formatNumber(ctx.row.total_tokens ?? 0),
+      },
+      {
+        colKey: 'cost_cny',
+        title: t.colCost,
+        align: 'right',
+        cell: (_h: unknown, ctx: { row: { cost_cny: number } }) =>
+          Number(ctx.row.cost_cny ?? 0).toFixed(4),
       },
     ];
   }
@@ -228,7 +263,7 @@ export class AiCostModel extends BaseModel {
   get inspectionDurationText(): string {
     const ms = this.inspectionResult.value?.duration_ms ?? 0;
     if (!ms) return '';
-    return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`;
+    return formatDuration(ms);
   }
 
   /** 天数下拉选项 */
@@ -450,6 +485,7 @@ export const useAiCostModel = () => {
     isEmpty: computed(() => model.isEmpty),
     modelColumns: computed(() => model.modelColumns),
     toolColumns: computed(() => model.toolColumns),
+    dayColumns: computed(() => model.dayColumns),
     inspectionDurationText: computed(() => model.inspectionDurationText),
 
     // 方法

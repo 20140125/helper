@@ -1,0 +1,169 @@
+/*
+  ============================================================
+  整体布局：横向 flex，三段式
+    [✨ 试试]   |   [chip] [chip] [chip] ...   |   (左右渐变遮罩)
+  - 引导前缀 .__hint：flex-shrink: 0，永不被压缩
+  - 可视区 .__viewport：flex: 1 + min-width: 0，负责把宽度锁在抽屉内
+  - 滚动容器 .__scroll：在 viewport 内横向滚动
+  - 不再使用卡片外壳，背景透明，紧贴输入框上方
+
+  关键：flex 子项默认 min-width: auto 会被 chips 的 min-content 撑开，
+  导致整行溢出抽屉被裁切且 scrollWidth === clientWidth（根本滚不动）。
+  两层都加 min-width: 0 才能让 overflow-x 真正生效。
+  ============================================================
+*/
+.ai-chat-quick-examples {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+  /* 与输入框形成"母子"关系：间距收紧到 4px，少于卡片间间距 */
+  margin-bottom: 4px;
+  padding: 6px 2px;
+}
+
+/* ============================================================
+   引导前缀："✨ 试试"
+   - 用极小的图标 + 12px 灰字，仅作语义提示，不抢焦点
+   - 与 chips 之间用 8px gap 隔开，视觉上是"标签 → 列表"
+   ============================================================ */
+.ai-chat-quick-examples__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1;
+  /* 让图标和文字基线对齐 */
+  padding: 0 2px;
+  user-select: none;
+}
+
+.ai-chat-quick-examples__hint-text {
+  font-weight: 500;
+}
+
+/* ============================================================
+   可视区 + 滚动容器
+   - viewport 收缩到抽屉剩余宽度，两侧遮罩固定在它两端
+   - scroll 常驻 4px 细滚动条，桌面端可直接拖动看到后面的 chips
+   ============================================================ */
+.ai-chat-quick-examples__viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-chat-quick-examples__scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--accent-green-rgb), 0.45) transparent;
+  /* 给右侧遮罩留出空间，避免最后一个 chip 被渐变糊住 */
+  padding-right: 16px;
+}
+
+.ai-chat-quick-examples__scroll::-webkit-scrollbar {
+  height: 4px;
+}
+
+.ai-chat-quick-examples__scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ai-chat-quick-examples__scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(var(--accent-green-rgb), 0.45);
+}
+
+.ai-chat-quick-examples__scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--accent-green-rgb), 0.7);
+}
+
+/* ============================================================
+   左右渐变遮罩：用抽屉底色渐变到透明，提示"那边还有内容"。
+   放在 viewport（而非 scroll 容器）上，滚动时不会跟着 chips 卷走；
+   bottom 留 6px 让出细滚动条的位置。
+   ============================================================ */
+.ai-chat-quick-examples__fade {
+  position: absolute;
+  top: 0;
+  bottom: 6px;
+  width: 28px;
+  pointer-events: none;
+}
+
+.ai-chat-quick-examples__fade--left {
+  left: 0;
+  background: linear-gradient(
+    to right,
+    var(--ai-chat-surface, var(--bg-primary)) 0%,
+    transparent 100%
+  );
+}
+
+.ai-chat-quick-examples__fade--right {
+  right: 0;
+  background: linear-gradient(
+    to left,
+    var(--ai-chat-surface, var(--bg-primary)) 0%,
+    transparent 100%
+  );
+}
+
+/* ============================================================
+   chip 单元（用原生 <button>，不依赖 t-button，避免被全局 override 影响）
+   - 默认态：浅底无边框，低噪点
+   - hover：品牌色淡背景 + 品牌色文字，明确"可点"
+   - active：轻微下沉，提供按压反馈
+   ============================================================ */
+.ai-chat-quick-examples__chip {
+  flex-shrink: 0;
+  white-space: nowrap;
+  /* 胶囊形 */
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.05s ease;
+  /* 限制单条 chip 不会无限长，避免一条超长示例把整行撑爆 */
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ai-chat-quick-examples__chip:hover {
+  background: rgba(var(--accent-green-rgb), 0.12);
+  color: var(--accent-green);
+  border-color: rgba(var(--accent-green-rgb), 0.25);
+}
+
+.ai-chat-quick-examples__chip:active {
+  transform: translateY(1px);
+}
+
+.ai-chat-quick-examples__chip:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 1px;
+}
+
+.ai-chat-quick-examples__chip--support {
+  color: var(--accent-green, #2ba471);
+  flex-shrink: 0;
+}

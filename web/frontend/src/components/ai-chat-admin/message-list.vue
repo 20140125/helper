@@ -8,7 +8,7 @@
       :class="['message-card', inRun(message) ? 'is-in-run' : '']"
     >
       <div class="message-head">
-        <span class="message-seq">#{{ message.seq }}</span>
+        <span class="message-seq font-semibold">#{{ message.seq }}</span>
         <t-tag :theme="roleTheme(message.role)" variant="light" size="small">
           {{ roleLabel(message.role) }}
         </t-tag>
@@ -30,9 +30,9 @@
       </details>
       <details v-if="isLongAiText(message.content)" class="message-content-block" open>
         <summary>{{ t.aiChatAdmin.messageContent }}</summary>
-        <pre class="code-output message-content">{{ prettifyAiText(message.content) }}</pre>
+        <pre class="code-output message-content mt-2">{{ prettifyAiText(message.content) }}</pre>
       </details>
-      <pre v-else-if="message.content" class="code-output message-content">{{ prettifyAiText(message.content) }}</pre>
+      <pre v-else-if="message.content" class="code-output message-content mt-2">{{ prettifyAiText(message.content) }}</pre>
     </div>
   </div>
 </template>
@@ -115,74 +115,5 @@ const roleLabel = (role: string): string => {
 </script>
 
 <style scoped>
-@import '@/styles/common.css';
-
-.message-empty {
-  padding: 24px 0;
-  text-align: center;
-  color: var(--text-muted);
-}
-
-.message-card {
-  margin-bottom: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--bg-secondary);
-}
-
-.message-card.is-in-run {
-  border-color: var(--td-brand-color);
-}
-
-.message-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.message-seq {
-  font-weight: 600;
-}
-
-.message-tool-name,
-.message-content {
-  font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
-}
-
-.message-tool-name {
-  font-size: 12px;
-  color: var(--text-primary);
-}
-
-.message-detail {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.message-detail summary,
-.message-content-block > summary {
-  cursor: pointer;
-}
-
-.message-content-block > summary {
-  margin-top: 8px;
-  color: var(--text-secondary);
-}
-
-.message-code,
-.message-content {
-  max-height: 360px;
-  overflow: auto;
-  border-radius: 4px;
-  background: var(--bg-primary);
-}
-
-.message-content {
-  margin-top: 8px;
-}
+@import "@/styles/components/ai-chat-admin/message-list.css";
 </style>

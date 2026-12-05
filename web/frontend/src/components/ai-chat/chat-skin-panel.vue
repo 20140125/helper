@@ -52,7 +52,7 @@
     <div class="ai-chat-skin-panel__hint">{{ t.aiChat.skinUploadHint }}</div>
     <input
       ref="fileInput"
-      class="ai-chat-skin-panel__file"
+      class="ai-chat-skin-panel__file hidden"
       type="file"
       accept="image/jpeg,image/png,image/webp,image/gif"
       @change="onFileChange"
@@ -150,96 +150,5 @@ const onFileChange = (event: Event): void => {
 </script>
 
 <style scoped>
-.ai-chat-skin-panel {
-  padding: 4px 2px 2px;
-  color: var(--text-primary);
-}
-
-.ai-chat-skin-panel__title {
-  font-size: 14px;
-  font-weight: 600;
-  margin-bottom: 12px;
-}
-
-.ai-chat-skin-panel__section {
-  font-size: 12px;
-  color: var(--text-secondary);
-  margin: 12px 0 8px;
-}
-
-.ai-chat-skin-panel__presets {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.ai-chat-skin-preset {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 5px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: transparent;
-  cursor: pointer;
-  transition: border-color 0.15s, transform 0.15s;
-}
-
-.ai-chat-skin-preset:hover {
-  border-color: var(--accent-primary);
-  transform: translateY(-1px);
-}
-
-.ai-chat-skin-preset--active {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 1px var(--accent-primary);
-}
-
-.ai-chat-skin-preset__swatch {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 38px;
-  border-radius: 5px;
-  background-size: cover;
-  background-position: center;
-  color: #fff;
-  font-size: 16px;
-}
-
-.ai-chat-skin-preset__label {
-  font-size: 11px;
-  color: var(--text-secondary);
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ai-chat-skin-panel__preview {
-  height: 72px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  background-size: cover;
-  background-position: center;
-  margin-bottom: 8px;
-}
-
-.ai-chat-skin-panel__actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.ai-chat-skin-panel__hint {
-  margin-top: 8px;
-  font-size: 11px;
-  color: var(--text-muted);
-  line-height: 1.5;
-}
-
-.ai-chat-skin-panel__file {
-  display: none;
-}
+@import "@/styles/components/ai-chat/chat-skin-panel.css";
 </style>

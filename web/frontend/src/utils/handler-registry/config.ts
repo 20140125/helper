@@ -1,6 +1,6 @@
-import type { HandlerRegistry } from '@/types/handler-registry';
 import PROVINCE_CITY_DATA from '@/data/city-data';
 import { getLocaleText, isEditing, type FormData } from './shared';
+import type { HandlerRegistry } from '@/types/handler-registry';
 
 /** 根据选中省份返回对应城市列表 */
 const buildCityOptions = (data: FormData) => {

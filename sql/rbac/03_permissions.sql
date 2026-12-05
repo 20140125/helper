@@ -101,3 +101,7 @@ INSERT IGNORE INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name
 INSERT IGNORE INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `label`, `description`, `type`, `route`) VALUES
   ('AI_SKILL_DOCS_VIEW', 'ai-skill-docs:view', 'ai-skill-docs', '技能说明书', '查看技能说明书', '进入技能库页，查看贾维斯按需加载的技能卡片、说明书正文与安装状态', 'view', '/skill-store'),
   ('AI_SKILL_DOCS_EDIT', 'ai-skill-docs:edit', 'ai-skill-docs', '技能说明书', '维护技能说明书', '新增、编辑、删除、停用 md 技能与重载快照', 'edit', NULL);
+
+-- ── 节日祝福语 AI 编写独立权限（幂等补充）──────────────────
+INSERT IGNORE INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `label`, `description`, `type`, `route`) VALUES
+  ('GREETINGS_AI_WRITE', 'greetings:ai-write', 'greetings', '节日祝福语', 'AI 编写祝福语', '使用 AI 生成或润色节日祝福语草稿；保存仍受 greetings:edit 控制，viewer 默认不授予', 'edit', NULL);

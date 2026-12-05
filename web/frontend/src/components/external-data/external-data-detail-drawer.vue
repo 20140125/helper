@@ -1,23 +1,24 @@
 <template>
-  <t-drawer
-    v-model:visible="visible"
+  <form-drawer
+    v-model="visible"
+    :t="t"
     :header="t.externalData.detailTitle"
     :footer="false"
-    size="72%"
-    attach="body"
+    :close-on-overlay-click="true"
+    desktop-size="72%"
     @close="emit('close')"
   >
     <div class="external-data-detail">
       <div v-if="batchMeta.length > 0" class="external-data-meta">
-        <div v-for="meta in batchMeta" :key="meta.label" class="external-data-meta-item">
-          <span class="external-data-meta-label">{{ meta.label }}</span>
+        <div v-for="meta in batchMeta" :key="meta.label" class="external-data-meta-item u-meta-stack">
+          <span class="external-data-meta-label u-meta-caption">{{ meta.label }}</span>
           <span class="external-data-meta-value" :title="meta.value">{{ meta.value }}</span>
         </div>
       </div>
 
-      <div class="external-data-section-head">
+      <div class="external-data-section-head u-section-head">
         <span class="external-data-section-title">{{ t.externalData.itemListTitle }}</span>
-        <span class="external-data-section-count">{{ t.externalData.totalLabel }} {{ items.length }}</span>
+        <span class="external-data-section-count muted-caption">{{ t.externalData.totalLabel }} {{ items.length }}</span>
       </div>
 
       <div v-if="items.length === 0 && !loading" class="external-data-empty">
@@ -39,7 +40,7 @@
         >
           <template #rank_no="{ row }">
             <span v-if="row.rank_no" class="external-data-rank">#{{ row.rank_no }}</span>
-            <span v-else class="external-data-placeholder">—</span>
+            <span v-else class="external-data-placeholder u-text-muted">—</span>
           </template>
           <template #title="{ row }">
             <span class="external-data-title" :title="row.title ?? ''">{{ row.title || '—' }}</span>
@@ -63,12 +64,12 @@
             <span v-else class="external-data-image-empty"><t-icon name="image" size="16px" /></span>
           </template>
           <template #value_text="{ row }">
-            <span class="external-data-value">{{ row.value_text ?? row.value_num ?? '—' }}</span>
+            <span class="external-data-value u-section-title">{{ row.value_text ?? row.value_num ?? '—' }}</span>
           </template>
           <template #trend="{ row }">
             <span class="external-data-trend" :class="trendClass(row.trend)">{{ trendSymbol(row.trend) }}</span>
           </template>
-          <template #operation="{ row }">
+          <template #actions="{ row }">
             <t-button size="small" variant="text" theme="primary" @click.stop="toggleRow(row._rowKey)">
               {{ expandedKey === row._rowKey ? t.common.close : t.externalData.viewBtn }}
             </t-button>
@@ -94,7 +95,7 @@
               </div>
 
               <div class="external-data-field-grid">
-                <div v-for="field in detailFields(row)" :key="field.key" class="external-data-field">
+                <div v-for="field in detailFields(row)" :key="field.key" class="external-data-field u-meta-stack">
                   <span class="external-data-field-key">{{ field.key }}</span>
                   <a
                     v-if="field.key === 'item_url' && isUrl(field.value)"
@@ -106,14 +107,14 @@
                   <t-tag v-else-if="field.key === 'item_type' && field.value !== '—'" variant="light" size="small">
                     {{ field.value }}
                   </t-tag>
-                  <span v-else class="external-data-field-value" :title="field.value">{{ field.value }}</span>
+                  <span v-else class="external-data-field-value u-value-text" :title="field.value">{{ field.value }}</span>
                 </div>
               </div>
 
               <div v-if="formatExtra(row.extra_json)" class="external-data-raw">
                 <div class="external-data-raw-head">
                   <span class="external-data-raw-title">{{ t.externalData.extraJsonLabel }}</span>
-                  <div class="external-data-raw-tools">
+                  <div class="external-data-raw-tools flex items-center gap-2">
                     <t-radio-group v-model="rawTab" variant="default-filled" size="small">
                       <t-radio-button value="json">{{ t.externalData.tabJson }}</t-radio-button>
                       <t-radio-button value="markdown">{{ t.externalData.tabMarkdown }}</t-radio-button>
@@ -140,16 +141,18 @@
         </t-table>
       </div>
     </div>
-  </t-drawer>
+  </form-drawer>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import MarkdownPreview from '@/components/common/markdown-preview.vue';
+import FormDrawer from '@/components/common/form-drawer.vue';
 import { EXTERNAL_DATA_DETAIL_FIELDS } from '@/constants/external-data';
 import { jsonToMarkdown } from '@/utils/external-data';
 import { writeClipboard } from '@/utils/clipboard';
+import { prettifyJson } from '@/utils/format';
 import type { Locale } from '@/types/locale';
 import type { ExternalDataBatch, ExternalDataColumn, ExternalDataItem } from '@/types/external-data';
 
@@ -260,11 +263,7 @@ const rawTab = ref<'json' | 'markdown'>('json');
 const formatExtra = (value: unknown): string => {
   if (value === null || value === undefined || value === '') return '';
   if (typeof value === 'string') {
-    try {
-      return JSON.stringify(JSON.parse(value), null, 2);
-    } catch {
-      return value;
-    }
+    return prettifyJson(value) ?? value;
   }
   try {
     return JSON.stringify(value, null, 2);
@@ -291,304 +290,5 @@ const copyExtra = async (row: ItemTableRow): Promise<void> => {
 </script>
 
 <style scoped>
-@import "@/styles/scrollbar.css";
-
-.external-data-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding-bottom: 8px;
-}
-
-.external-data-meta {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px 20px;
-  padding: 14px 18px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-}
-
-.external-data-meta-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.external-data-meta-label {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.external-data-meta-value {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  word-break: break-all;
-}
-
-.external-data-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.external-data-section-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.external-data-section-title::before {
-  content: "";
-  width: 3px;
-  height: 14px;
-  border-radius: 2px;
-  background: var(--accent-primary);
-}
-
-.external-data-section-count {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.external-data-table-wrap {
-  width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-}
-
-.external-data-rank {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 26px;
-  height: 22px;
-  padding: 0 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--accent-primary);
-  background: rgba(99, 102, 241, 0.12);
-  border-radius: 6px;
-}
-
-.external-data-placeholder {
-  color: var(--text-muted);
-}
-
-.external-data-title {
-  display: block;
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.external-data-subtitle {
-  display: block;
-  overflow: hidden;
-  font-size: 12px;
-  color: var(--text-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.external-data-thumb {
-  display: block;
-  width: 56px;
-  height: 32px;
-  object-fit: cover;
-  border: 1px solid var(--border-color);
-  border-radius: 5px;
-  cursor: zoom-in;
-}
-
-.external-data-image-empty {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 32px;
-  color: var(--text-muted);
-  background: var(--bg-secondary);
-  border: 1px dashed var(--border-color);
-  border-radius: 5px;
-}
-
-.external-data-value {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.external-data-trend {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.external-data-trend--up {
-  color: var(--accent-green);
-}
-
-.external-data-trend--down {
-  color: var(--accent-red);
-}
-
-.external-data-trend--flat {
-  color: var(--text-muted);
-}
-
-.external-data-detail-card {
-  margin: 6px 0 10px;
-  padding: 16px 18px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-left: 3px solid var(--accent-primary);
-  border-radius: 10px;
-}
-
-.external-data-detail-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 12px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.external-data-detail-card-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.external-data-detail-card-name {
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.external-data-field-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px 20px;
-}
-
-.external-data-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.external-data-field-key {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.external-data-field-value {
-  font-size: 13px;
-  color: var(--text-primary);
-  word-break: break-all;
-}
-
-.external-data-link {
-  font-size: 13px;
-  color: var(--accent-primary);
-  text-decoration: none;
-  word-break: break-all;
-}
-
-.external-data-link:hover {
-  text-decoration: underline;
-}
-
-.external-data-raw {
-  padding-top: 14px;
-  margin-top: 16px;
-  border-top: 1px solid var(--border-color);
-}
-
-.external-data-raw-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  margin-bottom: 8px;
-}
-
-.external-data-raw-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.external-data-raw-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.external-data-json {
-  max-height: 260px;
-  padding: 12px 14px;
-  margin: 0;
-  overflow: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  line-height: 1.7;
-  white-space: pre-wrap;
-  word-break: break-all;
-  color: var(--log-code-color);
-  background: var(--log-code-bg);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-}
-
-.external-data-md {
-  max-height: 260px;
-  padding: 12px 14px;
-  overflow: auto;
-  color: var(--text-primary);
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-}
-
-.external-data-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 200px;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-@media (max-width: 768px) {
-  .external-data-meta {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .external-data-field-grid {
-    grid-template-columns: 1fr;
-  }
-}
+@import "@/styles/components/external-data/external-data-detail-drawer.css";
 </style>

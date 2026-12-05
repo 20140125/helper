@@ -1010,7 +1010,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 
 ## 1. 数据都在数据库（结构化业务表）
 
-运行时数据全部以 MySQL 结构化业务表为唯一真源：Web 侧由领域模块直连读写，shell 侧走 `scripts/cache_db.sh` 的 `db_query`（只读 SELECT，输出平表行 JSON 数组）与 `db_exec`（事务内执行一组参数化写语句）。按缓存键整文件覆写的适配层、`.cache/` 目录、`hp_kv_state` 通用状态 KV 表与按资源类型分表的 `hp_cache_res_*` 分类表都已下线。下表列出常用业务表与维护入口：
+运行时数据全部以 MySQL 结构化业务表为唯一真源：Web 侧由领域模块直连读写，shell 侧走 `scripts/cache_db.sh` 的 `db_query`（只读 SELECT，输出平表行 JSON 数组）与 `db_exec`（事务内执行一组参数化写语句）。按缓存键整文件覆写的适配层、`.cache/` 目录与按资源类型分表的 `hp_cache_res_*` 分类表都已下线。下表列出常用业务表与维护入口：
 
 | 业务表 | 内容 | 谁在改 / 种子 |
 |------|------|---------------|

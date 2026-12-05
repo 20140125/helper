@@ -46,14 +46,10 @@ const emit = defineEmits<{
 /** 抽屉显示状态（v-model:visible，Vue 3.4+ defineModel 语法糖） */
 const visibleModel = defineModel<boolean>('visible', { required: true });
 
-/** 确认表单数据（v-model:form，Vue 3.4+ defineModel 语法糖） */
-const formModel = defineModel<Record<string, unknown>>('form', { required: true });
+/** 确认表单数据（v-model:formData，Vue 3.4+ defineModel 语法糖） */
+const formModel = defineModel<Record<string, unknown>>('formData', { required: true });
 </script>
 
 <style scoped>
-.db-init-help {
-  margin: 14px 0;
-  font-size: 13px;
-  color: var(--text-muted);
-}
+@import "@/styles/components/database/database-init-drawer.css";
 </style>

@@ -1,3 +1,4 @@
+import { BaseService } from './base-service';
 import type {
   KnowledgeOverviewResponse,
   KnowledgeDocResponse,
@@ -7,7 +8,6 @@ import type {
   KnowledgeSearchResponse,
   KnowledgeDocFormData,
 } from '@/types/knowledge';
-import { BaseService } from './base-service';
 
 // ==============================
 // Service 类

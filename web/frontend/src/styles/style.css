@@ -28,6 +28,7 @@ html:not(.theme-transitioning) body {
 /* 主要元素的过渡效果 */
 html:not(.theme-transitioning) .card,
 html:not(.theme-transitioning) .stat-card,
+html:not(.theme-transitioning) .metric-card,
 html:not(.theme-transitioning) .sidebar-inner,
 html:not(.theme-transitioning) .topbar {
   transition: background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
@@ -685,7 +686,7 @@ html.theme-transitioning * {
 .card {
   background: var(--bg-card);
   border-radius: 14px;
-  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent-primary);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
@@ -735,11 +736,175 @@ html.theme-transitioning * {
   padding: 22px;
 }
 
+/* ===== RBAC 实体卡片（用户管理 / 角色管理共用） ===== */
+.entity-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+  border-left: 3px solid var(--accent-primary);
+  border-radius: 12px;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.entity-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(var(--accent-primary-rgb, 99, 102, 241), 0.1);
+}
+
+.entity-card:focus-within {
+  border-color: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.5);
+}
+
+/* 锁定实体（系统超管账号 / super_admin 角色）用琥珀色强调 */
+.entity-card--locked {
+  border-color: rgba(var(--accent-amber-rgb, 245, 158, 11), 0.35);
+}
+
+.entity-card--locked:hover,
+.entity-card--locked:focus-within {
+  border-color: rgba(var(--accent-amber-rgb, 245, 158, 11), 0.6);
+  box-shadow: 0 8px 24px rgba(var(--accent-amber-rgb, 245, 158, 11), 0.1);
+}
+
+.entity-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.entity-card__avatar {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--accent-primary);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.entity-card__avatar--locked {
+  background: var(--accent-amber, #f59e0b);
+}
+
+.entity-card__identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.entity-card__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.entity-card__title-strong {
+  color: var(--text-primary);
+}
+
+.entity-card__title-muted {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.entity-card__tag {
+  margin-top: 6px;
+  max-width: 100%;
+}
+
+.entity-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+}
+
+.entity-card__meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.entity-card__meta-row > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entity-card__footer {
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+.entity-card__locked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 12px;
+  color: var(--accent-amber, #f59e0b);
+}
+
+.entity-card__action {
+  width: 100%;
+}
+
+.entity-card__action-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.entity-card__action-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.entity-panel__count {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.entity-panel__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 0;
+  gap: 12px;
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entity-card {
+    transition: none;
+  }
+
+  .entity-card:hover {
+    transform: none;
+  }
+}
+
 /* ===== 统计卡片 ===== */
 .stat-card {
   background: var(--bg-card);
   border-radius: 14px;
-  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent-primary) !important;
   padding: 22px;
   transition: all 0.25s ease;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.04);
@@ -1349,8 +1514,9 @@ html.theme-transitioning * {
   color: var(--text-muted) !important;
 }
 
-/* ===== 通用统计指标卡片（与 rule-type-card 同风格：bg-card + 顶部渐变线 + hover 上浮） ===== */
-.stat-card {
+/* ===== 通用指标卡（ai-cost / rules 共用：bg-card + 顶部渐变线 + hover 上浮） ===== */
+.metric-card,
+.rule-type-card {
   background: var(--bg-card);
   border-radius: 12px;
   border: 1px solid var(--border-color);
@@ -1361,70 +1527,19 @@ html.theme-transitioning * {
   overflow: hidden;
 }
 
-.stat-card:hover {
-  border-color: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.3);
-  transform: translateY(-4px);
-  box-shadow: 0 12px 32px rgba(var(--accent-primary-rgb, 99, 102, 241), 0.1), 0 4px 12px rgba(0, 0, 0, 0.08);
-}
-
-.stat-card__top-line {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--accent-primary, rgba(99, 102, 241, 0.6)), transparent);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.stat-card:hover .stat-card__top-line {
-  opacity: 1;
-}
-
-.stat-card__icon {
-  font-size: 1rem;
-  color: var(--accent-primary, rgba(99, 102, 241, 0.9));
-  transition: transform 0.25s ease;
-}
-
-.stat-card:hover .stat-card__icon {
-  transform: scale(1.12);
-}
-
-.stat-card__label {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--text-muted);
-}
-
-.stat-card__num {
-  font-size: 20px;
-  line-height: 1.25;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-}
-
-/* ===== Rules 页面 ===== */
 .rule-type-card {
-  background: var(--bg-card);
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
   padding: 14px 16px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-  position: relative;
-  overflow: hidden;
 }
 
+.metric-card:hover,
 .rule-type-card:hover {
   border-color: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.3);
   transform: translateY(-4px);
   box-shadow: 0 12px 32px rgba(var(--accent-primary-rgb, 99, 102, 241), 0.1), 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
-/* 顶部渐变装饰线 */
+/* 顶部渐变装饰线（各指标卡共用，hover 显现） */
+.metric-card__top-line,
 .rule-type-card__top-line {
   position: absolute;
   top: 0;
@@ -1436,27 +1551,48 @@ html.theme-transitioning * {
   transition: opacity 0.3s ease;
 }
 
+.metric-card:hover .metric-card__top-line,
 .rule-type-card:hover .rule-type-card__top-line {
   opacity: 1;
 }
 
 /* 图标 hover 缩放 */
+.metric-card__icon,
 .rule-type-card__icon {
   font-size: 1rem;
   display: inline-block;
   transition: transform 0.25s ease;
 }
 
+.metric-card__icon {
+  color: var(--accent-primary, rgba(99, 102, 241, 0.9));
+}
+
+.metric-card:hover .metric-card__icon,
 .rule-type-card:hover .rule-type-card__icon,
 .rule-type-card:active .rule-type-card__icon {
   transform: scale(1.12);
+}
+
+.metric-card__label {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.metric-card__num {
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
 }
 
 /* 规则卡片 */
 .rule-card {
   background: var(--bg-card);
   border-radius: 14px;
-  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent-primary);
   padding: 16px 18px;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
@@ -1490,7 +1626,7 @@ html.theme-transitioning * {
 }
 
 .rule-card--disabled {
-  opacity: 0.55;
+  opacity: 0.8;
 }
 
 .rule-code {
@@ -1635,11 +1771,13 @@ html.theme-transitioning * {
     box-shadow: 0 12px 32px rgba(var(--accent-primary-rgb, 99, 102, 241), 0.08), 0 4px 12px rgba(0, 0, 0, 0.06) !important;
   }
 
-  .stat-card {
+  .stat-card,
+  .metric-card {
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03) !important;
   }
 
-  .stat-card:hover {
+  .stat-card:hover,
+  .metric-card:hover {
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08) !important;
   }
 
@@ -1851,36 +1989,36 @@ html.theme-transitioning * {
 }
 
 /* ===== 按钮与表单项统一圆角（rounded-lg = 8px） ===== */
-@layer utilities {
-  /* 按钮 */
-  .t-button {
-    @apply !rounded-lg;
-  }
+/* 不放在 @layer utilities 中：各组件 CSS 已收敛到 styles/*.css，这些类名不再出现在
+   Tailwind content 扫描的 .vue 文件里，放在 utilities 层会被 purge 掉 */
+/* 按钮 */
+.t-button {
+  @apply !rounded-lg;
+}
 
-  /* 输入框 */
-  .t-input {
-    @apply !rounded-lg;
-  }
+/* 输入框 */
+.t-input {
+  @apply !rounded-lg;
+}
 
-  /* 下拉选择框 */
-  .t-select__wrap .t-input {
-    @apply !rounded-lg;
-  }
+/* 下拉选择框 */
+.t-select__wrap .t-input {
+  @apply !rounded-lg;
+}
 
-  /* 多行文本框 */
-  .t-textarea__inner {
-    @apply !rounded-lg;
-  }
+/* 多行文本框 */
+.t-textarea__inner {
+  @apply !rounded-lg;
+}
 
-  /* 弹出层（Select 下拉面板） */
-  .t-select-dropdown .t-popup__content {
-    @apply !rounded-lg;
-  }
+/* 弹出层（Select 下拉面板） */
+.t-select-dropdown .t-popup__content {
+  @apply !rounded-lg;
+}
 
-  /* 标签 */
-  .t-tag {
-    @apply !rounded-lg;
-  }
+/* 标签 */
+.t-tag {
+  @apply !rounded-lg;
 }
 
 /* ===== TDesign Tooltip 颜色覆盖 ===== */
@@ -2271,7 +2409,8 @@ html.theme-transitioning * {
   }
 
   /* 统计卡片：减小最小高度和内边距 */
-  .stat-card {
+  .stat-card,
+  .metric-card {
     min-height: auto;
     padding: 14px;
   }
@@ -2362,11 +2501,11 @@ html.theme-transitioning * {
 /* ===== 全局超链接样式 ===== */
 a {
   text-decoration: none;
-  color: var(--td-brand-color);
+  color: var(--accent-primary);
 }
 
 a:hover {
-  color: var(--td-brand-color-hover);
+  color: var(--accent-secondary);
 }
 /* ===== 移动端：card-header 按钮隐藏文字仅显示图标 ===== */
 /* 适用于所有使用 card-panel 的页面（cache、logs、config、playground 等） */
@@ -2390,60 +2529,6 @@ a:hover {
 .page-content .t-pagination__total,
 .paginated-table .t-pagination__total {
   flex: 0 0 auto;
-}
-
-/* ===== 回到顶部按钮（back-to-top 组件） ===== */
-.back-to-top {
-  position: fixed;
-  right: 28px;
-  bottom: 32px;
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  border: 1px solid var(--border-color);
-  background: var(--bg-card);
-  color: var(--text-primary);
-  cursor: pointer;
-  font-size: 18px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
-  z-index: 1500;
-}
-
-.back-to-top:hover {
-  background: var(--td-brand-color);
-  color: #fff;
-  transform: translateY(-2px);
-}
-
-.back-to-top:active {
-  transform: translateY(0);
-}
-
-/* 淡入淡出过渡（配合 <transition name="back-to-top-fade"> 使用） */
-.back-to-top-fade-enter-active,
-.back-to-top-fade-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.back-to-top-fade-enter-from,
-.back-to-top-fade-leave-to {
-  opacity: 0;
-  transform: translateY(8px);
-}
-
-/* 移动端：缩小尺寸并贴近边缘 */
-@media (max-width: 768px) {
-  .back-to-top {
-    right: 16px;
-    bottom: 20px;
-    width: 38px;
-    height: 38px;
-    font-size: 16px;
-  }
 }
 
 /* ===== 页面锚点导航（page-anchor 组件） ===== */
@@ -2495,7 +2580,7 @@ a:hover {
 }
 
 .page-anchor-list__item--active {
-  color: var(--td-brand-color);
+  color: var(--accent-primary);
   background: var(--bg-hover, rgba(255, 255, 255, 0.04));
 }
 

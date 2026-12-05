@@ -130,7 +130,7 @@ web/
 | `/message-templates` | 消息模板 | 模板 CRUD + 实时预览 |
 | `/interface-management` | 接口管理 | API 条目 CRUD、执行调试 |
 | `/interface-categories` | 接口分类 | 分类管理 |
-| `/greetings` | 祝福语管理 | 节日祝福语分组、Markdown 编辑 |
+| `/greetings` | 祝福语管理 | 节日祝福语分组、Markdown 编辑；AI 编写草稿按钮需 `GREETINGS_AI_WRITE` 权限，生成结果只回填表单、确认后保存 |
 | `/reminder-quotes` | 提醒寄语 | 早安/午餐/下班等寄语库 |
 | `/approvals` | AI 审批 | 贾维斯增删改审批单：通过执行 / 驳回（仅超级管理员可决策） |
 | `/skill-store` | 技能库 | 唯一技能入口（`hp_ai_skill_docs`）：卡片式展示每个技能，安装 = 启用、卸载 = 停用（不删数据），可编辑说明书正文、AI 帮写草稿、查看详情与刷新快照，保存后即时生效 |
@@ -193,7 +193,8 @@ web/
 | `/api/templates` | 消息模板 CRUD / 预览 | `TEMPLATES_VIEW` / `TEMPLATES_EDIT` |
 | `/api/api-management/categories` | 接口分类 CRUD | `API_CATEGORY_VIEW` / `API_CATEGORY_EDIT` |
 | `/api/api-management/items` | API 条目 CRUD / execute | `API_MANAGEMENT_VIEW` / `API_MANAGEMENT_EDIT` |
-| `/api/greetings` | 祝福语管理 | `GREETINGS_VIEW` / `GREETINGS_EDIT` |
+| `/api/greetings` | 祝福语管理 CRUD | `GREETINGS_VIEW` / `GREETINGS_EDIT` |
+| `/api/greetings/ai-draft` | AI 编写祝福语草稿（只返回不写库，独立鉴权） | `GREETINGS_AI_WRITE` |
 | `/api/reminder-quotes` | 提醒寄语管理 | `REMINDER_QUOTES_VIEW` / `REMINDER_QUOTES_EDIT` |
 | `/api/skill-map/amap-config` | 高德地图选点配置（供配置页 / 地理编码页地图选点）；端点由 `app.use('/api/skill-map', ...)` 挂载，依赖 `/api/skill-map` 前缀权限映射 | `SKILL_MAP_VIEW` |
 | `/api/ai-skill-docs` | 技能说明书查询 / 表单选项 / 保存 / 快照重载（列表、装卸、正文编辑与 AI 帮写见 `/api/skill-store`） | `AI_SKILL_DOCS_VIEW` / `AI_SKILL_DOCS_EDIT` |

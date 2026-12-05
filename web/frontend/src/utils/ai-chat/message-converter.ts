@@ -1,3 +1,4 @@
+import { ChatRole } from '@/types/ai-chat';
 import type {
   ChatContentPart,
   ChatMessage,
@@ -5,7 +6,6 @@ import type {
   UiMessage,
   UiToolCall,
 } from '@/types/ai-chat';
-import { ChatRole } from '@/types/ai-chat';
 
 // ==============================
 // 工具函数

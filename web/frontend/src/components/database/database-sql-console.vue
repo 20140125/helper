@@ -106,37 +106,5 @@ watch(() => sqlModel.value, (value: string) => {
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-@import "@/styles/scrollbar.css";
-
-.db-sql-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.db-sql-hint {
-  margin-left: auto;
-  align-self: center;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.db-sub-title {
-  margin: 18px 0 8px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.db-table-scroll {
-  overflow: auto;
-  max-height: 360px;
-}
-
-.db-hint {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-bottom: 6px;
-}
+@import "@/styles/components/database/database-sql-console.css";
 </style>

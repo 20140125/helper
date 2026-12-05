@@ -19,6 +19,16 @@
       </div>
     </div>
     <div class="topbar-right">
+      <t-badge :count="realtimeStore.unread + realtimeStore.chatUnread" :offset="[-4, 2]" size="small">
+        <t-button
+          variant="text"
+          class="app-icon-btn app-icon-btn--bordered"
+          :title="t.messages.pageTitle"
+          @click="goMessages"
+        >
+          <template #icon><t-icon name="chat" size="18px" /></template>
+        </t-button>
+      </t-badge>
       <div
         class="status-badge"
         :class="statusStore.daemonRunning ? 'status-running' : 'status-stopped'"
@@ -60,7 +70,7 @@
               >
                 <span class="theme-menu-dot" :style="{ background: style.preview }" />
                 <span class="theme-menu-icon">{{ style.icon }}</span>
-                <span class="theme-menu-label">{{ style.label }}</span>
+                <span class="theme-menu-label flex-1">{{ style.label }}</span>
                 <t-icon v-if="currentStyleId === style.id" name="check" size="14px" class="theme-menu-check" />
               </div>
               <!-- 自定义主题：合并颜色选择器 -->
@@ -72,7 +82,7 @@
               >
                 <span class="theme-menu-dot" :style="{ background: accentPrimary }" />
                 <span class="theme-menu-icon">{{ style.icon }}</span>
-                <span class="theme-menu-label">{{ style.label }}</span>
+                <span class="theme-menu-label flex-1">{{ style.label }}</span>
                 <t-icon v-if="currentStyleId === 'custom'" name="check" size="14px" class="theme-menu-check" />
                 <input
                   ref="colorPickerRef"
@@ -201,12 +211,26 @@ import {
 } from '@/constants/user-appearance';
 import type { Locale } from '@/types/locale';
 import type { ThemeStyle } from '@/types/theme';
+import { useRouter } from 'vue-router';
+import { useRealtimeStore } from '@/stores/realtime';
 
 const statusStore = useStatusStore();
 /** 全局系统背景状态，用于判断遮挡层设置项是否需要显示 */
 const background = useAppBackgroundStore();
 /** 按用户的遮挡层不透明度状态 */
 const appearance = useUserAppearanceStore();
+const router = useRouter();
+/** 全局长连接状态，用于顶栏未读红点 */
+const realtimeStore = useRealtimeStore();
+/** 跳转消息中心 */
+/**
+ * 顶栏消息入口：有聊天未读时直达「用户沟通」，避免落在收件箱后还要再点一次
+ * @returns {void}
+ */
+const goMessages = (): void => {
+  const tab = realtimeStore.chatUnread > 0 && realtimeStore.unread === 0 ? 'chat' : 'inbox';
+  void router.push({ path: '/messages', query: { tab } });
+};
 
 const props = defineProps<{
   /** i18n 完整文案对象（由父组件通过 LocaleStore.t 传入，响应式） */
@@ -359,219 +383,10 @@ defineExpose({ colorPickerRef });
 </script>
 
 <style scoped>
-/* 仅保留本组件独有的表现：位置、布局、装饰元素。
-   按钮外观由全局 .app-icon-btn / .app-pill-btn / .app-mode-btn 提供。 */
-
-/* 主题选择器包裹层 */
-.theme-selector {
-  position: relative;
-  flex-shrink: 0;
-}
-
-/* 主题选择器中的颜色预览小圆点 */
-.theme-preview-dot {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15);
-  transition: all 0.2s ease;
-}
-
-.theme-selector-btn:hover .theme-preview-dot {
-  transform: scale(1.1);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25), 0 0 8px var(--glow-primary);
-}
-
-.theme-label {
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-/* 亮/暗模式切换分段按钮组外包裹 */
-.theme-mode-toggle {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 3px;
-  flex-shrink: 0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.1);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.theme-mode-toggle:hover {
-  border-color: var(--border-hover);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 4px rgba(0, 0, 0, 0.15);
-}
-
-/* 语言按钮 emoji 字体适配（覆盖默认 16px 图标字号） */
-.lang-btn__emoji {
-  font-size: 16px;
-  line-height: 1;
-}
+@import "@/styles/components/layout/app-topbar-scoped.css";
 </style>
 
 <!-- 非 scoped 样式：Teleport 到 body 的下拉菜单 -->
 <style>
-/* 主题下拉菜单（teleport 到 body，不能用 scoped） */
-.theme-menu {
-  min-width: 180px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-  padding: 6px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25), 0 2px 8px rgba(0, 0, 0, 0.15);
-  z-index: 9000;
-  backdrop-filter: blur(12px);
-}
-
-.theme-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 7px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.theme-menu-item:hover {
-  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.08);
-  color: var(--text-primary);
-}
-
-.theme-menu-item.active {
-  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.12);
-  color: var(--accent-primary);
-}
-
-.theme-menu-dot {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  box-shadow: 0 0 0 1.5px rgba(128, 128, 128, 0.2);
-}
-
-.theme-menu-item.active .theme-menu-dot {
-  box-shadow: 0 0 0 2px var(--accent-primary);
-}
-
-.theme-menu-icon {
-  font-size: 14px;
-  flex-shrink: 0;
-}
-
-.theme-menu-label {
-  flex: 1;
-}
-
-.theme-menu-check {
-  color: var(--accent-primary);
-  flex-shrink: 0;
-}
-
-/* 自动主题时间设置 */
-.theme-menu-auto {
-  padding: 8px 10px;
-  margin-top: 4px;
-  border-top: 1px solid var(--border-color);
-}
-
-.auto-title {
-  margin-bottom: 6px;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.auto-time-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 4px 0;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.auto-time-input {
-  width: 108px;
-  padding: 3px 6px;
-  border: 1px solid var(--border-color);
-  border-radius: 5px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: 12px;
-}
-
-/* 背景图遮挡层不透明度（按用户保存） */
-.theme-menu-surface {
-  padding: 8px 10px 10px;
-  margin-top: 4px;
-  border-top: 1px solid var(--border-color);
-}
-
-.surface-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.surface-value {
-  color: var(--accent-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-.surface-slider {
-  width: 100%;
-  margin: 10px 0 6px;
-  accent-color: var(--accent-primary);
-  cursor: pointer;
-}
-
-.surface-hint {
-  color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-/* 自定义主题项：整行可点击打开颜色选择器 */
-.theme-menu-custom-item {
-  position: relative;
-  cursor: pointer;
-}
-
-.theme-menu-custom-item .color-picker-input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-  border: none;
-  padding: 0;
-}
-
-/* 下拉菜单动画 */
-.theme-menu-enter-active {
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.theme-menu-leave-active {
-  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.theme-menu-enter-from,
-.theme-menu-leave-to {
-  opacity: 0;
-  transform: translateY(-6px) scale(0.96);
-}
+@import "@/styles/components/layout/app-topbar-global.css";
 </style>

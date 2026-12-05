@@ -119,8 +119,10 @@ html[data-app-bg='1'] .page-content::before {
    卡片不再加毛玻璃模糊与投影，顶栏也不再模糊，避免中间内容看起来比侧栏多蒙一层 */
 html[data-app-bg='1'] .card,
 html[data-app-bg='1'] .stat-card,
+html[data-app-bg='1'] .metric-card,
 html[data-app-bg='1'] .card:hover,
-html[data-app-bg='1'] .stat-card:hover {
+html[data-app-bg='1'] .stat-card:hover,
+html[data-app-bg='1'] .metric-card:hover {
   backdrop-filter: none;
   box-shadow: none !important;
 }
@@ -155,7 +157,8 @@ html[data-app-bg='1'] .page-content {
 
 /* 卡片不再重复铺底色，避免与主内容区叠加后又变成「多一层」的实色块 */
 html[data-app-bg='1'] .card,
-html[data-app-bg='1'] .stat-card {
+html[data-app-bg='1'] .stat-card,
+html[data-app-bg='1'] .metric-card {
   background-color: transparent !important;
 }
 

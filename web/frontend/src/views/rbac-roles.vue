@@ -30,7 +30,7 @@
 
     <!-- 角色编辑抽屉 -->
     <role-form-drawer
-      v-model:drawer-visible="roleDrawerVisible"
+      v-model:visible="roleDrawerVisible"
       v-model:form-data="roleFormData"
       :t="t"
       :is-mobile="isMobile"
@@ -44,8 +44,8 @@
       :is-group-all-checked="permissionSelection.isGroupAllChecked"
       :is-group-indeterminate="permissionSelection.isGroupIndeterminate"
       :set-role-form-ref="setRoleFormRef"
-      @submit-role-form="submitRoleForm"
-      @close-role-dialog="closeRoleDrawer"
+      @confirm="submitRoleForm"
+      @close="closeRoleDrawer"
       @toggle-all-permissions="permissionSelection.toggleAll"
       @toggle-group-permissions="permissionSelection.toggleGroup"
       @handle-permission-toggle="permissionSelection.toggle"

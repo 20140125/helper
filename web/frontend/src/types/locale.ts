@@ -1087,6 +1087,11 @@ export interface Locale {
     contentLabel: string;
     contentPlaceholder: string;
     previewTitle: string;
+    aiWriteBtn: string;
+    aiWriting: string;
+    aiInstructionPlaceholder: string;
+    aiWriteSuccess: string;
+    aiWriteFailed: string;
   };
   reminderQuotes: {
     pageTitle: string;
@@ -1192,6 +1197,7 @@ export interface Locale {
     unknown: string;
     unknownTool: string;
     loadFailed: string;
+    colDate: string;
   };
   skillMap: {
     mapPickOnMap: string;
@@ -1365,6 +1371,9 @@ export interface Locale {
     loadingHistory: string;
     noMoreHistory: string;
     loadHistoryFailed: string;
+    humanSupport: string;
+    fullscreen: string;
+    exitFullscreen: string;
   };
   amapGeocode: {
     pageTitle: string;
@@ -1461,6 +1470,13 @@ export interface Locale {
     messageCount: (arg0: unknown) => string;
     messagesEmpty: string;
     includeEmptyRuns: string;
+    toolCatalogLoading: string;
+    toolCatalogFailed: string;
+    toolDescPending: string;
+    toolDescMissing: string;
+    toolDescUnavailable: string;
+    toolDescRetired: string;
+    viewSkillDoc: string;
   };
   navigationAdmin: {
     pageTitle: string;
@@ -1624,6 +1640,7 @@ export interface Locale {
     aiDrafting: string;
     aiDraftSuccess: string;
     aiDraftFailed: string;
+    locateNotFound: string;
   };
   aiPersona: {
     pageTitle: string;
@@ -1632,6 +1649,45 @@ export interface Locale {
     fieldLabel: string;
     fieldHelp: string;
     sourceHint: string;
+    resetBtn: string;
+    resetConfirm: string;
     charCount: string;
+  };
+  messages: {
+    pageTitle: string;
+    subtitle: string;
+    tabAnnouncement: string;
+    tabInbox: string;
+    tabChat: string;
+    announcementTitle: string;
+    announcementContent: string;
+    publish: string;
+    publishSuccess: string;
+    inboxEmpty: string;
+    markAllRead: string;
+    unread: string;
+    preferences: string;
+    prefRule: string;
+    prefChat: string;
+    globalSwitch: string;
+    globalSwitchHint: string;
+    chatUsers: string;
+    chatInput: string;
+    chatSend: string;
+    chatEmpty: string;
+    online: string;
+    announcementMarkdownHint: string;
+    humanSupport: string;
+    supportIdle: string;
+    supportWaiting: string;
+    supportHuman: string;
+    supportQueued: string;
+    supportPending: string;
+    supportTake: string;
+    supportClose: string;
+    supportInput: string;
+    announcementEmpty: string;
+    announcementEmptyHint: string;
+    inboxEmptyHint: string;
   };
 };

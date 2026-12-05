@@ -1,3 +1,5 @@
+import type { ApiResponse } from '@/types/api';
+
 /**
  * 权限申请记录
  */
@@ -25,17 +27,13 @@ export interface PermissionRequestListParams {
 /**
  * 权限申请列表响应
  */
-export interface PermissionRequestListResponse {
-  code: number;
-  message: string;
-  data: {
-    items: PermissionRequestItem[];
-    total: number;
-    page: number;
-    pageSize: number;
-    pendingCount: number;
-  };
-}
+export type PermissionRequestListResponse = ApiResponse<{
+  items: PermissionRequestItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pendingCount: number;
+}>;
 
 /**
  * 权限申请操作响应（批准/拒绝）

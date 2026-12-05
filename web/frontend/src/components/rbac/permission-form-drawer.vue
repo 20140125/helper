@@ -41,8 +41,8 @@ defineProps<{
   readonly?: boolean;
 }>();
 
-/** 抽屉显示状态（v-model:drawerVisible，Vue 3.4+ defineModel 语法糖） */
-const drawerVisible = defineModel<boolean>('drawerVisible', { required: true 
+/** 抽屉显示状态（v-model:visible，Vue 3.4+ defineModel 语法糖） */
+const drawerVisible = defineModel<boolean>('visible', { required: true 
 
 });
 /** 表单数据（v-model:formData，Vue 3.4+ defineModel 语法糖） */

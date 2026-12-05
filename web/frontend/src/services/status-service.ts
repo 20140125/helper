@@ -1,5 +1,5 @@
-import type { SystemStatus, DaemonActionResult } from '@/types/status';
 import { BaseService } from './base-service';
+import type { SystemStatus, DaemonActionResult } from '@/types/status';
 
 /**
  * 系统状态服务类

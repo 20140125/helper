@@ -207,6 +207,7 @@ export type {
   ExecuteApiResult,
 } from '@/types/api-management';
 export { GREETINGS_GROUPS } from '@/types/greetings';
+export { generateGreetingDraft } from '@/utils/ai-chat/greeting-draft';
 export {
   readGreetingsFile,
   writeGreetingsFile,
@@ -220,6 +221,9 @@ export type {
   GreetingsFile,
   CreateGreetingBody,
   UpdateGreetingBody,
+  GreetingAiDraftBody,
+  GreetingAiDraftInput,
+  GreetingAiDraft,
 } from '@/types/greetings';
 export { REMINDER_QUOTES_BUCKETS } from '@/types/reminder-quotes';
 export {
@@ -254,6 +258,7 @@ export {
   sanitizeImageDataUrls,
   buildUserContent,
   getAvailableTools,
+  ALL_TOOLS,
   buildSystemPrompt,
   detectToolScenarios,
   selectToolsByScenario,

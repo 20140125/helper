@@ -34,6 +34,7 @@
 ## [Unreleased]
 
 ### 新增
+- **节日祝福语支持 AI 编写，并作为独立权限**：新增 `POST /api/greetings/ai-draft`，依据分组、名称、现有正文与补充要求调用 LLM 生成 Markdown 草稿，只回填编辑表单、不写库，人工确认后由原保存接口落库；新增权限码 `greetings:ai-write`（`GREETINGS_AI_WRITE`，`edit` 类型，仅 `super_admin` / `admin` 默认绑定，`viewer` 不授予），`hp_api_permissions` 为该接口单独登记最长前缀映射，前端按钮按此权限码显隐、Model 二次校验、后端按同一权限码鉴权（未授权返回 403），保存仍受 `greetings:edit` 控制；接口登记、接口文档、中英文案与静态类型、README 同步
 - **数据库管理页新增「备份数据库」下载**：`scripts/backup_mysql_download.sh` 的正文存入 `hp_database_backup_scripts`（数据库为运行时唯一真源，仅超管可见/可执行），在仅超管可进入的 `/database` 页加按钮；点击后执行库内脚本，`mysqldump` 把全库 dump 写 stdout，后端 gzip 后以 `attachment` 流式下载，服务器只产生 600 权限的临时脚本文件并立即清理，不生成任何备份文件。`GET /api/database/backup` 复用 `database:view` 与 `super_admin_only` 兜底，另按 `req.userIsAdmin` 硬校验；脚本清单额外列出 `db://backup_mysql`。新增 50 号建表种子并接入 `helper_database.sql`，服务启动由 `ensureBackupScriptSchema()` 幂等建表、从仓库副本补齐缺失正文。原有 `scripts/backup_mysql.sh` 每日定时落盘备份改为按系统配置开关执行
 
 ### 变更

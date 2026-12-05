@@ -1,0 +1,14 @@
+.card.card--full-height {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.card.card--full-height :deep(.card-body) {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}

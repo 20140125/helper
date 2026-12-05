@@ -10,7 +10,7 @@
     />
     <!-- 用户角色编辑抽屉 -->
     <user-role-drawer
-      v-model:drawer-visible="userRoleDrawerVisible"
+      v-model:visible="userRoleDrawerVisible"
       v-model:form-data="userRoleFormData"
       :t="t"
       :is-mobile="isMobile"
@@ -22,8 +22,8 @@
       :is-all-permissions-indeterminate="userRolePermissionSelection.isIndeterminate"
       :is-group-all-checked="userRolePermissionSelection.isGroupAllChecked"
       :is-group-indeterminate="userRolePermissionSelection.isGroupIndeterminate"
-      @submit-user-role="submitUserRole"
-      @close-user-role-dialog="closeUserRoleDrawer"
+      @confirm="submitUserRole"
+      @close="closeUserRoleDrawer"
     />
   </page-layout>
 </template>

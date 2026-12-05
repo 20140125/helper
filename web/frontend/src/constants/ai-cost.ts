@@ -11,8 +11,10 @@ export const AI_COST_DAYS_OPTIONS: { label: string; value: number }[] = [
 export const AI_COST_SCOPE_ME = 'me';
 export const AI_COST_SCOPE_ALL = 'all';
 
+import { ADMIN_LIKE_PERMISSIONS } from '@/constants/rbac';
+
 /** 拥有任一权限即可查看全量统计（与后端 ADMIN_LIKE_PERMISSIONS 保持一致） */
-export const AI_COST_ADMIN_PERMISSIONS: string[] = ['rbac:view', 'rbac:edit'];
+export const AI_COST_ADMIN_PERMISSIONS = ADMIN_LIKE_PERMISSIONS;
 
 /** 手动巡检后轮询状态的间隔（ms）：巡检是后台异步跑的，前端靠轮询取结果 */
 export const AI_INSPECTION_POLL_INTERVAL_MS = 2000;

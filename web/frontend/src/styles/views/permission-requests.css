@@ -1,0 +1,10 @@
+.pr-total {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+.pr-email {
+  font-weight: 500;
+  color: var(--accent-primary);
+}

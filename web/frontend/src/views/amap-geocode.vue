@@ -89,17 +89,12 @@
             >
               <template #icon><t-icon name="edit" /></template>
             </t-button>
-            <t-popconfirm :content="t.amapGeocode.deleteConfirm" @confirm="remove(row)">
-              <t-button
-                v-if="canEdit()"
-                variant="text"
-                theme="danger"
-                size="small"
-                :disabled="Boolean(draft)"
-              >
-                <template #icon><t-icon name="delete" /></template>
-              </t-button>
-            </t-popconfirm>
+            <confirm-icon-button
+              v-if="canEdit()"
+              :content="t.amapGeocode.deleteConfirm"
+              :disabled="Boolean(draft)"
+              @confirm="remove(row)"
+            />
           </div>
         </template>
       </t-table>
@@ -108,6 +103,7 @@
 </template>
 
 <script setup lang="ts">
+import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 import AutoMapPicker from '@/components/auto-form/auto-map-picker.vue';
@@ -120,22 +116,5 @@ const {
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-
-.amap-geocode-total {
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.amap-geocode-filters {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-:deep(.amap-picker) {
-  width: 100%;
-}
+@import "@/styles/views/amap-geocode.css";
 </style>

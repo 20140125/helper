@@ -1258,6 +1258,7 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'aiCost.unknown', 'aiCost', '[\"aiCost\",\"unknown\"]', 'Unknown', 'text', 1206),
   ('en', 'aiCost.unknownTool', 'aiCost', '[\"aiCost\",\"unknownTool\"]', 'Unknown tool', 'text', 1207),
   ('en', 'aiCost.loadFailed', 'aiCost', '[\"aiCost\",\"loadFailed\"]', 'Failed to load stats', 'text', 1208),
+  ('en', 'aiCost.colDate', 'aiCost', '[\"aiCost\",\"colDate\"]', 'Date', 'text', 1209),
   ('en', 'skillMap.mapPickOnMap', 'skillMap', '[\"skillMap\",\"mapPickOnMap\"]', 'Pick on map', 'text', 1271),
   ('en', 'skillMap.mapDialogTitle', 'skillMap', '[\"skillMap\",\"mapDialogTitle\"]', 'Pick a location on the map', 'text', 1272),
   ('en', 'skillMap.mapSearchPlaceholder', 'skillMap', '[\"skillMap\",\"mapSearchPlaceholder\"]', 'Search a place, e.g. \"Shenzhen North Station\"', 'text', 1273),
@@ -2858,7 +2859,8 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'aiCost.inspectStillRunning', 'aiCost', '[\"aiCost\",\"inspectStillRunning\"]', '巡检仍在后台执行，稍后可刷新查看结果', 'text', 1205),
   ('zh', 'aiCost.unknown', 'aiCost', '[\"aiCost\",\"unknown\"]', '未知', 'text', 1206),
   ('zh', 'aiCost.unknownTool', 'aiCost', '[\"aiCost\",\"unknownTool\"]', '未知工具', 'text', 1207),
-  ('zh', 'aiCost.loadFailed', 'aiCost', '[\"aiCost\",\"loadFailed\"]', '加载统计失败', 'text', 1208)
+  ('zh', 'aiCost.loadFailed', 'aiCost', '[\"aiCost\",\"loadFailed\"]', '加载统计失败', 'text', 1208),
+  ('zh', 'aiCost.colDate', 'aiCost', '[\"aiCost\",\"colDate\"]', '日期', 'text', 1209)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`),
     `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
@@ -3556,4 +3558,38 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'aiPersona.sourceHint', 'aiPersona', '["aiPersona","sourceHint"]', '唯一真源 hp_env_config.AI_PERSONA；正文不能为空，保存后下一次对话即时生效', 'text', 6266),
   ('en', 'aiPersona.charCount', 'aiPersona', '["aiPersona","charCount"]', 'Characters', 'text', 6269),
   ('zh', 'aiPersona.charCount', 'aiPersona', '["aiPersona","charCount"]', '字符数', 'text', 6269)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 节日祝福语 AI 编写文案（幂等补充）──────────────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'greetings.aiWriteBtn', 'greetings', '["greetings","aiWriteBtn"]', 'AI Write', 'text', 6270),
+  ('zh', 'greetings.aiWriteBtn', 'greetings', '["greetings","aiWriteBtn"]', 'AI 编写', 'text', 6270),
+  ('en', 'greetings.aiWriting', 'greetings', '["greetings","aiWriting"]', 'Writing…', 'text', 6271),
+  ('zh', 'greetings.aiWriting', 'greetings', '["greetings","aiWriting"]', '生成中…', 'text', 6271),
+  ('en', 'greetings.aiInstructionPlaceholder', 'greetings', '["greetings","aiInstructionPlaceholder"]', 'Optional: audience, tone, length…', 'text', 6272),
+  ('zh', 'greetings.aiInstructionPlaceholder', 'greetings', '["greetings","aiInstructionPlaceholder"]', '补充要求：对象、风格、字数等（可选）', 'text', 6272),
+  ('en', 'greetings.aiWriteSuccess', 'greetings', '["greetings","aiWriteSuccess"]', 'Draft filled in, review then save', 'text', 6273),
+  ('zh', 'greetings.aiWriteSuccess', 'greetings', '["greetings","aiWriteSuccess"]', '草稿已填入，确认后保存', 'text', 6273),
+  ('en', 'greetings.aiWriteFailed', 'greetings', '["greetings","aiWriteFailed"]', 'AI writing failed', 'text', 6274),
+  ('zh', 'greetings.aiWriteFailed', 'greetings', '["greetings","aiWriteFailed"]', 'AI 编写失败', 'text', 6274)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 工具汇总说明状态文案（幂等补充）──────────────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'aiChatAdmin.toolCatalogLoading', 'aiChatAdmin', '["aiChatAdmin","toolCatalogLoading"]', 'Loading tool descriptions', 'text', 6316),
+  ('zh', 'aiChatAdmin.toolCatalogLoading', 'aiChatAdmin', '["aiChatAdmin","toolCatalogLoading"]', '工具说明加载中', 'text', 6316),
+  ('en', 'aiChatAdmin.toolCatalogFailed', 'aiChatAdmin', '["aiChatAdmin","toolCatalogFailed"]', 'Failed to load tool descriptions; descriptions and parameters are unavailable', 'text', 6317),
+  ('zh', 'aiChatAdmin.toolCatalogFailed', 'aiChatAdmin', '["aiChatAdmin","toolCatalogFailed"]', '工具说明加载失败，说明与参数暂不可用', 'text', 6317),
+  ('en', 'aiChatAdmin.toolDescPending', 'aiChatAdmin', '["aiChatAdmin","toolDescPending"]', 'Description not loaded yet', 'text', 6318),
+  ('zh', 'aiChatAdmin.toolDescPending', 'aiChatAdmin', '["aiChatAdmin","toolDescPending"]', '说明尚未加载', 'text', 6318),
+  ('en', 'aiChatAdmin.toolDescMissing', 'aiChatAdmin', '["aiChatAdmin","toolDescMissing"]', 'No description configured; add it in Skill Store', 'text', 6319),
+  ('zh', 'aiChatAdmin.toolDescMissing', 'aiChatAdmin', '["aiChatAdmin","toolDescMissing"]', '该工具尚未配置说明，可在技能库补充', 'text', 6319),
+  ('en', 'aiChatAdmin.toolDescUnavailable', 'aiChatAdmin', '["aiChatAdmin","toolDescUnavailable"]', 'This tool is not in your available tool list (permission or toggle restricted)', 'text', 6320),
+  ('zh', 'aiChatAdmin.toolDescUnavailable', 'aiChatAdmin', '["aiChatAdmin","toolDescUnavailable"]', '该工具当前不在可用清单中（无权限或由开关控制）', 'text', 6320),
+  ('en', 'aiChatAdmin.toolDescRetired', 'aiChatAdmin', '["aiChatAdmin","toolDescRetired"]', 'This tool has been retired; only historical call records remain', 'text', 6321),
+  ('zh', 'aiChatAdmin.toolDescRetired', 'aiChatAdmin', '["aiChatAdmin","toolDescRetired"]', '该工具已下线，仅保留历史调用记录', 'text', 6321),
+  ('en', 'aiChatAdmin.viewSkillDoc', 'aiChatAdmin', '["aiChatAdmin","viewSkillDoc"]', 'View skill doc', 'text', 6322),
+  ('zh', 'aiChatAdmin.viewSkillDoc', 'aiChatAdmin', '["aiChatAdmin","viewSkillDoc"]', '查看技能说明书', 'text', 6322),
+  ('en', 'skillStore.locateNotFound', 'skillStore', '["skillStore","locateNotFound"]', 'No matching skill doc found; showing all skills', 'text', 6323),
+  ('zh', 'skillStore.locateNotFound', 'skillStore', '["skillStore","locateNotFound"]', '未找到对应的说明书，已显示全部技能', 'text', 6323)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);

@@ -83,6 +83,8 @@ import {
   getLogRetentionDays,
 } from '@/routes/utils';
 import { startInspectionScheduler } from '@/utils/ai-chat';
+import messagesRouter from '@/routes/messages';
+import { startRulePushDispatcher } from '@/utils/messaging';
 import { getAuthToken } from './utils/permission';
 
 // Node 内置 fetch 不读取 HTTP(S)_PROXY，外部模型接口必须经代理才能连通。
@@ -232,6 +234,9 @@ app.use('/api', (req, res, next) => {
 
 // 系统相关路由
 app.use('/api/system', ...withPermission(systemRouter));
+
+// 实时消息中心（SSE 长连接 / 公告 / 规则提醒 / 用户沟通）
+app.use('/api/messages', ...withPermission(messagesRouter));
 
 // 首页首屏聚合：全局 JWT 中间件已保证登录态，各数据块按原接口权限码在 utils 内裁剪。
 // 不设整路由权限基线，避免低权限用户被 403 拦截后首屏导航被挂起。
@@ -431,6 +436,8 @@ const startWebServer = (): void => {
       .catch(() => undefined);
     // 启动 AI 定时巡检调度器（AI_INSPECTOR_ENABLED=true 时生效）
     startInspectionScheduler();
+    // 把 shell 写入的规则提醒正文分发到 SSE 长连接
+    startRulePushDispatcher();
     console.log('✅ Helper Web 管理界面已启动');
     console.log(`🌐 访问地址: http://${localIp}:${PORT}  (可通过服务器 IP 访问)`);
     console.log(`📁 项目目录: ${PROJECT_DIR}`);

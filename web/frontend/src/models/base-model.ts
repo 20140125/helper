@@ -1,4 +1,3 @@
-import type { Permission } from '@/types/permission';
 import { ref, computed, type Ref, type ComputedRef } from 'vue';
 import { useRouter } from 'vue-router';
 import { usePermissionStore } from '@/stores/permission';
@@ -6,6 +5,7 @@ import { MOBILE_BREAKPOINT } from '@/constants/layout';
 import { useLocaleStore } from '@/stores/locale';
 import { useAuthStore } from '@/stores/auth';
 import { useNavigationStore } from '@/stores/navigation';
+import type { Permission } from '@/types/permission';
 
 /**
  * 页面数据模型基类

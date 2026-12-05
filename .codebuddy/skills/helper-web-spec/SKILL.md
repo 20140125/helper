@@ -59,7 +59,7 @@ description: "helper 项目 web/ 目录全栈开发规范 + 配套自动化工�
 - Model 类成员注释一律三行 JSDoc（标题 + `@type` + `@description`），getter 带 `@returns {<类型>}`，包装函数 `useXxxModel` 用固定模板，分节标题用中文三行格式（细则见 `references/09-jsdoc-model-comments.md`）
 - Service 类有描述+`@description`；方法必带 `@param {<类型>} 名 - 描述` / `@returns {Promise<T>} 描述` / `@description`；工厂函数与默认导出用固定双注释模板（细则见 `references/10-jsdoc-service-comments.md`）
 - 子组件 props/emits/defineModel 每个字段上方有单行 `/** 中文描述 */`；props **唯一写法**是内联泛型 `defineProps<{...}>()`（需默认值时包 `withDefaults(defineProps<{...}>(), {...})`）；emits **唯一写法**是长签名 `(e: 'xxx', ...): void`；禁用外部 `interface Props` / Options 对象式 / 数组式 emits / 短元组 emits；`defineModel` 注释固定带「Vue 3.4+ defineModel 语法糖」尾巴（细则见 `references/11-vue-props-emits-comments.md`）
-- 样式 ≥2 文件重复即提取到 `frontend/src/styles/*.css`
+- 样式 ≥2 文件重复即提取到 `frontend/src/styles/*.css`；SFC `<style scoped>` 只写 `@import`，CSS 内容按源码目录镜像收敛到 `styles/views/` 与 `styles/components/<模块>/`（细则见 `references/05-styles-and-i18n.md`）
 - 后端响应统一 `returnResponse(res, ErrorCode.xxx, data, msg)`，不裸 `res.json()`
 - `beforeUnmount` 清理定时器
 - **utils 只放函数**：interface/type 归 `types/`，大写常量归 `constants/`；utils 出现 `export interface` 属违规

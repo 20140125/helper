@@ -5,8 +5,8 @@
     :t="t"
     :mode="FormMode.Edit"
     :is-mobile="isMobile"
-    @confirm="$emit('submitUserRole')"
-    @close="$emit('closeUserRoleDialog')"
+    @confirm="$emit('confirm')"
+    @close="$emit('close')"
   >
     <auto-form
       v-model="formData"
@@ -64,28 +64,19 @@ defineProps<{
   isGroupIndeterminate: (group: PermissionGroup) => boolean;
 }>();
 
-/** 抽屉显示状态（v-model:drawerVisible，Vue 3.4+ defineModel 语法糖） */
-const drawerVisible = defineModel<boolean>('drawerVisible', { required: true });
+/** 抽屉显示状态（v-model:visible，Vue 3.4+ defineModel 语法糖） */
+const drawerVisible = defineModel<boolean>('visible', { required: true });
 /** 表单数据（v-model:formData，Vue 3.4+ defineModel 语法糖） */
 const formData = defineModel<Record<string, unknown>>('formData', { required: true });
 
 defineEmits<{
   /** 提交用户角色变更 */
-  (e: 'submitUserRole'): void;
+  (e: 'confirm'): void;
   /** 关闭用户角色抽屉 */
-  (e: 'closeUserRoleDialog'): void;
+  (e: 'close'): void;
 }>();
 </script>
 
 <style scoped>
-.role-permissions-preview {
-  margin-top: 16px;
-}
-
-.role-permissions-preview__title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 8px;
-}
+@import "@/styles/components/rbac/user-role-drawer.css";
 </style>

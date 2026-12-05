@@ -1,6 +1,6 @@
+import { useLocaleStore } from '@/stores/locale';
 import type { AutoFormField, AutoFormGroupChild } from '@/types/auto-form';
 import type { HandlerRegistry } from '@/types/handler-registry';
-import { useLocaleStore } from '@/stores/locale';
 
 export type { HandlerRegistry } from '@/types/handler-registry';
 

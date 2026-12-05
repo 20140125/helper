@@ -1,0 +1,69 @@
+/* header 主体区域占据剩余宽度，让 summary 能被截断不撑宽卡片 */
+.tool-call__name {
+  font-family: 'JetBrains Mono', 'Source Code Pro', monospace;
+  font-weight: 500;
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+
+/*
+  summary 文本：从单行截断改为最多 2 行，避免关键摘要（"找到 3 条规则"/"已推送至张三"
+  /"已生成卡片 /skill-images/xxx.png"等）被截掉一半逼用户展开整张 JSON 才看得全。
+  - line-clamp 是 webkit 私有，但所有现代浏览器（含 Firefox 90+）都已实现
+  - 模板已带 :title="tc.summary"，两行截断后仍可 hover 看全文
+*/
+.tool-call__summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-all;
+}
+
+:deep(.tool-call__body) {
+  border-top: 1px solid var(--border-color, #e7e7e7);
+  padding: 8px 12px;
+}
+
+.tool-call__section + .tool-call__section {
+  margin-top: 8px;
+}
+
+.tool-call__section-title {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.tool-call__code {
+  font-family: 'JetBrains Mono', 'Source Code Pro', monospace;
+  font-size: 12px;
+  /*
+   * 注：不要使用 --bg-tertiary！项目主题（dark/light/forest-dark/forest-light/自定义）
+   * 中均未定义 --bg-tertiary，会 fallback 到硬编码 #f0f0f0，导致暗色主题下
+   * 代码块出现亮白底（与容器 --bg-secondary 暗底极不协调）。
+   * 改用各主题都正确定义的 --bg-card，相对容器底色（--bg-secondary）刚好高出一档，
+   * 在 dark / light / forest-* 下都有合适的层次对比。
+   */
+  background: var(--bg-card, #f8f9fa);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 8px;
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 320px;
+  overflow: auto;
+}
+
+/* 卡片图片预览区：folded/expanded 都展示，给图灵活的内边距与圆角 */
+.tool-call__image {
+  padding: 8px 12px 12px;
+  border-top: 1px solid var(--border-color, #e7e7e7);
+}

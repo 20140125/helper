@@ -1,4 +1,3 @@
-import type { Permission } from '@/types/permission';
 import { createRouter, createWebHistory } from 'vue-router';
 import Dashboard from '@/views/dashboard.vue';
 import Config from '@/views/config.vue';
@@ -22,6 +21,7 @@ import Knowledge from '@/views/knowledge.vue';
 import SkillStore from '@/views/skill-store.vue';
 import AiMemory from '@/views/ai-memory.vue';
 import AiPersona from '@/views/ai-persona.vue';
+import Messages from '@/views/messages.vue';
 import Database from '@/views/database.vue';
 import I18nMessages from '@/views/i18n-messages.vue';
 import ExternalData from '@/views/external-data.vue';
@@ -32,6 +32,7 @@ import { useAuthStore } from '@/stores/auth';
 import { useBootstrapStore } from '@/stores/bootstrap';
 import { useNavigationStore } from '@/stores/navigation';
 import { usePermissionStore } from '@/stores/permission';
+import type { Permission } from '@/types/permission';
 
 export interface RouteMeta {
   label: string;
@@ -196,6 +197,17 @@ const router = createRouter({
         menuGroup: 'features',
       } satisfies RouteMeta,
     },
+    {
+      path: '/messages',
+      name: 'messages',
+      component: Messages,
+      meta: {
+        label: 'menu.messages',
+        icon: 'chat',
+        inMenu: true,
+        menuGroup: 'features',
+      } satisfies RouteMeta,
+    },
     // ---- 系统运维 ----
     {
       path: '/database',
@@ -331,6 +343,14 @@ router.beforeEach(async (to, _from, next) => {
     console.warn('[router] 路由访问控制规则未加载，页面级拦截降级为后端接口校验');
   }
   const rule = navStore.getRule(to.name);
+  const permissionStore = usePermissionStore();
+
+  // 内置客服角色没有仪表盘数据权限，登录后直接落在消息中心，避免进入空白仪表盘
+  if (to.name === 'dashboard'
+    && permissionStore.permissions.includes('messages:support')
+    && !permissionStore.permissions.includes('dashboard:view')) {
+    return next({ name: 'messages' });
+  }
 
   // 超级管理员专属页面：即使权限码被误配给其他角色，也按身份直接拦截
   // 注意：forbidden(/403) 始终是兜底页面，避免重定向死循环
@@ -344,7 +364,6 @@ router.beforeEach(async (to, _from, next) => {
   // 页面级权限校验：规则来自 hp_nav_items，dashboard 和 forbidden 始终允许访问
   const required = rule?.permissions ?? [];
   if (required.length > 0 && to.name !== 'dashboard' && to.name !== 'forbidden') {
-    const permissionStore = usePermissionStore();
     // 权限列表不为空时才做校验（为空说明还未加载或未登录，由 auth 逻辑处理）
     if (permissionStore.permissions.length > 0 && !permissionStore.hasAnyPermission(required as Permission[])) {
       // 无权限时跳转到 403 页面，携带来源路径和触发原因

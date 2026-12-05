@@ -56,13 +56,7 @@
       icon="api"
       icon-theme="primary"
     >
-      <div
-        class="flex flex-col items-center py-12"
-        style="color: var(--text-muted);"
-      >
-        <t-icon name="api" size="40px" style="opacity: 0.3; margin-bottom: 12px;" />
-        <p class="text-sm">{{ t.apiManagement.noApis }}</p>
-      </div>
+      <empty-state icon="api" :text="t.apiManagement.noApis" />
     </card-panel>
 
     <!-- API 条目抽屉 -->
@@ -187,6 +181,7 @@
 import { useApiManagementModel } from '@/models/api-management-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import EmptyState from '@/components/common/empty-state.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
 import AutoForm from '@/components/auto-form/index.vue';
 import ApiListPanel from '@/components/api-management/api-list-panel.vue';
@@ -250,28 +245,5 @@ const {
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-
-.api-doc-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
-}
-
-.api-doc-body {
-  min-height: 60vh;
-  max-height: 72vh;
-  overflow: auto;
-  padding: 4px 8px;
-}
-
-.api-doc-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 60vh;
-  color: var(--text-muted);
-  font-size: 13px;
-}
+@import "@/styles/views/api-management.css";
 </style>

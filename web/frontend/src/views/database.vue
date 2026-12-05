@@ -82,7 +82,7 @@
 
     <database-init-drawer
       v-model:visible="initDrawerVisible"
-      v-model:form="initFormData"
+      v-model:form-data="initFormData"
       :t="t"
       :fields="initFields"
       :loading="initLoading"

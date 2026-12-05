@@ -1,9 +1,9 @@
 import { ref, computed, watch, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
-import type { FormInstanceFunctions, FormRules } from 'tdesign-vue-next';
 import { useBootstrapStore } from '@/stores/bootstrap';
 import { useNavigationStore } from '@/stores/navigation';
 import { BaseModel } from '@/models/base-model';
 import { AuthService } from '@/services/auth-service';
+import type { FormInstanceFunctions, FormRules } from 'tdesign-vue-next';
 /**
  * 登录弹框数据模型类
  * @description 管理邮箱验证码登录弹框的所有业务逻辑，包括发送验证码、倒计时、验证登录等

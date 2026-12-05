@@ -1,5 +1,5 @@
-import type { ThemeStyleOption } from '@/types/theme';
 import { useLocaleStore } from '@/stores/locale';
+import type { ThemeStyleOption } from '@/types/theme';
 
 /**
  * 可用主题风格列表（locale-aware）

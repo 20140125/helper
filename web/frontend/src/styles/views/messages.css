@@ -1,0 +1,435 @@
+@import "@/styles/common.css";
+
+/* ===== 系统通知：排队 / 接入提示居中，弱化为说明而非对话 ===== */
+.chat-ui-system {
+  align-self: center;
+  max-width: 88%;
+  margin: 6px 0;
+  padding: 8px 14px;
+  border: 1px solid var(--chat-border, var(--app-bg-card-solid, #1c2333));
+  border-radius: 10px;
+  background: var(--chat-rail, var(--app-bg-secondary-solid, #161b22));
+  color: var(--chat-muted, var(--text-secondary, #8b949e));
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* 三个标签统一为单层平铺 feed：不再套内卡片，分隔只用横向细线，
+   背景图模式下也不会因多层半透明底色叠加出不同颜色 */
+.messages-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.message-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 8px;
+  background: var(--chat-rail);
+}
+
+/* ===== 统一分段标签：中性实底 + 单一主题主色 ===== */
+.message-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  border-radius: 10px;
+}
+
+.message-tabs__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary, var(--text-primary));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.message-tabs__item:hover:not(.is-active) {
+  color: var(--text-primary);
+  background: var(--bg-card-hover, rgba(255, 255, 255, 0.06));
+}
+
+.message-tabs__item.is-active {
+  color: #fff;
+  background: var(--accent-primary, #6366f1);
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(var(--accent-primary-rgb, 99, 102, 241), 0.25);
+}
+
+.message-tabs__item:focus-visible {
+  outline: 2px solid var(--accent-primary, #6366f1);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .message-tabs {
+    display: flex;
+    width: 100%;
+  }
+
+  .message-tabs__item {
+    flex: 1;
+    padding: 0 10px;
+  }
+}
+
+.panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.panel-section {
+  padding: 0;
+  border: 0;
+}
+
+.panel-section + .panel-section {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+}
+
+.panel-section:last-child .section-head {
+  padding-bottom: 10px;
+}
+
+.section-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.section-desc {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+}
+
+.feed-head__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.feed-count {
+  min-width: 22px;
+  padding: 2px 7px;
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  border-radius: 999px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.feed-item {
+  padding: 16px 2px;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+}
+
+.feed-item:last-child {
+  border-bottom: none;
+}
+
+.feed-item__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.feed-item__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.feed-item__time {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.feed-item__body {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+  color: var(--text-secondary, var(--text-primary));
+}
+
+.feed-item__foot {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.message-card {
+  padding: 16px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  background: transparent;
+}
+
+.message-card:last-child {
+  border-bottom: none;
+}
+
+.message-card--unread {
+  padding-left: 12px;
+  box-shadow: inset 3px 0 0 var(--accent-primary, #6366f1);
+}
+
+.message-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.message-card__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.message-card__time {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.message-card__body {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+  color: var(--text-secondary, var(--text-primary));
+}
+
+.feed-item__body :deep(p:first-child),
+.message-card__body :deep(p:first-child) {
+  margin-top: 0;
+}
+
+.message-card__foot {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 36px 16px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.empty-state strong {
+  color: var(--text-secondary, var(--text-primary));
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.empty-state__hint {
+  max-width: 420px;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.empty-state--sm {
+  padding: 20px 10px;
+  font-size: 12px;
+}
+
+.preference-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.preference-row:last-child {
+  border-bottom: none;
+}
+
+.preference-name {
+  min-width: 110px;
+  font-weight: 500;
+}
+
+.preference-desc {
+  flex: 1;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.preference-row .t-switch {
+  margin-left: auto;
+}
+
+/* ===== 坐席条与待接入队列：与工作台卡片同口径 ===== */
+.support-seats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  background: var(--bg-secondary, rgba(255, 255, 255, 0.03));
+  font-size: 12px;
+}
+
+.support-seats__label {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.support-queue {
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  background: var(--bg-secondary, rgba(255, 255, 255, 0.03));
+}
+
+.support-queue__head {
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.support-queue__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  font-size: 12px;
+  color: var(--text-secondary, var(--text-muted));
+}
+
+.support-queue__item:last-child {
+  border-bottom: none;
+}
+
+.support-queue__user {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== 聊天历史骨架屏：切换会话不再空白闪烁 ===== */
+@keyframes chat-skeleton-shimmer {
+  from { opacity: 0.45; }
+  to { opacity: 0.9; }
+}
+
+.chat-skeleton {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 24px 4px;
+}
+
+.chat-skeleton__row {
+  width: 58%;
+  height: 38px;
+  border-radius: 14px;
+  background: var(--bg-secondary, rgba(255, 255, 255, 0.08));
+  animation: chat-skeleton-shimmer 0.9s ease-in-out infinite alternate;
+}
+
+.chat-skeleton__row--mine {
+  align-self: flex-end;
+  width: 46%;
+}
+
+.chat-skeleton__row--short {
+  width: 34%;
+}
+
+/* ===== 历史加载失败：内联重试，而不是只弹一次 toast ===== */
+.chat-inline-error {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.chat-inline-error__text {
+  max-width: 420px;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-skeleton__row {
+    animation: none;
+  }
+}
+
+/* 页面底色不在本组件覆盖，与站内其它页面共用站点统一变量 */

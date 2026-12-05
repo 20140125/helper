@@ -66,31 +66,5 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 仅保留差异化属性：fixed 定位（其余外观由全局 .app-floating-btn 提供） */
-.back-to-top {
-  position: fixed;
-  right: 28px;
-  bottom: 32px;
-  z-index: 1500;
-}
-
-/* 移动端：贴近边缘（移动端尺寸由全局 .app-floating-btn 媒体查询处理） */
-@media (max-width: 768px) {
-  .back-to-top {
-    right: 16px;
-    bottom: 24px;
-  }
-}
-
-/* 入场/出场动画 */
-.back-to-top-fade-enter-active,
-.back-to-top-fade-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.back-to-top-fade-enter-from,
-.back-to-top-fade-leave-to {
-  opacity: 0;
-  transform: translateY(8px);
-}
+@import "@/styles/components/common/back-to-top.css";
 </style>

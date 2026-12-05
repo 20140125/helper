@@ -5,7 +5,7 @@ import { readAllPermissionCodes } from './permission-meta';
 import { readRbacConfigFromDb, writeRbacConfigToDb } from './db';
 
 /** 内置角色 ID 集合，用于判断角色是否为内置角色 */
-const BUILTIN_ROLE_IDS = new Set(['super_admin', 'admin', 'viewer']);
+const BUILTIN_ROLE_IDS = new Set(['super_admin', 'admin', 'viewer', 'support_agent']);
 
 // ==============================
 // 默认配置与内置角色校正
@@ -45,6 +45,15 @@ const createDefaultConfig = async (): Promise<RbacConfig> => {
         name: '只读用户',
         description: '可查看所有页面，但不能执行任何操作',
         permissions: viewPermissions,
+        builtin: true,
+        created_at: now,
+        updated_at: now,
+      },
+      {
+        id: 'support_agent',
+        name: '客服',
+        description: '仅可接入并回复消息中心的人工客服会话，不承担系统管理',
+        permissions: ['messages:view', 'messages:support'],
         builtin: true,
         created_at: now,
         updated_at: now,

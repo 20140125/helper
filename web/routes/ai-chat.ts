@@ -17,6 +17,7 @@ import {
   sanitizeImageDataUrls,
   buildUserContent,
   getAvailableTools,
+  ALL_TOOLS,
   buildSystemPrompt,
   selectToolsByScenario,
   runAgentLoop,
@@ -313,6 +314,8 @@ router.get('/models', async (_req: Request, res: Response) => {
  *   保证「下拉里看得见的」就是「这一轮真能用的」；web_search 默认不收进下拉，
  *   它由输入框的联网搜索开关控制。连工具说明与参数定义一起返回，
  *   供「指定工具」下拉、工具调用卡片与 AI 回话分析的工具汇总展示。
+ *   额外返回不受权限过滤的全量注册工具名，供回话分析区分「已下线的历史工具」
+ *   与「当前账号无权使用的工具」，避免把两者都显示成「暂无描述」。
  */
 router.get('/tools', (req: Request, res: Response) => {
   const { permissions } = getUser(req);
@@ -323,7 +326,8 @@ router.get('/tools', (req: Request, res: Response) => {
       description: getToolRecord(t.name)?.description ?? '',
       parameters: getToolRecord(t.name)?.parameters ?? null,
     }));
-  return returnResponse(res, ErrorCode.SUCCESS, { tools } as Record<string, unknown>, '');
+  const registeredToolNames = ALL_TOOLS.map((t) => t.name);
+  return returnResponse(res, ErrorCode.SUCCESS, { tools, registeredToolNames } as Record<string, unknown>, '');
 });
 
 // ──────────────────────────

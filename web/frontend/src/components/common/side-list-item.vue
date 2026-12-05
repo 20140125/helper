@@ -12,7 +12,7 @@
     </div>
 
     <!-- 中间内容 -->
-    <div class="side-list-item__body">
+    <div class="side-list-item__body flex-1 min-w-0">
       <p class="side-list-item__title">{{ title }}</p>
       <p v-if="size !== undefined || mtime || meta || $slots.meta" class="side-list-item__meta">
         <slot name="meta">
@@ -25,7 +25,7 @@
     </div>
 
     <!-- 右侧箭头 -->
-    <t-icon name="chevron-right" size="14px" class="side-list-item__arrow" />
+    <t-icon name="chevron-right" size="14px" class="side-list-item__arrow u-muted-icon" />
   </div>
 </template>
 
@@ -61,72 +61,5 @@ defineEmits<{
 </script>
 
 <style scoped>
-.side-list-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  box-sizing: border-box;
-  height: auto;
-  padding: 12px 16px;
-  cursor: pointer;
-  border-bottom: 1px solid var(--border-color);
-  transition: background 0.15s;
-}
-
-.side-list-item:last-child {
-  border-bottom: none;
-}
-
-.side-list-item:hover {
-  background: var(--bg-hover);
-}
-
-.side-list-item.active {
-  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.1);
-  border-left: 3px solid var(--accent-secondary);
-}
-
-.side-list-item__icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.1);
-}
-
-.side-list-item__icon-inner {
-  color: var(--accent-secondary);
-}
-
-.side-list-item__body {
-  flex: 1;
-  min-width: 0;
-}
-
-.side-list-item__title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.side-list-item__meta {
-  margin: 2px 0 0;
-  font-size: 11px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.side-list-item__arrow {
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
+@import "@/styles/components/common/side-list-item.css";
 </style>

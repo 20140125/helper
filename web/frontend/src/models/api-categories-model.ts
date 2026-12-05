@@ -3,12 +3,13 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { ApiCategoriesService } from '@/services/api-categories-service';
 import { usePlaygroundStore } from '@/stores/playground';
-import type { ApiCategory, IApiCategoryFormData } from '@/types/api-management';
 import { ApiCategoryFormData } from '@/data/initiate-data';
-import type { AutoFormField } from '@/types/auto-form';
 import { FormMode } from '@/constants/form';
 import { enhanceFields } from '@/utils/field-enhancer';
 import { buildCategoryKey } from '@/utils/api-management';
+import type { TableColumn } from '@/types/table';
+import type { ApiCategory, IApiCategoryFormData } from '@/types/api-management';
+import type { AutoFormField } from '@/types/auto-form';
 
 /**
  * 接口分类管理页面数据模型类
@@ -73,9 +74,9 @@ export class ApiCategoryModel extends BaseModel {
 
   /**
    * 表格列定义
-   * @type {ComputedRef<Array<Record<string, unknown>>>}
+   * @type {ComputedRef<TableColumn[]>}
    */
-  categoryColumns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
+  categoryColumns: ComputedRef<TableColumn[]> = computed(() => {
     const { t } = this.localeStore;
     return [
       { colKey: 'name', title: t.apiManagement.colName, width: 180 },

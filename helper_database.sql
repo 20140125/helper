@@ -118,6 +118,9 @@ SOURCE sql/database/50_database_backup_scripts.sql;
 -- 技能库不再单独建表：可安装技能是 hp_ai_skill_docs 里 enabled=0 / is_system=0 的说明书行，
 -- 模板由 48 号种子播种，安装 / 卸载只是启停该行；旧库遗留的 hp_ai_skill_packages 由 01 号脚本清理。
 
+-- ──────────────── 实时消息中心（SSE 长连接 / 公告 / 规则推送 / 用户沟通） ────────────────
+SOURCE sql/messaging/51_realtime.sql;
+
 -- ──────────────── 业务表数据（高德地理编码 / 每日一词沉淀库，非响应缓存） ────────────────
 SOURCE sql/cache_data.sql;
 

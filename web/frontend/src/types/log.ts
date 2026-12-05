@@ -1,5 +1,5 @@
-import type { ApiResponse } from './api';
 import { useLocaleStore } from '@/stores/locale';
+import type { ApiResponse } from './api';
 
 /** 日志来源统计（GET /api/logs 的单个条目，数据来自 hp_run_logs 按 source 聚合） */
 export interface LogSourceInfo {
@@ -37,7 +37,7 @@ export type LogResult = ApiResponse;
 export interface LogRow {
   /** 自增主键 */
   id: number;
-  /** 发生时间 */
+  /** 发生时间（YYYY-MM-DD HH:mm:ss，统一显示到秒） */
   logged_at: string;
   /** 原始毫秒时间戳 */
   ts_ms: number | null;

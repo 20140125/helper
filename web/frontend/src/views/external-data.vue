@@ -16,12 +16,12 @@
 
     <card-panel :title="t.externalData.listTitle" icon="server" icon-theme="secondary">
       <template #title-extra>
-        <span class="external-data-total">{{ t.externalData.totalLabel }} {{ total }}</span>
+        <span class="external-data-total muted-caption">{{ t.externalData.totalLabel }} {{ total }}</span>
       </template>
 
-      <div class="external-data-filters">
-        <div class="external-data-filter-field">
-          <span class="external-data-filter-label">{{ t.externalData.filterSource }}</span>
+      <div class="external-data-filters u-filter-panel">
+        <div class="external-data-filter-field u-form-field">
+          <span class="external-data-filter-label u-field-label">{{ t.externalData.filterSource }}</span>
           <t-select
             v-model="source"
             clearable
@@ -32,8 +32,8 @@
           />
         </div>
 
-        <div class="external-data-filter-field">
-          <span class="external-data-filter-label">{{ t.externalData.filterChannel }}</span>
+        <div class="external-data-filter-field u-form-field">
+          <span class="external-data-filter-label u-field-label">{{ t.externalData.filterChannel }}</span>
           <t-select
             v-model="channel"
             clearable
@@ -44,8 +44,8 @@
           />
         </div>
 
-        <div class="external-data-filter-field">
-          <span class="external-data-filter-label">{{ t.externalData.filterKeyword }}</span>
+        <div class="external-data-filter-field u-form-field">
+          <span class="external-data-filter-label u-field-label">{{ t.externalData.filterKeyword }}</span>
           <t-input
             v-model="keyword"
             clearable
@@ -80,17 +80,12 @@
         @delete="deleteBatch"
       />
 
-      <div v-if="total > pageSize" class="external-data-pagination">
-        <t-pagination
-          v-model="page"
-          :total="total"
-          :page-size="pageSize"
-          :total-content="false"
-          :show-page-size="false"
-          size="large"
-          @change="onPageChange"
-        />
-      </div>
+      <pagination-bar
+        v-model:page="page"
+        :total="total"
+        :page-size="pageSize"
+        @change="onPageChange"
+      />
     </card-panel>
 
     <external-data-detail-drawer
@@ -108,6 +103,7 @@
 <script setup lang="ts">
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import PaginationBar from '@/components/common/pagination-bar.vue';
 import ExternalDataBatchTable from '@/components/external-data/external-data-batch-table.vue';
 import ExternalDataDetailDrawer from '@/components/external-data/external-data-detail-drawer.vue';
 import { useExternalDataModel } from '@/models/external-data-model';
@@ -121,71 +117,5 @@ const {
 </script>
 
 <style scoped>
-.external-data-top-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.external-data-total {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.external-data-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 16px;
-  padding-bottom: 18px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.16));
-}
-
-.external-data-filter-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.external-data-filter-label {
-  font-size: 12px;
-  line-height: 1;
-  color: var(--text-muted);
-}
-
-.external-data-filter-select {
-  width: 200px;
-}
-
-.external-data-filter-keyword {
-  width: 240px;
-}
-
-.external-data-filter-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.external-data-pagination {
-  display: flex;
-  justify-content: center;
-  padding-top: 18px;
-}
-
-@media (max-width: 768px) {
-  .external-data-filter-actions,
-  .external-data-filter-select,
-  .external-data-filter-keyword {
-    width: 100%;
-  }
-
-  .external-data-filter-actions {
-    margin-left: 0;
-  }
-}
+@import "@/styles/views/external-data.css";
 </style>

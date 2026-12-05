@@ -24,6 +24,14 @@ export const TOOL_CALL_STATUS_LABEL_KEY: Record<string, keyof Locale['aiChat']> 
   failed: 'toolStatusFailed',
 };
 
+/** 工具调用状态 → 卡片边框色公共类（patterns.css 中的 u-*-border） */
+export const TOOL_CALL_STATUS_BORDER_CLASS: Record<string, string> = {
+  pending: '',
+  executing: 'u-accent-border',
+  success: 'u-success-border',
+  failed: 'u-danger-border',
+};
+
 /** 工具名 → 显示图标（TDesign 图标名） */
 export const TOOL_NAME_ICON: Record<string, string> = {
   query_logs: 'file-paste',

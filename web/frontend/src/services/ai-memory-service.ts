@@ -1,10 +1,10 @@
+import { BaseService } from './base-service';
 import type {
   AiMemoryListResponse,
   AiMemoryActionResponse,
   AiMemoryUsersResponse,
   AiMemoryRecallResponse,
 } from '@/types/ai-memory';
-import { BaseService } from './base-service';
 
 // ==============================
 // Service 类

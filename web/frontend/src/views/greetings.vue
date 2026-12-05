@@ -60,10 +60,7 @@
       icon="gift"
       icon-theme="secondary"
     >
-      <div class="flex flex-col items-center py-12" style="color: var(--text-muted);">
-        <t-icon name="gift" size="40px" style="opacity: 0.3; margin-bottom: 12px;" />
-        <p class="text-sm">{{ t.greetings.noItems }}</p>
-      </div>
+      <empty-state icon="gift" :text="t.greetings.noItems" />
     </card-panel>
 
     <!-- 新增/编辑抽屉 -->
@@ -76,9 +73,13 @@
       :can-edit="canEdit()"
       :editing-greeting="editingGreeting"
       :fields="greetingFormFields"
+      :can-ai-write="canAiWrite()"
+      :ai-writing="aiWriting"
+      :ai-editor-key="aiEditorKey"
       @confirm="submitForm"
       @close="closeDrawer"
       @editor-change="onEditorChange"
+      @ai-write="aiWrite"
     />
   </page-layout>
 </template>
@@ -87,6 +88,7 @@
 import { useGreetingsModel } from '@/models/greetings-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import EmptyState from '@/components/common/empty-state.vue';
 import GreetingsListPanel from '@/components/greetings/greetings-list-panel.vue';
 import GreetingsFormDrawer from '@/components/greetings/greetings-form-drawer.vue';
 
@@ -95,6 +97,9 @@ const {
   pageLoading,
   isMobile,
   canEdit,
+  canAiWrite,
+  aiWriting,
+  aiEditorKey,
 
   filterGroup,
   keyword,
@@ -109,6 +114,7 @@ const {
   greetingFormData,
 
   onEditorChange,
+  aiWrite,
 
   loadItems,
   openCreate,
@@ -124,5 +130,5 @@ const {
 </script>
 
 <style scoped>
-@import '@/styles/common.css';
+@import "@/styles/views/greetings.css";
 </style>

@@ -1,0 +1,30 @@
+.webhook-empty {
+  font-size: 13px;
+  color: var(--text-muted);
+  padding: 12px 0;
+  font-style: italic;
+}
+
+.webhook-item-wrap {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.webhook-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--card-bg);
+}
+
+@media (max-width: 768px) {
+  /* webhook 操作按钮缩小间距 */
+  .webhook-row {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  /* webhook URL 可换行显示 */
+}

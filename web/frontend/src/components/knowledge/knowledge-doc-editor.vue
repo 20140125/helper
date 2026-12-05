@@ -48,31 +48,5 @@ const content = defineModel<string>('content', { required: true });
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-
-.knowledge-doc-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.doc-name-field,
-.doc-content-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.field-label {
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.field-help {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
+@import "@/styles/components/knowledge/knowledge-doc-editor.css";
 </style>

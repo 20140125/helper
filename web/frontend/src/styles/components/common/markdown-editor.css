@@ -1,0 +1,55 @@
+@import "@/styles/common.css";
+
+.markdown-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.markdown-editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.editor-tab-group {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.editor-pane,
+.preview-pane {
+  width: 100%;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.editor-pane :deep(.file-content-wrap),
+.editor-pane :deep(.cm-container) {
+  height: 100%;
+}
+
+.editor-pane :deep(.cm-content) {
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.preview-pane {
+  padding: 16px 20px;
+  overflow: auto;
+}
+
+@media (max-width: 768px) {
+  .editor-pane,
+  .preview-pane {
+    height: 300px;
+  }
+
+  .preview-pane {
+    padding: 12px 14px;
+  }
+}

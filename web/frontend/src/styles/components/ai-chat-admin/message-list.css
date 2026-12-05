@@ -1,0 +1,58 @@
+@import '@/styles/common.css';
+
+.message-empty {
+  padding: 24px 0;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.message-card {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.message-card.is-in-run {
+  border-color: var(--accent-primary);
+}
+
+.message-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.message-tool-name,
+.message-tool-name {
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.message-detail {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.message-detail summary,
+.message-content-block > summary {
+  cursor: pointer;
+}
+
+.message-content-block > summary {
+  margin-top: 8px;
+  color: var(--text-secondary);
+}
+
+.message-code,
+.message-content {
+  max-height: 360px;
+  overflow: auto;
+  border-radius: 4px;
+  background: var(--bg-primary);
+}

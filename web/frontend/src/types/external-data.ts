@@ -1,3 +1,6 @@
+import type { ApiResponse } from '@/types/api';
+import type { TableColumn } from '@/types/table';
+
 // ==============================
 // 外部数据管理页相关类型
 // @description 与后端 /api/external-data 的响应结构保持一致
@@ -126,26 +129,10 @@ export interface ExternalDataItemsResponse {
 }
 
 /** 删除批次响应 */
-export interface ExternalDataDeleteResponse {
-  /** 业务状态码 */
-  code: number;
-  /** 响应数据 */
-  data: { affectedRows: number };
-  /** 提示信息 */
-  message: string;
-}
+export type ExternalDataDeleteResponse = ApiResponse<{ affectedRows: number }>;
 
 /** 表格列定义（由 Model 的 computed 产出，交给子组件渲染） */
-export interface ExternalDataColumn {
-  /** 列字段名 */
-  colKey: string;
-  /** 列标题（来自 i18n） */
-  title: string;
-  /** 列宽 */
-  width?: number;
-  /** 超长是否省略 */
-  ellipsis?: boolean;
-}
+export type ExternalDataColumn = TableColumn;
 
 /**
  * 外部数据页文案（对应 i18n namespace externalData）

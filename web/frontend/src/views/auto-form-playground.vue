@@ -100,19 +100,5 @@ const {
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-
-.playground-layout {
-  display: flex;
-  gap: 16px;
-  height: calc(100vh - 120px);
-  min-height: 600px;
-}
-
-@media (max-width: 900px) {
-  .playground-layout {
-    flex-direction: column;
-    height: auto;
-  }
-}
+@import "@/styles/views/auto-form-playground.css";
 </style>

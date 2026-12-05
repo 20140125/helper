@@ -2163,7 +2163,7 @@ curl -X GET \'http://localhost:9527/api/auth/admin-contact\' \\
 '
 WHERE `item_key` = 'api_auth_admin_contact' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
--- 已下线：`/api/cache` 读取 / 写入 / 列出状态键三组接口文档随路由与 `hp_kv_state` 通道删除一并清理
+-- 已下线：`/api/cache` 读取 / 写入 / 列出状态键三组接口文档已随路由一并清理
 
 UPDATE `hp_api_items` SET `doc_markdown` = '# 地址坐标列表
 
@@ -8348,3 +8348,64 @@ curl -X POST \'http://localhost:9527/api/api-management/items/:item_key/generate
 <!-- api-doc:auto-generated -->
 '
 WHERE `item_key` = 'api_api_items_generate_doc' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+-- ── 节日祝福语 AI 编写接口文档（幂等补充）──
+UPDATE `hp_api_items` SET `doc_markdown` = '# AI 编写节日祝福语
+
+`POST /api/greetings/ai-draft`
+
+- 接口标识：`api_greetings_ai_draft`
+- 分类：`cat_greetings`（节日祝福语）
+- 状态：已启用
+
+## 用途
+
+依据分组、名称、现有正文与补充要求由 LLM 生成 Markdown 祝福语草稿，只返回给前端回填编辑表单，不写库；人工确认后由 `POST /api/greetings` 或 `PUT /api/greetings/:id` 保存。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`。
+- `withPermission` 按 `hp_api_permissions` 的最长路径前缀匹配；本接口单独登记 `/api/greetings/ai-draft`，读写均要求 `greetings:ai-write`（`GREETINGS_AI_WRITE`），未授权返回 403。
+- 保存草稿仍受 `greetings:edit` 控制，AI 编写权限不能替代编辑权限。
+
+## 请求参数
+
+### 请求体（application/json）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `group` | string | 必填，分组 `solar_terms` / `holidays` / `lunar_festivals` / `special_days` / `birthday` |
+| `name` | string | 节日 / 场景名称，最长 100 字符 |
+| `content` | string | 现有祝福语正文，用于润色，最长 16 KB |
+| `instruction` | string | 补充要求（对象、风格、字数等），最长 500 字符 |
+| `model` | string | 可选模型 ID，缺省使用系统默认模型 |
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { "draft": { "content": "## 节标题\n\n祝福语正文" } }, "message": "草稿已生成，确认后再保存" }
+```
+
+- `code`：0 表示成功，非 0 为业务错误码；`data.draft.content` 为 Markdown 草稿正文；`message` 为提示信息。
+
+## 调用示例
+
+```bash
+curl -X POST \'http://localhost:9527/api/greetings/ai-draft\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -H \'Content-Type: application/json\' \\
+  -d \'{"group":"holidays","name":"元旦","instruction":"语气正式一些"}\'
+```
+
+## 备注
+
+- 需在 `hp_permissions` / `hp_role_permissions` 中登记并授予 `greetings:ai-write`，否则前端不显示按钮且后端拒绝调用。
+- 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
+- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 最近同步：2026-12-02 00:00:00
+
+<!-- api-doc:auto-generated -->
+'
+WHERE `item_key` = 'api_greetings_ai_draft' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');

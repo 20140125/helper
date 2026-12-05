@@ -1,9 +1,9 @@
-import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import { RuleService } from '@/services/rule-service';
-import type { Rule, RulePayload, RuleTestResult } from '@/types/rule';
+import { defineStore } from 'pinia';
 import { MessagePlugin } from 'tdesign-vue-next';
+import { RuleService } from '@/services/rule-service';
 import { useLocaleStore } from '@/stores/locale';
+import type { Rule, RulePayload, RuleTestResult } from '@/types/rule';
 
 /**
  * 规则管理全局Store类

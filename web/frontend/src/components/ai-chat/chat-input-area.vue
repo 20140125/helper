@@ -1,6 +1,6 @@
 <template>
   <div class="ai-chat-input">
-    <div class="ai-chat-input__box" :class="{ 'is-disabled': disabled }">
+    <div class="ai-chat-input__box chat-ui-composer__box" :class="{ 'is-disabled': disabled }">
       <!-- 待发送图片缩略图：有附件时才出现，每张右上角带移除按钮 -->
       <div v-if="pendingImages.length > 0" class="ai-chat-input__attachments">
         <div v-for="(src, i) in pendingImages" :key="i" class="ai-chat-input__attachment">
@@ -25,7 +25,7 @@
         @keydown.enter.exact.prevent="onEnter"
       />
       <div class="ai-chat-input__inline-bar">
-        <div class="ai-chat-input__inline-bar-left">
+        <div class="ai-chat-input__inline-bar-left flex items-center gap-2">
           <!-- 工具开关：点击切换 enableTools -->
           <t-tooltip :content="t.aiChat.enableTools" placement="top">
             <button
@@ -65,11 +65,11 @@
             <template #content>
               <div class="ai-chat-model-list">
                 <div
-                  class="ai-chat-model-item"
+                  class="ai-chat-model-item u-selectable-row"
                   :class="{ 'is-active': !pinnedSkill }"
                   @click="onSelectSkill('')"
                 >
-                  <div class="ai-chat-model-item__main">
+                  <div class="ai-chat-model-item__main flex-1 min-w-0">
                     <div class="ai-chat-model-item__title">
                       <span class="ai-chat-model-item__skill-emoji">🧠</span>
                       <span>{{ t.aiChat.skillAuto }}</span>
@@ -85,11 +85,11 @@
                 <div
                   v-for="tool in availableTools"
                   :key="tool.name"
-                  class="ai-chat-model-item"
+                  class="ai-chat-model-item u-selectable-row"
                   :class="{ 'is-active': `tool:${tool.name}` === pinnedSkill }"
                   @click="onSelectSkill(`tool:${tool.name}`)"
                 >
-                  <div class="ai-chat-model-item__main">
+                  <div class="ai-chat-model-item__main flex-1 min-w-0">
                     <div class="ai-chat-model-item__title">
                       <span class="ai-chat-model-item__skill-emoji">{{ toolIcon(tool.name) }}</span>
                       <span>{{ tool.name }}</span>
@@ -121,7 +121,7 @@
           <input
             ref="fileInputRef"
             type="file"
-            class="ai-chat-input__file"
+            class="ai-chat-input__file hidden"
             accept="image/*"
             multiple
             @change="onFileChange"
@@ -189,11 +189,11 @@
                   <div
                     v-for="m in group.models"
                     :key="m.id"
-                    class="ai-chat-model-item"
+                    class="ai-chat-model-item u-selectable-row"
                     :class="{ 'is-active': m.id === currentModel }"
                     @click="onSelectModel(m.id)"
                   >
-                    <div class="ai-chat-model-item__main">
+                    <div class="ai-chat-model-item__main flex-1 min-w-0">
                       <div class="ai-chat-model-item__title">
                         <span>{{ m.label }}</span>
                         <span v-if="m.free" class="ai-chat-model-item__badge">
@@ -298,7 +298,7 @@ const currentModel = defineModel<string>('currentModel', { required: true });
 /** 模型选择器下拉面板开关状态（局部 UI 状态） */
 const modelPopupOpen = ref(false);
 
-/** 当前选中的技能 key（v-model:pinnedSkill；空串 = 自动，由 AI 自行判断） */
+/** 当前选中的技能 key（v-model:pinnedSkill，Vue 3.4+ defineModel 语法糖；空串 = 自动，由 AI 自行判断） */
 const pinnedSkill = defineModel<string>('pinnedSkill', { required: true });
 
 /** 待发送的图片 Data URL 列表（v-model:pendingImages，Vue 3.4+ defineModel 语法糖） */
@@ -453,327 +453,5 @@ const onSelectModel = (id: string): void => {
 </script>
 
 <style scoped>
-/* ===== 输入区 ===== */
-.ai-chat-input {
-  border-top: 1px solid var(--border-color);
-  padding: 10px 0 0;
-  flex-shrink: 0;
-}
-
-/* 输入框容器：把 textarea + 内嵌工具栏视觉上合成一个"大输入框" */
-.ai-chat-input__box {
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  background: var(--bg-card, transparent);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  overflow: hidden;
-}
-
-.ai-chat-input__box:focus-within {
-  border-color: var(--accent-primary, #0052d9);
-  box-shadow: 0 0 0 2px var(--accent-primary-bg, rgba(0, 82, 217, 0.12));
-}
-
-.ai-chat-input__box.is-disabled {
-  opacity: 0.6;
-}
-
-/* textarea 去掉默认外框，避免与外层容器重影 */
-.ai-chat-input__textarea :deep(.t-textarea__inner),
-.ai-chat-input__textarea :deep(textarea) {
-  border: none !important;
-  box-shadow: none !important;
-  background: transparent !important;
-  resize: none;
-  padding: 10px 12px 4px;
-}
-
-/* 内嵌工具栏：左侧工具开关图标 + 右侧发送按钮 */
-.ai-chat-input__inline-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 8px 6px;
-}
-
-.ai-chat-input__inline-bar-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ai-chat-input__inline-bar-right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* 工具开关：未激活态为灰色描边图标按钮，激活态用主题色高亮 */
-.ai-chat-input__tool-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 14px;
-  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
-}
-
-.ai-chat-input__tool-btn:hover {
-  color: var(--text-primary);
-  border-color: var(--text-muted);
-}
-
-.ai-chat-input__tool-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.ai-chat-input__tool-btn:disabled:hover {
-  color: var(--text-muted);
-  border-color: var(--border-color);
-}
-
-.ai-chat-input__tool-btn.is-active {
-  background: var(--accent-primary-bg, rgba(0, 82, 217, 0.12));
-  border-color: var(--accent-primary, #0052d9);
-  color: var(--accent-primary, #0052d9);
-}
-
-/* 隐藏的原生文件选择器（由图片按钮程序化唤起） */
-.ai-chat-input__file {
-  display: none;
-}
-
-/* ===== 待发送图片缩略图 ===== */
-.ai-chat-input__attachments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px 0;
-}
-
-.ai-chat-input__attachment {
-  position: relative;
-  width: 56px;
-  height: 56px;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid var(--border-color);
-  background: var(--bg-secondary, rgba(0, 0, 0, 0.04));
-}
-
-.ai-chat-input__attachment-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* 右上角移除按钮：默认半透明，hover 时提高不透明度 */
-.ai-chat-input__attachment-remove {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  cursor: pointer;
-  opacity: 0.75;
-  transition: opacity 0.15s ease;
-}
-
-.ai-chat-input__attachment-remove:hover {
-  opacity: 1;
-}
-
-/* ===== 模型选择器：胶囊按钮 ===== */
-.ai-chat-input__model-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px 0 8px;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: var(--bg-card, transparent);
-  color: var(--text-primary);
-  cursor: pointer;
-  font-size: 12px;
-  line-height: 1;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
-}
-
-.ai-chat-input__model-btn:hover:not(:disabled) {
-  border-color: var(--accent-primary, #0052d9);
-  color: var(--accent-primary, #0052d9);
-}
-
-.ai-chat-input__model-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* 已指定技能：高亮胶囊，提示本轮不会由 AI 自选 */
-.ai-chat-input__model-btn.is-pinned {
-  border-color: var(--accent-primary, #0052d9);
-  color: var(--accent-primary, #0052d9);
-  background: var(--accent-primary-bg, rgba(0, 82, 217, 0.12));
-}
-
-.ai-chat-input__model-icon {
-  font-size: 14px;
-  color: var(--accent-green, #00a870);
-  flex-shrink: 0;
-}
-
-/* 技能选择器：选中技能的 emoji 图标（与 t-icon 同尺寸占位，避免按钮宽度跳动） */
-.ai-chat-input__skill-emoji {
-  font-size: 14px;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-/* 技能下拉项：label 前的 emoji 图标 */
-.ai-chat-model-item__skill-emoji {
-  margin-right: 6px;
-}
-
-.ai-chat-input__model-label {
-  max-width: 140px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.ai-chat-input__model-caret {
-  font-size: 12px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-/* ===== 模型下拉列表 ===== */
-.ai-chat-model-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 280px;
-  overflow-y: auto;
-}
-
-.ai-chat-model-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background-color 0.15s;
-}
-
-.ai-chat-model-item:hover {
-  background: var(--bg-hover, rgba(0, 0, 0, 0.04));
-}
-
-.ai-chat-model-item.is-active {
-  background: var(--accent-primary-bg, rgba(0, 82, 217, 0.08));
-}
-
-.ai-chat-model-item__main {
-  flex: 1;
-  min-width: 0;
-}
-
-.ai-chat-model-item__title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.ai-chat-model-item__badge {
-  display: inline-flex;
-  align-items: center;
-  height: 16px;
-  padding: 0 6px;
-  border-radius: 8px;
-  background: var(--accent-green-bg, rgba(0, 168, 112, 0.12));
-  color: var(--accent-green, #00a870);
-  font-size: 10px;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.ai-chat-model-item__badge--bonus {
-  background: var(--accent-orange-bg, rgba(255, 154, 46, 0.14));
-  color: var(--accent-orange, #ff9a2e);
-}
-
-.ai-chat-model-item__desc {
-  margin-top: 2px;
-  font-size: 11px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* 下拉内的分组标题（运维工具） */
-.ai-chat-model-group {
-  margin: 4px 0 2px;
-  padding: 0 8px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-  opacity: 0.75;
-}
-
-/* 模型下拉按配置组分段：标题滚动时吸顶，右侧显示该组模型数 */
-.ai-chat-model-group--models {
-  position: sticky;
-  top: -2px;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 2px 0;
-  padding: 6px 8px 4px;
-  background: var(--card-bg, #fff);
-  border-bottom: 1px solid var(--border-color);
-  opacity: 1;
-}
-
-.ai-chat-model-group__count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 5px;
-  border-radius: 8px;
-  background: var(--bg-hover, rgba(0, 0, 0, 0.05));
-  font-size: 10px;
-  font-weight: 500;
-}
-
-.ai-chat-model-item__check {
-  color: var(--accent-primary, #0052d9);
-  font-size: 14px;
-  flex-shrink: 0;
-}
+@import "@/styles/components/ai-chat/chat-input-area.css";
 </style>

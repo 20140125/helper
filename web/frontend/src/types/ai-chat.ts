@@ -339,7 +339,11 @@ export interface AiChatToolOption {
 /** 可用工具列表响应（GET /api/ai-chat/tools） */
 export interface AiChatToolsResponse {
   code: number;
-  data: { tools: AiChatToolOption[] };
+  data: {
+    tools: AiChatToolOption[];
+    /** 全量已注册工具名（不受权限过滤），用于区分「已下线」与「当前不可用」 */
+    registeredToolNames?: string[];
+  };
   message: string;
 }
 

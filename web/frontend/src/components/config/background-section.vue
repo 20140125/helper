@@ -8,7 +8,7 @@
       <span v-else class="background-section__badge">{{ t.config.backgroundPreview }}</span>
     </div>
 
-    <div class="background-section__actions">
+    <div class="background-section__actions flex items-center gap-2">
       <t-button
         theme="primary"
         size="small"
@@ -31,10 +31,10 @@
       </t-button>
     </div>
 
-    <div class="background-section__hint">{{ t.config.backgroundUploadHint }}</div>
+    <div class="background-section__hint u-hint-text">{{ t.config.backgroundUploadHint }}</div>
     <input
       ref="fileInput"
-      class="background-section__file"
+      class="background-section__file hidden"
       type="file"
       :accept="APP_BACKGROUND_ACCEPT"
       @change="onFileChange"
@@ -105,60 +105,5 @@ const onFileChange = (event: Event): void => {
 </script>
 
 <style scoped>
-.background-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 4px 2px 2px;
-}
-
-.background-section__preview {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 150px;
-  border: 1px dashed var(--border-color);
-  border-radius: 10px;
-  background-color: var(--bg-secondary);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  overflow: hidden;
-}
-
-.background-section__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.background-section__badge {
-  align-self: flex-end;
-  margin: auto 10px 10px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: rgba(9, 12, 20, 0.65);
-  color: #fff;
-  font-size: 11px;
-}
-
-.background-section__actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.background-section__hint {
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.background-section__file {
-  display: none;
-}
+@import "@/styles/components/config/background-section.css";
 </style>

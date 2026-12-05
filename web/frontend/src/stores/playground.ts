@@ -1,7 +1,7 @@
-import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import type { TemplateItem } from '@/types/playground';
+import { defineStore } from 'pinia';
 import { PlaygroundService } from '@/services/playground-service';
+import type { TemplateItem } from '@/types/playground';
 
 /**
  * Playground 模板全局 Store 类

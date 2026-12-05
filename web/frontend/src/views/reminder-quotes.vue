@@ -68,13 +68,7 @@
       icon="chat"
       icon-theme="secondary"
     >
-      <div
-        class="flex flex-col items-center py-12"
-        style="color: var(--text-muted);"
-      >
-        <t-icon name="chat" size="40px" style="opacity: 0.3; margin-bottom: 12px;" />
-        <p class="text-sm">{{ t.reminderQuotes.noItems }}</p>
-      </div>
+      <empty-state icon="chat" :text="t.reminderQuotes.noItems" />
     </card-panel>
 
     <form-drawer
@@ -99,6 +93,7 @@
 import { useReminderQuotesModel } from '@/models/reminder-quotes-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import EmptyState from '@/components/common/empty-state.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
 import AutoForm from '@/components/auto-form/index.vue';
 import ReminderQuotesListPanel from '@/components/reminder-quotes/reminder-quotes-list-panel.vue';

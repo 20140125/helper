@@ -1,13 +1,13 @@
 <template>
   <card-panel :title="t.rbac.roleList" icon="user-setting">
     <template #title-extra>
-      <span class="text-xs" style="color: var(--text-muted);">{{ t.rbac.roleCount(roles.length) }}</span>
+      <span class="entity-panel__count">{{ t.rbac.roleCount(roles.length) }}</span>
     </template>
-    <div v-if="roles.length === 0" class="flex flex-col items-center py-12" style="color: var(--text-muted);">
-      <t-icon name="user-setting" size="40px" style="opacity: 0.3; margin-bottom: 12px;" />
+    <div v-if="roles.length === 0" class="entity-panel__empty">
+      <t-icon name="user-setting" size="40px" />
       <p class="text-sm">{{ t.rbac.noRoles }}</p>
     </div>
-    <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+    <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
       <role-card
         v-for="role in roles"
         :key="role.id"

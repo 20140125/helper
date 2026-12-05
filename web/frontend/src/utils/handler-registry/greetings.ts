@@ -1,9 +1,9 @@
-import type { FormData, HandlerRegistry } from '@/types/handler-registry';
 import { useLocaleStore } from '@/stores/locale';
 import { GREETINGS_BIRTHDAY_GROUP, GREETINGS_GROUPS } from '@/constants/greetings';
+import { isEditing } from './shared';
+import type { FormData, HandlerRegistry } from '@/types/handler-registry';
 import type { GreetingsGroup } from '@/types/greetings';
 import type { AutoFormRule } from '@/types/auto-form';
-import { isEditing } from './shared';
 
 /**
  * 获取祝福语分组 key → 国际化 label 的映射

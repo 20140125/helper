@@ -46,18 +46,15 @@
       icon="lock-on"
       icon-theme="amber"
     >
-      <div
-        class="flex flex-col items-center py-12"
-        style="color: var(--text-muted);"
-      >
-        <t-icon name="lock-on" size="40px" style="opacity: 0.3; margin-bottom: 12px;" />
-        <p class="text-sm">{{ searchKeyword ? t.rbac.noPermissionMatch : t.rbac.noPermissions }}</p>
-      </div>
+      <empty-state
+        icon="lock-on"
+        :text="searchKeyword ? t.rbac.noPermissionMatch : t.rbac.noPermissions"
+      />
     </card-panel>
 
     <!-- 权限表单抽屉（新增/编辑共用） -->
     <permission-form-drawer
-      v-model:drawer-visible="permissionDrawerVisible"
+      v-model:visible="permissionDrawerVisible"
       v-model:form-data="permissionFormData"
       :t="t"
       :header="isEditing ? t.rbac.drawerEditPermission : t.rbac.drawerCreatePermission"
@@ -76,6 +73,7 @@
 import { usePermissionsModel } from '@/models/permissions-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import EmptyState from '@/components/common/empty-state.vue';
 import PermissionFormDrawer from '@/components/rbac/permission-form-drawer.vue';
 import PermissionGroupPanel from '@/components/rbac/permission-group-panel.vue';
 
@@ -104,5 +102,5 @@ const {
 </script>
 
 <style scoped>
-@import '@/styles/common.css';
+@import "@/styles/views/rbac-permissions.css";
 </style>

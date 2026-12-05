@@ -1,17 +1,17 @@
 import { ref, computed, nextTick, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
+import { MessagePlugin } from 'tdesign-vue-next';
 import { RbacService } from '@/services/rbac-service';
 import { useAuthStore } from '@/stores/auth';
 import { usePlaygroundStore } from '@/stores/playground';
-import type { RoleConfig, PermissionMeta, UserInfo, IRoleFormData, IUserRoleFormData } from '@/types/rbac';
-import type { Permission } from '@/types/permission';
 import { RoleFormData, UserRoleFormData } from '@/data/initiate-data';
-import type { AutoFormField } from '@/types/auto-form';
 import { enhanceFields, type HandlerRegistry } from '@/utils/field-enhancer';
 import { createRbacHandlers } from '@/utils/handler-registry';
 import { PermissionSelection } from '@/utils/rbac';
 import { FormMode } from '@/constants/form';
 import { BaseModel } from '@/models/base-model';
-import { MessagePlugin } from 'tdesign-vue-next';
+import type { RoleConfig, PermissionMeta, UserInfo, IRoleFormData, IUserRoleFormData } from '@/types/rbac';
+import type { Permission } from '@/types/permission';
+import type { AutoFormField } from '@/types/auto-form';
 
 /**
  * RBAC 管理页面数据模型类

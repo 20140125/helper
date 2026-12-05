@@ -46,11 +46,13 @@
           >
             {{ t.common.edit }}
           </t-button>
-          <t-popconfirm :content="t.navigationAdmin.deleteConfirm" @confirm="remove('group', row)">
-            <t-button v-if="canEditNav()" variant="text" theme="danger" size="small">
-              {{ t.common.delete }}
-            </t-button>
-          </t-popconfirm>
+          <confirm-icon-button
+            v-if="canEditNav()"
+            :content="t.navigationAdmin.deleteConfirm"
+            icon=""
+            :label="t.common.delete"
+            @confirm="remove('group', row)"
+          />
         </template>
         </t-table>
       </div>
@@ -89,11 +91,13 @@
           >
             {{ t.common.edit }}
           </t-button>
-          <t-popconfirm :content="t.navigationAdmin.deleteConfirm" @confirm="remove('item', row)">
-            <t-button v-if="canEditNav()" variant="text" theme="danger" size="small">
-              {{ t.common.delete }}
-            </t-button>
-          </t-popconfirm>
+          <confirm-icon-button
+            v-if="canEditNav()"
+            :content="t.navigationAdmin.deleteConfirm"
+            icon=""
+            :label="t.common.delete"
+            @confirm="remove('item', row)"
+          />
         </template>
         </t-table>
       </div>
@@ -122,6 +126,7 @@
 </template>
 
 <script setup lang="ts">
+import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
@@ -136,15 +141,5 @@ const {
 </script>
 
 <style scoped>
-.navigation-admin-table {
-  overflow-x: auto;
-}
-
-.navigation-admin-panel {
-  margin-top: 18px;
-}
-
-.navigation-admin-hint {
-  margin-top: 18px;
-}
+@import "@/styles/views/navigation-admin.css";
 </style>

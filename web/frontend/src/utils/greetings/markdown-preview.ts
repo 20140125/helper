@@ -1,5 +1,6 @@
 import { marked } from 'marked';
 import { sanitizeHtml } from '@/utils/sanitize-html';
+import { renderMarkdownHtml } from '@/utils/markdown';
 
 /**
  * 取 Markdown 内容的第一行非空文本并渲染为 HTML（用于表格预览列单行展示）
@@ -31,5 +32,5 @@ export const buildMarkdownPreviewHtml = (content: string, maxLength: number = 60
  */
 export const buildMarkdownFullHtml = (content: string): string => {
   if (!content) return '';
-  return sanitizeHtml(marked.parse(content, { breaks: true }) as string);
+  return renderMarkdownHtml(content);
 };

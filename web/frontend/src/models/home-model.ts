@@ -1,17 +1,17 @@
 import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef, watch } from 'vue';
-import { MOBILE_BREAKPOINT } from '@/constants/layout';
 import { useRouter, useRoute } from 'vue-router';
+import enConfig from 'tdesign-vue-next/es/locale/en_US';
+import { MOBILE_BREAKPOINT } from '@/constants/layout';
 import router from '@/router';
 import { useStatusStore } from '@/stores/status';
 import { useThemeStore } from '@/stores/theme';
-import type { MenuItem, MenuGroup } from '@/types/home';
-import type { AutoThemeTimes, ThemeStyle } from '@/types/theme';
 import { THEME_STYLES } from '@/constants/theme';
 import { BaseModel } from '@/models/base-model';
-import type { Permission } from '@/types/permission';
-import enConfig from 'tdesign-vue-next/es/locale/en_US';
 import { useTabBarStore } from '@/stores/tab-bar';
 import { useNavigationStore } from '@/stores/navigation';
+import type { MenuItem, MenuGroup } from '@/types/home';
+import type { AutoThemeTimes, ThemeStyle } from '@/types/theme';
+import type { Permission } from '@/types/permission';
 
 /**
  * 首页数据模型类

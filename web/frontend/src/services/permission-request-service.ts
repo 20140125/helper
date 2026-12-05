@@ -1,9 +1,9 @@
+import { BaseService } from './base-service';
 import type {
   PermissionRequestListParams,
   PermissionRequestListResponse,
   PermissionRequestActionResponse,
 } from '@/types/permission-request';
-import { BaseService } from './base-service';
 
 // ==============================
 // Service 类

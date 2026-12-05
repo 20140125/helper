@@ -57,31 +57,5 @@ const hostText = computed(() =>
 </script>
 
 <style scoped>
-.db-status-grid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 24px;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.db-status-grid b {
-  color: var(--text-muted);
-  font-weight: 500;
-  margin-right: 4px;
-}
-
-.db-status-error,
-.db-status-hint {
-  margin-top: 12px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--text-muted);
-  word-break: break-all;
-}
-
-.db-status-error {
-  color: var(--td-error-color, #d54941);
-}
+@import "@/styles/components/database/database-status-card.css";
 </style>

@@ -1,36 +1,15 @@
 <template>
-  <card-panel
+  <group-table-panel
     :title="group.label"
     icon="chat"
     icon-theme="secondary"
+    :count-text="t.reminderQuotes.totalCount(group.items.length)"
+    :empty-text="t.reminderQuotes.noItems"
+    :items="group.items"
+    :columns="columns"
+    row-key="id"
+    :bordered="true"
   >
-    <template #title-extra>
-      <span class="text-xs" style="color: var(--text-muted);">
-        {{ t.reminderQuotes.totalCount(group.items.length) }}
-      </span>
-    </template>
-
-    <!-- 空态 -->
-    <div
-      v-if="group.items.length === 0"
-      class="flex flex-col items-center py-12"
-      style="color: var(--text-muted);"
-    >
-      <t-icon name="chat" size="40px" style="opacity: 0.3; margin-bottom: 12px;" />
-      <p class="text-sm">{{ t.reminderQuotes.noItems }}</p>
-    </div>
-
-    <!-- 场景条目表格 -->
-    <t-table
-      v-else
-      :data="group.items"
-      :columns="columns"
-      row-key="id"
-      hover
-      stripe
-      size="medium"
-      :bordered="true"
-    >
       <template #bucket="{ row }">
         <t-tag theme="primary" variant="light-outline">{{ getBucketLabel(row.bucket) }}</t-tag>
       </template>
@@ -47,24 +26,20 @@
           >
             <template #icon><t-icon name="edit" /></template>
           </t-button>
-          <t-popconfirm :content="t.reminderQuotes.deleteConfirm" @confirm="emit('delete', row.id)">
-            <t-button
-              v-if="canEdit(viewPermission)"
-              variant="text"
-              theme="danger"
-              size="small"
-            >
-              <template #icon><t-icon name="delete" /></template>
-            </t-button>
-          </t-popconfirm>
+          <confirm-icon-button
+            v-if="canEdit(viewPermission)"
+            :content="t.reminderQuotes.deleteConfirm"
+            @confirm="emit('delete', row.id)"
+          />
         </div>
       </template>
-    </t-table>
-  </card-panel>
+  </group-table-panel>
 </template>
 
 <script setup lang="ts">
-import CardPanel from '@/components/common/card-panel.vue';
+import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
+import GroupTablePanel from '@/components/common/group-table-panel.vue';
+import type { TableColumn } from '@/types/table';
 import type { ReminderQuoteItem, ReminderQuotesBucket, ReminderQuotesGroupBucket } from '@/types/reminder-quotes';
 import type { Permission } from '@/types/permission';
 import type { Locale } from '@/types/locale';
@@ -75,7 +50,7 @@ defineProps<{
   /** 当前分组（场景 + 标签 + 条目列表） */
   group: ReminderQuotesGroupBucket;
   /** t-table 列定义 */
-  columns: unknown[];
+  columns: TableColumn[];
   /** 权限校验函数：传入操作权限返回是否允许 */
   canEdit: (perm?: Permission) => boolean;
   /** 当前页面的查看权限标识 */

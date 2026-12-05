@@ -10,12 +10,14 @@
        告诉用户这些文字的含义是「建议你试试」，避免被误认为系统状态。
     3) chip 视觉降级：默认胶囊形 + 浅灰背景 + 无边框，
        hover 才用品牌色（accent-green）高亮，引导点击但不抢视觉。
-    4) 滚动遮罩仅在真正溢出时显示，且颜色用抽屉底色（--bg-primary）
-       而非卡片色，这样被遮内容才能与抽屉无缝融合。
-    5) 点击行为不变：emit('select-example', text)，与父组件协议保持一致。
+    4) 常驻细滚动条 + 鼠标纵向滚轮映射为横向滚动 + 触控板原生横滑，
+       保证桌面端也能看到后面的 chips；两侧渐变遮罩按滚动位置分别显隐，
+       颜色用抽屉底色（--ai-chat-surface / --bg-primary）与抽屉无缝融合。
+    5) 示例问题仍走 emit('select-example', text)；「联系人工客服」是独立动作，
+       emit('contact-support') 由抽屉收起后跳转消息中心，不往 AI 会话里塞任何内容。
     -----------------------------------------------------------------
   -->
-  <div v-if="examples.length > 0" class="ai-chat-quick-examples">
+  <div class="ai-chat-quick-examples">
     <!--
       左侧引导前缀：固定不滚动，给整行 chips 提供语义。
       使用 t-icon 而不是 emoji 避免不同平台显示差异。
@@ -26,27 +28,54 @@
     </div>
 
     <!--
-      内层 .__scroll 才是真正横向滚动的容器；
-      :class 上带 overflowed 用于控制右侧渐变遮罩仅在溢出时出现。
+      .__viewport 负责把宽度收缩到抽屉内（min-width: 0），
+      内层 .__scroll 才因此真正产生横向滚动；遮罩放在 viewport 上，
+      滚动时固定在两端，不会跟着 chips 一起被卷走。
     -->
-    <div
-      ref="scrollEl"
-      class="ai-chat-quick-examples__scroll"
-      :class="{ 'is-overflowed': isOverflowed }"
-      role="list"
-    >
-      <button
-        v-for="(ex, i) in examples"
-        :key="i"
-        type="button"
-        class="ai-chat-quick-examples__chip"
-        role="listitem"
-        :disabled="streaming"
-        :title="ex"
-        @click="emit('select-example', ex)"
+    <div class="ai-chat-quick-examples__viewport">
+      <div
+        ref="scrollEl"
+        class="ai-chat-quick-examples__scroll"
+        role="list"
+        @scroll.passive="checkOverflow"
+        @wheel="onWheel"
       >
-        {{ ex }}
-      </button>
+        <button
+          type="button"
+          class="ai-chat-quick-examples__chip ai-chat-quick-examples__chip--support"
+          role="listitem"
+          :disabled="streaming"
+          :title="t.aiChat.humanSupport"
+          @click="emit('contact-support')"
+        >
+          <t-icon name="service" size="13px" />
+          {{ t.aiChat.humanSupport }}
+        </button>
+        <button
+          v-for="(ex, i) in examples"
+          :key="i"
+          type="button"
+          class="ai-chat-quick-examples__chip"
+          role="listitem"
+          :disabled="streaming"
+          :title="ex"
+          @click="emit('select-example', ex)"
+        >
+          {{ ex }}
+        </button>
+      </div>
+
+      <!-- 两侧渐变提示"还有内容"，只在对应方向还能滚动时出现 -->
+      <span
+        v-if="canScrollLeft"
+        class="ai-chat-quick-examples__fade ai-chat-quick-examples__fade--left"
+        aria-hidden="true"
+      />
+      <span
+        v-if="canScrollRight"
+        class="ai-chat-quick-examples__fade ai-chat-quick-examples__fade--right"
+        aria-hidden="true"
+      />
     </div>
   </div>
 </template>
@@ -67,20 +96,46 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** 选中某条示例问题，参数为问题文本；父组件接到后执行 sendExample */
   (e: 'select-example', text: string): void;
+  /** 联系人工客服：父层收起抽屉并跳转消息中心，不进入 AI 会话 */
+  (e: 'contact-support'): void;
 }>();
 
 // ============================================================
-// 溢出检测：仅在真的有更多内容时才显示右侧渐变遮罩，
-// 避免示例较少时遮罩"凭空出现"造成视觉噪音。
+// 滚动状态：按 scrollLeft 分别判断左右是否还有内容，
+// 只在对应方向显示渐变遮罩，滚到尽头后遮罩自动消失。
 // ============================================================
 const scrollEl = ref<HTMLElement | null>(null);
-const isOverflowed = ref(false);
+const canScrollLeft = ref(false);
+const canScrollRight = ref(false);
 
-/** 检测水平方向是否溢出。+1 是为了避开亚像素抖动。 */
+/** 刷新两侧遮罩状态。+1 是为了避开亚像素抖动。 */
 function checkOverflow() {
   const el = scrollEl.value;
   if (!el) return;
-  isOverflowed.value = el.scrollWidth > el.clientWidth + 1;
+  const max = el.scrollWidth - el.clientWidth;
+  canScrollLeft.value = el.scrollLeft > 1;
+  canScrollRight.value = max > 1 && el.scrollLeft < max - 1;
+}
+
+/**
+ * 把桌面鼠标的纵向滚轮映射为横向滚动
+ * @param {WheelEvent} event - 滚轮事件
+ * @returns {void}
+ * @description 触控板自带 deltaX，交给浏览器原生处理；滚到两端后不再拦截事件，
+ *   避免鼠标停在这行时把页面的纵向滚动一并锁死。
+ */
+function onWheel(event: WheelEvent) {
+  const el = scrollEl.value;
+  if (!el || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+  const max = el.scrollWidth - el.clientWidth;
+  if (max <= 1) return;
+  const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+  const next = Math.min(max, Math.max(0, el.scrollLeft + delta));
+  if (next === el.scrollLeft) return;
+  el.scrollLeft = next;
+  // 立即刷新遮罩，不依赖浏览器派发 scroll 事件的时机（后台标签页可能被节流）
+  checkOverflow();
+  event.preventDefault();
 }
 
 let resizeObserver: ResizeObserver | null = null;
@@ -108,130 +163,5 @@ watch(
 </script>
 
 <style scoped>
-/*
-  ============================================================
-  整体布局：横向 flex，三段式
-    [✨ 试试]   |   [chip] [chip] [chip] ...   |   (右侧渐变遮罩)
-  - 引导前缀 .__hint：flex-shrink: 0，永不被压缩
-  - 滚动容器 .__scroll：flex: 1，承担横向滚动
-  - 不再使用卡片外壳，背景透明，紧贴输入框上方
-  ============================================================
-*/
-.ai-chat-quick-examples {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  /* 与输入框形成"母子"关系：间距收紧到 4px，少于卡片间间距 */
-  margin-bottom: 4px;
-  padding: 6px 2px;
-}
-
-/* ============================================================
-   引导前缀："✨ 试试"
-   - 用极小的图标 + 12px 灰字，仅作语义提示，不抢焦点
-   - 与 chips 之间用 8px gap 隔开，视觉上是"标签 → 列表"
-   ============================================================ */
-.ai-chat-quick-examples__hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1;
-  /* 让图标和文字基线对齐 */
-  padding: 0 2px;
-  user-select: none;
-}
-
-.ai-chat-quick-examples__hint-text {
-  font-weight: 500;
-}
-
-/* ============================================================
-   滚动容器
-   - flex: 1 占满剩余宽度
-   - 横向滚动，隐藏滚动条
-   - 右侧渐变遮罩通过 ::after 实现，仅在 .is-overflowed 时显示
-   ============================================================ */
-.ai-chat-quick-examples__scroll {
-  position: relative;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  /* 隐藏滚动条但保留滚动能力 */
-  scrollbar-width: none;
-  /* 给右侧遮罩留出可视空间，避免最后一个 chip 被遮 */
-  padding-right: 4px;
-}
-
-.ai-chat-quick-examples__scroll::-webkit-scrollbar {
-  display: none;
-}
-
-/* 右侧渐变遮罩：用抽屉底色（--bg-primary）渐变到透明，
-   提示"右边还有内容"。仅溢出时出现。 */
-.ai-chat-quick-examples__scroll.is-overflowed::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 0;
-  width: 28px;
-  pointer-events: none;
-  background: linear-gradient(
-    to left,
-    var(--bg-primary) 0%,
-    rgba(0, 0, 0, 0) 100%
-  );
-}
-
-/* ============================================================
-   chip 单元（用原生 <button>，不依赖 t-button，避免被全局 override 影响）
-   - 默认态：浅底无边框，低噪点
-   - hover：品牌色淡背景 + 品牌色文字，明确"可点"
-   - active：轻微下沉，提供按压反馈
-   ============================================================ */
-.ai-chat-quick-examples__chip {
-  flex-shrink: 0;
-  white-space: nowrap;
-  /* 胶囊形 */
-  border-radius: 999px;
-  border: 1px solid transparent;
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1;
-  padding: 6px 12px;
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease,
-    border-color 0.15s ease,
-    transform 0.05s ease;
-  /* 限制单条 chip 不会无限长，避免一条超长示例把整行撑爆 */
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ai-chat-quick-examples__chip:hover {
-  background: rgba(var(--accent-green-rgb), 0.12);
-  color: var(--accent-green);
-  border-color: rgba(var(--accent-green-rgb), 0.25);
-}
-
-.ai-chat-quick-examples__chip:active {
-  transform: translateY(1px);
-}
-
-.ai-chat-quick-examples__chip:focus-visible {
-  outline: 2px solid var(--accent-green);
-  outline-offset: 1px;
-}
+@import "@/styles/components/ai-chat/chat-quick-examples.css";
 </style>

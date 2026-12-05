@@ -1,0 +1,42 @@
+/* 工具汇总展开行内就地展示的说明书：独立于两栏 grid 之外，长正文内部滚动 */
+.tool-skill-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-primary);
+}
+
+.tool-skill-doc__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tool-skill-doc__name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tool-skill-doc__state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.tool-skill-doc__body {
+  max-height: 40vh;
+  overflow: auto;
+  padding: 0 4px;
+}
+
+.tool-skill-doc__body :deep(.markdown-preview-wrap) {
+  height: auto;
+}

@@ -177,22 +177,5 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-@import "@/styles/scrollbar.css";
-
-.sql-editor {
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  background: var(--bg-secondary);
-  overflow: hidden;
-}
-
-.sql-editor :deep(.cm-editor) {
-  min-height: var(--sql-editor-min-height, 120px);
-  outline: none;
-}
-
-.sql-editor :deep(.cm-scroller) {
-  max-height: var(--sql-editor-max-height, 360px);
-  overflow: auto;
-}
+@import "@/styles/components/common/sql-editor.css";
 </style>

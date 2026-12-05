@@ -1,3 +1,4 @@
+import { BaseService } from './base-service';
 import type {
   SkillStoreListResponse,
   SkillStoreMutationResponse,
@@ -5,7 +6,6 @@ import type {
   SkillStoreDraftPayload,
   SkillStoreDraftResponse,
 } from '@/types/skill-store';
-import { BaseService } from './base-service';
 
 // ==============================
 // Service 类

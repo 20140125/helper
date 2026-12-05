@@ -1,5 +1,5 @@
 <template>
-  <div class="ai-model-list">
+  <div class="ai-model-list flex flex-col gap-2">
     <div v-if="groups.length === 0 && !isAdding && !editingId" class="ai-model-list__empty">
       {{ t.config.noCustomModels }}
     </div>
@@ -8,33 +8,32 @@
     <div v-if="groups.length > 0" class="ai-model-default-hint">
       <t-icon name="info-circle" />
       <span>{{ t.config.modelDefaultHint }}：<strong>{{ defaultModelLabel }}</strong></span>
-      <span class="ai-model-default-hint__tip">{{ t.config.modelDefaultHintTip }}</span>
+      <span class="ai-model-default-hint__tip u-text-muted">{{ t.config.modelDefaultHintTip }}</span>
     </div>
 
     <!-- 一组接口与 Key 下挂多个模型名称；编辑表单紧跟被编辑的组，避免看起来在别的组下面展开 -->
     <template v-for="group in groups" :key="group.id">
       <div class="ai-model-group" :class="{ 'is-editing': editingId === group.id }">
         <div class="ai-model-row">
-          <div class="ai-model-info">
-            <p class="ai-model-name">{{ group.name }}</p>
-            <p class="ai-model-meta">
+          <div class="ai-model-info flex-1 min-w-0">
+            <p class="ai-model-name u-item-title">{{ group.name }}</p>
+            <p class="ai-model-meta u-mono-ellipsis">
               {{ group.baseUrl }} · {{ group.apiKey }} ·
               {{ group.memoryEnabled === false ? t.config.modelMemoryOff : t.config.modelMemoryOn }}
             </p>
           </div>
-          <div v-if="canEdit" class="ai-model-actions">
+          <div v-if="canEdit" class="ai-model-actions u-icon-actions">
             <t-tooltip :content="t.common.edit">
               <t-button variant="text" size="large" @click="emit('edit-group', group)">
                 <template #icon><t-icon name="edit" /></template>
               </t-button>
             </t-tooltip>
-            <t-popconfirm :content="t.config.deleteModelConfirm" @confirm="emit('delete-group', group.id)">
-              <t-tooltip :content="t.common.delete">
-                <t-button variant="text" theme="danger" size="large">
-                  <template #icon><t-icon name="delete" /></template>
-                </t-button>
-              </t-tooltip>
-            </t-popconfirm>
+            <confirm-icon-button
+              :content="t.config.deleteModelConfirm"
+              :tooltip="t.common.delete"
+              size="large"
+              @confirm="emit('delete-group', group.id)"
+            />
           </div>
         </div>
         <div class="ai-model-tags">
@@ -73,7 +72,7 @@
       <!-- 与 Webhook 一致的行内编辑表单：只在被编辑的组下方展开 -->
       <ai-model-form
         v-if="editingId === group.id"
-        class="ai-model-add-form ai-model-add-form--under"
+        class="ai-model-add-form ai-model-add-form--under mt-1"
         :model-value="form"
         :fields="fields"
         :t="t"
@@ -92,7 +91,7 @@
     <!-- 新增表单仍在所有配置组之后展开 -->
     <ai-model-form
       v-if="isAdding && !editingId"
-      class="ai-model-add-form"
+      class="ai-model-add-form mt-1"
       :model-value="form"
       :fields="fields"
       :t="t"
@@ -110,6 +109,7 @@
 </template>
 
 <script setup lang="ts">
+import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
 import AiModelForm from './ai-model-form.vue';
 import type { Locale } from '@/types/locale';
 import { computed } from 'vue';
@@ -214,122 +214,5 @@ const defaultModelLabel = computed((): string => {
 </script>
 
 <style scoped>
-.ai-model-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.ai-model-list__empty {
-  font-size: 13px;
-  color: var(--text-muted);
-  font-style: italic;
-  padding: 8px 0;
-}
-
-.ai-model-default-hint {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  background: var(--bg-secondary, rgba(127, 127, 127, 0.05));
-  font-size: 12px;
-  color: var(--text-primary);
-}
-
-.ai-model-default-hint strong {
-  color: var(--accent-primary, #0052d9);
-}
-
-.ai-model-default-hint__tip {
-  color: var(--text-muted);
-}
-
-.ai-model-group {
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--card-bg);
-  padding: 10px 14px;
-}
-
-.ai-model-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.ai-model-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.ai-model-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.ai-model-meta {
-  font-size: 12px;
-  color: var(--text-muted);
-  font-family: monospace;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin: 2px 0 0;
-}
-
-.ai-model-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-/* 让标签内的隐藏图标与文字基线对齐 */
-.ai-model-tags :deep(.t-tag) {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* 隐藏只做降权：不改 theme、不过滤，避免与默认模型的强调色混淆 */
-.ai-model-tags :deep(.t-tag.ai-model-tag--hidden) {
-  opacity: 0.55;
-  border-style: dashed;
-}
-
-.ai-model-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.ai-model-add-form {
-  margin-top: 4px;
-}
-
-/* 正在编辑的组高亮，表单用同一强调色边框表明归属 */
-.ai-model-group.is-editing {
-  border-color: var(--accent-primary, #0052d9);
-  box-shadow: 0 0 0 2px var(--accent-primary-bg, rgba(0, 82, 217, 0.08));
-}
-
-.ai-model-list > .ai-model-add-form--under {
-  margin-top: 0;
-  margin-bottom: 4px;
-  border-color: var(--accent-primary, #0052d9);
-}
-
-@media (max-width: 768px) {
-  .ai-model-meta {
-    white-space: normal;
-    word-break: break-all;
-  }
-}
+@import "@/styles/components/config/ai-model-section.css";
 </style>

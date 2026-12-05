@@ -3,8 +3,8 @@
  * @description 启动时读取 /api/navigation，供菜单渲染与管理页共享；
  *   接口失败时保持空数组，home-model 会回退到路由派生菜单，避免白屏。
  */
-import { defineStore } from 'pinia';
 import { ref } from 'vue';
+import { defineStore } from 'pinia';
 import { NavigationService } from '@/services/navigation-service';
 import type { NavGroup, NavItem, RouteRule } from '@/types/navigation';
 

@@ -3,9 +3,9 @@
     <auto-form ref="autoFormRef" v-model="modelValue" :fields="fields" />
 
     <div class="ai-model-editor">
-      <div class="ai-model-editor__head">
-        <span class="ai-model-editor__title">{{ t.playground.schema.aiModelEditorTitle }}</span>
-        <span class="ai-model-editor__hint">{{ t.playground.schema.aiModelEditorHint }}</span>
+      <div class="ai-model-editor__head flex-col flex gap-1">
+        <span class="ai-model-editor__title u-section-title">{{ t.playground.schema.aiModelEditorTitle }}</span>
+        <span class="ai-model-editor__hint muted-caption">{{ t.playground.schema.aiModelEditorHint }}</span>
       </div>
 
       <div class="ai-model-editor__tools">
@@ -82,10 +82,10 @@
               <t-icon :name="model.testResult.ok ? 'check-circle' : 'close-circle'" size="14px" />
             </span>
           </div>
-          <t-input v-model="model.label" class="ai-model-table__input" size="small" />
+          <t-input v-model="model.label" class="ai-model-table__input w-full" size="small" />
           <t-input
             v-model="model.description"
-            class="ai-model-table__input"
+            class="ai-model-table__input w-full"
             size="small"
             :placeholder="t.playground.schema.aiModelColumnDescription"
           />
@@ -126,7 +126,7 @@
       <div v-else class="ai-model-editor__empty">{{ t.playground.schema.aiModelNoModels }}</div>
     </div>
 
-    <div class="ai-model-inline-btns">
+    <div class="ai-model-inline-btns u-inline-actions">
       <t-button variant="outline" size="large" @click="emit('cancel')">
         <template #icon><t-icon name="close" /></template>
         {{ t.config.webhookCancel }}
@@ -298,222 +298,5 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.ai-model-inline-form {
-  padding: 16px;
-  background: var(--bg-secondary, var(--card-bg));
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-}
-
-.ai-model-editor {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--border-color);
-}
-
-.ai-model-editor__head {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.ai-model-editor__title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.ai-model-editor__hint {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.ai-model-editor__tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0;
-}
-
-.ai-model-editor__manual {
-  flex: 1 1 220px;
-  min-width: 160px;
-}
-
-.ai-model-editor__empty {
-  font-size: 12px;
-  font-style: italic;
-  color: var(--text-muted);
-  padding: 10px 0;
-}
-
-.ai-model-remote {
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  padding: 8px 10px;
-  margin-bottom: 12px;
-}
-
-.ai-model-remote__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-primary);
-}
-
-.ai-model-remote__actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.ai-model-remote__list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 220px;
-  overflow-y: auto;
-  margin-top: 8px;
-}
-
-.ai-model-remote__item {
-  display: flex;
-  align-items: center;
-}
-
-.ai-model-remote__id {
-  font-family: monospace;
-  font-size: 12px;
-}
-
-.ai-model-remote__label {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-left: 8px;
-}
-
-.ai-model-remote__meta {
-  display: inline-block;
-  max-width: 320px;
-  margin-left: 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: middle;
-  font-size: 11px;
-  color: var(--text-muted);
-  opacity: 0.85;
-}
-
-.ai-model-table {
-  min-width: 860px;
-  max-width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--card-bg);
-}
-
-.ai-model-table__head {
-  text-align: center;
-}
-.ai-model-table__head,
-.ai-model-table__row {
-  display: grid;
-  grid-template-columns: minmax(190px, 1fr) minmax(120px, 1fr) minmax(160px, 1fr) minmax(170px, 1fr) 70px 30px;
-  gap: 10px;
-  align-items: center;
-  padding: 8px 12px;
-}
-
-.ai-model-table__head {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-muted);
-  background: var(--bg-secondary, rgba(127, 127, 127, 0.05));
-  border-bottom: 1px solid var(--border-color);
-}
-
-.ai-model-table__row {
-  border-bottom: 1px solid var(--border-color);
-  transition: background-color 0.15s ease;
-}
-
-.ai-model-table__row:last-child {
-  border-bottom: none;
-}
-
-.ai-model-table__row:hover {
-  background: rgba(127, 127, 127, 0.05);
-}
-
-.ai-model-table__id-cell {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-}
-
-.ai-model-table__id {
-  flex: 1;
-  min-width: 0;
-  font-family: monospace;
-  font-size: 12px;
-  color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ai-model-test-state {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.ai-model-test-state.is-ok {
-  color: var(--td-success-color-5, #2ba471);
-}
-
-.ai-model-test-state.is-fail {
-  color: var(--td-error-color-5, #d54941);
-}
-
-.ai-model-table__input {
-  width: 100%;
-}
-
-.ai-model-flags {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-}
-
-.ai-model-flags :deep(.t-checkbox) {
-  margin-right: 0;
-}
-
-.ai-model-flags :deep(.t-checkbox__label) {
-  font-size: 12px;
-  color: var(--text-primary);
-  margin-left: 4px;
-}
-
-.ai-model-inline-btns {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-@media (max-width: 768px) {
-  .ai-model-editor__tools {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
+@import "@/styles/components/config/ai-model-form.css";
 </style>

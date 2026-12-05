@@ -17,23 +17,25 @@
       </template>
     </t-table>
 
-    <div v-if="showPager" class="paginated-table__pager">
-      <t-pagination
-        v-model="page"
-        :page-size="pageSize"
-        :total="totalCount"
-        :total-content="showTotal"
-        :page-size-options="pageSizeOptions"
-        :show-page-size="showPageSize"
-        :disabled="loading"
-        @change="handlePageChange"
-      />
-    </div>
+    <pagination-bar
+      v-model:page="page"
+      :total="totalCount"
+      :page-size="pageSize"
+      :size="pagerSize"
+      :hide-on-single-page="hideOnSinglePage"
+      :show-total="showTotal"
+      :page-size-options="pageSizeOptions"
+      :show-page-size="showPageSize"
+      :disabled="loading"
+      @change="handlePageChange"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
+import type { TableColumn } from '@/types/table';
 import { computed, watch } from 'vue';
+import PaginationBar from '@/components/common/pagination-bar.vue';
 import type { PageInfo } from 'tdesign-vue-next';
 
 defineOptions({ inheritAttrs: false });
@@ -42,7 +44,7 @@ const props = withDefaults(defineProps<{
   /** 表格数据，服务端分页传当前页数据，本地分页传全量数据 */
   data: unknown[];
   /** t-table 列定义，兼容页面现有的多种列描述符类型 */
-  columns: unknown[];
+  columns: TableColumn[];
   /** 服务端分页时的后端总条数，本地分页时忽略 */
   total?: number;
   /** 是否服务端分页，为 true 时组件只负责翻页事件、不切分数据 */
@@ -61,6 +63,8 @@ const props = withDefaults(defineProps<{
   stripe?: boolean;
   /** 每页条数下拉选项，开启 showPageSize 时生效，默认包含项目常用的 15 / 20 */
   pageSizeOptions?: number[];
+  /** 分页条尺寸，与各列表页原有 t-pagination 的 size 对齐 */
+  pagerSize?: 'small' | 'medium' | 'large';
   /** 是否显示总条数文案，默认不显示（列表标题区已有总数） */
   showTotal?: boolean;
   /** 是否显示每页条数下拉，默认不显示 */
@@ -76,6 +80,7 @@ const props = withDefaults(defineProps<{
   hover: true,
   stripe: true,
   pageSizeOptions: () => [10, 15, 20, 50, 100],
+  pagerSize: 'large',
   showTotal: false,
   showPageSize: false,
   hideOnSinglePage: true,
@@ -100,9 +105,6 @@ const displayData = computed(() => props.remote
   ? props.data
   : props.data.slice((page.value - 1) * pageSize.value, page.value * pageSize.value));
 
-/** 是否显示分页条 */
-const showPager = computed(() => !props.hideOnSinglePage || totalCount.value > pageSize.value);
-
 /** 本地分页数据减少或每页条数变大时回退到最后一页，避免空白页 */
 watch([totalCount, pageSize], () => {
   if (props.remote) return;
@@ -118,8 +120,4 @@ const handlePageChange = (pageInfo: PageInfo): void => {
 };
 </script>
 
-<style scoped>
-.paginated-table__pager {
-  padding-top: 16px;
-}
-</style>
+

@@ -1,0 +1,22 @@
+@import "@/styles/common.css";
+@import "@/styles/scrollbar.css";
+
+.db-sql-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.db-sql-hint {
+  margin-left: auto;
+  align-self: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.db-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}

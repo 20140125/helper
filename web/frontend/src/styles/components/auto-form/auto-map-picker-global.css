@@ -1,0 +1,10 @@
+/* 地图信息窗文案（由 SDK 注入到非 scoped 的 DOM 中） */
+.amap-picker__iw {
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #333;
+  background: #fff;
+  border-radius: 4px;
+  max-width: 240px;
+}

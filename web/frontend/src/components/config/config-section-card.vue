@@ -1,7 +1,7 @@
 <template>
   <card-panel :title="title" :icon="icon" :icon-color="iconColor">
     <template #title-before>
-      <span v-if="draggable" class="config-card__drag-handle" :title="dragHint">
+      <span v-if="draggable" class="config-card__drag-handle u-drag-handle" :title="dragHint">
         <t-icon name="drag-move" size="14px" />
       </span>
       <span class="config-section-bar" :style="{ background: barColor }" />
@@ -33,29 +33,5 @@ defineProps<{
 </script>
 
 <style scoped>
-.config-section-bar {
-  display: inline-block;
-  width: 4px;
-  height: 16px;
-  border-radius: 2px;
-  flex-shrink: 0;
-}
-
-.config-card__drag-handle {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  cursor: grab;
-  color: var(--text-muted);
-  opacity: 0.55;
-  transition: opacity 0.2s ease;
-}
-
-.config-card__drag-handle:hover {
-  opacity: 1;
-}
-
-.config-card__drag-handle:active {
-  cursor: grabbing;
-}
+@import "@/styles/components/config/config-section-card.css";
 </style>

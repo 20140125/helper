@@ -1,0 +1,45 @@
+.reasoning-card {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary, rgba(127, 127, 127, 0.04));
+  overflow: hidden;
+}
+
+:deep(.reasoning-card__header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+:deep(.reasoning-card__header:hover) {
+  background: rgba(127, 127, 127, 0.06);
+}
+
+.reasoning-card__header-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+:deep(.reasoning-card__body) {
+  border-top: 1px solid var(--border-color);
+  padding: 8px 12px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.reasoning-card__text {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}

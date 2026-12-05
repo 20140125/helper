@@ -7,9 +7,8 @@ DROP VIEW IF EXISTS `hp_v_external_latest`;
 DROP TABLE IF EXISTS `hp_external_item`;
 DROP TABLE IF EXISTS `hp_external_batch`;
 
--- 旧库遗留：通用状态 KV 表与上一版模板元数据表已下线，初始化时清理，不再重建；
+-- 旧库遗留：上一版模板元数据表已下线，初始化时清理，不再重建；
 -- 运行态与审批单分别由 hp_runtime_state / hp_ai_approvals 维护
-DROP TABLE IF EXISTS `hp_kv_state`;
 DROP TABLE IF EXISTS `hp_runtime_state`;
 DROP TABLE IF EXISTS `hp_template_meta`;
 

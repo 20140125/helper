@@ -1,0 +1,54 @@
+/* 仅保留本组件独有的表现：位置、布局、装饰元素。
+   按钮外观由全局 .app-icon-btn / .app-pill-btn / .app-mode-btn 提供。 */
+
+/* 主题选择器包裹层 */
+.theme-selector {
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* 主题选择器中的颜色预览小圆点 */
+.theme-preview-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15);
+  transition: all 0.2s ease;
+}
+
+.theme-selector-btn:hover .theme-preview-dot {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25), 0 0 8px var(--glow-primary);
+}
+
+.theme-label {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 亮/暗模式切换分段按钮组外包裹 */
+.theme-mode-toggle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 3px;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.1);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.theme-mode-toggle:hover {
+  border-color: var(--border-hover);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 4px rgba(0, 0, 0, 0.15);
+}
+
+/* 语言按钮 emoji 字体适配（覆盖默认 16px 图标字号） */
+.lang-btn__emoji {
+  font-size: 16px;
+  line-height: 1;
+}

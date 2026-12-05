@@ -1,0 +1,118 @@
+.reject-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 4px 0 8px;
+}
+
+/* 目标信息卡 */
+.reject-target-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.08);
+  border: 1px solid rgba(var(--accent-primary-rgb, 99, 102, 241), 0.18);
+}
+
+.reject-target-avatar {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-primary);
+  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.14);
+}
+
+.reject-target-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.reject-target-email {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, var(--accent-primary));
+  word-break: break-all;
+}
+
+.reject-target-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.reject-target-path code {
+  font-family: 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.1);
+  color: var(--accent-secondary, var(--accent-primary));
+}
+
+/* 温馨提示条（琥珀色） */
+.reject-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.22);
+}
+
+.reject-hint-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #f59e0b;
+}
+
+.reject-hint-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reject-hint-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary, #f59e0b);
+}
+
+.reject-hint-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* 理由输入区 */
+.reject-field-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary, var(--accent-primary));
+}
+
+.reject-field-optional {
+  font-size: 11px;
+  font-weight: 400;
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: var(--text-muted);
+  background: var(--bg-secondary, rgba(148, 163, 184, 0.12));
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.2));
+}

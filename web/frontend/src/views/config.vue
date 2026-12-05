@@ -121,44 +121,5 @@ const {
 </script>
 
 <style scoped>
-.config-flow {
-  display: flex;
-  align-items: flex-start;
-  gap: 20px;
-}
-
-.config-column {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-/* 双列变窄后，标题与操作按钮允许换行，长标题可折行 */
-.config-flow :deep(.card-header) {
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.config-flow :deep(.card-header > div:first-child) {
-  flex: 1;
-  min-width: 0;
-}
-
-.config-flow :deep(.card-title) {
-  overflow-wrap: anywhere;
-}
-
-.config-column :deep(.config-card--drag-ghost) {
-  opacity: 0.45;
-  border: 1px dashed var(--brand-primary, #07c160);
-}
-
-@media (max-width: 768px) {
-  .config-flow,
-  .config-column {
-    gap: 14px;
-  }
-}
+@import "@/styles/views/config.css";
 </style>

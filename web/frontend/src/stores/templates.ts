@@ -1,10 +1,10 @@
-import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+import { defineStore } from 'pinia';
 import { TemplateService } from '@/services/template-service';
-import type { TemplateConfig } from '@/types/template';
-import type { HandlerRegistry } from '@/utils/field-enhancer';
 import { createMessageTemplatesHandlers } from '@/utils/handler-registry';
 import { useLocaleStore } from '@/stores/locale';
+import type { TemplateConfig } from '@/types/template';
+import type { HandlerRegistry } from '@/utils/field-enhancer';
 
 /**
  * 消息模板配置全局 Store 类

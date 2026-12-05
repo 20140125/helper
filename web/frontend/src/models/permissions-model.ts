@@ -1,15 +1,15 @@
 import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
+import { MessagePlugin } from 'tdesign-vue-next';
 import { RbacService } from '@/services/rbac-service';
 import { usePlaygroundStore } from '@/stores/playground';
 import { type PermissionMeta, type PermissionGroup, PermissionType, type IPermissionFormData, type PermissionUpdatePayload } from '@/types/rbac';
-import type { AutoFormField } from '@/types/auto-form';
 import { enhanceFields, type HandlerRegistry } from '@/utils/field-enhancer';
 import { createRbacHandlers } from '@/utils/handler-registry';
 import { FormMode } from '@/constants/form';
 import { BaseModel } from '@/models/base-model';
-import { MessagePlugin } from 'tdesign-vue-next';
-import type { PrimaryTableCol } from 'tdesign-vue-next';
 import { PermissionFormData } from '@/data/initiate-data';
+import type { TableColumn } from '@/types/table';
+import type { AutoFormField } from '@/types/auto-form';
 
 /**
  * 权限列表页面数据模型类
@@ -109,10 +109,10 @@ export class PermissionsModel extends BaseModel {
 
   /**
    * 权限列表表格列定义
-   * @type {ComputedRef<PrimaryTableCol[]>}
+   * @type {ComputedRef<TableColumn[]>}
    * @description 仅保留列元信息（colKey/title/width 等），具体单元格 UI 由视图层（permission-group-panel.vue）通过具名插槽渲染；跟随 i18n 实时刷新
    */
-  columns: ComputedRef<PrimaryTableCol[]> = computed(() => {
+  columns: ComputedRef<TableColumn[]> = computed(() => {
     const t = this.localeStore.t.rbac;
     return [
       { colKey: 'code', title: t.colPermCode, width: 260 },
@@ -120,7 +120,7 @@ export class PermissionsModel extends BaseModel {
       { colKey: 'label', title: t.colName, width: 160 },
       { colKey: 'route', title: t.colRoute, width: 200 },
       { colKey: 'description', title: t.colDesc, ellipsis: true },
-      { colKey: 'operate', title: t.colActions, width: 100, fixed: 'right' },
+      { colKey: 'actions', title: t.colActions, width: 100, fixed: 'right' },
     ];
   });
 

@@ -2,6 +2,7 @@ import { computed, onMounted, onBeforeUnmount, ref, type Ref, type ComputedRef }
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { AiMemoryService } from '@/services/ai-memory-service';
+import type { TableColumn } from '@/types/table';
 import type {
   AiMemoryItem,
   AiMemoryRecallHit,
@@ -132,9 +133,9 @@ export class AiMemoryModel extends BaseModel {
 
   /**
    * 记忆表格列定义
-   * @returns {ComputedRef<Array<Record<string, unknown>>>} 表格列配置
+   * @returns {ComputedRef<TableColumn[]>} 表格列配置
    */
-  get columns(): ComputedRef<Array<Record<string, unknown>>> {
+  get columns(): ComputedRef<TableColumn[]> {
     return computed(() => {
       const { t } = this.localeStore;
       return [

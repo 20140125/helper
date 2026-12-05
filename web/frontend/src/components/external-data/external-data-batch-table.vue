@@ -1,5 +1,5 @@
 <template>
-  <div class="external-data-table-wrap">
+  <div class="external-data-table-wrap overflow-x-auto w-full">
     <div v-if="rows.length === 0 && !loading" class="external-data-empty">
       <t-icon name="info-circle" size="20px" />
       <span>{{ emptyText }}</span>
@@ -14,19 +14,24 @@
       size="small"
       :loading="loading"
     >
-      <template #operation="{ row }">
+      <template #actions="{ row }">
         <t-button size="small" variant="text" theme="primary" @click="onView(row)">
           {{ viewText }}
         </t-button>
-        <t-popconfirm v-if="canEdit" :content="deleteConfirmText" @confirm="onDelete(row)">
-          <t-button size="small" variant="text" theme="danger">{{ deleteText }}</t-button>
-        </t-popconfirm>
+        <confirm-icon-button
+          v-if="canEdit"
+          :content="deleteConfirmText"
+          icon=""
+          :label="deleteText"
+          @confirm="onDelete(row)"
+        />
       </template>
     </t-table>
   </div>
 </template>
 
 <script setup lang="ts">
+import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
 import { computed } from 'vue';
 import type { ExternalDataBatch, ExternalDataColumn } from '@/types/external-data';
 
@@ -70,18 +75,5 @@ const onDelete = (row: unknown): void => emit('delete', row as ExternalDataBatch
 </script>
 
 <style scoped>
-.external-data-table-wrap {
-  width: 100%;
-  overflow-x: auto;
-}
-
-.external-data-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 160px;
-  font-size: 13px;
-  color: var(--text-muted);
-}
+@import "@/styles/components/external-data/external-data-batch-table.css";
 </style>

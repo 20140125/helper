@@ -1,9 +1,9 @@
+import { BaseService } from './base-service';
 import type {
   AiChatAdminRunsParams,
   AiChatAdminRunsResponse,
   AiChatAdminDetailResponse,
 } from '@/types/ai-chat-admin';
-import { BaseService } from './base-service';
 
 /**
  * AI 回话管理页接口服务

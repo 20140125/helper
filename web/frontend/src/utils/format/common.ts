@@ -52,6 +52,40 @@ export const formatSize = (bytes: number): string => {
 };
 
 /**
+ * 格式化耗时（毫秒转秒）
+ * @param {number} ms - 毫秒数
+ * @returns {string} 大于等于 1 秒显示秒文本，否则显示毫秒文本
+ */
+export const formatDuration = (ms: number): string => ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`;
+
+/**
+ * 格式化数字为带千分位的文本
+ * @param {number} value - 原始数值
+ * @returns {string} 带千分位的文本
+ */
+export const formatNumber = (value: number): string => Number(value ?? 0).toLocaleString();
+
+/**
+ * 把 0~1 比率格式化为百分比文本
+ * @param {number} rate - 0~1 的比率
+ * @returns {string} 保留一位小数的百分比文本
+ */
+export const formatPercent = (rate: number): string => `${(Number(rate ?? 0) * 100).toFixed(1)}%`;
+
+/**
+ * 把整段文本解析成 JSON 并缩进排版
+ * @param {string} text - 待解析文本
+ * @returns {string | null} 排版后的 JSON；解析失败返回 null，由调用方决定兜底
+ */
+export const prettifyJson = (text: string): string | null => {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return null;
+  }
+};
+
+/**
  * 将已用/总量字节数格式化为 "X.X GB / Y.Y GB (Z%)"（i18n 无关）
  * @param {number} used - 已使用字节数
  * @param {number} total - 总字节数
@@ -75,14 +109,14 @@ export const encodeFilenamePath = (filename: string): string =>
   filename.split('/').map(encodeURIComponent).join('/');
 
 /**
- * 为秒级日志时间补齐毫秒
- * @description 列表接口只返回到秒（DATE_FORMAT），用同一条记录的 ts_ms 补出 .mmm，
- *              表格列与日志详情共用；ts_ms 缺失时退回原始秒级时间
- * @param {string} loggedAt - 秒级时间字符串（如 2026-11-28 17:04:51）
- * @param {number | null} tsMs - 原始毫秒时间戳
- * @returns {string} 形如 2026-11-28 17:04:51.123 的时间
+ * 统一日志时间显示为秒级
+ * @description 列表与详情接口都用 DATE_FORMAT 返回 YYYY-MM-DD HH:mm:ss；
+ *              这里兜底去掉可能残留的毫秒尾巴，表格列与日志详情共用。
+ *              毫秒精度不丢，由详情面板的 ts_ms 字段承载
+ * @param {string} loggedAt - 日志时间字符串
+ * @returns {string} 形如 2026-11-28 17:04:51 的时间
  */
-export const formatLogTime = (loggedAt: string, tsMs: number | null): string => {
-  if (tsMs === null || !Number.isFinite(tsMs)) return loggedAt;
-  return `${loggedAt}.${String(tsMs % 1000).padStart(3, '0')}`;
+export const formatLogTime = (loggedAt: string): string => {
+  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/.exec(loggedAt);
+  return match ? `${match[1]} ${match[2]}` : loggedAt;
 };

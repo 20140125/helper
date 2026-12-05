@@ -108,6 +108,9 @@ import TabBar from '@/components/layout/tab-bar.vue';
 import BackToTop from '@/components/common/back-to-top.vue';
 import PageAnchor from '@/components/common/page-anchor.vue';
 import AiChatLauncher from '@/components/ai-chat/ai-chat-launcher.vue';
+import { watch } from 'vue';
+import { MessagePlugin } from 'tdesign-vue-next';
+import { useRealtimeStore } from '@/stores/realtime';
 
 const {
   t,
@@ -157,8 +160,33 @@ const {
   handleSendCode: loginHandleSendCode,
   handleVerify: loginHandleVerify,
 } = useLoginModel();
-</script>
 
-<style scoped>
-/* 布局骨架 */
-</style>
+// 登录后建立全局 SSE 长连接，任何页面都能实时收到公告、规则提醒与聊天消息
+const realtimeStore = useRealtimeStore();
+watch(
+  () => authStore.email,
+  (email) => {
+    if (email) realtimeStore.connect();
+    else realtimeStore.disconnect();
+  },
+  { immediate: true },
+);
+
+// 坐席接入是跨页面状态变更：申请人可能已离开消息中心，任何页面都要给一条可见反馈，
+// 否则接入消息只落在隐藏的客服会话里，用户会以为「没收到」。按状态去重，避免 SSE
+// 重复事件或断线重连时同一状态弹出多条提示。
+let lastSupportStatus = '';
+watch(
+  () => realtimeStore.supportStatus,
+  (next) => {
+    const status = next?.status ?? '';
+    if (status === lastSupportStatus) return;
+    lastSupportStatus = status;
+    if (status !== 'human') return;
+    const seat = next?.displayName || next?.seatNo || '';
+    MessagePlugin.success(seat
+      ? `${t.value.messages.supportHuman} · ${seat}`
+      : t.value.messages.supportHuman);
+  },
+);
+</script>

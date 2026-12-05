@@ -1,0 +1,13 @@
+/* Markdown 编辑与预览样式已统一收敛到 common/markdown-editor.vue */
+
+.greetings-ai-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.greetings-ai-toolbar :deep(.t-input) {
+  flex: 1;
+  min-width: 0;
+}

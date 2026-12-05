@@ -160,7 +160,7 @@ export class ExternalDataModel extends BaseModel {
       { colKey: 'slot', title: t.colSlot, width: 180, ellipsis: true },
       { colKey: 'fetched_at', title: t.colFetchedAt, width: 180, ellipsis: true },
       { colKey: 'item_count', title: t.colItemCount, width: 110 },
-      { colKey: 'operation', title: t.colActions, width: 160 },
+      { colKey: 'actions', title: t.colActions, width: 160 },
     ];
   });
 
@@ -178,7 +178,7 @@ export class ExternalDataModel extends BaseModel {
       { colKey: 'image_url', title: t.colImage, width: 110 },
       { colKey: 'value_text', title: t.colValue, width: 120, ellipsis: true },
       { colKey: 'trend', title: t.colTrend, width: 110, ellipsis: true },
-      { colKey: 'operation', title: t.colActions, width: 110 },
+      { colKey: 'actions', title: t.colActions, width: 110 },
     ];
   });
 

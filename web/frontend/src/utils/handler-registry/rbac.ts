@@ -1,6 +1,4 @@
-import type { HandlerRegistry } from '@/types/handler-registry';
 import { PermissionType } from '@/types/rbac';
-import type { PermissionMeta, RoleConfig } from '@/types/rbac';
 import {
   getLocaleText,
   isEditing,
@@ -12,6 +10,8 @@ import {
   type Predicate,
 } from './shared';
 import { mergeHandlerRegistries } from './merge';
+import type { HandlerRegistry } from '@/types/handler-registry';
+import type { PermissionMeta, RoleConfig } from '@/types/rbac';
 
 /** ── 内部常量与类型 ──────────────────────────────────────── */
 

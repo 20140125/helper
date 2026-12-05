@@ -14,7 +14,7 @@
 
     <div class="edit-layout">
       <!-- 选择器区域 -->
-      <div class="selector-area">
+      <div class="selector-area shrink-0">
         <auto-form
           v-model="selectorValues"
           :fields="selectorFields"
@@ -78,57 +78,5 @@ const handleSave = () => {
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-
-.templates-card {
-  flex: 1;
-  min-width: 0;
-}
-
-/* ── 左侧 Card 内部：选择器 + 编辑器纵向排列 ── */
-.edit-layout {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  padding: 22px;
-  gap: 16px;
-  overflow: hidden;
-}
-
-/* 选择器区域 */
-.selector-area {
-  flex-shrink: 0;
-}
-
-/* 编辑区：高度由通用 Markdown 编辑器决定，不再强制拉伸 */
-.edit-panel {
-  flex: 0 0 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-/* ── 移动端适配（≤768px） ── */
-@media (max-width: 768px) {
-  /* 左侧编辑 Card 内部：缩小 padding */
-  .edit-layout {
-    padding: 14px;
-    gap: 12px;
-  }
-
-  /* 选择器区域：缩小表单项间距 */
-  .selector-area :deep(.auto-form--inline) {
-    row-gap: 12px !important;
-  }
-
-  .selector-area :deep(.auto-form-item) {
-    padding-bottom: 4px !important;
-  }
-
-  /* 编辑器区域设置固定最小高度，避免太矮 */
-  .edit-panel {
-    min-height: 200px;
-  }
-}
+@import "@/styles/components/message-templates/template-editor-card.css";
 </style>

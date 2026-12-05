@@ -2,8 +2,8 @@
   <t-loading :loading="loading">
     <template v-if="detail">
       <div class="run-metrics">
-        <div v-for="metric in metrics" :key="metric.label" class="run-metric">
-          <span class="run-metric-label">{{ metric.label }}</span>
+        <div v-for="metric in metrics" :key="metric.label" class="run-metric u-meta-stack">
+          <span class="run-metric-label muted-caption">{{ metric.label }}</span>
           <span class="run-metric-value" :title="metric.value">{{ metric.value }}</span>
         </div>
       </div>
@@ -25,7 +25,7 @@
                 {{ t.aiChatAdmin.messageScopeConversation }}
               </t-radio-button>
             </t-radio-group>
-            <span class="message-scope-count">{{ t.aiChatAdmin.messageCount(detail.messages.length) }}</span>
+            <span class="message-scope-count muted-caption">{{ t.aiChatAdmin.messageCount(detail.messages.length) }}</span>
           </div>
           <message-list
             :t="t"
@@ -35,7 +35,17 @@
           />
         </t-tab-panel>
         <t-tab-panel :value="TAB_TOOLS" :label="t.aiChatAdmin.tabTools">
-          <tool-summary :t="t" :stats="toolStats" />
+          <tool-summary
+            :t="t"
+            :stats="toolStats"
+            :catalog-state="catalogState"
+            :can-view-skill-doc="canViewSkillDoc"
+            :skill-docs="skillDocs"
+            :skill-doc-state="skillDocState"
+            @retry="emit('retry')"
+            @load-skill-doc="emit('load-skill-doc')"
+            @retry-skill-docs="emit('retry-skill-docs')"
+          />
         </t-tab-panel>
       </t-tabs>
     </template>
@@ -54,7 +64,12 @@ import {
 } from '@/constants/ai-chat-admin';
 import { formatAiDuration, formatAiTokens } from '@/utils/ai-chat-admin';
 import type { Locale } from '@/types/locale';
-import type { AiChatAdminDetail, AiChatAdminToolStat } from '@/types/ai-chat-admin';
+import type {
+  AiChatAdminDetail,
+  AiChatAdminToolStat,
+  AiToolCatalogState,
+  AiSkillDocLoadState,
+} from '@/types/ai-chat-admin';
 import StepTimeline from './step-timeline.vue';
 import MessageList from './message-list.vue';
 import ToolSummary from './tool-summary.vue';
@@ -70,11 +85,25 @@ const props = defineProps<{
   toolStats: AiChatAdminToolStat[];
   /** 回话内容范围：run=本次运行 / conversation=完整会话 */
   messageScope: string;
+  /** 工具说明清单的加载状态 */
+  catalogState: AiToolCatalogState;
+  /** 是否可查看技能说明书 */
+  canViewSkillDoc: boolean;
+  /** 技能名到说明书正文的映射 */
+  skillDocs: Record<string, string>;
+  /** 技能说明书清单的加载状态 */
+  skillDocState: AiSkillDocLoadState;
 }>();
 
 const emit = defineEmits<{
   /** 切换回话内容范围 */
   (e: 'change-scope', value: string): void;
+  /** 重试加载工具说明清单 */
+  (e: 'retry'): void;
+  /** 首次点开说明书时懒加载技能库清单 */
+  (e: 'load-skill-doc'): void;
+  /** 说明书清单加载失败后重试 */
+  (e: 'retry-skill-docs'): void;
 }>();
 
 /** 详情面板当前 Tab */
@@ -111,69 +140,5 @@ const metrics = computed<Array<{ label: string; value: string }>>(() => {
 </script>
 
 <style scoped>
-@import '@/styles/common.css';
-
-.run-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 10px 16px;
-  margin-bottom: 18px;
-}
-
-.run-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.run-metric-label {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.run-metric-value {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.message-scope-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin: 12px 0;
-}
-
-.message-scope-count {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.run-error {
-  margin-bottom: 18px;
-  color: var(--td-error-color);
-}
-
-.run-error-label {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.run-error .code-output {
-  max-height: 200px;
-  overflow: auto;
-  border-radius: 4px;
-  background: var(--bg-secondary);
-}
-
-.run-empty {
-  padding: 24px 0;
-  text-align: center;
-  color: var(--text-muted);
-}
+@import "@/styles/components/ai-chat-admin/run-detail-panel.css";
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <div class="webhook-list">
+  <div class="webhook-list flex flex-col gap-2">
     <div v-if="webhooksStore.loading" class="webhook-empty">{{ t.common.loading }}</div>
     <div v-else-if="webhooksStore.webhooks.length === 0 && !isAddingWebhook" class="webhook-empty">
       {{ t.config.noWebhooks(t.config.addWebhook) }}
@@ -12,23 +12,22 @@
       class="webhook-item-wrap"
     >
       <div v-if="editingWebhookId !== webhook.id" class="webhook-row">
-        <div class="webhook-info">
-          <p class="webhook-name">{{ webhook.name }}</p>
-          <p class="webhook-url">{{ webhook.url }}</p>
+        <div class="webhook-info flex-1 min-w-0">
+          <p class="webhook-name u-item-title">{{ webhook.name }}</p>
+          <p class="webhook-url u-mono-ellipsis">{{ webhook.url }}</p>
         </div>
-        <div v-if="canEdit" class="webhook-actions">
+        <div v-if="canEdit" class="webhook-actions u-icon-actions">
           <t-tooltip :content="t.common.edit">
             <t-button variant="text" size="large" @click="$emit('edit-webhook', webhook)">
               <template #icon><t-icon name="edit" /></template>
             </t-button>
           </t-tooltip>
-          <t-popconfirm :content="t.config.deleteWebhookConfirm" @confirm="webhooksStore.removeWebhook(String(webhook.id))">
-            <t-tooltip :content="t.common.delete">
-              <t-button variant="text" theme="danger" size="large">
-                <template #icon><t-icon name="delete" /></template>
-              </t-button>
-            </t-tooltip>
-          </t-popconfirm>
+          <confirm-icon-button
+            :content="t.config.deleteWebhookConfirm"
+            :tooltip="t.common.delete"
+            size="large"
+            @confirm="webhooksStore.removeWebhook(String(webhook.id))"
+          />
         </div>
       </div>
     </div>
@@ -36,7 +35,7 @@
     <!-- 新增 / 编辑表单（统一展示在列表底部） -->
     <webhook-form
       v-if="isAddingWebhook || editingWebhookId"
-      class="webhook-add-form"
+      class="webhook-add-form mt-1"
       :model-value="webhookInlineForm"
       :fields="fields"
       :t="t"
@@ -49,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
 import WebhookForm from './webhook-form.vue';
 import type { AutoFormField } from '@/types/auto-form';
 import type { ConfigWebHook } from '@/types/config';
@@ -102,77 +102,5 @@ function handleFormUpdate(val: Record<string, unknown>): void {
 </script>
 
 <style scoped>
-.webhook-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.webhook-empty {
-  font-size: 13px;
-  color: var(--text-muted);
-  padding: 12px 0;
-  font-style: italic;
-}
-
-.webhook-item-wrap {
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid var(--border-color);
-}
-
-.webhook-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  background: var(--card-bg);
-}
-
-.webhook-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.webhook-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.webhook-url {
-  font-size: 12px;
-  color: var(--text-muted);
-  font-family: monospace;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin: 2px 0 0;
-}
-
-.webhook-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.webhook-add-form {
-  margin-top: 4px;
-}
-
-@media (max-width: 768px) {
-  /* webhook 操作按钮缩小间距 */
-  .webhook-row {
-    gap: 8px;
-    padding: 8px 10px;
-  }
-
-  /* webhook URL 可换行显示 */
-  .webhook-url {
-    white-space: normal;
-    word-break: break-all;
-  }
-}
+@import "@/styles/components/config/webhook-section.css";
 </style>

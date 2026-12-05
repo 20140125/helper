@@ -1,10 +1,12 @@
+import { BaseService } from './base-service';
 import type {
   GreetingsListResponse,
   GreetingResponse,
   CreateGreetingPayload,
   UpdateGreetingPayload,
+  AiWriteGreetingPayload,
+  AiWriteGreetingResponse,
 } from '@/types/greetings';
-import { BaseService } from './base-service';
 
 // ==============================
 // Service 类
@@ -71,6 +73,16 @@ export class GreetingsService extends BaseService {
    */
   deleteGreeting = async (id: string): Promise<GreetingResponse> => {
     return this.del<GreetingResponse>(`/greetings/${encodeURIComponent(id)}`);
+  };
+
+  /**
+   * AI 编写祝福语草稿
+   * @param {AiWriteGreetingPayload} payload - 分组、名称、现有正文与补充要求
+   * @returns {Promise<AiWriteGreetingResponse>} AI 生成的 Markdown 草稿
+   * @description 只返回草稿、不写库，用户在编辑抽屉确认后再调用创建/更新接口保存
+   */
+  aiWrite = async (payload: AiWriteGreetingPayload): Promise<AiWriteGreetingResponse> => {
+    return this.post<AiWriteGreetingResponse>('/greetings/ai-draft', payload, { timeout: 120000 });
   };
 }
 

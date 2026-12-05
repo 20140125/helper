@@ -220,5 +220,5 @@ run_rule() {
         return 1
     fi
 
-    send_wecom_message "$content" "$webhook_ids"
+    send_wecom_message "$content" "$webhook_ids" "$name"
 }

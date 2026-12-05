@@ -18,7 +18,7 @@
       <t-select
         :value="days"
         :options="daysOptions"
-        class="ai-cost-days"
+        class="ai-cost-days u-w-120"
         @change="handleDaysChange"
       />
       <t-button theme="default" @click="loadStats">{{ t.aiCost.refresh }}</t-button>
@@ -43,13 +43,13 @@
     <template v-else>
       <!-- 顶部核心指标：与自定义规则页说明卡片同风格（顶部渐变线 + hover 上浮） -->
       <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
-        <div v-for="card in statCards" :key="card.key" class="stat-card">
-          <div class="stat-card__top-line" />
+        <div v-for="card in statCards" :key="card.key" class="metric-card">
+          <div class="metric-card__top-line" />
           <div class="flex items-center gap-1.5 mb-1">
-            <t-icon :name="card.icon" class="stat-card__icon" />
-            <span class="stat-card__label">{{ card.label }}</span>
+            <t-icon :name="card.icon" class="metric-card__icon" />
+            <span class="metric-card__label">{{ card.label }}</span>
           </div>
-          <div class="stat-card__num">{{ card.value }}</div>
+          <div class="metric-card__num">{{ card.value }}</div>
         </div>
       </div>
 
@@ -61,6 +61,8 @@
           :columns="modelColumns"
           row-key="model"
           size="small"
+          hover
+          stripe
         />
       </div>
 
@@ -72,20 +74,22 @@
           :columns="toolColumns"
           row-key="name"
           size="small"
+          hover
+          stripe
         />
       </div>
 
       <!-- 按天 -->
       <div class="ai-cost-section">
         <h3 class="ai-cost-section-title">{{ t.aiCost.sectionByDay }}</h3>
-        <div class="ai-cost-days-list">
-          <div v-for="day in summary.by_day" :key="day.date" class="ai-cost-day-row">
-            <span class="ai-cost-day-date">{{ day.date }}</span>
-            <span class="ai-cost-day-metric">{{ t.aiCost.dayRuns(day.runs) }}</span>
-            <span class="ai-cost-day-metric">{{ t.aiCost.dayTokens(day.total_tokens) }}</span>
-            <span class="ai-cost-day-metric">{{ t.aiCost.dayCost(day.cost_cny.toFixed(4)) }}</span>
-          </div>
-        </div>
+        <t-table
+          :data="summary.by_day"
+          :columns="dayColumns"
+          row-key="date"
+          size="small"
+          hover
+          stripe
+        />
       </div>
     </template>
   </page-layout>
@@ -113,6 +117,7 @@ const {
   inspectionDurationText,
   modelColumns,
   toolColumns,
+  dayColumns,
   loadStats,
   runInspection,
   handleScopeChange,
@@ -121,49 +126,5 @@ const {
 </script>
 
 <style scoped>
-.ai-cost-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-.ai-cost-days {
-  width: 120px;
-}
-
-.ai-cost-empty {
-  padding: 48px 0;
-  text-align: center;
-  color: var(--td-text-color-placeholder);
-}
-
-.ai-cost-section {
-  margin-bottom: 28px;
-}
-
-.ai-cost-section-title {
-  margin: 0 0 12px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.ai-cost-days-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.ai-cost-day-row {
-  display: grid;
-  grid-template-columns: 120px repeat(3, 1fr);
-  padding: 8px 12px;
-  border-radius: 4px;
-  background: var(--td-bg-color-container);
-  font-size: 13px;
-}
-
-.ai-cost-day-date {
-  font-weight: 600;
-}
+@import "@/styles/views/ai-cost.css";
 </style>

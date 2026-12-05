@@ -1,3 +1,4 @@
+import { BaseService } from './base-service';
 import type {
   ApiCategoryListResponse,
   ApiItemListResponse,
@@ -6,7 +7,6 @@ import type {
   ApiExecuteRequest,
   ApiExecuteResponse,
 } from '@/types/api-management';
-import { BaseService } from './base-service';
 
 // ==============================
 // Service 类

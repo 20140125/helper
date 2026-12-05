@@ -3,6 +3,8 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { KnowledgeService } from '@/services/knowledge-service';
 import { FormMode } from '@/constants/form';
+import { formatSize } from '@/utils/format';
+import type { TableColumn } from '@/types/table';
 import type {
   KnowledgeDoc,
   KnowledgeHit,
@@ -98,9 +100,9 @@ export class KnowledgeModel extends BaseModel {
 
   /**
    * 文档表格列定义
-   * @returns {ComputedRef<Array<Record<string, unknown>>>} 表格列配置
+   * @returns {ComputedRef<TableColumn[]>} 表格列配置
    */
-  get docColumns(): ComputedRef<Array<Record<string, unknown>>> {
+  get docColumns(): ComputedRef<TableColumn[]> {
     return computed(() => {
       const { t } = this.localeStore;
       return [
@@ -139,7 +141,7 @@ export class KnowledgeModel extends BaseModel {
       this.docs.value = res.data.docs.map((doc) => ({
         ...doc,
         typeLabel: doc.readonly ? t.knowledgeBase.typeSystem : t.knowledgeBase.typeUser,
-        sizeText: this.formatSize(doc.size),
+        sizeText: formatSize(doc.size),
       }));
     } catch {
       MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
@@ -290,12 +292,6 @@ export class KnowledgeModel extends BaseModel {
    * @param {number} bytes - 字节数
    * @returns {string} 可读文本
    */
-  private formatSize = (bytes: number): string => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  };
-
   // ==============================
   // 生命周期
   // ==============================

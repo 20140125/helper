@@ -1,3 +1,4 @@
+import { BaseService } from './base-service';
 import type {
   RbacRolesResponse,
   RbacUsersResponse, 
@@ -8,7 +9,6 @@ import type {
   PermissionMeta,
 } from '@/types/rbac';
 import type { Permission } from '@/types/permission';
-import { BaseService } from './base-service';
 
 // ==============================
 // Service 类

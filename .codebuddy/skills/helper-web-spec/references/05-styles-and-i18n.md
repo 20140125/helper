@@ -48,28 +48,41 @@
 | 文件 | 用途 | 典型类名 |
 |------|------|----------|
 | `styles/style.css` | 全局基础 + Tailwind + 主题过渡 | `card-header-compact` |
-| `styles/panel-layout.css` | 左右双栏面板 | `panel-layout` `panel-list` `panel-main` |
 | `styles/common.css` | 空状态、纯文本、Markdown、筛选栏 | `empty-tip` `plain-text` `markdown-body` `filter-bar` |
 | `styles/scrollbar.css` | 自定义滚动条（6px / 4px 两档） | `custom-scrollbar` `custom-scrollbar-sm` |
 
-### 引用方式
+### 引用方式（唯一写法）
+
+SFC 的 `<style scoped>` 只写 `@import`，不写任何 CSS 规则。所有 CSS 内容按源码目录镜像收敛到 `styles/views/` 与 `styles/components/<模块>/`，一个 SFC 对应一个同名 `.css`（多个 style 块时用 `-scoped` / `-global` 后缀区分）：
 
 ```css
 <style scoped>
-@import "@/styles/panel-layout.css";
-@import "@/styles/scrollbar.css";
-/* 页面独有样式写这里 */
+@import "@/styles/views/skill-store.css";
 </style>
 ```
+
+重复样式一律抽公共类，不要在多个组件里各写一份，按粒度分三档：
+
+| 重复粒度 | 放哪里 | 怎么用 |
+|------|--------|--------|
+| 单条通用属性 | `style.css` 的 Tailwind 工具类 | 模板追加 `w-full`、`flex-1 min-w-0`、`flex items-center gap-2`、`hidden` 等 |
+| 单条非 Tailwind 属性 / 小类 | `shared.css` | 模板追加 `.muted-caption` 等；由 `main.ts` 全局单次引入 |
+| 多行组合样式（布局/文本模式） | `patterns.css` | `main.ts` 全局引入一次，模板追加 `u-` 前缀公共类（如 `u-card-shell`、`u-selectable-row`） |
+
+`common.css` / `scrollbar.css` 含 `:deep()`，由需要的模块 CSS 在文件顶部 `@import` 引入；`patterns.css` / `shared.css` 由 `main.ts` 全局单次引入。
+
+状态选择器（`:hover`、`:last-child`）、`@media` 内规则和 `:deep()` Override 依赖原有作用域与特异性，保留在模块 CSS 中，不强行抽公共类。
+
+> 注意：`common.css` 与 `scrollbar.css` 内含 `:deep()`，只能通过 SFC 的 `<style scoped>` 内联引入，不能在 `main.ts` 全局引入，否则 `:deep()` 不会被编译、Markdown 与编辑器滚动条样式失效。`style.css` 的 `@layer utilities` 也不适合放自定义类——CSS 收敛后类名不再出现在 Tailwind content 扫描的 `.vue` 中，会被 purge 掉。
 
 ### 样式归属
 
 | 场景 | 放哪里 | 原因 |
 |------|--------|------|
-| ≥2 文件出现的样式块 | `styles/*.css` | 改一处全局生效 |
-| 页面独有布局/配色 | 页面 `<style scoped>` | 隔离不污染 |
-| 组件内部样式 | 组件 `<style scoped>` | 跟组件走 |
-| 全局主题/过渡/动画 | `styles/style.css` | 全局生效 |
+| ≥2 文件出现的样式块 | `styles/*.css` 公共文件 | 改一处全局生效 |
+| 页面独有布局/配色 | `styles/views/<name>.css`，页面 `@import` | 隔离不污染 |
+| 组件内部样式 | `styles/components/<模块>/<name>.css`，组件 `@import` | 跟组件走 |
+| 全局主题/过渡/动画 | `styles/style.css`（`main.ts` 引入） | 全局生效 |
 | 全站背景图与遮挡层 | `styles/app-background.css` | 与 `style.css` 的写死底色互相覆盖，需单独维护 |
 
 ### 覆盖写死的全局背景

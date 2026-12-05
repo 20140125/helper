@@ -1,10 +1,10 @@
+import { BaseService } from './base-service';
 import type {
   ReminderQuotesListResponse,
   ReminderQuoteResponse,
   CreateReminderQuotePayload,
   UpdateReminderQuotePayload,
 } from '@/types/reminder-quotes';
-import { BaseService } from './base-service';
 
 // ==============================
 // Service 类

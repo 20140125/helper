@@ -4,6 +4,7 @@ import { BaseModel } from '@/models/base-model';
 import { DatabaseService } from '@/services/database-service';
 import { DATABASE_PREVIEW_LIMIT } from '@/constants/database';
 import { buildResultColumns, buildResultRows } from '@/utils/database';
+import type { TableColumn } from '@/types/table';
 import type { AutoFormField } from '@/types/auto-form';
 import type {
   DatabaseStatus,
@@ -204,10 +205,10 @@ export class DatabaseModel extends BaseModel {
 
   /**
    * 结构标签页的字段列配置
-   * @type {ComputedRef<Array<Record<string, unknown>>>}
+   * @type {ComputedRef<TableColumn[]>}
    * @description 跟随语言切换刷新列标题
    */
-  schemaColumns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
+  schemaColumns: ComputedRef<TableColumn[]> = computed(() => {
     const { t } = this.localeStore;
     return [
       { colKey: 'field', title: t.database.colField, width: 180 },
@@ -222,10 +223,10 @@ export class DatabaseModel extends BaseModel {
 
   /**
    * 索引表格列配置
-   * @type {ComputedRef<Array<Record<string, unknown>>>}
+   * @type {ComputedRef<TableColumn[]>}
    * @description 跟随语言切换刷新列标题
    */
-  indexColumns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
+  indexColumns: ComputedRef<TableColumn[]> = computed(() => {
     const { t } = this.localeStore;
     return [
       { colKey: 'name', title: t.database.colIndexName, width: 180 },
@@ -252,10 +253,10 @@ export class DatabaseModel extends BaseModel {
 
   /**
    * 数据预览列配置
-   * @type {ComputedRef<Array<Record<string, unknown>>>}
+   * @type {ComputedRef<TableColumn[]>}
    * @description 由结果集列名动态生成
    */
-  previewColumns: ComputedRef<Array<Record<string, unknown>>> = computed(() => buildResultColumns(this.preview.value));
+  previewColumns: ComputedRef<TableColumn[]> = computed(() => buildResultColumns(this.preview.value));
 
   /**
    * 数据预览行数据
@@ -266,10 +267,10 @@ export class DatabaseModel extends BaseModel {
 
   /**
    * SQL 结果列配置
-   * @type {ComputedRef<Array<Record<string, unknown>>>}
+   * @type {ComputedRef<TableColumn[]>}
    * @description 由结果集列名动态生成
    */
-  queryColumns: ComputedRef<Array<Record<string, unknown>>> = computed(() => buildResultColumns(this.queryResult.value));
+  queryColumns: ComputedRef<TableColumn[]> = computed(() => buildResultColumns(this.queryResult.value));
 
   /**
    * SQL 结果行数据

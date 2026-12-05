@@ -1,12 +1,10 @@
 import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
-import type { Permission } from '@/types/permission';
 import { AiChatAdminService } from '@/services/ai-chat-admin-service';
 import { AiChatService } from '@/services/ai-chat-service';
+import { SkillStoreService } from '@/services/skill-store-service';
 import { formatAiTime, formatAiDuration, formatAiTokens } from '@/utils/ai-chat-admin';
-import type { AiToolMeta } from '@/types/ai-chat';
-import type { AiChatAdminRun, AiChatAdminDetail, AiChatAdminToolStat } from '@/types/ai-chat-admin';
 import {
   AI_CHAT_ADMIN_PAGE_SIZE,
   AI_CHAT_ADMIN_SCOPE_ALL,
@@ -14,7 +12,19 @@ import {
   AI_CHAT_ADMIN_MESSAGE_SCOPE_RUN,
   AI_CHAT_ADMIN_DAYS_VALUES,
   AI_CHAT_ADMIN_PERMISSIONS,
+  AI_CHAT_ADMIN_SKILL_DOC_VIEW_PERMISSION,
 } from '@/constants/ai-chat-admin';
+import type { TableColumn } from '@/types/table';
+import type { Permission } from '@/types/permission';
+import type { AiToolMeta } from '@/types/ai-chat';
+import type {
+  AiChatAdminRun,
+  AiChatAdminDetail,
+  AiChatAdminToolStat,
+  AiToolCatalogState,
+  AiToolDescriptionState,
+  AiSkillDocLoadState,
+} from '@/types/ai-chat-admin';
 
 /**
  * AI 回话管理页数据模型
@@ -38,6 +48,13 @@ export class AiChatAdminModel extends BaseModel {
    * @description 复用 /api/ai-chat/tools 返回的工具说明与参数定义，供工具汇总展示
    */
   private aiChatService: AiChatService = new AiChatService();
+
+  /**
+   * 技能库服务实例
+   * @type {SkillStoreService}
+   * @description 按需拉取 /api/skill-store 清单，把说明书正文就地展示在工具汇总展开行内
+   */
+  private skillStoreService: SkillStoreService = new SkillStoreService();
 
   // ==============================
   // 状态变量（ref）
@@ -137,9 +154,37 @@ export class AiChatAdminModel extends BaseModel {
   /**
    * 当前用户可用工具清单（含用途说明与参数定义）
    * @type {Ref<AiToolMeta[]>}
-   * @description 页面挂载时从 /api/ai-chat/tools 拉取一次；拉取失败时降级为空，说明列显示「暂无描述」
+   * @description 页面挂载时从 /api/ai-chat/tools 拉取一次；失败时清空并显示可重试的状态条
    */
   toolCatalog: Ref<AiToolMeta[]> = ref<AiToolMeta[]>([]);
+
+  /**
+   * 工具说明清单的加载状态
+   * @type {Ref<AiToolCatalogState>}
+   * @description loading=首次拉取中 / ready=可展示说明 / error=拉取失败并提供重试
+   */
+  toolCatalogState: Ref<AiToolCatalogState> = ref<AiToolCatalogState>('loading');
+
+  /**
+   * 全量已注册工具名（不受权限过滤）
+   * @type {Ref<string[]>}
+   * @description 由 /api/ai-chat/tools 一并返回，用于区分「已下线」与「当前账号不可用」
+   */
+  registeredToolNames: Ref<string[]> = ref<string[]>([]);
+
+  /**
+   * 技能名到说明书正文的映射
+   * @type {Ref<Record<string, string>>}
+   * @description 首次点开任一工具说明书时懒加载一次，之后所有工具共用，不重复请求
+   */
+  skillDocs: Ref<Record<string, string>> = ref<Record<string, string>>({});
+
+  /**
+   * 技能说明书清单的加载状态
+   * @type {Ref<AiSkillDocLoadState>}
+   * @description idle=未点开 / loading=拉取中 / ready=可展示 / error=失败并提供重试
+   */
+  skillDocState: Ref<AiSkillDocLoadState> = ref<AiSkillDocLoadState>('idle');
 
   // ==============================
   // 计算属性（getter）
@@ -152,6 +197,15 @@ export class AiChatAdminModel extends BaseModel {
   get canSeeAll(): boolean {
     const permissions = this.permissionStore.permissions ?? [];
     return AI_CHAT_ADMIN_PERMISSIONS.some((p) => permissions.includes(p as Permission));
+  }
+
+  /**
+   * 是否可查看技能说明书
+   * @returns {boolean} 拥有 ai-skill-docs:view 权限时为 true，与 /api/skill-store 的读权限一致
+   */
+  get canViewSkillDoc(): boolean {
+    const permissions = this.permissionStore.permissions ?? [];
+    return permissions.includes(AI_CHAT_ADMIN_SKILL_DOC_VIEW_PERMISSION as Permission);
   }
 
   /**
@@ -168,10 +222,10 @@ export class AiChatAdminModel extends BaseModel {
 
   /**
    * 运行列表列定义
-   * @type {ComputedRef<Array<Record<string, unknown>>>}
+   * @type {ComputedRef<TableColumn[]>}
    * @description 数值列统一在 cell 中格式化，状态与操作列由视图插槽渲染
    */
-  columns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
+  columns: ComputedRef<TableColumn[]> = computed(() => {
     const t = this.t.value.aiChatAdmin;
     return [
       {
@@ -201,10 +255,13 @@ export class AiChatAdminModel extends BaseModel {
    * 按工具名聚合本次运行的调用情况
    * @returns {AiChatAdminToolStat[]} 按调用次数降序的工具统计
    * @description 逐轮 steps 里的工具调用平铺后聚合，再按工具名合并注册表里的说明与参数定义，
-   *   用于「调用了哪些工具、这个工具做什么、成功率如何」
+   *   用于「调用了哪些工具、这个工具做什么、成功率如何」；同时标注说明状态，
+   *   让展开区能区分已下线 / 当前不可用 / 未配置 / 尚未加载
    */
   get toolStats(): AiChatAdminToolStat[] {
+    const ready = this.toolCatalogState.value === 'ready';
     const catalog = new Map(this.toolCatalog.value.map((tool) => [tool.name, tool]));
+    const registered = new Set(this.registeredToolNames.value);
     const grouped = new Map<string, { calls: number; failures: number; duration: number }>();
     for (const step of this.detail.value?.trace.steps ?? []) {
       for (const call of step.tool_calls) {
@@ -217,7 +274,13 @@ export class AiChatAdminModel extends BaseModel {
     }
     return Array.from(grouped.entries())
       .map(([name, entry]) => {
-        const info = catalog.get(name);
+        const info = ready ? catalog.get(name) : undefined;
+        let descriptionState: AiToolDescriptionState = 'pending';
+        if (ready) {
+          if (info?.description) descriptionState = 'ok';
+          else if (info) descriptionState = 'missing';
+          else descriptionState = registered.has(name) ? 'unavailable' : 'retired';
+        }
         return {
           name,
           calls: entry.calls,
@@ -226,6 +289,7 @@ export class AiChatAdminModel extends BaseModel {
           success_rate: (entry.calls - entry.failures) / entry.calls,
           description: info?.description ?? '',
           parameters: info?.parameters,
+          descriptionState,
         };
       })
       .sort((a, b) => b.calls - a.calls);
@@ -280,18 +344,62 @@ export class AiChatAdminModel extends BaseModel {
   // ==============================
 
   /**
-   * 加载当前用户可用工具清单
+   * 加载（或重试）当前用户可用工具清单
    * @returns {Promise<void>}
-   * @description 复用 /api/ai-chat/tools 的工具说明与参数定义；失败时静默降级，工具汇总仍可显示统计
+   * @description 页面挂载与点击重试时调用；失败时清空清单并置为 error，
+   *   调用统计仍来自运行轨迹，不受说明清单影响
    */
-  private loadToolCatalog = async (): Promise<void> => {
+  retryToolCatalog = async (): Promise<void> => {
+    this.toolCatalogState.value = 'loading';
     try {
       const { data } = await this.aiChatService.fetchTools();
       this.toolCatalog.value = data.tools ?? [];
+      this.registeredToolNames.value = data.registeredToolNames ?? [];
+      this.toolCatalogState.value = 'ready';
     } catch {
       this.toolCatalog.value = [];
+      this.registeredToolNames.value = [];
+      this.toolCatalogState.value = 'error';
     }
   };
+
+  /**
+   * 懒加载技能说明书清单
+   * @returns {Promise<void>}
+   * @description 仅在首次点开工具说明书时请求一次；加载中与已就绪时不重复请求，失败后可重试
+   */
+  loadSkillDocs = async (): Promise<void> => {
+    if (this.skillDocState.value === 'loading' || this.skillDocState.value === 'ready') return;
+    this.skillDocState.value = 'loading';
+    try {
+      const { data } = await this.skillStoreService.fetchList();
+      this.skillDocs.value = Object.fromEntries(
+        (data.items ?? []).map((item) => [item.name, item.content]),
+      );
+      this.skillDocState.value = 'ready';
+    } catch {
+      this.skillDocs.value = {};
+      this.skillDocState.value = 'error';
+    }
+  };
+
+  /**
+   * 重试加载技能说明书清单
+   * @returns {Promise<void>}
+   * @description 失败状态条点击时调用，强制重新拉取
+   */
+  retrySkillDocs = async (): Promise<void> => {
+    this.skillDocState.value = 'idle';
+    await this.loadSkillDocs();
+  };
+
+  /**
+   * 取指定工具的说明书正文
+   * @param {string} name - 工具名（与技能库卡片名一致）
+   * @returns {string} Markdown 正文；未加载或不存在时返回空串
+   * @description 供工具汇总展开行就地渲染，避免跳页
+   */
+  skillDocContent = (name: string): string => this.skillDocs.value[name] ?? '';
 
   /**
    * 加载当前页运行记录
@@ -449,7 +557,7 @@ export class AiChatAdminModel extends BaseModel {
   mounted = (): void => {
     if (this.canSeeAll) this.scope.value = AI_CHAT_ADMIN_SCOPE_ALL;
     void this.load();
-    void this.loadToolCatalog();
+    void this.retryToolCatalog();
   };
 
   /**
@@ -476,6 +584,7 @@ export const useAiChatAdminModel = () => {
   return {
     ...model,
     canSeeAll: computed(() => model.canSeeAll),
+    canViewSkillDoc: computed(() => model.canViewSkillDoc),
     toolStats: computed(() => model.toolStats),
   };
 };

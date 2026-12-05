@@ -72,7 +72,7 @@ export const readRunLogRows = async (
   offset = 0,
 ): Promise<RunLogRow[]> => {
   const [rows] = await getPool().query<RowDataPacket[]>(
-    // DATE_FORMAT 让 mysql2 返回字符串而不是 JS Date，渲染时不会出现 Date.toString()
+    // DATE_FORMAT 让 mysql2 返回字符串而不是 JS Date，并统一显示到秒，毫秒精度由 ts_ms 承载
     'SELECT id, DATE_FORMAT(logged_at, \'%Y-%m-%d %H:%i:%s\') AS logged_at, ts_ms, level, '
     + 'source_type, source, message, context, caller, hostname, pid '
     + 'FROM hp_run_logs WHERE source = ? ORDER BY id DESC LIMIT ? OFFSET ?',
@@ -114,7 +114,7 @@ export const listRunLogRows = async (query: RunLogQuery): Promise<RunLogPage> =>
   const total = Number(countRows[0]?.total ?? 0);
   const offset = (query.page - 1) * query.pageSize;
   const [rows] = await getPool().query<RowDataPacket[]>(
-    // DATE_FORMAT 让 mysql2 返回字符串而不是 JS Date
+    // DATE_FORMAT 让 mysql2 返回字符串而不是 JS Date，并统一显示到秒，毫秒精度由 ts_ms 承载
     'SELECT id, DATE_FORMAT(logged_at, \'%Y-%m-%d %H:%i:%s\') AS logged_at, ts_ms, level, '
     + 'source_type, source, message, context, caller, hostname, pid '
     + `FROM hp_run_logs ${where} ORDER BY id DESC LIMIT ? OFFSET ?`,
@@ -135,6 +135,7 @@ export const listRunLogRows = async (query: RunLogQuery): Promise<RunLogPage> =>
  */
 export const getRunLogById = async (id: number): Promise<RunLogDetail | null> => {
   const [rows] = await getPool().query<RowDataPacket[]>(
+    // 与列表保持同一秒级格式，毫秒精度由 ts_ms 承载
     'SELECT id, DATE_FORMAT(logged_at, \'%Y-%m-%d %H:%i:%s\') AS logged_at, ts_ms, level, '
     + 'source_type, source, message, context, caller, hostname, pid, trace_id, `user` '
     + 'FROM hp_run_logs WHERE id = ? LIMIT 1',

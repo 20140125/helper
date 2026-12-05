@@ -38,8 +38,8 @@
       </markdown-editor>
 
       <div class="persona-footer">
-        <span class="persona-hint">{{ t.aiPersona.sourceHint }}</span>
-        <span class="persona-hint">{{ t.aiPersona.charCount }} {{ promptBody.length }}</span>
+        <span class="persona-hint u-hint-text">{{ t.aiPersona.sourceHint }}</span>
+        <span class="persona-hint u-hint-text">{{ t.aiPersona.charCount }} {{ promptBody.length }}</span>
       </div>
     </card-panel>
   </page-layout>
@@ -63,26 +63,5 @@ const {
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-
-.field-label {
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.persona-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.persona-hint {
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
+@import "@/styles/views/ai-persona.css";
 </style>

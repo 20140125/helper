@@ -6,12 +6,14 @@
   >
     <template #actions>
       <div class="flex flex-wrap items-center gap-2">
-        <t-popconfirm :content="t.aiMemory.clearConfirm" @confirm="clearAll">
-          <t-button v-if="canEdit()" variant="outline" theme="danger" size="large">
-            <template #icon><t-icon name="delete" /></template>
-            {{ t.aiMemory.clearBtn }}
-          </t-button>
-        </t-popconfirm>
+        <confirm-icon-button
+          v-if="canEdit()"
+          :content="t.aiMemory.clearConfirm"
+          variant="outline"
+          size="large"
+          :label="t.aiMemory.clearBtn"
+          @confirm="clearAll"
+        />
       </div>
     </template>
 
@@ -30,6 +32,7 @@
           :options="userOptions"
           :placeholder="t.aiMemory.userPlaceholder"
           style="width: 260px;"
+          size="large"
           @change="handleUserChange"
         />
         <t-input
@@ -59,11 +62,11 @@
         size="medium"
       >
         <template #actions="{ row }">
-          <t-popconfirm :content="t.aiMemory.deleteConfirm" @confirm="removeItem(row.id)">
-            <t-button v-if="canEdit()" variant="text" theme="danger" size="small">
-              <template #icon><t-icon name="delete" /></template>
-            </t-button>
-          </t-popconfirm>
+          <confirm-icon-button
+            v-if="canEdit()"
+            :content="t.aiMemory.deleteConfirm"
+            @confirm="removeItem(row.id)"
+          />
         </template>
       </t-table>
     </card-panel>
@@ -80,6 +83,7 @@
 </template>
 
 <script setup lang="ts">
+import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
 import { useAiMemoryModel } from '@/models/ai-memory-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
@@ -109,10 +113,5 @@ const {
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-
-/* 筛选栏与下方表格拉开间距，保持两个卡片视觉节奏一致 */
-.memory-filter-bar {
-  margin-bottom: 16px;
-}
+@import "@/styles/views/ai-memory.css";
 </style>

@@ -4,6 +4,7 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { I18nService } from '@/services/i18n-service';
 import { I18N_PAIRS_PAGE_SIZE } from '@/constants/i18n-messages';
+import type { TableColumn } from '@/types/table';
 import type { I18nPair } from '@/types/i18n';
 
 /**
@@ -54,7 +55,7 @@ export class I18nMessagesModel extends BaseModel {
   ]);
 
   /** 中英对照表格列 */
-  columns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
+  columns: ComputedRef<TableColumn[]> = computed(() => {
     const t = this.localeStore.t.i18nMessages;
     return [
       { colKey: 'namespace', title: t.colNamespace, width: 140 },

@@ -1,0 +1,33 @@
+.external-data-top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.external-data-filter-select {
+  width: 200px;
+}
+
+.external-data-filter-keyword {
+  width: 240px;
+}
+
+.external-data-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 768px) {
+  .external-data-filter-actions,
+  .external-data-filter-select,
+  .external-data-filter-keyword {
+    width: 100%;
+  }
+
+  .external-data-filter-actions {
+    margin-left: 0;
+  }
+}

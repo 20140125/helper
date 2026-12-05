@@ -2,6 +2,7 @@ import { computed, onMounted, onBeforeUnmount, ref, type Ref, type ComputedRef }
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { AmapGeocodeService } from '@/services/amap-geocode-service';
+import type { TableColumn } from '@/types/table';
 import type { AmapGeocodeEntry, AmapGeocodeWritePayload } from '@/types/amap-geocode';
 
 /** 坐标格式：经度,纬度 */
@@ -109,10 +110,10 @@ export class AmapGeocodeModel extends BaseModel {
 
   /**
    * 表格列定义
-   * @type {ComputedRef<Array<Record<string, unknown>>>}
+   * @type {ComputedRef<TableColumn[]>}
    * @description 列标题全部来自语言包
    */
-  columns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
+  columns: ComputedRef<TableColumn[]> = computed(() => {
     const { t } = this.localeStore;
     return [
       { colKey: 'address', title: t.amapGeocode.colAddress },

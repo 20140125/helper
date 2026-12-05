@@ -1,14 +1,10 @@
 import { ref, computed, onMounted, type Ref, type ComputedRef } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
-import type { TemplateItem } from '@/types/playground';
 import { PlaygroundService } from '@/services/playground-service';
 import { RbacService } from '@/services/rbac-service';
 import { ApiManagementService } from '@/services/api-management-service';
 import { useTemplatesStore } from '@/stores/templates';
 import { usePlaygroundStore } from '@/stores/playground';
-import type { AutoFormField } from '@/types/auto-form';
-import type { PermissionMeta, RoleConfig } from '@/types/rbac';
-import type { ApiCategory } from '@/types/api-management';
 import { enhanceFields } from '@/utils/field-enhancer';
 import { PermissionSelection } from '@/utils/rbac';
 import { writeClipboard } from '@/utils/clipboard';
@@ -22,6 +18,10 @@ import {
   mergeHandlerRegistries,
 } from '@/utils/handler-registry';
 import { BaseModel } from '@/models/base-model';
+import type { TemplateItem } from '@/types/playground';
+import type { AutoFormField } from '@/types/auto-form';
+import type { PermissionMeta, RoleConfig } from '@/types/rbac';
+import type { ApiCategory } from '@/types/api-management';
 
 import type { AutoFormInstance, FileContentInstance } from '@/types/component-instances';
 

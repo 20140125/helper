@@ -1,6 +1,6 @@
-import type { HandlerRegistry } from '@/types/handler-registry';
 import { useLocaleStore } from '@/stores/locale';
 import { REMINDER_QUOTES_BUCKETS } from '@/constants/reminder-quotes';
+import type { HandlerRegistry } from '@/types/handler-registry';
 import type { ReminderQuotesBucket } from '@/types/reminder-quotes';
 
 /**

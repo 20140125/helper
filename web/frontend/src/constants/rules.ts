@@ -1,6 +1,6 @@
 import { RuleType } from '@/types/rule';
-import type { RuleTypeOption } from '@/types/rule';
 import { useLocaleStore } from '@/stores/locale';
+import type { RuleTypeOption } from '@/types/rule';
 
 /** 标签主题色（与 t-tag 主题保持一致） */
 type TagTheme = 'default' | 'primary' | 'warning' | 'danger' | 'success';

@@ -1,5 +1,4 @@
 import { computed, ref } from 'vue';
-import type { ComputedRef, Ref } from 'vue';
 import { defineStore } from 'pinia';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { AiChatSkinService } from '@/services/ai-chat-skin-service';
@@ -13,8 +12,9 @@ import {
   normalizeAiChatSkinSettings,
   toAiChatSkinBlob,
 } from '@/utils/ai-chat';
-import type { AiChatSkinId, AiChatSkinPreset, AiChatSkinSettings } from '@/types/ai-chat-skin';
 import { useLocaleStore } from '@/stores/locale';
+import type { ComputedRef, Ref } from 'vue';
+import type { AiChatSkinId, AiChatSkinPreset, AiChatSkinSettings } from '@/types/ai-chat-skin';
 
 /** 皮肤服务实例（模块级单例，避免被 Pinia 代理成响应式状态） */
 const skinService = new AiChatSkinService();

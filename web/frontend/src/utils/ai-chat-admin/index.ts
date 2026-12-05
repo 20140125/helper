@@ -1,4 +1,4 @@
-import { formatServerTime } from '@/utils/format';
+import { formatServerTime, formatDuration, formatNumber, formatPercent, prettifyJson } from '@/utils/format';
 
 /**
  * 格式化时间戳
@@ -12,21 +12,21 @@ export const formatAiTime = (timestamp: number): string => timestamp ? formatSer
  * @param {number} ms - 毫秒数
  * @returns {string} 毫秒或秒文本
  */
-export const formatAiDuration = (ms: number): string => ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`;
+export const formatAiDuration = (ms: number): string => formatDuration(ms);
 
 /**
  * 格式化 token 数
  * @param {number} value - token 数
  * @returns {string} 带千分位的文本
  */
-export const formatAiTokens = (value: number): string => Number(value ?? 0).toLocaleString();
+export const formatAiTokens = (value: number): string => formatNumber(value);
 
 /**
  * 格式化百分比
  * @param {number} rate - 0~1 的比率
  * @returns {string} 百分比文本
  */
-export const formatAiPercent = (rate: number): string => `${(Number(rate ?? 0) * 100).toFixed(1)}%`;
+export const formatAiPercent = (rate: number): string => formatPercent(rate);
 
 /** 工具结果协议包装（后端 wrapToolResult 产出：<tool_result name="x">…JSON…</tool_result>） */
 const TOOL_RESULT_SOURCE = '<tool_result\\s+name="([^"]*)">([\\s\\S]*?)<\\/tool_result>';
@@ -39,11 +39,7 @@ const TOOL_RESULT_SOURCE = '<tool_result\\s+name="([^"]*)">([\\s\\S]*?)<\\/tool_
 const formatJsonText = (text: string): string | null => {
   const trimmed = text.trim();
   if (!trimmed || (trimmed[0] !== '{' && trimmed[0] !== '[')) return null;
-  try {
-    return JSON.stringify(JSON.parse(trimmed), null, 2);
-  } catch {
-    return null;
-  }
+  return prettifyJson(trimmed);
 };
 
 /**

@@ -1,5 +1,5 @@
-import type { WebhookPayload, WebhooksResponse, WebhookResponse, WebhookDeleteResult } from '@/types/webhook';
 import { BaseService } from './base-service';
+import type { WebhookPayload, WebhooksResponse, WebhookResponse, WebhookDeleteResult } from '@/types/webhook';
 
 // ==============================
 // Service 类

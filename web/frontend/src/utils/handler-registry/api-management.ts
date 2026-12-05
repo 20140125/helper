@@ -1,5 +1,5 @@
-import type { HandlerRegistry } from '@/types/handler-registry';
 import { HTTP_METHODS } from '@/constants/api-management';
+import type { HandlerRegistry } from '@/types/handler-registry';
 
 /**
  * 创建 API 管理页面的 handler 注册表

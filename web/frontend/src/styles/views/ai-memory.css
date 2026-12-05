@@ -1,0 +1,6 @@
+@import "@/styles/common.css";
+
+/* 筛选栏与下方表格拉开间距，保持两个卡片视觉节奏一致 */
+.memory-filter-bar {
+  margin-bottom: 16px;
+}

@@ -406,3 +406,9 @@ FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
 SELECT 'api_skill_store_reload', c.id, '重载技能快照', 'POST', '/api/skill-store/reload', '外部直连改库后手动重载贾维斯技能快照', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
+
+-- ── 节日祝福语 AI 编写（幂等补充，复用 cat_greetings 分类）──
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_greetings_ai_draft', c.id, 'AI 编写节日祝福语', 'POST', '/api/greetings/ai-draft',
+       '依据分组、名称、现有正文与补充要求由 LLM 生成 Markdown 草稿，只返回不写库；需 greetings:ai-write 权限', 1, '2026-12-02 00:00:00', '2026-12-02 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_greetings';

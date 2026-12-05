@@ -3,8 +3,9 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { PermissionRequestService } from '@/services/permission-request-service';
 import { useAuthStore } from '@/stores/auth';
-import type { PermissionRequestItem } from '@/types/permission-request';
 import { statusTheme, capitalize } from '@/utils/rbac';
+import type { TableColumn } from '@/types/table';
+import type { PermissionRequestItem } from '@/types/permission-request';
 
 /**
  * 权限申请管理页面数据模型类
@@ -114,9 +115,9 @@ export class PermissionRequestsModel extends BaseModel {
 
   /**
    * 表格列定义
-   * @type {ComputedRef<Array<Record<string, unknown>>>}
+   * @type {ComputedRef<TableColumn[]>}
    */
-  columns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
+  columns: ComputedRef<TableColumn[]> = computed(() => {
     const t = this.localeStore.t;
     return [
       { colKey: 'applicant', title: t.permissionRequests.colApplicant, width: 210 },

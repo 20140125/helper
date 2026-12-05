@@ -16,3 +16,13 @@ export const sanitizeHtml = (html: string): string => {
   if (!html) return '';
   return DOMPurify.sanitize(html);
 };
+
+/**
+ * 转义原文 HTML 标签，避免用户输入被 Markdown 解析器当成 HTML 吞掉
+ * @param {string} value - 原始文本
+ * @returns {string} 转义后的文本
+ */
+export const escapeHtmlText = (value: string): string => value
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;');

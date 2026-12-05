@@ -12,7 +12,7 @@
     </template>
 
     <!-- 状态 Tab（一次拉全量，切换走本地过滤） -->
-    <div class="apr-tabs">
+    <div class="apr-tabs u-tab-row">
       <t-radio-group v-model="statusFilter" variant="default-filled" size="large">
         <t-radio-button value="all">
           {{ t.approvals.tabAll }}
@@ -65,7 +65,7 @@
       >
         <!-- 待执行工具 -->
         <template #tool="{ row }">
-          <code class="apr-code">{{ row.tool }}</code>
+          <code class="apr-code u-code-chip">{{ row.tool }}</code>
         </template>
 
         <!-- 工具参数 -->
@@ -89,21 +89,21 @@
 
         <!-- 创建时间 -->
         <template #created_at="{ row }">
-          <span class="apr-time">{{ formatTime(row.created_at) }}</span>
+          <span class="apr-time muted-caption">{{ formatTime(row.created_at) }}</span>
         </template>
 
         <!-- 执行结果 / 决策人 -->
         <template #result="{ row }">
           <span v-if="row.result" class="apr-result">{{ row.result }}</span>
-          <span v-else-if="row.decided_by" class="apr-time">
+          <span v-else-if="row.decided_by" class="apr-time muted-caption">
             {{ t.approvals.decidedBy(row.decided_by) }}
           </span>
-          <span v-else class="apr-time">—</span>
+          <span v-else class="apr-time muted-caption">—</span>
         </template>
 
         <!-- 操作：仅待审批单可决策 -->
         <template #actions="{ row }">
-          <div v-if="row.status === 'pending' && isAdmin" class="apr-actions">
+          <div v-if="row.status === 'pending' && isAdmin" class="apr-actions gap-2 flex">
             <t-button
               theme="success"
               variant="outline"
@@ -123,10 +123,10 @@
               {{ t.approvals.btnReject }}
             </t-button>
           </div>
-          <span v-else-if="row.status === 'pending'" class="apr-time">
+          <span v-else-if="row.status === 'pending'" class="apr-time muted-caption">
             {{ t.approvals.adminOnly }}
           </span>
-          <span v-else class="apr-time">{{ formatTime(row.decided_at) }}</span>
+          <span v-else class="apr-time muted-caption">{{ formatTime(row.decided_at) }}</span>
         </template>
       </t-table>
     </card-panel>
@@ -158,41 +158,5 @@ const {
 </script>
 
 <style scoped>
-.apr-tabs {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.apr-code {
-  font-size: 12px;
-  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.08);
-  color: var(--accent-secondary);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.apr-args {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  color: var(--text-secondary);
-  word-break: break-all;
-}
-
-.apr-time {
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.apr-result {
-  font-size: 12px;
-  color: var(--text-secondary);
-  word-break: break-word;
-}
-
-.apr-actions {
-  display: flex;
-  gap: 8px;
-}
+@import "@/styles/views/approvals.css";
 </style>

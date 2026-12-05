@@ -58,18 +58,5 @@ const wrapStyle = computed(() => {
 </script>
 
 <style scoped>
-.loading-spinner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-muted);
-}
-
-.loading-spinner--center {
-  justify-content: center;
-}
-
-.loading-spinner__text {
-  line-height: 1;
-}
+@import "@/styles/components/common/loading-spinner.css";
 </style>

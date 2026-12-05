@@ -32,6 +32,18 @@ export interface UpdateGreetingPayload {
   content?: string;
 }
 
+/** AI 编写祝福语请求体 */
+export interface AiWriteGreetingPayload {
+  /** 所属分组 */
+  group: GreetingsGroup;
+  /** 节日 / 场景名称 */
+  name?: string;
+  /** 现有祝福语正文 */
+  content?: string;
+  /** 用户补充要求 */
+  instruction?: string;
+}
+
 // ── 响应类型 ──
 
 /** 获取祝福语列表响应 */
@@ -50,6 +62,16 @@ export interface GreetingResponse {
   code: number;
   /** 响应负载，可能不含 item（如删除后） */
   data: { item?: GreetingItem };
+  /** 响应描述 */
+  message: string;
+}
+
+/** AI 编写祝福语响应（只返回草稿，不写库） */
+export interface AiWriteGreetingResponse {
+  /** 业务状态码 */
+  code: number;
+  /** 响应负载 */
+  data: { draft: { content: string } };
   /** 响应描述 */
   message: string;
 }

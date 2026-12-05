@@ -1,5 +1,5 @@
-import { defineStore } from 'pinia';
 import { ref } from 'vue';
+import { defineStore } from 'pinia';
 import { BootstrapService } from '@/services/bootstrap-service';
 import { useStatusStore } from '@/stores/status';
 import { useRulesStore } from '@/stores/rules';

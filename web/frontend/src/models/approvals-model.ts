@@ -1,8 +1,9 @@
 import { ref, computed, onMounted, type Ref, type ComputedRef } from 'vue';
 import { DialogPlugin, MessagePlugin } from 'tdesign-vue-next';
 import { AiChatService } from '@/services/ai-chat-service';
-import type { ApprovalRequest, ApprovalStatus } from '@/types/ai-chat';
 import { BaseModel } from '@/models/base-model';
+import type { TableColumn } from '@/types/table';
+import type { ApprovalRequest, ApprovalStatus } from '@/types/ai-chat';
 
 /** 审批单状态 → TDesign tag theme */
 const STATUS_THEME: Record<string, string> = {
@@ -96,10 +97,10 @@ export class ApprovalsModel extends BaseModel {
 
   /**
    * 表格列定义
-   * @type {ComputedRef<Array<{ colKey: string; title: string; width?: number; ellipsis?: boolean }>>}
+   * @type {ComputedRef<TableColumn[]>}
    * @description 标题取 i18n；args / reason / result 三列内容由视图层用插槽自定义渲染
    */
-  columns: ComputedRef<Array<{ colKey: string; title: string; width?: number; ellipsis?: boolean }>> =
+  columns: ComputedRef<TableColumn[]> =
     computed(() => {
       const t = this.localeStore.t.approvals;
       return [

@@ -1,0 +1,45 @@
+.logs-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.logs-level-select,
+.logs-source-type-select {
+  width: 150px;
+}
+
+.logs-keyword-input {
+  width: 260px;
+  flex: 0 1 260px;
+  min-width: 180px;
+}
+
+.logs-address {
+  display: block;
+  overflow: hidden;
+  min-width: 0;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  font-size: 12px;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.logs-expanded-row {
+  padding: 8px 0 12px;
+}
+
+@media (max-width: 768px) {
+  .logs-source-type-select,
+  .logs-level-select {
+    width: 100%;
+  }
+
+  .logs-keyword-input {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+}

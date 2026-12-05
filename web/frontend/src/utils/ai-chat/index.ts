@@ -67,6 +67,9 @@ export {
   pickImageFiles,
 } from './image-attachment';
 
+// 技能说明书正文截取
+export { extractSkillDocBody } from './skill-doc';
+
 // 皮肤配置：规范化预设/用户配置、图片本体解码与局部 CSS 变量构建
 export {
   normalizeAiChatSkinPresets,

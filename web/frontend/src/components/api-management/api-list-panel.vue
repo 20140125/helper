@@ -1,35 +1,15 @@
 <template>
-  <card-panel
+  <group-table-panel
     :title="group.categoryName"
     icon="api"
     icon-theme="primary"
+    :count-text="t.apiManagement.totalCount(group.items.length)"
+    :empty-text="t.apiManagement.noApis"
+    :items="group.items"
+    :columns="apiColumns"
+    row-key="item_key"
+    :bordered="false"
   >
-    <template #title-extra>
-      <span class="text-xs" style="color: var(--text-muted);">
-        {{ t.apiManagement.totalCount(group.items.length) }}
-      </span>
-    </template>
-
-    <!-- 空态 -->
-    <div
-      v-if="group.items.length === 0"
-      class="flex flex-col items-center py-12"
-      style="color: var(--text-muted);"
-    >
-      <t-icon name="api" size="40px" style="opacity: 0.3; margin-bottom: 12px;" />
-      <p class="text-sm">{{ t.apiManagement.noApis }}</p>
-    </div>
-
-    <!-- API 表格 -->
-    <t-table
-      v-else
-      :data="group.items"
-      :columns="apiColumns"
-      row-key="item_key"
-      hover
-      stripe
-      size="medium"
-    >
       <template #method="{ row }">
         <t-tag :theme="METHOD_THEME[row.method]" variant="light" size="small">
           {{ row.method }}
@@ -72,25 +52,21 @@
           >
             <template #icon><t-icon name="edit" /></template>
           </t-button>
-          <t-popconfirm :content="t.apiManagement.deleteApiConfirm" @confirm="emit('delete', row.item_key)">
-            <t-button
-              v-if="canEdit"
-              variant="text"
-              theme="danger"
-              size="small"
-            >
-              <template #icon><t-icon name="delete" /></template>
-            </t-button>
-          </t-popconfirm>
+          <confirm-icon-button
+            v-if="canEdit"
+            :content="t.apiManagement.deleteApiConfirm"
+            @confirm="emit('delete', row.item_key)"
+          />
         </div>
       </template>
-    </t-table>
-  </card-panel>
+  </group-table-panel>
 </template>
 
 <script setup lang="ts">
+import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
+import type { TableColumn } from '@/types/table';
+import GroupTablePanel from '@/components/common/group-table-panel.vue';
 import { computed } from 'vue';
-import CardPanel from '@/components/common/card-panel.vue';
 import { METHOD_THEME } from '@/constants/api-management';
 import { useLocaleStore } from '@/stores/locale';
 import type { ApiGroup, ApiItem } from '@/types/api-management';
@@ -99,7 +75,7 @@ defineProps<{
   /** API 分组 */
   group: ApiGroup;
   /** API 列表列配置 */
-  apiColumns: unknown[];
+  apiColumns: TableColumn[];
   /** 分类名称映射 */
   categoryNameMap: Record<string, string>;
   /** 是否可编辑 */

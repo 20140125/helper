@@ -34,7 +34,7 @@
     </header>
 
     <!-- ===== 2) 能力卡片网格 ===== -->
-    <section class="ai-chat-welcome__section">
+    <section class="ai-chat-welcome__section flex flex-col gap-2">
       <h4 class="ai-chat-welcome__section-title">{{ t.aiChat.welcomeCapabilitiesTitle }}</h4>
       <div class="ai-chat-welcome__grid">
         <button
@@ -55,9 +55,9 @@
     </section>
 
     <!-- ===== 3) 最近会话（仅当有历史） ===== -->
-    <section v-if="recentConversations.length > 0" class="ai-chat-welcome__section">
+    <section v-if="recentConversations.length > 0" class="ai-chat-welcome__section flex flex-col gap-2">
       <h4 class="ai-chat-welcome__section-title">{{ t.aiChat.welcomeRecentTitle }}</h4>
-      <div class="ai-chat-welcome__recent-list">
+      <div class="ai-chat-welcome__recent-list flex-col flex gap-1">
         <button
           v-for="c in recentConversations"
           :key="c.id"
@@ -66,11 +66,11 @@
           :title="c.title"
           @click="emit('select-conversation', c.id)"
         >
-          <t-icon name="chat" size="14px" class="ai-chat-welcome__recent-icon" />
+          <t-icon name="chat" size="14px" class="ai-chat-welcome__recent-icon u-muted-icon" />
           <span class="ai-chat-welcome__recent-title">{{ c.title }}</span>
           <span class="ai-chat-welcome__recent-meta">
             {{ c.message_count }}{{ t.aiChat.messagesUnit }}
-            <span class="ai-chat-welcome__recent-dot">·</span>
+            <span class="ai-chat-welcome__recent-dot opacity-60">·</span>
             {{ formatRelative(c.updated_at) }}
           </span>
         </button>
@@ -168,252 +168,5 @@ const formatRelative = (ts: number): string => {
 </script>
 
 <style scoped>
-/*
-  ============================================================
-  整体容器
-  - 不再 align-items: center 全屏居中（原版那种"居中显示一句欢迎"的浪费布局）
-  - 改为顶部对齐 + 限定最大宽度，让卡片网格自然左对齐到内容区
-  ============================================================
-*/
-.ai-chat-welcome {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 20px 16px 12px;
-  max-width: 720px;
-  margin: 0 auto;
-}
-
-/* ============================================================
-   1) Header（v3）：极简问候 + 状态前置
-   - 去图标：抽屉顶部 header 已有产品名，欢迎页不再自我介绍
-   - 标题字号略放大（16→18）：作为"对话开场白"承担更多视觉重量
-   - 副标题用 inline-flex + 内嵌小绿点：把原底部状态行的"已就绪"语义合并进来
-   ============================================================ */
-.ai-chat-welcome__header {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  /* 与图标版相比 gap 收紧；header 总高从 ~80px 收到 ~50px */
-  gap: 4px;
-  padding: 4px 0 0;
-}
-
-.ai-chat-welcome__title {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-  /* 时段问候大概率是中文短句，不需要换行；超长时优雅截断 */
-  max-width: 100%;
-  line-height: 1.4;
-}
-
-.ai-chat-welcome__subtitle {
-  /* 用 inline-flex 让小绿点与文案严格基线对齐 */
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-muted);
-  margin: 0;
-  line-height: 1.5;
-  user-select: none;
-}
-
-/* 副标题前的小状态点（健康态：品牌绿带光晕） */
-.ai-chat-welcome__subtitle-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent-green);
-  /* 微微的呼吸光晕，强化"就绪/活的"语义 */
-  box-shadow: 0 0 0 2px rgba(var(--accent-green-rgb), 0.15);
-  flex-shrink: 0;
-}
-
-/* 异常态：副标题切红 + 状态点切红，吃掉了原来底部状态行的角色 */
-.ai-chat-welcome__header.is-error .ai-chat-welcome__subtitle {
-  color: #ef4444;
-}
-
-.ai-chat-welcome__header.is-error .ai-chat-welcome__subtitle-dot {
-  background: #ef4444;
-  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.15);
-}
-
-/* ============================================================
-   节标题（"我可以帮你" / "继续上次对话"）
-   - 12px 灰字 + 字间距，极轻量；与卡片之间 8px gap
-   ============================================================ */
-.ai-chat-welcome__section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.ai-chat-welcome__section-title {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-muted);
-  margin: 0;
-  letter-spacing: 0.2px;
-  text-transform: none;
-}
-
-/* ============================================================
-   2) 能力卡片网格
-   - 默认 2 列，抽屉够宽时（≥520px）变 3 列
-   - 每张卡：图标 + 标题 + 一行描述
-   - 默认无边框，仅在 hover 时显出品牌色边
-   ============================================================ */
-.ai-chat-welcome__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-@media (min-width: 520px) {
-  .ai-chat-welcome__grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.ai-chat-welcome__card {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid transparent;
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  cursor: pointer;
-  text-align: left;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    transform 0.05s ease;
-  /* 让卡片之间高度对齐，描述较长的卡片不会撑高网格 */
-  min-height: 56px;
-}
-
-.ai-chat-welcome__card:hover {
-  background: rgba(var(--accent-green-rgb), 0.08);
-  border-color: rgba(var(--accent-green-rgb), 0.3);
-}
-
-.ai-chat-welcome__card:hover .ai-chat-welcome__card-icon,
-.ai-chat-welcome__card:hover .ai-chat-welcome__card-title {
-  color: var(--accent-green);
-}
-
-.ai-chat-welcome__card:active {
-  transform: translateY(1px);
-}
-
-.ai-chat-welcome__card:focus-visible {
-  outline: 2px solid var(--accent-green);
-  outline-offset: 1px;
-}
-
-.ai-chat-welcome__card-icon {
-  color: var(--text-muted);
-  flex-shrink: 0;
-  margin-top: 1px;
-  transition: color 0.15s ease;
-}
-
-.ai-chat-welcome__card-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
-.ai-chat-welcome__card-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  line-height: 1.3;
-  transition: color 0.15s ease;
-}
-
-.ai-chat-welcome__card-desc {
-  font-size: 11px;
-  color: var(--text-muted);
-  line-height: 1.3;
-  /* 描述允许单行截断，避免不同长度文案破坏栅格 */
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ============================================================
-   3) 最近会话列表
-   - 左对齐，单行：[图标] [标题（截断）] [元信息]
-   - hover 高亮，给"接着上次聊"一条最短路径
-   ============================================================ */
-.ai-chat-welcome__recent-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.ai-chat-welcome__recent-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
-  text-align: left;
-  width: 100%;
-}
-
-.ai-chat-welcome__recent-item:hover {
-  background: var(--bg-secondary);
-  border-color: var(--border-color);
-}
-
-.ai-chat-welcome__recent-item:focus-visible {
-  outline: 2px solid var(--accent-green);
-  outline-offset: 1px;
-}
-
-.ai-chat-welcome__recent-icon {
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.ai-chat-welcome__recent-title {
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ai-chat-welcome__recent-meta {
-  flex-shrink: 0;
-  font-size: 11px;
-  color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.ai-chat-welcome__recent-dot {
-  opacity: 0.6;
-}
+@import "@/styles/components/ai-chat/chat-welcome-panel.css";
 </style>

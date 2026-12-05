@@ -3,10 +3,7 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { ApiManagementService } from '@/services/api-management-service';
 import { usePlaygroundStore } from '@/stores/playground';
-import type { ApiCategory, ApiItem, ApiExecuteResult, HeaderEntry, IApiItemFormData } from '@/types/api-management';
-import type { AutoFormInstance } from '@/types/component-instances';
 import { ApiItemFormData } from '@/data/initiate-data';
-import type { AutoFormField } from '@/types/auto-form';
 import { enhanceFields } from '@/utils/field-enhancer';
 import { createApiManagementHandlers } from '@/utils/handler-registry';
 import { FormMode } from '@/constants/form';
@@ -19,6 +16,10 @@ import {
   groupItemsByCategory,
   buildItemKey,
 } from '@/utils/api-management';
+import type { TableColumn } from '@/types/table';
+import type { ApiCategory, ApiItem, ApiExecuteResult, HeaderEntry, IApiItemFormData } from '@/types/api-management';
+import type { AutoFormInstance } from '@/types/component-instances';
+import type { AutoFormField } from '@/types/auto-form';
 
 /**
  * API 管理页面 Model
@@ -260,10 +261,10 @@ export class ApiManagementModel extends BaseModel {
 
   /**
    * API 条目表格列定义
-   * @type {ComputedRef<Array<Record<string, unknown>>>}
+   * @type {ComputedRef<TableColumn[]>}
    * @description 跟随 i18n 动态生成的列配置数组
    */
-  apiColumns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
+  apiColumns: ComputedRef<TableColumn[]> = computed(() => {
     const { t } = this.localeStore;
     return [
       { colKey: 'item_key', title: t.apiManagement.colItemKey, width: 260, fixed: 'left' },

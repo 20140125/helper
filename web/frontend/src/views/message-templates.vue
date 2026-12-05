@@ -38,19 +38,5 @@ const {
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-
-/* 编辑与预览已合并到同一个 Card：高度按内容自适应，与知识库编辑器一致 */
-.templates-editor {
-  height: auto;
-  min-height: 0;
-}
-
-/* ── 移动端适配（≤768px） ── */
-@media (max-width: 768px) {
-  .templates-editor {
-    height: auto;
-    min-height: 0;
-  }
-}
+@import "@/styles/views/message-templates.css";
 </style>

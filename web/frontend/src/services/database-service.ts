@@ -1,3 +1,4 @@
+import { BaseService } from './base-service';
 import type {
   DatabaseInitResponse,
   DatabaseSchemaResponse,
@@ -8,7 +9,6 @@ import type {
   DatabaseTablesResponse,
   DatabaseBackupDownload,
 } from '@/types/database';
-import { BaseService } from './base-service';
 
 // ==============================
 // Service 类

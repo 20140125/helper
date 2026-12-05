@@ -50,3 +50,35 @@ export interface UpdateGreetingBody {
   name?: string;
   content?: string;
 }
+
+/** AI 编写祝福语请求体 */
+export interface GreetingAiDraftBody {
+  /** 所属分组 */
+  group: GreetingsGroup;
+  /** 节日 / 场景名称 */
+  name?: string;
+  /** 现有祝福语正文（用于润色） */
+  content?: string;
+  /** 用户补充要求 */
+  instruction?: string;
+  /** 可选模型 ID */
+  model?: string;
+}
+
+/** AI 编写祝福语工具入参 */
+export interface GreetingAiDraftInput {
+  /** 所属分组 */
+  group: GreetingsGroup;
+  /** 节日 / 场景名称 */
+  name: string;
+  /** 现有祝福语正文 */
+  content: string;
+  /** 用户补充要求 */
+  instruction: string;
+}
+
+/** AI 生成的祝福语草稿 */
+export interface GreetingAiDraft {
+  /** Markdown 祝福语正文 */
+  content: string;
+}

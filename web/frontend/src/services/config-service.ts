@@ -1,5 +1,5 @@
-import type { ConfigResult, ConfigSaveResult } from '@/types/config';
 import { BaseService } from './base-service';
+import type { ConfigResult, ConfigSaveResult } from '@/types/config';
 
 // ==============================
 // Service 类

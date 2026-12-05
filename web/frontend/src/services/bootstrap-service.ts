@@ -1,5 +1,5 @@
-import type { BootstrapResponse } from '@/types/bootstrap';
 import { BaseService } from './base-service';
+import type { BootstrapResponse } from '@/types/bootstrap';
 
 /**
  * 首屏聚合数据服务类

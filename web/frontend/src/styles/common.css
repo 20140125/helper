@@ -39,11 +39,6 @@
 }
 
 /* ── 等分弹性子项 ── */
-.flex-half {
-  flex: 1;
-  min-width: 0;
-}
-
 /* ── 代码 JSON 预览输出 ── */
 .code-output {
   margin: 0;

@@ -1,13 +1,12 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
-import { marked } from 'marked';
-import { sanitizeHtml } from '@/utils/sanitize-html';
 import { MessagePlugin } from 'tdesign-vue-next';
+import { renderMarkdownHtml } from '@/utils/markdown';
 import { TemplateService } from '@/services/template-service';
 import { useTemplatesStore } from '@/stores/templates';
 import { usePlaygroundStore } from '@/stores/playground';
-import type { AutoFormField } from '@/types/auto-form';
 import { enhanceFields, type HandlerRegistry } from '@/utils/field-enhancer';
 import { BaseModel } from '@/models/base-model';
+import type { AutoFormField } from '@/types/auto-form';
 import type { FileContentInstance } from '@/types/component-instances';
 
 /**
@@ -155,7 +154,7 @@ export class MessageTemplatesModel extends BaseModel {
   previewContentHtml: ComputedRef<string> = computed(() => {
     const content = this.previewRenderedContent.value || this.editTemplateContent.value;
     if (!content) return '';
-    return sanitizeHtml(marked.parse(content, { breaks: true }) as string);
+    return renderMarkdownHtml(content);
   });
 
   /**

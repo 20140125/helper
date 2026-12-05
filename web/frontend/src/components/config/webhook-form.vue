@@ -5,7 +5,7 @@
       v-model="modelValue"
       :fields="fields"
     />
-    <div class="webhook-inline-btns">
+    <div class="webhook-inline-btns u-inline-actions">
       <t-button variant="outline" size="large" @click="emit('cancel')">
         <template #icon><t-icon name="close" /></template>
         {{ t.config.webhookCancel }}
@@ -59,17 +59,5 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.webhook-inline-form {
-  padding: 16px;
-  background: var(--bg-secondary, var(--card-bg));
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-}
-
-.webhook-inline-btns {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 12px;
-}
+@import "@/styles/components/config/webhook-form.css";
 </style>

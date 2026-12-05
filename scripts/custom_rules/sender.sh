@@ -10,6 +10,8 @@
 # 参数：
 #   $1 - 消息内容（Markdown格式）
 #   $2 - webhookIds（逗号分隔，可选；为空则发送到所有机器人）
+#   $3 - 规则名（可选，用于推送内容入库）
+#   $4 - 规则 ID（可选，用于推送内容入库）
 #
 # ======================================
 
@@ -25,6 +27,22 @@ fi
 send_wecom_message() {
     local message="$1"
     local webhook_ids="${2:-}"
+    local rule_name="${3:-}"
+    local rule_id="${4:-}"
+
+    # 推送内容入库：作为长链接分发队列，无论企微推送成败都留档
+    if declare -F db_exec >/dev/null 2>&1; then
+        local push_log
+        push_log=$(CONTENT="$message" RULE_NAME="$rule_name" RULE_ID="$rule_id" WEBHOOK_IDS="$webhook_ids" python3 -c '
+import json, os
+print(json.dumps([{
+    "sql": "INSERT INTO hp_rule_push_logs (rule_id, rule_name, content, webhook_ids, broadcasted) VALUES (?, ?, ?, ?, 0)",
+    "params": [os.environ.get("RULE_ID", ""), os.environ.get("RULE_NAME", ""), os.environ.get("CONTENT", ""), os.environ.get("WEBHOOK_IDS", "")]
+}], ensure_ascii=False))
+' 2>/dev/null)
+        printf '%s' "$push_log" | db_exec >/dev/null 2>&1 \
+            || log_error "[长链接推送] 规则提醒内容入库失败"
+    fi
 
     if [ -z "$WECOM_WEBHOOKS" ]; then
         log_error "企业微信 Webhook 未配置，请在 Web 管理界面添加机器人"

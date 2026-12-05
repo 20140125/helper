@@ -18,18 +18,18 @@
         <div class="entry-header">
           <span :class="['method-badge', `method-${entry.method.toLowerCase()}`]">{{ entry.method }}</span>
           <span class="entry-url">{{ entry.url }}</span>
-          <span class="entry-spacer" />
+          <span class="entry-spacer flex-1" />
           <span :class="['status-badge', statusClass(entry.status)]">{{ entry.status }}</span>
           <span class="entry-duration">{{ entry.duration }}</span>
         </div>
 
         <!-- 元信息：用户 + 时间 -->
         <div class="entry-meta">
-          <span class="meta-item">
+          <span class="meta-item inline-flex items-center gap-1">
             <t-icon name="user" size="12px" />
             {{ entry.user }}
           </span>
-          <span class="meta-item">
+          <span class="meta-item inline-flex items-center gap-1">
             <t-icon name="time" size="12px" />
             {{ entry.time }}
           </span>
@@ -213,188 +213,5 @@ watch(
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-@import "@/styles/scrollbar.css";
-
-
-
-.log-entries {
-  flex: 1;
-  overflow: auto;
-  padding: 12px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-
-/* ── 单条日志卡片 ── */
-.log-entry {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 12px 14px;
-  transition: border-color 0.15s;
-}
-
-.log-entry:hover {
-  border-color: var(--border-hover);
-}
-
-/* ── 头部行 ── */
-.entry-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
-}
-
-.method-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 4px;
-  letter-spacing: 0.5px;
-  flex-shrink: 0;
-}
-
-.method-get {
-  background: rgba(16, 185, 129, 0.15);
-  color: #10b981;
-}
-.method-post {
-  background: rgba(99, 102, 241, 0.15);
-  color: #818cf8;
-}
-.method-put, .method-patch {
-  background: rgba(245, 158, 11, 0.15);
-  color: #f59e0b;
-}
-.method-delete {
-  background: rgba(244, 63, 94, 0.15);
-  color: #f43f5e;
-}
-
-.entry-url {
-  color: var(--text-primary);
-  font-weight: 500;
-  word-break: break-all;
-  min-width: 0;
-}
-
-.entry-spacer {
-  flex: 1;
-}
-
-.status-badge {
-  font-size: 12px;
-  font-weight: 700;
-  padding: 1px 8px;
-  border-radius: 4px;
-  flex-shrink: 0;
-}
-
-.status-ok {
-  background: rgba(16, 185, 129, 0.15);
-  color: #10b981;
-}
-.status-redirect {
-  background: rgba(34, 211, 238, 0.15);
-  color: #22d3ee;
-}
-.status-client-err {
-  background: rgba(245, 158, 11, 0.15);
-  color: #f59e0b;
-}
-.status-server-err {
-  background: rgba(244, 63, 94, 0.15);
-  color: #f43f5e;
-}
-
-.entry-duration {
-  color: var(--text-muted);
-  font-size: 12px;
-  flex-shrink: 0;
-}
-
-/* ── 元信息行 ── */
-.entry-meta {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* ── 响应体 ── */
-.entry-body {
-  margin-top: 8px;
-  border-top: 1px solid var(--border-color);
-  padding-top: 8px;
-}
-
-.body-label {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-bottom: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.body-content {
-  margin: 0;
-  padding: 8px 10px;
-  background: var(--bg-primary);
-  border-radius: 6px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--log-code-color);
-  font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
-  white-space: pre-wrap;
-  word-break: break-all;
-  max-height: 200px;
-  overflow: auto;
-}
-
-
-
-/* ── 移动端适配 ── */
-@media (max-width: 768px) {
-  .log-entries {
-    padding: 8px 10px;
-    gap: 6px;
-  }
-
-  .log-entry {
-    padding: 10px 12px;
-  }
-
-  .entry-header {
-    flex-wrap: wrap;
-  }
-
-  .entry-url {
-    font-size: 12px;
-  }
-
-  .entry-spacer {
-    display: none;
-  }
-
-  .entry-meta {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-}
+@import "@/styles/components/common/access-log-viewer.css";
 </style>

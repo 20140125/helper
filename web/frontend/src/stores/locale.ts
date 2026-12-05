@@ -1,5 +1,5 @@
-import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
+import { defineStore } from 'pinia';
 import { createI18nService } from '@/services/i18n-service';
 import { parseTemplateFunction } from '@/utils/i18n-template';
 import type { I18nTranslation, I18nTranslationsMap } from '@/types/i18n';

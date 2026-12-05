@@ -1,6 +1,6 @@
-import type { WebServiceResult, WebServiceStatus } from '@/types/web-service';
 import axios from 'axios';
 import { BaseService } from './base-service';
+import type { WebServiceResult, WebServiceStatus } from '@/types/web-service';
 
 /**
  * Web服务管理类

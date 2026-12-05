@@ -1,12 +1,12 @@
-import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+import { defineStore } from 'pinia';
 import { BootstrapService } from '@/services/bootstrap-service';
 import { StatusService } from '@/services/status-service';
 import { WebServiceService } from '@/services/web-service-service';
-import type { SystemStatusData } from '@/types/status';
-import type { WebServiceStatusData } from '@/types/web-service';
 import { formatServerTime } from '@/utils/format';
 import { SYSTEM_STATUS_POLL_MS, SERVER_TIME_TICK_MS } from '@/constants/polling';
+import type { SystemStatusData } from '@/types/status';
+import type { WebServiceStatusData } from '@/types/web-service';
 
 /**
  * 系统状态全局Store类

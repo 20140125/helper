@@ -2,6 +2,8 @@
 // AI 工具调用卡片：参数 / 结果 / 图片字段格式化
 // ============================================================
 
+import { prettifyJson } from '@/utils/format';
+
 /**
  * 格式化工具调用参数字符串为美化 JSON
  * @param {string} args - 原始 JSON 字符串
@@ -9,11 +11,7 @@
  */
 export const formatToolArgs = (args: string): string => {
   if (!args) return '{}';
-  try {
-    return JSON.stringify(JSON.parse(args), null, 2);
-  } catch {
-    return args;
-  }
+  return prettifyJson(args) ?? args;
 };
 
 /**

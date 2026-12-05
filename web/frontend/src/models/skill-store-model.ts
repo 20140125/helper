@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref, type ComputedRef, type Ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { SkillStoreService } from '@/services/skill-store-service';
@@ -27,6 +28,22 @@ export class SkillStoreModel extends BaseModel {
   service: SkillStoreService = new SkillStoreService();
 
   /**
+   * 当前路由
+   * @type {ReturnType<typeof useRoute>}
+   * @description 支持从 ?name=xxx 直接定位到某个技能说明书卡片
+   */
+  private route: ReturnType<typeof useRoute> = useRoute();
+
+  /**
+   * 待定位的技能名
+   * @type {Ref<string>}
+   * @description 来自 URL query，用于预填搜索框并在列表加载后自动打开对应卡片
+   */
+  locateName: Ref<string> = ref(
+    typeof this.route.query.name === 'string' ? this.route.query.name.trim() : '',
+  );
+
+  /**
    * 技能清单
    * @type {Ref<SkillStoreItem[]>}
    * @description 含未安装与内置技能，供卡片完整展示
@@ -43,9 +60,9 @@ export class SkillStoreModel extends BaseModel {
   /**
    * 搜索关键字
    * @type {Ref<string>}
-   * @description 匹配技能名、说明与发布者
+   * @description 匹配技能名、说明与发布者；从 ?name= 进入时预填为该技能名
    */
-  keyword: Ref<string> = ref('');
+  keyword: Ref<string> = ref(this.locateName.value);
 
   /**
    * 状态筛选
@@ -222,11 +239,31 @@ export class SkillStoreModel extends BaseModel {
       const res = await this.service.fetchList();
       this.items.value = res.data.items;
       this.installedCount.value = res.data.installedCount;
+      this.locateFromQuery();
     } catch {
       MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
     } finally {
       this.pageLoading.value = false;
     }
+  };
+
+  /**
+   * 按 URL 参数定位技能卡片
+   * @returns {void}
+   * @description 找到同名技能时直接打开详情；找不到时清空筛选并提示，避免停在空列表
+   */
+  private locateFromQuery = (): void => {
+    const name = this.locateName.value;
+    if (!name) return;
+    this.locateName.value = '';
+    const target = this.items.value.find((item) => item.name === name);
+    if (target) {
+      this.openDetail(target);
+      return;
+    }
+    this.keyword.value = '';
+    this.statusFilter.value = 'all';
+    MessagePlugin.warning(this.localeStore.t.skillStore.locateNotFound);
   };
 
   /**

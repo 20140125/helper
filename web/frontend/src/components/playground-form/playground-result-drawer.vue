@@ -1,16 +1,18 @@
 <template>
-  <t-drawer
-    v-model:visible="visible"
+  <form-drawer
+    v-model="visible"
+    :t="t"
     :header="t.playground.submitHeader"
     :footer="false"
-    size="520px"
-    attach="body"
+    :close-on-overlay-click="true"
+    desktop-size="520px"
   >
     <pre class="result-output">{{ formattedResult }}</pre>
-  </t-drawer>
+  </form-drawer>
 </template>
 
 <script setup lang="ts">
+import FormDrawer from '@/components/common/form-drawer.vue';
 import type { Locale } from '@/types/locale';
 
 defineProps<{
@@ -25,18 +27,5 @@ const visible = defineModel<boolean>('visible', { required: true });
 </script>
 
 <style scoped>
-.result-output {
-  margin: 0;
-  padding: 16px;
-  font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--text-primary);
-  background: var(--bg-secondary);
-  border-radius: 6px;
-  white-space: pre-wrap;
-  word-break: break-all;
-  max-height: 400px;
-  overflow-y: auto;
-}
+@import "@/styles/components/playground-form/playground-result-drawer.css";
 </style>

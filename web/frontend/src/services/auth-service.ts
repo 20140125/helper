@@ -1,5 +1,5 @@
-import type { SendCodeResult, VerifyCodeResult, VerifyTokenResult, AdminContactResult, PermissionApplyResult } from '@/types/auth';
 import { BaseService } from './base-service';
+import type { SendCodeResult, VerifyCodeResult, VerifyTokenResult, AdminContactResult, PermissionApplyResult } from '@/types/auth';
 
 // ==============================
 // Service 类

@@ -1,95 +1,107 @@
 <template>
-  <card-panel :title="role.name" icon="user-setting" :icon-theme="role.builtin ? 'amber' : 'primary'">
-    <template #title-extra>
-      <t-tag v-if="role.builtin" size="small" theme="warning" variant="light">{{ t.rbac.tagBuiltin }}</t-tag>
-      <t-tag v-else size="small" theme="primary" variant="light">{{ t.rbac.tagCustom }}</t-tag>
+  <entity-card-layout
+    :title="role.name"
+    :locked="isLocked"
+    :locked-text="t.rbac.superAdminLocked"
+  >
+    <template #avatar>
+      <t-icon name="user-setting" size="18px" />
     </template>
 
-    <template v-if="isSuperAdmin && canEdit && role.id !== 'super_admin'" #actions>
-      <t-button variant="text" shape="square" size="small" @click="$emit('edit')">
-        <template #icon><t-icon name="edit" /></template>
-      </t-button>
-      <t-popconfirm
-        v-if="!role.builtin"
-        :content="t.rbac.deleteRoleConfirm"
-        @confirm="$emit('delete')"
+    <template #tag>
+      <t-tag
+        class="entity-card__tag"
+        size="small"
+        variant="light"
+        :theme="role.builtin ? 'warning' : 'primary'"
       >
-        <t-button variant="text" shape="square" size="small" theme="danger">
-          <template #icon><t-icon name="delete" /></template>
-        </t-button>
-      </t-popconfirm>
+        {{ role.builtin ? t.rbac.tagBuiltin : t.rbac.tagCustom }}
+      </t-tag>
     </template>
 
-    <div class="space-y-3">
-      <!-- 描述 -->
-      <p class="text-xs" style="color: var(--text-muted);">{{ role.description || t.rbac.noDescription }}</p>
+    <!-- 信息区：描述 / 权限覆盖率 / 权限列表 / 更新时间 -->
+    <template #meta>
+      <div class="entity-card__meta-row" :title="role.description || t.rbac.noDescription">
+        <t-icon name="info-circle" size="14px" />
+        <span>{{ role.description || t.rbac.noDescription }}</span>
+      </div>
 
-      <!-- 权限统计 -->
-      <div class="flex items-center gap-2">
-        <div class="flex-1 h-1.5 rounded-full overflow-hidden" style="background: var(--bg-secondary);">
+      <div class="role-card__progress flex items-center gap-2">
+        <div class="role-card__progress-track">
           <div
-            class="h-full rounded-full transition-all duration-300"
+            class="role-card__progress-fill"
             :style="{ width: permissionPercent + '%', background: progressColor }"
           />
         </div>
-        <span class="text-xs font-medium flex-shrink-0" style="color: var(--text-muted);">
-          {{ role.permissions.length }} / {{ totalPermissions }}
-        </span>
+        <span class="role-card__progress-count">{{ role.permissions.length }} / {{ totalPermissions }}</span>
       </div>
 
-      <!-- 权限标签 -->
-      <div>
-        <div class="text-xs font-medium mb-2" style="color: var(--text-primary);">
-          {{ t.rbac.permissionList }}
-        </div>
-        <div class="flex flex-wrap gap-1">
-          <t-tag
-            v-for="perm in displayPermissions"
-            :key="perm"
-            size="small"
-            variant="light"
-            theme="primary"
-          >
-            {{ getPermissionLabel(perm) }}
-          </t-tag>
-          <t-tag
-            v-if="role.permissions.length > maxDisplayCount"
-            size="small"
+      <div class="entity-card__meta-row">
+        <t-icon name="user-setting" size="14px" />
+        <span>{{ t.rbac.permissionList }}</span>
+      </div>
+
+      <div class="role-card__perm-tags">
+        <t-tag
+          v-for="perm in displayPermissions"
+          :key="perm"
+          size="small"
+          variant="light"
+          theme="primary"
+        >
+          {{ getPermissionLabel(perm) }}
+        </t-tag>
+        <t-tag
+          v-if="role.permissions.length > maxDisplayCount"
+          size="small"
+          variant="outline"
+          style="color: var(--text-muted);"
+        >
+          +{{ role.permissions.length - maxDisplayCount }}
+        </t-tag>
+      </div>
+
+      <div class="entity-card__meta-row">
+        <t-icon name="time" size="14px" />
+        <span>{{ t.rbac.updatedAt(role.updated_at) }}</span>
+      </div>
+    </template>
+
+    <!-- 操作区：编辑只有一个入口；删除为独立动作 -->
+    <template #actions>
+      <div class="entity-card__action-group" :title="canEditRole ? '' : t.menu.forbidden">
+        <div class="entity-card__action-main">
+          <t-button
             variant="outline"
-            style="color: var(--text-muted);"
+            theme="primary"
+            size="small"
+            block
+            :disabled="!canEditRole"
+            :aria-label="`${t.rbac.drawerEditRole} - ${role.name}`"
+            @click="$emit('edit')"
           >
-            +{{ role.permissions.length - maxDisplayCount }}
-          </t-tag>
+            <template #icon><t-icon name="edit" /></template>
+            {{ t.rbac.drawerEditRole }}
+          </t-button>
         </div>
+        <confirm-icon-button
+          v-if="!role.builtin"
+          :content="t.rbac.deleteRoleConfirm"
+          variant="outline"
+          :disabled="!canEditRole"
+          :aria-label="`${t.common.delete} - ${role.name}`"
+          :label="t.common.delete"
+          @confirm="$emit('delete')"
+        />
       </div>
-
-      <!-- 操作按钮区域 -->
-      <div v-if="isSuperAdmin && canEdit && role.id !== 'super_admin'" class="pt-2" style="border-top: 1px solid var(--border-color);">
-        <t-button variant="outline" size="small" block @click="$emit('edit')">
-          <template #icon><t-icon name="edit" /></template>
-          {{ t.rbac.editUserRole }}
-        </t-button>
-      </div>
-
-      <!-- 超级管理员角色提示 -->
-      <div v-else-if="role.id === 'super_admin'" class="pt-2" style="border-top: 1px solid var(--border-color);">
-        <div class="flex items-center gap-1 text-xs" style="color: var(--text-muted);">
-          <t-icon name="lock-on" size="14px" />
-          <span>{{ t.rbac.superAdminLocked }}</span>
-        </div>
-      </div>
-
-      <!-- 更新时间 -->
-      <div class="text-xs" style="color: var(--text-muted);">
-        {{ t.rbac.updatedAt(role.updated_at) }}
-      </div>
-    </div>
-  </card-panel>
+    </template>
+  </entity-card-layout>
 </template>
 
 <script setup lang="ts">
+import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
+import EntityCardLayout from '@/components/common/entity-card-layout.vue';
 import { computed } from 'vue';
-import CardPanel from '@/components/common/card-panel.vue';
 import type { Locale } from '@/types/locale';
 import type { RoleConfig, PermissionMeta } from '@/types/rbac';
 
@@ -117,6 +129,12 @@ defineEmits<{
 
 const maxDisplayCount = 8;
 
+/** 是否为系统超管角色（唯一不可修改的内置角色） */
+const isLocked = computed(() => props.role.id === 'super_admin');
+
+/** 当前账号是否具备角色编辑权限 */
+const canEditRole = computed(() => props.isSuperAdmin && props.canEdit && !isLocked.value);
+
 const displayPermissions = computed(() =>
   props.role.permissions.slice(0, maxDisplayCount),
 );
@@ -140,3 +158,7 @@ const getPermissionLabel = (code: string): string => {
   return props.permissionMetas.find((m) => m.code === code)?.label ?? code;
 };
 </script>
+
+<style scoped>
+@import "@/styles/components/rbac/role-card.css";
+</style>

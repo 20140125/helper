@@ -27,14 +27,11 @@
         </span>
       </template>
 
-      <div
+      <empty-state
         v-if="categories.length === 0"
-        class="flex flex-col items-center py-12"
-        style="color: var(--text-muted);"
-      >
-        <t-icon name="folder" size="40px" style="opacity: 0.3; margin-bottom: 12px;" />
-        <p class="text-sm">{{ t.apiManagement.noCategories }}</p>
-      </div>
+        icon="folder"
+        :text="t.apiManagement.noCategories"
+      />
 
       <t-table
         v-else
@@ -55,16 +52,11 @@
             >
               <template #icon><t-icon name="edit" /></template>
             </t-button>
-            <t-popconfirm :content="t.apiManagement.deleteCategoryConfirm" @confirm="removeCategory(row.id)">
-              <t-button
-                v-if="canEdit()"
-                variant="text"
-                theme="danger"
-                size="small"
-              >
-                <template #icon><t-icon name="delete" /></template>
-              </t-button>
-            </t-popconfirm>
+            <confirm-icon-button
+              v-if="canEdit()"
+              :content="t.apiManagement.deleteCategoryConfirm"
+              @confirm="removeCategory(row.id)"
+            />
           </div>
         </template>
       </t-table>
@@ -90,9 +82,11 @@
 </template>
 
 <script setup lang="ts">
+import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
 import { useApiCategoriesModel } from '@/models/api-categories-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import EmptyState from '@/components/common/empty-state.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
 import AutoForm from '@/components/auto-form/index.vue';
 
@@ -118,5 +112,5 @@ const {
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
+@import "@/styles/views/api-categories.css";
 </style>

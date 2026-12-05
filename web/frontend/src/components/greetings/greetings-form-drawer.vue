@@ -9,6 +9,22 @@
     @confirm="handleConfirm"
     @close="handleClose"
   >
+    <div v-if="canAiWrite" class="greetings-ai-toolbar">
+      <t-input
+        v-model="aiInstruction"
+        :placeholder="t.greetings.aiInstructionPlaceholder"
+        clearable
+      />
+      <t-button
+        variant="outline"
+        theme="primary"
+        :loading="aiWriting"
+        :disabled="aiWriting"
+        @click="handleAiWrite"
+      >
+        {{ aiWriting ? t.greetings.aiWriting : t.greetings.aiWriteBtn }}
+      </t-button>
+    </div>
     <auto-form
       v-model="localFormData"
       :fields="fields"
@@ -16,6 +32,7 @@
       <!-- #content-content 插槽：替换 content 字段的控件，label 仍由 auto-form 渲染保持对齐 -->
       <template #content-content>
         <markdown-editor
+          :key="aiEditorKey"
           v-model="editorContent"
           :ref="setEditorRef"
           :t="t"
@@ -54,6 +71,12 @@ defineProps<{
   editingGreeting: GreetingItem | null;
   /** auto-form 字段配置 */
   fields: AutoFormField[];
+  /** 是否拥有 AI 编写权限（独立权限码 greetings:ai-write） */
+  canAiWrite: boolean;
+  /** AI 编写进行中 */
+  aiWriting: boolean;
+  /** 草稿回填后重建 Markdown 编辑器的 key */
+  aiEditorKey: number;
 }>();
 
 const emit = defineEmits<{
@@ -63,6 +86,8 @@ const emit = defineEmits<{
   (e: 'close'): void;
   /** 编辑器内容变更 */
   (e: 'editor-change', content: string): void;
+  /** 请求 AI 编写草稿，携带用户补充要求 */
+  (e: 'ai-write', instruction: string): void;
 }>();
 
 /** 抽屉显示状态（v-model，Vue 3.4+ defineModel 语法糖） */
@@ -75,6 +100,8 @@ const localFormData = defineModel<Partial<GreetingItem>>('formData', { required:
 // Markdown 编辑器状态
 const editorContent: Ref<string> = ref('');
 const editorRef: Ref<FileContentInstance | undefined> = ref(undefined);
+/** AI 编写补充要求 */
+const aiInstruction: Ref<string> = ref('');
 
 // 设置通用 Markdown 编辑器实例引用
 const setEditorRef = (el: unknown): void => {
@@ -86,6 +113,11 @@ const handleEditorChange = (content: string): void => {
   editorContent.value = content;
   emit('editor-change', content);
   localFormData.value = { ...localFormData.value, content };
+};
+
+// 请求 AI 编写草稿（按钮显隐与权限校验由父页 Model 负责）
+const handleAiWrite = (): void => {
+  emit('ai-write', aiInstruction.value.trim());
 };
 
 // 提交表单
@@ -123,5 +155,5 @@ watch(
 </script>
 
 <style scoped>
-/* Markdown 编辑与预览样式已统一收敛到 common/markdown-editor.vue */
+@import "@/styles/components/greetings/greetings-form-drawer.css";
 </style>

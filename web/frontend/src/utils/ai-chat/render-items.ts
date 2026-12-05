@@ -2,8 +2,8 @@
 // AI 聊天消息列表：渲染项推导
 // ============================================================
 
-import type { UiMessage } from '@/types/ai-chat';
 import { ChatRole } from '@/types/ai-chat';
+import type { UiMessage } from '@/types/ai-chat';
 
 /** 时间戳分组阈值（毫秒）：超过此值视为「新一段对话」需要分隔条 */
 export const AI_CHAT_TIME_GROUP_GAP_MS = 5 * 60 * 1000;

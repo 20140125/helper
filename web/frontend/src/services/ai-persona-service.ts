@@ -1,6 +1,6 @@
-import type { AiPersonaResult, AiPersonaSaveResult } from '@/types/ai-persona';
 import { AI_PERSONA_KEY } from '@/types/ai-persona';
 import { BaseService } from './base-service';
+import type { AiPersonaResult, AiPersonaSaveResult } from '@/types/ai-persona';
 
 // ==============================
 // Service 类

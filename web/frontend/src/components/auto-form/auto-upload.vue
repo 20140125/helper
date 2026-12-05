@@ -1,5 +1,5 @@
 <template>
-  <div class="auto-upload">
+  <div class="auto-upload w-full">
     <t-upload
       v-model="fileList"
       :accept="accept"
@@ -189,11 +189,5 @@ const handleChange = (fileList: UploadFile[]): void => {
 </script>
 
 <style scoped>
-.auto-upload {
-  width: 100%;
-}
-
-:deep(.t-upload) {
-  width: 100%;
-}
+@import "@/styles/components/auto-form/auto-upload.css";
 </style>

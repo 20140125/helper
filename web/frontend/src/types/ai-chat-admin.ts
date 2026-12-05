@@ -152,6 +152,15 @@ export interface AiChatAdminDetail {
   messages: AiChatAdminMessage[];
 }
 
+/** 工具说明清单的加载状态 */
+export type AiToolCatalogState = 'loading' | 'ready' | 'error';
+
+/** 单个工具说明的展示状态 */
+export type AiToolDescriptionState = 'ok' | 'missing' | 'unavailable' | 'retired' | 'pending';
+
+/** 工具汇总就地查看技能说明书的清单加载状态 */
+export type AiSkillDocLoadState = 'idle' | 'loading' | 'ready' | 'error';
+
 /** 工具调用汇总（前端按 steps 聚合，并合并工具说明） */
 export interface AiChatAdminToolStat {
   /** 工具名 */
@@ -164,10 +173,12 @@ export interface AiChatAdminToolStat {
   avg_duration_ms: number;
   /** 成功率（0~1） */
   success_rate: number;
-  /** 工具用途说明（当前用户无该工具权限时为空串） */
+  /** 工具用途说明（取不到时为空串，具体原因见 descriptionState） */
   description: string;
   /** 参数定义（JSON Schema），用于展示参数说明 */
   parameters?: Record<string, unknown>;
+  /** 说明的展示状态，用于区分已下线 / 当前不可用 / 未配置 / 尚未加载 */
+  descriptionState: AiToolDescriptionState;
 }
 
 /** 运行列表查询参数 */

@@ -1,3 +1,4 @@
+import { BaseService } from './base-service';
 import type {
   AiChatSkinPresetsResponse,
   AiChatSkinResponse,
@@ -5,7 +6,6 @@ import type {
   AiChatSkinSettings,
   AiChatSkinUploadResponse,
 } from '@/types/ai-chat-skin';
-import { BaseService } from './base-service';
 
 /**
  * 贾维斯皮肤配置服务类

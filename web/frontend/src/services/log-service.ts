@@ -1,3 +1,4 @@
+import { BaseService } from './base-service';
 import type {
   LogsResponse,
   LogContentResponse,
@@ -6,7 +7,6 @@ import type {
   LogRowsResponse,
   LogDetailResponse,
 } from '@/types/log';
-import { BaseService } from './base-service';
 
 /**
  * 日志服务管理类

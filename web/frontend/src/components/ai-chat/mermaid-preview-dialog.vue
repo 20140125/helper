@@ -13,7 +13,7 @@
     attach="body"
     class="mermaid-preview-dialog"
   >
-    <div class="mermaid-preview">
+    <div class="mermaid-preview flex flex-col gap-2">
       <!-- 缩放工具条：文字按钮，避免图标名差异导致按钮不可见 -->
       <div class="mermaid-preview__toolbar">
         <t-button size="small" variant="outline" :disabled="scale <= 0.5" @click="zoomOut">
@@ -128,46 +128,5 @@ watch(visibleModel, (v) => {
 </script>
 
 <style scoped>
-.mermaid-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.mermaid-preview__toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-.mermaid-preview__scale {
-  min-width: 48px;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-.mermaid-preview__stage {
-  overflow: auto;
-  max-height: 70vh;
-  padding: 12px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-color);
-}
-
-.mermaid-preview__canvas {
-  margin: 0 auto;
-}
-
-/* svg 填满显式尺寸的画布；viewBox 保证矢量内容按比例缩放，不失真 */
-.mermaid-preview__svg :deep(svg) {
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
-  max-width: none !important;
-}
+@import "@/styles/components/ai-chat/mermaid-preview-dialog.css";
 </style>

@@ -1,14 +1,9 @@
 import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
-import { marked } from 'marked';
-import { sanitizeHtml } from '@/utils/sanitize-html';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { GreetingsService } from '@/services/greetings-service';
-import type { FileContentInstance } from '@/types/component-instances';
 import { usePlaygroundStore } from '@/stores/playground';
-import type { GreetingItem, GreetingsGroup, CreateGreetingPayload, UpdateGreetingPayload, IGreetingFormData } from '@/types/greetings';
 import { GreetingFormData } from '@/data/initiate-data';
-import type { AutoFormField } from '@/types/auto-form';
 import { enhanceFields } from '@/utils/field-enhancer';
 import { createGreetingsHandlers } from '@/utils/handler-registry';
 import { buildContentPreview, buildMarkdownPreviewHtml, buildMarkdownFullHtml, groupGreetingsByGroup } from '@/utils/greetings';
@@ -18,6 +13,10 @@ import {
   GREETINGS_BIRTHDAY_GROUP,
   GREETINGS_GROUP_LOCALE_KEYS,
 } from '@/constants/greetings';
+import type { TableColumn } from '@/types/table';
+import type { FileContentInstance } from '@/types/component-instances';
+import type { GreetingItem, GreetingsGroup, CreateGreetingPayload, UpdateGreetingPayload, IGreetingFormData } from '@/types/greetings';
+import type { AutoFormField } from '@/types/auto-form';
 
 /**
  * 节日祝福语管理页面数据模型类
@@ -95,6 +94,20 @@ export class GreetingsModel extends BaseModel {
    */
   editorRef: Ref<FileContentInstance | undefined> = ref(undefined);
 
+  /**
+   * AI 编写进行中
+   * @type {Ref<boolean>}
+   * @description 控制抽屉内 AI 编写按钮的 loading 与重复提交
+   */
+  aiWriting: Ref<boolean> = ref(false);
+
+  /**
+   * Markdown 编辑器重建 key
+   * @type {Ref<number>}
+   * @description 草稿回填后递增，强制重建编辑器以显示新内容
+   */
+  aiEditorKey: Ref<number> = ref(0);
+
   // ==============================
   // 计算属性
   // ==============================
@@ -163,9 +176,9 @@ export class GreetingsModel extends BaseModel {
 
   /**
    * 表格列定义
-   * @type {ComputedRef<Array<Record<string, unknown>>>}
+   * @type {ComputedRef<TableColumn[]>}
    */
-  columns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
+  columns: ComputedRef<TableColumn[]> = computed(() => {
     const { t } = this.localeStore;
     return [
       { colKey: 'group', title: t.greetings.colGroup, width: 180 },
@@ -191,7 +204,7 @@ export class GreetingsModel extends BaseModel {
   editorContentHtml: ComputedRef<string> = computed(() => {
     const content = this.editorContent.value;
     if (!content) return '';
-    return sanitizeHtml(marked.parse(content, { breaks: true }) as string);
+    return buildMarkdownFullHtml(content);
   });
 
   // ==============================
@@ -307,6 +320,51 @@ export class GreetingsModel extends BaseModel {
   onEditorChange = (content: string): void => {
     this.editorContent.value = content;
     this.greetingFormData.value = { ...this.greetingFormData.value, content };
+  };
+
+  /**
+   * 是否拥有 AI 编写权限
+   * @returns {boolean} 是否拥有独立权限码 greetings:ai-write
+   * @description 控制抽屉内按钮显隐并做前端二次校验；后端接口按同一权限码独立鉴权
+   */
+  canAiWrite = (): boolean => this.permissionStore.hasPermission('greetings:ai-write');
+
+  /**
+   * AI 编写祝福语草稿并回填表单
+   * @param {string} instruction - 用户补充要求
+   * @returns {Promise<void>}
+   * @description 只把草稿写入表单，不直接保存；用户确认后由 submitForm 写库
+   */
+  aiWrite = async (instruction: string): Promise<void> => {
+    const { t } = this.localeStore;
+    if (!this.canAiWrite() || this.aiWriting.value) return;
+    const group = this.greetingFormData.value.group;
+    if (!group) {
+      MessagePlugin.warning(t.greetings.validateGroupRequired);
+      return;
+    }
+    this.aiWriting.value = true;
+    try {
+      const res = await this.service.aiWrite({
+        group,
+        name: this.greetingFormData.value.name ?? '',
+        content: this.editorContent.value,
+        instruction,
+      });
+      const content = res.code === 0 ? res.data?.draft?.content ?? '' : '';
+      if (!content) {
+        MessagePlugin.error(res.message || t.greetings.aiWriteFailed);
+        return;
+      }
+      this.greetingFormData.value = { ...this.greetingFormData.value, content };
+      this.editorContent.value = content;
+      this.aiEditorKey.value += 1;
+      MessagePlugin.success(t.greetings.aiWriteSuccess);
+    } catch {
+      MessagePlugin.error(t.greetings.aiWriteFailed);
+    } finally {
+      this.aiWriting.value = false;
+    }
   };
 
   /**

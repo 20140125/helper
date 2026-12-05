@@ -1,5 +1,6 @@
-import { BaseService } from './base-service';
 import { AUTH_STORAGE_KEY } from '@/constants/auth';
+import { consumeSseStream, isClientAbort } from '@/utils/ai-chat';
+import { BaseService } from './base-service';
 import type {
   AiChatHealthResponse,
   AiChatToolsResponse,
@@ -13,7 +14,6 @@ import type {
   SendMessageEventHandlers,
   SendMessagePayload,
 } from '@/types/ai-chat';
-import { consumeSseStream, isClientAbort } from '@/utils/ai-chat';
 
 // ==============================
 // Service 类

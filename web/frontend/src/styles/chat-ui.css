@@ -1,0 +1,857 @@
+/**
+ * 贾维斯 AI 聊天与消息中心共用的气泡 / 输入区基础形态
+ * @description 非 scoped 全局样式，只定义基础形态；消息中心的工作台配色由
+ *   .chat-ui-shell 下的不透明实色体系单独接管，不继承贾维斯皮肤变量。
+ */
+
+/* ===== 圆形文字头像 ===== */
+.chat-ui-avatar {
+  display: grid;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-primary, #0052d9);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ===== 消息行：发送人方向 ===== */
+.chat-ui-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.chat-ui-row.is-mine {
+  flex-direction: row-reverse;
+}
+
+/* ===== 文本气泡（与 chat-message-bubble.vue 共用基础形态）===== */
+.chat-ui-bubble {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  background: var(--bg-tertiary, var(--bg-secondary, rgba(255, 255, 255, 0.03)));
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.7;
+  word-wrap: break-word;
+  word-break: break-word;
+}
+
+/* 仅公共组件的消息行限制宽度与朝向角，避免影响 AI 聊天气泡的原有布局 */
+.chat-ui-row .chat-ui-bubble {
+  max-width: 72%;
+  border-top-left-radius: 4px;
+}
+
+.chat-ui-bubble.is-mine {
+  background: var(--accent-primary, #0052d9);
+  border-color: transparent;
+  border-top-left-radius: 12px;
+  border-top-right-radius: 4px;
+  color: #fff;
+}
+
+/* ===== 居中时间分隔 pill ===== */
+.chat-ui-time {
+  align-self: center;
+  margin: 2px 0;
+  padding: 4px 12px;
+  border: 1px solid var(--chat-border, var(--border-color, rgba(255, 255, 255, 0.12)));
+  border-radius: 999px;
+  background: var(--chat-rail, var(--bg-tertiary, var(--bg-secondary, rgba(255, 255, 255, 0.03))));
+  color: var(--chat-muted, var(--text-secondary, #8b949e));
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+/* ===== 消息滚动区 ===== */
+.chat-ui-scroll {
+  overflow-anchor: none;
+}
+
+/* ===== 输入区：大输入框 + 内嵌工具条 ===== */
+.chat-ui-composer {
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+}
+
+.chat-ui-composer__box {
+  overflow: hidden;
+  background: var(--bg-secondary, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.chat-ui-composer__box:focus-within {
+  border-color: var(--accent-primary, #0052d9);
+  box-shadow: 0 0 0 2px var(--accent-primary-bg, rgba(0, 82, 217, 0.12));
+}
+
+.chat-ui-composer__box .t-input,
+.chat-ui-composer__box .t-textarea__inner {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.chat-ui-composer__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 6px;
+}
+
+.chat-ui-composer__hint {
+  color: var(--chat-muted, var(--text-secondary, #8b949e));
+  font-size: 11px;
+}
+
+/* ============================================================
+   IM 工作台：跟随站点背景图的一层表面
+   ------------------------------------------------------------
+   1) 不复用贾维斯皮肤变量（它会把 --bg-* 整体重映射，造成层层叠色）。
+   2) 页面卡片由站点 --bg-card 统一提供底色，透明度跟随用户设置的
+      「遮挡层不透明度」；工作台容器不再铺第二层底色，否则两层半透明
+      叠加会把已设置的背景图完全盖死。
+   3) 只有侧栏 / 气泡 / 输入框这些局部内容块保留底色，保证文字可读。
+   ============================================================ */
+.chat-ui-shell {
+  --chat-canvas: var(--bg-card, #1c2333);
+  --chat-rail: var(--bg-secondary, #161b22);
+  --chat-bubble: var(--bg-card-hover, #212a3e);
+  --chat-border: color-mix(in srgb, var(--text-primary, #e6edf3) 12%, transparent);
+  --chat-muted: var(--text-secondary, #8b949e);
+  display: flex;
+  height: clamp(560px, 72vh, 760px);
+  min-height: 560px;
+  overflow: hidden;
+  border: 1px solid var(--chat-border);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-primary);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+}
+
+/* 容器透明、主区不再逐层铺底；只有侧栏单独给一层底色保证联系人可读 */
+.chat-ui-shell .chat-ui-head,
+.chat-ui-shell .chat-ui-messages,
+.chat-ui-shell .chat-ui-messages-wrap,
+.chat-ui-shell .chat-ui-composer {
+  background: transparent;
+}
+
+.chat-ui-shell {
+  border-right-color: var(--chat-border);
+}
+
+.chat-ui-shell .chat-ui-head { border-bottom-color: var(--chat-border); }
+.chat-ui-shell .chat-ui-composer { border-top-color: var(--chat-border); }
+
+/* 消息流贴齐主区：消息中心已有 264px 侧栏，不再叠加一层 880px 居中限宽，
+   否则宽屏时左侧会空出一大片、气泡像浮在中间；长行可读性由气泡 620px 上限保证 */
+.chat-ui-shell .chat-ui-messages {
+  gap: 18px;
+  padding: 22px 26px 28px;
+}
+
+/* 气泡：去掉彩色渐变、描边与光晕，只用实色与圆角区分方向 */
+.chat-ui-shell .chat-ui-bubble:not(.is-mine) {
+  background: var(--chat-bubble);
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  color: var(--text-primary);
+}
+
+.chat-ui-shell .chat-ui-bubble--im {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.chat-ui-shell .chat-ui-bubble.is-mine {
+  background: var(--accent-primary, #6366f1);
+  border-color: transparent;
+  box-shadow: 0 2px 8px rgba(var(--accent-primary-rgb, 99, 102, 241), 0.2);
+  color: #fff;
+}
+
+/* 系统通知 / 输入框 / 欢迎卡片：统一实色；时间分隔退化为纯文字 */
+.chat-ui-shell .chat-ui-system,
+.chat-ui-shell .chat-ui-composer__box,
+.chat-ui-shell .chat-ui-welcome__card {
+  background: var(--chat-rail);
+  border-color: var(--chat-border);
+}
+
+.chat-ui-shell .chat-ui-time {
+  border: 0;
+  background: transparent;
+  color: var(--chat-muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.chat-ui-shell .chat-ui-composer--pro .chat-ui-composer__box {
+  box-shadow: none;
+}
+
+/* 选中态：中性实底 + 一条主题色细条，取代紫色描边大框 */
+.chat-ui-shell .chat-ui-contact:hover {
+  background: color-mix(in srgb, var(--chat-bubble) 70%, var(--chat-rail));
+}
+
+.chat-ui-shell .chat-ui-contact.is-active {
+  border-color: transparent;
+  background: var(--chat-bubble);
+  box-shadow: inset 3px 0 0 var(--accent-primary, #6366f1);
+}
+
+.chat-ui-shell .chat-ui-welcome__card:hover {
+  border-color: var(--chat-border);
+  background: var(--chat-bubble);
+  transform: none;
+}
+
+.chat-ui-shell .chat-ui-head__avatar,
+.chat-ui-shell .chat-ui-row--im .chat-ui-avatar {
+  box-shadow: none;
+}
+
+/* ===== 左侧会话栏 ===== */
+.chat-ui-rail {
+  display: flex;
+  flex: 0 0 264px;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px 12px;
+  border-right: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  /* background: var(--bg-secondary, rgba(255, 255, 255, 0.03)); */
+}
+
+.chat-ui-rail__search {
+  flex-shrink: 0;
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.chat-ui-rail__group {
+  padding: 0 8px 8px;
+  color: var(--chat-muted, var(--text-secondary, #8b949e));
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.chat-ui-rail__list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.chat-ui-contact {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  font: inherit;
+  text-align: left;
+  padding: 10px 12px;
+  /* 原生 <button> 的 UA 默认 buttonface 在亮色下是白底；必须显式清掉，
+     否则深色会话栏里会出现白底浅字的联系人卡片 */
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 13px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.chat-ui-contact:hover {
+  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.1);
+}
+
+.chat-ui-contact:focus-visible {
+  outline: 2px solid var(--accent-primary, #6366f1);
+  outline-offset: 1px;
+}
+
+.chat-ui-rail__list .chat-ui-rail__group {
+  margin-top: 10px;
+  padding-top: 4px;
+}
+
+.chat-ui-contact.is-active {
+  border-color: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.28);
+  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.14);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent-primary, #6366f1);
+}
+
+.chat-ui-contact__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-ui-contact__dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-green, #2ba471);
+  box-shadow: 0 0 0 2px rgba(var(--accent-green-rgb, 43, 164, 113), 0.18);
+}
+
+.chat-ui-contact__badge {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.16);
+  color: var(--accent-primary, #6366f1);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* ===== 右侧主区 ===== */
+.chat-ui-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chat-ui-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+}
+
+.chat-ui-head__avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 15px;
+  box-shadow: 0 0 0 3px rgba(var(--accent-primary-rgb, 99, 102, 241), 0.14);
+}
+
+.chat-ui-head__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chat-ui-head__name {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-ui-head__sub {
+  color: var(--chat-muted, var(--text-secondary, #8b949e));
+  font-size: 12px;
+}
+
+.chat-ui-head__actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.chat-ui-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  /* 留出气泡下方的悬停工具条高度，避免工具条压到下一条消息 */
+  gap: 26px;
+  min-height: 0;
+  padding: 22px 26px 34px;
+  overflow-y: auto;
+  overflow-anchor: none;
+}
+
+/* ===== 欢迎页：能力网格（与贾维斯 chat-welcome-panel 同参数）===== */
+.chat-ui-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 720px;
+  margin: auto;
+  padding: 20px 16px 12px;
+}
+
+.chat-ui-welcome__header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.chat-ui-welcome__title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.chat-ui-welcome__subtitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.chat-ui-welcome__subtitle-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-green, #2ba471);
+  box-shadow: 0 0 0 2px rgba(var(--accent-green-rgb, 43, 164, 113), 0.15);
+}
+
+.chat-ui-welcome__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 1000px) {
+  .chat-ui-welcome__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.chat-ui-welcome__card {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 64px;
+  font: inherit;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  background: var(--bg-secondary, rgba(255, 255, 255, 0.03));
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.chat-ui-welcome__card:hover {
+  border-color: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.5);
+  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.08);
+  transform: translateY(-2px);
+}
+
+.chat-ui-welcome__card-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent-primary, #6366f1);
+}
+
+.chat-ui-welcome__card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chat-ui-welcome__card-title {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.chat-ui-welcome__card-value {
+  color: var(--accent-primary, #6366f1);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.chat-ui-welcome__card-desc {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== 气泡增强（仅 IM 工作台，不影响贾维斯气泡）===== */
+.chat-ui-row--im {
+  position: relative;
+  gap: 12px;
+}
+
+.chat-ui-row--im .chat-ui-avatar {
+  width: 34px;
+  height: 34px;
+  box-shadow: 0 0 0 2px rgba(var(--accent-primary-rgb, 99, 102, 241), 0.12);
+}
+
+.chat-ui-bubble--im {
+  padding: 10px 14px;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+.chat-ui-row--im .chat-ui-bubble--im {
+  max-width: min(72%, 620px);
+}
+
+/* 气泡外层容器：工具条以它为定位基准，落在气泡正下方而不进入气泡 */
+.chat-ui-bubble-wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  max-width: min(72%, 620px);
+}
+
+.chat-ui-row .chat-ui-bubble-wrap .chat-ui-bubble {
+  max-width: 100%;
+}
+
+/* ===== 输入区：大 textarea + 内嵌工具条 ===== */
+.chat-ui-composer--pro {
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+}
+
+.chat-ui-composer--pro .chat-ui-composer__box {
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.chat-ui-composer--pro .chat-ui-composer__textarea .t-textarea__inner {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  resize: none;
+  padding: 12px 14px 2px;
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.chat-ui-composer--pro .chat-ui-composer__bar {
+  padding: 4px 10px 8px;
+}
+
+/* ===== 窄屏：会话栏收成顶部横条 ===== */
+@media (max-width: 900px) {
+  .chat-ui-shell {
+    height: auto;
+    flex-direction: column;
+  }
+
+  .chat-ui-rail {
+    flex: 0 0 auto;
+    max-height: 220px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  }
+
+  .chat-ui-messages {
+    min-height: 320px;
+    padding: 18px 18px 32px;
+  }
+
+  .chat-ui-head,
+  .chat-ui-composer--pro {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+
+/* ============================================================
+   会话条目：最后消息预览 / 时间 / 未读角标
+   ============================================================ */
+.chat-ui-contact__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.chat-ui-contact__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chat-ui-contact__time {
+  flex-shrink: 0;
+  color: var(--chat-muted, var(--text-secondary, #8b949e));
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.chat-ui-contact__preview {
+  overflow: hidden;
+  color: var(--chat-muted, var(--text-secondary, #8b949e));
+  font-size: 12px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-ui-contact__unread {
+  display: grid;
+  flex-shrink: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--accent-primary, #6366f1);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* ===== 消息流容器与「回到底部」悬浮按钮 ===== */
+.chat-ui-messages-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat-ui-scroll-bottom {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  z-index: 2;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+/* ===== 气泡工具条：复制 / 已读回执（hover 或聚焦时显现）===== */
+.chat-ui-bubble__tools {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+/* 自己发出的消息工具条右对齐气泡右边缘 */
+.chat-ui-row.is-mine .chat-ui-bubble__tools {
+  left: auto;
+  right: 0;
+}
+
+.chat-ui-row:hover .chat-ui-bubble__tools,
+.chat-ui-bubble__tools:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.chat-ui-bubble__copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--chat-muted, var(--text-secondary, #8b949e));
+  cursor: pointer;
+  outline: none;
+}
+
+.chat-ui-bubble__copy:hover,
+.chat-ui-bubble__copy:focus-visible {
+  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.14);
+  color: var(--text-primary);
+}
+
+.chat-ui-bubble__copy:focus-visible {
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-primary-rgb, 99, 102, 241), 0.75);
+}
+
+.chat-ui-bubble__read {
+  margin: 0 2px;
+  color: var(--accent-green, #2ba471);
+  opacity: 0.9;
+}
+
+/* ============================================================
+   丝滑化：消息入场、发送状态、正文渲染与触屏可操作性
+   ============================================================ */
+@keyframes chat-ui-message-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.chat-ui-row.is-fresh {
+  animation: chat-ui-message-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chat-ui-row.is-pending {
+  opacity: 0.7;
+}
+
+.chat-ui-row.is-pending .chat-ui-bubble--im {
+  border-style: dashed;
+}
+
+.chat-ui-row.is-failed .chat-ui-bubble--im {
+  border-color: var(--accent-red, #e34d59);
+  box-shadow: 0 0 0 2px rgba(227, 77, 89, 0.18);
+}
+
+/* 发送失败时重试入口必须可见，不能等 hover */
+.chat-ui-row.is-failed .chat-ui-bubble__tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.chat-ui-bubble__text {
+  overflow-wrap: anywhere;
+}
+
+.chat-ui-bubble__text :where(p, pre, ul, ol, blockquote) {
+  margin: 0;
+}
+
+.chat-ui-bubble__text :where(p + p) {
+  margin-top: 6px;
+}
+
+.chat-ui-bubble__text a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.chat-ui-bubble__text code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(127, 127, 127, 0.18);
+  font-size: 0.92em;
+}
+
+/* 触屏没有 hover，复制 / 重试工具条常显 */
+@media (hover: none) {
+  .chat-ui-bubble__tools {
+    opacity: 0.75;
+    pointer-events: auto;
+  }
+
+  .chat-ui-bubble__tools:focus-within {
+    opacity: 1;
+  }
+}
+
+/* ===== 回到底部按钮：淡入 + 上滚期间的新消息计数 ===== */
+.chat-bottom-fade-enter-active,
+.chat-bottom-fade-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.chat-bottom-fade-enter-from,
+.chat-bottom-fade-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.chat-ui-scroll-bottom__count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent-red, #e34d59);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* ===== 头部实时连接状态点 ===== */
+.chat-ui-head__connection {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-green, #2ba471);
+  box-shadow: 0 0 0 3px rgba(var(--accent-green-rgb, 43, 164, 113), 0.16);
+  transition: background-color 0.2s ease;
+}
+
+.chat-ui-head__connection.is-offline {
+  background: var(--accent-amber, #e37318);
+  box-shadow: 0 0 0 3px rgba(var(--accent-amber-rgb, 227, 115, 24), 0.16);
+}
+
+/* ===== 移动端双视图：进入会话后隐藏联系人栏，显示返回 ===== */
+.chat-ui-back {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .chat-ui-shell.is-chat-open .chat-ui-rail {
+    display: none;
+  }
+
+  .chat-ui-shell.is-chat-open .chat-ui-back {
+    display: inline-flex;
+  }
+
+  .chat-ui-shell.is-chat-open {
+    height: clamp(520px, 78vh, 760px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-ui-row.is-fresh,
+  .chat-bottom-fade-enter-active,
+  .chat-bottom-fade-leave-active,
+  .chat-ui-bubble__tools {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* 消息中心不设任何页面级背景覆盖：与站内其它页面一样，
+   完全沿用 app-background.css / style.css 的站点统一变量与叠加规则。 */

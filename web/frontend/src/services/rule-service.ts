@@ -1,5 +1,5 @@
-import type { RulePayload, RulesResponse, RuleResponse, RuleResult, RuleTestResult } from '@/types/rule';
 import { BaseService } from './base-service';
+import type { RulePayload, RulesResponse, RuleResponse, RuleResult, RuleTestResult } from '@/types/rule';
 
 // ==============================
 // Service 类

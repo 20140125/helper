@@ -1,10 +1,10 @@
+import { BaseService } from './base-service';
 import type {
   TemplateConfigResponse,
   TemplateContentResponse,
   TemplateSaveResult,
   TemplatePreviewResponse,
 } from '@/types/template';
-import { BaseService } from './base-service';
 
 // ==============================
 // Service 类

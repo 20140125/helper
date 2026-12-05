@@ -1,0 +1,48 @@
+@import '@/styles/common.css';
+
+.run-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px 16px;
+  margin-bottom: 18px;
+}
+
+.run-metric-value {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.message-scope-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.run-error {
+  margin-bottom: 18px;
+  color: var(--accent-red);
+}
+
+.run-error-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.run-error .code-output {
+  max-height: 200px;
+  overflow: auto;
+  border-radius: 4px;
+  background: var(--bg-secondary);
+}
+
+.run-empty {
+  padding: 24px 0;
+  text-align: center;
+  color: var(--text-muted);
+}

@@ -8,12 +8,14 @@ import {
   writeGreetingsFile,
   flattenGreetings,
   rebuildGreetingsFile,
+  generateGreetingDraft,
 } from './utils';
 import type {
   GreetingItem,
   GreetingsGroup,
   CreateGreetingBody,
   UpdateGreetingBody,
+  GreetingAiDraftBody,
 } from '@/types/greetings';
 
 const router = Router();
@@ -79,6 +81,33 @@ router.post('/', async (req: Request, res: Response) => {
     return returnResponse(res, ErrorCode.SUCCESS, { item: newItem } as Record<string, unknown>, '创建成功');
   } catch (error) {
     return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, error instanceof Error ? error.message : '创建祝福语失败');
+  }
+});
+
+/**
+ * AI 编写祝福语草稿
+ * @route POST /ai-draft
+ * @body {GreetingAiDraftBody}
+ * @description 只生成草稿返回给前端、不写库，人工确认后由 POST / 或 PUT /:id 保存；
+ *   本接口在 hp_api_permissions 中单独映射到 greetings:ai-write 权限
+ */
+router.post('/ai-draft', async (req: Request, res: Response) => {
+  const { group, name, content, instruction, model } = req.body as GreetingAiDraftBody;
+  if (!group || !isValidGroup(group)) {
+    return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '分组非法');
+  }
+  const draftInput = {
+    group,
+    name: typeof name === 'string' ? name.trim().slice(0, 100) : '',
+    content: typeof content === 'string' ? content.slice(0, 16 * 1024) : '',
+    instruction: typeof instruction === 'string' ? instruction.trim().slice(0, 500) : '',
+  };
+  const draftModel = typeof model === 'string' ? model.trim() : undefined;
+  try {
+    const draft = await generateGreetingDraft(draftInput, draftModel);
+    return returnResponse(res, ErrorCode.SUCCESS, { draft } as Record<string, unknown>, '草稿已生成，确认后再保存');
+  } catch (error) {
+    return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, error instanceof Error ? error.message : 'AI 编写失败');
   }
 });
 

@@ -5,6 +5,7 @@ import { BaseModel } from '@/models/base-model';
 import { FormMode } from '@/constants/form';
 import { NavigationService } from '@/services/navigation-service';
 import { useNavigationStore } from '@/stores/navigation';
+import type { TableColumn } from '@/types/table';
 import type { AutoFormField, AutoFormOption } from '@/types/auto-form';
 import type { NavGroup, NavItem, PermissionCodeOption } from '@/types/navigation';
 
@@ -69,7 +70,7 @@ export class NavigationAdminModel extends BaseModel {
   })));
 
   /** 分组表格列 */
-  groupColumns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
+  groupColumns: ComputedRef<TableColumn[]> = computed(() => {
     const t = this.localeStore.t.navigationAdmin;
     return [
       { colKey: 'groupKey', title: t.colKey, width: 140 },
@@ -82,7 +83,7 @@ export class NavigationAdminModel extends BaseModel {
   });
 
   /** 页面表格列 */
-  itemColumns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
+  itemColumns: ComputedRef<TableColumn[]> = computed(() => {
     const t = this.localeStore.t.navigationAdmin;
     return [
       { colKey: 'routeName', title: t.colKey, width: 170 },

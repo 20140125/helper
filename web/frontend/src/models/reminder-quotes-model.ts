@@ -3,15 +3,7 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { ReminderQuotesService } from '@/services/reminder-quotes-service';
 import { usePlaygroundStore } from '@/stores/playground';
-import type {
-  ReminderQuoteItem,
-  ReminderQuotesBucket,
-  CreateReminderQuotePayload,
-  UpdateReminderQuotePayload,
-  IReminderQuoteFormData,
-} from '@/types/reminder-quotes';
 import { ReminderQuoteFormData } from '@/data/initiate-data';
-import type { AutoFormField } from '@/types/auto-form';
 import { enhanceFields } from '@/utils/field-enhancer';
 import { createReminderQuotesHandlers } from '@/utils/handler-registry';
 import { buildContentPreview } from '@/utils/greetings';
@@ -23,6 +15,15 @@ import {
   type ReminderQuotesScene,
 } from '@/constants/reminder-quotes';
 import { FormMode } from '@/constants/form';
+import type { TableColumn } from '@/types/table';
+import type {
+  ReminderQuoteItem,
+  ReminderQuotesBucket,
+  CreateReminderQuotePayload,
+  UpdateReminderQuotePayload,
+  IReminderQuoteFormData,
+} from '@/types/reminder-quotes';
+import type { AutoFormField } from '@/types/auto-form';
 
 /**
  * 提醒寄语库管理页面数据模型类
@@ -175,9 +176,9 @@ export class ReminderQuotesModel extends BaseModel {
 
   /**
    * 表格列定义
-   * @type {ComputedRef<Array<Record<string, unknown>>>}
+   * @type {ComputedRef<TableColumn[]>}
    */
-  columns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
+  columns: ComputedRef<TableColumn[]> = computed(() => {
     const { t } = this.localeStore;
     return [
       { colKey: 'bucket', title: t.reminderQuotes.colBucket, width: 260 },

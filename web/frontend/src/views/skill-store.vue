@@ -58,7 +58,7 @@
               {{ effectLabel(item.effect) }}
             </t-tag>
             <span class="skill-card__tools">{{ item.tools.length ? item.tools.slice(0, 2).join(', ') : '—' }}</span>
-            <span class="skill-card__version">v{{ item.version }} · {{ item.author }}</span>
+            <span class="skill-card__version ml-auto">v{{ item.version }} · {{ item.author }}</span>
           </div>
 
           <div class="skill-card__actions">
@@ -81,17 +81,18 @@
       <div v-else class="skill-grid__empty">{{ t.common.noData }}</div>
     </card-panel>
 
-    <t-drawer
-      v-model:visible="drawerVisible"
+    <form-drawer
+      v-model="drawerVisible"
+      :t="t"
       :header="t.skillStore.detailHeader"
       :footer="false"
-      size="60%"
-      attach="body"
+      :close-on-overlay-click="true"
+      desktop-size="60%"
       @close="closeDetail"
     >
       <div v-if="detail" class="skill-detail">
         <div class="skill-detail__hero">
-          <div class="skill-detail__title-row">
+          <div class="skill-detail__title-row u-section-head">
             <h2 class="skill-detail__title">{{ detail.name }}</h2>
             <t-tag size="small" variant="light" shape="round" :theme="statusTheme(detail)">
               {{ statusLabel(detail) }}
@@ -112,7 +113,7 @@
         </div>
 
         <div class="skill-detail__grid">
-          <section class="skill-detail__section">
+          <section class="skill-detail__section min-w-0">
             <div class="skill-detail__label">{{ t.skillStore.fieldTools }}</div>
             <div class="skill-detail__tags">
               <t-tag v-for="tool in detail.tools" :key="tool" size="small" variant="outline">{{ tool }}</t-tag>
@@ -121,7 +122,7 @@
           </section>
         </div>
 
-        <section v-if="detail.parameters" class="skill-detail__section">
+        <section v-if="detail.parameters" class="skill-detail__section min-w-0">
           <div class="skill-detail__label">{{ t.skillStore.fieldParameters }}</div>
           <div class="skill-detail__params">
             <div v-for="(def, key) in detail.parameters.properties" :key="key" class="skill-detail__param">
@@ -135,19 +136,19 @@
               >
                 {{ t.common.required }}
               </t-tag>
-              <span class="skill-detail__param-desc">{{ def.description }}</span>
+              <span class="skill-detail__param-desc u-text-muted">{{ def.description }}</span>
             </div>
           </div>
         </section>
 
-        <section class="skill-detail__section">
+        <section class="skill-detail__section min-w-0">
           <div class="skill-detail__label">{{ t.skillStore.fieldContent }}</div>
           <div class="skill-detail__markdown">
             <markdown-preview :t="t" :content="detailBody" />
           </div>
         </section>
       </div>
-    </t-drawer>
+    </form-drawer>
 
     <form-drawer
       v-model="editDrawerVisible"
@@ -185,6 +186,7 @@ import CardPanel from '@/components/common/card-panel.vue';
 import MarkdownPreview from '@/components/common/markdown-preview.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
 import AutoForm from '@/components/auto-form/index.vue';
+import { extractSkillDocBody } from '@/utils/ai-chat';
 
 const {
   t,
@@ -220,244 +222,9 @@ const {
 } = useSkillStoreModel();
 
 /** 正文只展示「## 用法」及之后的内容：技能名与一句话说明已在头部展示，避免重复 */
-const detailBody = computed(() => {
-  const content = detail.value?.content ?? '';
-  const heading = content.indexOf('\n## ');
-  return (heading > 0 ? content.slice(heading) : content).trim();
-});
+const detailBody = computed(() => extractSkillDocBody(detail.value?.content ?? ''));
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-
-.skill-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 16px;
-  padding: 4px 0;
-}
-
-.skill-grid__empty {
-  padding: 48px 0;
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.skill-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 190px;
-  padding: 16px;
-  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
-  border-radius: 12px;
-  background: var(--bg-secondary, rgba(255, 255, 255, 0.03));
-  cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.skill-card:hover {
-  border-color: var(--td-brand-color, #0052d9);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
-}
-
-.skill-card--installed {
-  border-left: 3px solid var(--td-success-color, #2ba471);
-}
-
-.skill-card__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.skill-card__name {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 14px;
-  font-weight: 600;
-  word-break: break-all;
-}
-
-.skill-card__desc {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  margin: 0;
-  flex: 1;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
-}
-
-.skill-card__meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.skill-card__tools {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.skill-card__version {
-  margin-left: auto;
-}
-
-.skill-card__actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
-}
-
-.skill-edit__toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
-}
-
-.skill-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  padding: 4px 4px 24px;
-}
-
-.skill-detail__hero {
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
-}
-
-.skill-detail__title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.skill-detail__title {
-  margin: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.3px;
-  word-break: break-all;
-  color: var(--text-primary);
-}
-
-.skill-detail__desc {
-  margin: 12px 0 14px;
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--text-secondary, var(--text-muted));
-}
-
-.skill-detail__chips {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.skill-detail__chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
-  border-radius: 999px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.skill-detail__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 20px;
-}
-
-.skill-detail__section {
-  min-width: 0;
-}
-
-.skill-detail__label {
-  margin-bottom: 10px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.6px;
-  color: var(--text-muted);
-}
-
-.skill-detail__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.skill-detail__params {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
-  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
-  border-radius: 10px;
-  background: var(--bg-secondary, rgba(0, 0, 0, 0.04));
-}
-
-.skill-detail__param {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 12px;
-}
-
-.skill-detail__param-name {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--td-brand-color, #0052d9);
-}
-
-.skill-detail__param-desc {
-  color: var(--text-muted);
-}
-
-.skill-detail__empty {
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.skill-detail__markdown {
-  max-height: 52vh;
-  min-height: 140px;
-  overflow: auto;
-  padding: 20px 24px;
-  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
-  border-radius: 12px;
-  background: var(--bg-secondary, rgba(0, 0, 0, 0.04));
-}
-
-.skill-detail__markdown :deep(.markdown-preview-wrap) {
-  height: auto;
-}
-
-.skill-detail__markdown :deep(.markdown-body h2) {
-  margin-top: 0;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
-  font-size: 15px;
-}
-
-.skill-detail__markdown :deep(.markdown-body code) {
-  color: var(--td-brand-color, #0052d9);
-}
+@import "@/styles/views/skill-store.css";
 </style>

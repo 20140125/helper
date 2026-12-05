@@ -140,12 +140,7 @@ watch(() => props.loading, (loading) => {
 </script>
 
 <style scoped>
-/* access-log-viewer 内部为 flex:1，需要外层确立 flex column 容器以使 maxHeight 与滚动生效 */
-.log-access-viewer {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
+@import "@/styles/components/common/log-output.css";
 </style>
 
 

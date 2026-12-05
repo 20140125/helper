@@ -1,7 +1,6 @@
 import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { LogService } from '@/services/log-service';
-import type { LogRow, LogDetail } from '@/types/log';
 import { getLogLabels } from '@/types/log';
 import { BaseModel } from '@/models/base-model';
 import { formatLogTime } from '@/utils/format';
@@ -11,6 +10,8 @@ import {
   LOG_LEVEL_THEME,
   LOG_SOURCE_TYPE_OPTIONS,
 } from '@/constants/logs';
+import type { TableColumn } from '@/types/table';
+import type { LogRow, LogDetail } from '@/types/log';
 
 /**
  * 运行日志页面数据模型类
@@ -136,10 +137,10 @@ export class LogsModel extends BaseModel {
 
   /**
    * 表格列定义
-   * @type {ComputedRef<Array<Record<string, unknown>>>}
-   * @description 列标题跟随语言切换，表格展示记录 ID、时间（含毫秒）、来源与请求地址等字段，完整正文在展开行的详情面板查看
+   * @type {ComputedRef<TableColumn[]>}
+   * @description 列标题跟随语言切换，表格展示记录 ID、时间（秒级）、来源与请求地址等字段，完整正文在展开行的详情面板查看
    */
-  columns: ComputedRef<Array<Record<string, unknown>>> = computed(() => {
+  columns: ComputedRef<TableColumn[]> = computed(() => {
     const t = this.localeStore.t;
     return [
       { colKey: 'id', title: t.logs.fieldId, width: 90 },
@@ -147,7 +148,7 @@ export class LogsModel extends BaseModel {
         colKey: 'logged_at',
         title: t.logs.colTime,
         width: 200,
-        cell: (_h: unknown, ctx: { row: LogRow }): string => formatLogTime(ctx.row.logged_at, ctx.row.ts_ms),
+        cell: (_h: unknown, ctx: { row: LogRow }): string => formatLogTime(ctx.row.logged_at),
       },
       { colKey: 'level', title: t.logs.colLevel, width: 100 },
       { colKey: 'source', title: t.logs.colSource, width: 160 },

@@ -61,3 +61,7 @@ INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, 
 -- ── 技能库管理接口权限映射（幂等补充，复用技能说明书权限码）──────
 INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES
   ('/api/skill-store', 'ai-skill-docs:view', 'ai-skill-docs:edit', NULL, 1);
+
+-- ── 节日祝福语 AI 编写接口（独立权限，最长前缀优先于 /api/greetings）──
+INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES
+  ('/api/greetings/ai-draft', 'greetings:ai-write', 'greetings:ai-write', NULL, 1);

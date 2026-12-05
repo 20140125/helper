@@ -1,5 +1,6 @@
-import type { ApiCategory, ApiItem, ApiExecuteResult, HeaderEntry } from '@/types/api-management';
 import { AUTH_STORAGE_KEY } from '@/constants/auth';
+import { prettifyJson } from '@/utils/format';
+import type { ApiCategory, ApiItem, ApiExecuteResult, HeaderEntry } from '@/types/api-management';
 
 /**
  * 规范化执行 URL
@@ -38,11 +39,7 @@ export const buildDefaultHeaders = (): HeaderEntry[] => {
 /** 尝试美化 JSON 字符串，失败时原样返回 */
 export const formatJson = (text: string): string => {
   if (!text) return '';
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return text;
-  }
+  return prettifyJson(text) ?? text;
 };
 
 /**

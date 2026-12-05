@@ -1,0 +1,70 @@
+.ai-model-list__empty {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-style: italic;
+  padding: 8px 0;
+}
+
+.ai-model-default-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.ai-model-default-hint strong {
+  color: var(--accent-primary, #0052d9);
+}
+
+.ai-model-group {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--card-bg);
+  padding: 10px 14px;
+}
+
+.ai-model-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ai-model-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* 让标签内的隐藏图标与文字基线对齐 */
+.ai-model-tags :deep(.t-tag) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 隐藏只做降权：不改 theme、不过滤，避免与默认模型的强调色混淆 */
+.ai-model-tags :deep(.t-tag.ai-model-tag--hidden) {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+/* 正在编辑的组高亮，表单用同一强调色边框表明归属 */
+.ai-model-group.is-editing {
+  border-color: var(--accent-primary, #0052d9);
+  box-shadow: 0 0 0 2px var(--accent-primary-bg, rgba(0, 82, 217, 0.08));
+}
+
+.ai-model-list > .ai-model-add-form--under {
+  margin-top: 0;
+  margin-bottom: 4px;
+  border-color: var(--accent-primary, #0052d9);
+}
+
+@media (max-width: 768px) {
+}

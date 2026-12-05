@@ -2,8 +2,8 @@
 // AI 聊天消息查找 / 工厂工具
 // ============================================================
 
-import type { UiMessage } from '@/types/ai-chat';
 import { ChatRole } from '@/types/ai-chat';
+import type { UiMessage } from '@/types/ai-chat';
 
 /**
  * 在消息列表中向前查找指定 assistant 消息之前最近的一条 user 消息索引

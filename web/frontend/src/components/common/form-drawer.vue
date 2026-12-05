@@ -3,12 +3,13 @@
     v-model:visible="modelValue"
     :header="$slots.header ? undefined : header"
     :size="drawerSize"
+    :footer="footer"
     attach="body"
     :close-btn="showHeaderClose"
     :confirm-btn="finalConfirmBtn"
     :cancel-btn="finalCancelBtn"
-    :close-on-esc="false"
-    :close-on-overlay-click="false"
+    :close-on-esc-keydown="closeOnEscKeydown"
+    :close-on-overlay-click="closeOnOverlayClick"
     @confirm="$emit('confirm')"
     @close="$emit('close')"
   >
@@ -44,9 +45,15 @@ const props = withDefaults(defineProps<{
   /** 只读模式：true=隐藏确认按钮，显示关闭按钮 */
   readonly?: boolean;
   /** 取消按钮显式覆盖：传 null 彻底隐藏取消按钮（与 readonly + 自定义 header 关闭按钮配合使用） */
-  cancelBtn?: unknown;
+  cancelBtn?: null;
   /** 是否在 header 右上角显示 t-drawer 自带的关闭按钮，默认 false */
   showHeaderClose?: boolean;
+  /** 是否渲染底部操作区，false 时彻底移除 footer 节点（纯展示型抽屉用），默认 true */
+  footer?: boolean;
+  /** 是否允许 ESC 键关闭，默认 true（与 TDesign 全局默认一致） */
+  closeOnEscKeydown?: boolean;
+  /** 是否允许点击遮罩关闭，默认 false（表单抽屉防误关；展示型可显式开启） */
+  closeOnOverlayClick?: boolean;
 }>(), {
   loading: false,
   mode: FormMode.Create,
@@ -57,6 +64,9 @@ const props = withDefaults(defineProps<{
   readonly: false,
   cancelBtn: undefined,
   showHeaderClose: false,
+  footer: true,
+  closeOnEscKeydown: true,
+  closeOnOverlayClick: false,
 });
 
 defineEmits<{

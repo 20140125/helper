@@ -54,3 +54,8 @@ WHERE r.role_key = 'admin' AND p.code IN ('ai-skill-docs:view', 'ai-skill-docs:e
 INSERT IGNORE INTO `hp_role_permissions` (`role_id`, `permission_id`)
 SELECT r.id, p.id FROM `hp_roles` r, `hp_permissions` p
 WHERE r.role_key = 'viewer' AND p.code IN ('ai-skill-docs:view');
+
+-- ── 节日祝福语 AI 编写权限角色绑定（幂等补充，viewer 不授予）──
+INSERT IGNORE INTO `hp_role_permissions` (`role_id`, `permission_id`)
+SELECT r.id, p.id FROM `hp_roles` r, `hp_permissions` p
+WHERE r.role_key IN ('super_admin', 'admin') AND p.code IN ('greetings:ai-write');

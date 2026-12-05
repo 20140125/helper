@@ -45,14 +45,11 @@
         </span>
       </template>
 
-      <div
+      <empty-state
         v-if="docs.length === 0"
-        class="flex flex-col items-center py-12"
-        style="color: var(--text-muted);"
-      >
-        <t-icon name="folder" size="40px" style="opacity: 0.3; margin-bottom: 12px;" />
-        <p class="text-sm">{{ t.knowledgeBase.noDocs }}</p>
-      </div>
+        icon="folder"
+        :text="t.knowledgeBase.noDocs"
+      />
 
       <t-table
         v-else
@@ -83,18 +80,10 @@
               >
                 <template #icon><t-icon name="edit" /></template>
               </t-button>
-              <t-popconfirm
+              <confirm-icon-button
                 :content="t.knowledgeBase.deleteDocConfirm"
                 @confirm="removeDoc(row.path)"
-              >
-                <t-button
-                  variant="text"
-                  theme="danger"
-                  size="small"
-                >
-                  <template #icon><t-icon name="delete" /></template>
-                </t-button>
-              </t-popconfirm>
+              />
             </template>
           </div>
         </template>
@@ -146,8 +135,8 @@
           class="knowledge-hit"
         >
           <div class="hit-header">
-            <span class="hit-title">{{ hit.title }}</span>
-            <span class="hit-meta">
+            <span class="hit-title font-semibold">{{ hit.title }}</span>
+            <span class="hit-meta muted-caption">
               {{ hit.source }} · {{ t.knowledgeBase.scoreLabel }} {{ hit.score.toFixed(3) }}
             </span>
           </div>
@@ -179,9 +168,11 @@
 </template>
 
 <script setup lang="ts">
+import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
 import { useKnowledgeModel } from '@/models/knowledge-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import EmptyState from '@/components/common/empty-state.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
 import MarkdownPreview from '@/components/common/markdown-preview.vue';
 import KnowledgeDocEditor from '@/components/knowledge/knowledge-doc-editor.vue';
@@ -215,45 +206,5 @@ const {
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-
-.knowledge-search-bar {
-  margin-bottom: 16px;
-}
-
-.knowledge-hit {
-  padding: 12px 16px;
-  margin-bottom: 12px;
-  border: 1px solid var(--td-component-stroke);
-  border-radius: 8px;
-}
-
-.hit-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.hit-title {
-  font-weight: 600;
-}
-
-.hit-meta {
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.hit-text {
-  max-height: 260px;
-  margin: 0;
-  overflow: auto;
-  word-break: break-word;
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.hit-text :deep(.markdown-preview-wrap) {
-  height: auto;
-}
+@import "@/styles/views/knowledge.css";
 </style>

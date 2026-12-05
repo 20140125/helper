@@ -71,44 +71,5 @@ const modelValue = defineModel<string>({ required: true });
 </script>
 
 <style scoped>
-@import "@/styles/common.css";
-
-/* 筛选栏与结果列表之间留出整行间距，避免第一条结果贴住输入框 */
-.recall-filter-bar {
-  margin-bottom: 16px;
-}
-
-.recall-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.recall-hit {
-  padding: 12px 16px;
-  border: 1px solid var(--td-component-stroke);
-  border-radius: 8px;
-}
-
-.recall-hit-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.recall-hit-meta {
-  flex-shrink: 0;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.recall-hit-matched {
-  margin-top: 8px;
-  color: var(--text-muted);
-  font-size: 12px;
-  word-break: break-all;
-}
+@import "@/styles/components/ai-memory/memory-recall-panel.css";
 </style>

@@ -81,56 +81,5 @@ const imageStyle = computed(() => ({
 </script>
 
 <style scoped>
-.image-previewer {
-  display: block;
-  width: 100%;
-}
-
-.image-previewer__thumb {
-  position: relative;
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  background: var(--input-bg, rgba(0, 0, 0, 0.03));
-  cursor: zoom-in;
-}
-
-.image-previewer__img {
-  display: block;
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-}
-
-/* 悬浮遮罩：默认透明，hover 时淡入 */
-.image-previewer__hover {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.45);
-  opacity: 0;
-  transition: opacity 0.2s ease;
-  pointer-events: none;
-}
-
-.image-previewer__thumb:hover .image-previewer__hover {
-  opacity: 1;
-}
-
-/* 常亮模式：遮罩默认就显示，不依赖 hover */
-.image-previewer__thumb--always-mask .image-previewer__hover {
-  opacity: 1;
-}
-
-.image-previewer__hover-inner {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
+@import "@/styles/components/common/image-previewer.css";
 </style>

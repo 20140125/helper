@@ -1,10 +1,9 @@
 import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
+import Sortable from 'sortablejs';
 import { useRulesStore } from '@/stores/rules';
 import { useWebhooksStore } from '@/stores/webhooks';
 import { usePlaygroundStore } from '@/stores/playground';
 import { useTemplatesStore } from '@/stores/templates';
-import type { Rule, RuleFormData } from '@/types/rule';
-import type { AutoFormField } from '@/types/auto-form';
 import {
   getRuleTypes,
   getRuleTypeLabel,
@@ -23,7 +22,8 @@ import {
   type RuleFlatFormData,
 } from '@/utils/rules';
 import { BaseModel } from '@/models/base-model';
-import Sortable from 'sortablejs';
+import type { Rule, RuleFormData } from '@/types/rule';
+import type { AutoFormField } from '@/types/auto-form';
 
 /**
  * 规则页面数据模型类

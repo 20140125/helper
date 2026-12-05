@@ -1,0 +1,30 @@
+.perm-code {
+  font-family: monospace;
+  font-size: 12px;
+  color: var(--accent-primary);
+}
+
+.perm-type-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.perm-type-tag.is-view {
+  background: var(--accent-primary-light, rgba(var(--accent-primary-rgb), 0.12));
+  color: var(--accent-primary);
+}
+
+.perm-type-tag.is-edit {
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+}
+
+.perm-route {
+  font-family: monospace;
+  font-size: 12px;
+  color: var(--text-secondary);
+}

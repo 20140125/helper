@@ -19,9 +19,9 @@
     >
       <t-alert theme="info" :message="t.i18nMessages.pairHint" class="i18n-pair-hint" />
 
-      <div class="i18n-filters">
-        <div class="i18n-filter-field">
-          <span class="i18n-filter-label">{{ t.i18nMessages.colNamespace }}</span>
+      <div class="i18n-filters u-filter-panel">
+        <div class="i18n-filter-field u-form-field">
+          <span class="i18n-filter-label u-field-label">{{ t.i18nMessages.colNamespace }}</span>
           <t-select
             v-model="namespace"
             :options="namespaceOptions"
@@ -30,8 +30,8 @@
           />
         </div>
 
-        <div class="i18n-filter-field i18n-filter-field--grow">
-          <span class="i18n-filter-label">{{ t.i18nMessages.filterKeyword }}</span>
+        <div class="i18n-filter-field i18n-filter-field--grow u-form-field">
+          <span class="i18n-filter-label u-field-label">{{ t.i18nMessages.filterKeyword }}</span>
           <t-input
             v-model="keyword"
             clearable
@@ -40,7 +40,7 @@
           />
         </div>
 
-        <div class="i18n-filter-actions">
+        <div class="i18n-filter-actions flex items-center gap-2">
           <t-button theme="primary" @click="handleSearch">
             <template #icon><t-icon name="search" /></template>
             {{ t.i18nMessages.searchBtn }}
@@ -52,8 +52,8 @@
         </div>
       </div>
 
-      <div class="i18n-table-wrap">
-        <t-table
+      <div class="i18n-table-wrap overflow-x-auto w-full">
+        <paginated-table
           :data="rows"
           :columns="columns"
           :loading="pageLoading"
@@ -63,6 +63,11 @@
           stripe
           size="small"
           style="min-width: 980px;"
+          remote
+          :total="total"
+          v-model:page="page"
+          :page-size="pageSize"
+          @page-change="onPageChange"
         >
           <template #zh="{ row }">
             <t-input
@@ -96,19 +101,7 @@
             </t-button>
             <span v-else>—</span>
           </template>
-        </t-table>
-      </div>
-
-      <div v-if="total > pageSize" class="i18n-pagination">
-        <t-pagination
-          v-model="page"
-          :total="total"
-          :page-size="pageSize"
-          :total-content="false"
-          :show-page-size="false"
-          size="large"
-          @change="onPageChange"
-        />
+        </paginated-table>
       </div>
     </card-panel>
   </page-layout>
@@ -117,6 +110,7 @@
 <script setup lang="ts">
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import PaginatedTable from '@/components/common/paginated-table.vue';
 import { useI18nMessagesModel } from '@/models/i18n-messages-model';
 
 const {
@@ -128,62 +122,5 @@ const {
 </script>
 
 <style scoped>
-.i18n-pair-hint {
-  margin-bottom: 16px;
-}
-
-.i18n-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 16px;
-  padding-bottom: 18px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.16));
-}
-
-.i18n-filter-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.i18n-filter-field--grow {
-  flex: 0 0 240px;
-}
-
-.i18n-filter-label {
-  font-size: 12px;
-  line-height: 1;
-  color: var(--text-muted);
-}
-
-.i18n-filter-ns {
-  width: 200px;
-}
-
-.i18n-filter-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.i18n-table-wrap {
-  width: 100%;
-  overflow-x: auto;
-}
-
-.i18n-pagination {
-  display: flex;
-  justify-content: center;
-  padding-top: 16px;
-}
-
-@media (max-width: 768px) {
-  .i18n-filter-actions,
-  .i18n-filter-ns {
-    width: 100%;
-  }
-}
+@import "@/styles/views/i18n-messages.css";
 </style>

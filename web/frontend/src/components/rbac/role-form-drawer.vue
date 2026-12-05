@@ -5,8 +5,8 @@
     :header="editingRole ? t.rbac.drawerEditRole : t.rbac.drawerCreateRole"
     :mode="mode"
     :is-mobile="isMobile"
-    @confirm="$emit('submitRoleForm')"
-    @close="$emit('closeRoleDialog')"
+    @confirm="$emit('confirm')"
+    @close="$emit('close')"
   >
     <auto-form
       :ref="setRoleFormRef"
@@ -69,16 +69,16 @@ defineProps<{
   setRoleFormRef: (el: unknown) => void;
 }>();
 
-/** 抽屉显示状态（v-model:drawerVisible，Vue 3.4+ defineModel 语法糖） */
-const drawerVisible = defineModel<boolean>('drawerVisible', { required: true });
+/** 抽屉显示状态（v-model:visible，Vue 3.4+ defineModel 语法糖） */
+const drawerVisible = defineModel<boolean>('visible', { required: true });
 /** 表单数据（v-model:formData，Vue 3.4+ defineModel 语法糖） */
 const formData = defineModel<Record<string, unknown>>('formData', { required: true });
 
 defineEmits<{
   /** 提交角色表单 */
-  (e: 'submitRoleForm'): void;
+  (e: 'confirm'): void;
   /** 关闭角色抽屉 */
-  (e: 'closeRoleDialog'): void;
+  (e: 'close'): void;
   /** 全选/全反选权限，参数为目标勾选状态 */
   (e: 'toggleAllPermissions', checked: boolean): void;
   /** 切换分组权限，参数为分组与目标勾选状态 */

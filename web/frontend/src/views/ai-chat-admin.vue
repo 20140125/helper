@@ -49,7 +49,7 @@
         </t-checkbox>
       </div>
 
-      <t-table
+      <paginated-table
         :data="items"
         :columns="columns"
         row-key="run_id"
@@ -57,6 +57,11 @@
         :empty="t.aiChatAdmin.empty"
         hover
         stripe
+        remote
+        :total="total"
+        v-model:page="page"
+        :page-size="pageSize"
+        @page-change="onPageChange"
         @row-click="onRowClick"
       >
         <template #status="{ row }">
@@ -67,27 +72,16 @@
             {{ t.aiChatAdmin.viewDetail }}
           </t-button>
         </template>
-      </t-table>
-
-      <div v-if="total > pageSize" class="ai-admin-pagination">
-        <t-pagination
-          v-model="page"
-          :total="total"
-          :page-size="pageSize"
-          :total-content="false"
-          :show-page-size="false"
-          size="large"
-          @change="onPageChange"
-        />
-      </div>
+      </paginated-table>
     </card-panel>
 
-    <t-drawer
-      v-model:visible="drawerVisible"
+    <form-drawer
+      v-model="drawerVisible"
+      :t="t"
       :header="t.aiChatAdmin.detailTitle"
       :footer="false"
-      size="72%"
-      attach="body"
+      :close-on-overlay-click="true"
+      desktop-size="72%"
       @close="closeDetail"
     >
       <run-detail-panel
@@ -95,17 +89,26 @@
         :detail="detail"
         :loading="detailLoading"
         :tool-stats="toolStats"
+        :catalog-state="toolCatalogState"
+        :can-view-skill-doc="canViewSkillDoc"
+        :skill-docs="skillDocs"
+        :skill-doc-state="skillDocState"
         :message-scope="messageScope"
         @change-scope="switchMessageScope"
+        @retry="retryToolCatalog"
+        @load-skill-doc="loadSkillDocs"
+        @retry-skill-docs="retrySkillDocs"
       />
-    </t-drawer>
+    </form-drawer>
   </page-layout>
 </template>
 
 <script setup lang="ts">
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import PaginatedTable from '@/components/common/paginated-table.vue';
 import RunDetailPanel from '@/components/ai-chat-admin/run-detail-panel.vue';
+import FormDrawer from '@/components/common/form-drawer.vue';
 import { useAiChatAdminModel } from '@/models/ai-chat-admin-model';
 
 const {
@@ -119,11 +122,13 @@ const {
   keyword,
   daysOptions,
   canSeeAll,
+  canViewSkillDoc,
   columns,
   drawerVisible,
   detail,
   detailLoading,
   toolStats,
+  toolCatalogState,
   messageScope,
   onlyWithMessages,
   pageLoading,
@@ -139,44 +144,14 @@ const {
   handleOnlyWithMessagesChange,
   statusTheme,
   statusText,
+  retryToolCatalog,
+  skillDocs,
+  skillDocState,
+  loadSkillDocs,
+  retrySkillDocs,
 } = useAiChatAdminModel();
 </script>
 
 <style scoped>
-@import '@/styles/common.css';
-
-.ai-admin-total {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.ai-admin-days-select {
-  width: 140px;
-}
-
-.ai-admin-keyword-input {
-  width: 260px;
-  flex: 0 0 260px;
-  min-width: 180px;
-}
-
-.ai-admin-empty-toggle {
-  white-space: nowrap;
-}
-
-.ai-admin-pagination {
-  display: flex;
-  padding-top: 16px;
-}
-
-@media (max-width: 768px) {
-  .ai-admin-days-select {
-    width: 100%;
-  }
-
-  .ai-admin-keyword-input {
-    width: 100%;
-    flex: 1 1 100%;
-  }
-}
+@import "@/styles/views/ai-chat-admin.css";
 </style>

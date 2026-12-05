@@ -26,10 +26,8 @@
 </template>
 
 <script setup lang="ts">
+import type { IconTheme } from '@/types/theme';
 import { computed } from 'vue';
-
-/** 图标主题色，对应 card-icon-wrap--{theme} */
-type IconTheme = 'primary' | 'secondary' | 'amber' | 'green' | 'cyan';
 
 const props = withDefaults(defineProps<{
 
@@ -68,18 +66,5 @@ const iconColor = computed(() =>
 </script>
 
 <style scoped>
-.card.card--full-height {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.card.card--full-height :deep(.card-body) {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-}
+@import "@/styles/components/common/card-panel.css";
 </style>
