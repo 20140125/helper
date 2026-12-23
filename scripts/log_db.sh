@@ -70,6 +70,13 @@ log_db_config() {
     case "$LOG_RETENTION_DAYS" in
         ''|*[!0-9]*) LOG_RETENTION_DAYS=15 ;;
     esac
+    # 日志保留天数以 hp_env_config 为准（web/.env 只剩 DB_* 引导连接）；取不到沿用上面默认值
+    local db_retention=""
+    db_retention="$(log_db_env_config LOG_RETENTION_DAYS)" || db_retention=""
+    case "$db_retention" in
+        ''|*[!0-9]*) ;;
+        *) LOG_RETENTION_DAYS="$db_retention" ;;
+    esac
     export LOG_RETENTION_DAYS
 }
 

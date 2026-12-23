@@ -55,22 +55,16 @@ LOG_FILE="birthday_reminder.log"
 source "${PROJECT_DIR}/log_utils.sh"
 
 # ======================================
-# 内联生日配置（从 .env 读取）
+# 内联生日配置（从 hp_env_config 读取）
 # ======================================
 
-# 加载 .env 文件（ENV_FILE 由 project_config.sh 解析：web/.env 优先，缺失时回退 scripts/.env）
-ENV_FILE="${ENV_FILE:-${SCRIPT_DIR}/.env}"
-if [ -f "$ENV_FILE" ]; then
-    set -a
-    source "$ENV_FILE"
-    set +a
-else
-    log_warning "未找到 .env 文件，使用默认配置"
-fi
+# 运行时配置唯一真源：数据库；web/.env 只提供 DB_* 引导连接
+source "${PROJECT_DIR}/env_config.sh"
+load_db_env_config
 
 MANUAL_MODE="true"
 
-# 从 .env 读取生日列表（格式：姓名|生日|企业微信ID，多个用分号分隔）
+# 从 hp_env_config 读取生日列表（格式：姓名|生日|企业微信ID，多个用分号分隔）
 # 生日格式支持：MM-DD / YYYY-MM-DD / lunar:MM-DD
 if [ -n "$BIRTHDAY_LIST" ]; then
     IFS=';' read -ra BIRTHDAY_ARRAY <<< "$BIRTHDAY_LIST"

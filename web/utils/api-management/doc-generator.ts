@@ -8,8 +8,12 @@ import type { ApiItem } from '@/types/api-management';
 /** 自动文档的隐藏标记：含此标记的文档才允许随接口元数据自动同步 */
 const AUTO_DOC_MARKER = '<!-- api-doc:auto-generated -->';
 
-/** 调用示例使用的服务地址，与 server.ts 的端口配置保持一致 */
-const EXAMPLE_BASE_URL = `http://localhost:${process.env.WEB_PORT || 9527}`;
+/**
+ * 调用示例使用的服务地址，与 server.ts 的端口配置保持一致
+ * @returns {string} 形如 http://localhost:9527
+ * @description 端口由 hp_env_config 在启动时注入，不能在模块加载时固化
+ */
+const exampleBaseUrl = (): string => `http://localhost:${process.env.WEB_PORT || 9527}`;
 
 /** 带请求体的 HTTP 方法 */
 const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH']);
@@ -118,7 +122,7 @@ export const generateApiDoc = (item: ApiItem, categoryName: string, syncedAt: st
     : '无（GET / DELETE 通常不发送请求体）';
 
   const curlLines = [
-    `curl -X ${method} ${shellQuote(`${EXAMPLE_BASE_URL}${path}`)} \\`,
+    `curl -X ${method} ${shellQuote(`${exampleBaseUrl()}${path}`)} \\`,
     `  -H 'Authorization: Bearer <JWT>'${hasBody ? ' \\' : ''}`,
     ...(hasBody
       ? [`  -H 'Content-Type: application/json' \\`, `  -d '{}'`]

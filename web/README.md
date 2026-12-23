@@ -61,8 +61,10 @@ cd web/frontend && npm run build   # 产物输出到 web/public/
 
 ## 环境变量
 
-环境变量优先读 `web/.env`，该文件不存在时回退 `scripts/.env`（见 [scripts/README.md](../scripts/README.md#环境变量配置)）。
-两者都存在时 `web/.env` 生效；都不存在时「系统配置」页保存到 `web/.env`。Web 服务相关：
+`web/.env` 只保留 `DB_*` 数据库连接引导配置，缺失时回退 `scripts/.env`（由 `project_config.sh` 解析）。
+运行时配置的唯一真源是 `hp_env_config`，由 Web「系统配置」页维护：服务启动时把配置注入进程环境变量，
+调度类键每轮循环从库热更新，配置页保存后立即生效，不再回写 `.env`。
+`DB_*` 属于引导连接，不允许通过配置页修改。Web 服务相关：
 
 | 变量 | 默认值 | 说明 |
 |------|--------|------|

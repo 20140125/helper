@@ -29,12 +29,12 @@
 # 更新：2026-04-30（拆分子模块重构）
 # ======================================
 
-# ========== 加载 .env 全局配置 ==========
-# 背景：卡片脚本多由 cron / Web 调度器启动，环境中不包含 helper/.env 中的变量，
-# 导致用户在 《系统配置 → 卡片全局配置》 保存的水印/超时/时区不生效。这里集中加载一次，
+# ========== 加载数据库全局配置 ==========
+# 背景：卡片脚本多由 cron / Web 调度器启动，环境中不包含 hp_env_config 里的配置，
+# 导致用户在《系统配置 → 卡片全局配置》保存的水印/超时/时区不生效。这里集中加载一次，
 # 并用 _HELPER_ENV_LOADED 守卫幂等：如果 weather_config.sh 等上游脚本已加载过，则不重复加载。
 # ⚠️ 先保存调用方（cron / 规则 runner）显式传入的推送开关：
-# 下面 source .env 时开了 set -a，.env 里的同名默认值（如 SKILL_CARD_SEND_ON_WECHAT=false）
+# 加载数据库配置时会写入同名默认值（如 SKILL_CARD_SEND_ON_WECHAT=false），
 # 会把调用方传的值覆盖掉，导致「规则触发的卡片生成了却不推送企微」（A股 15:00 那次就栽在这）。
 # 统一在这里保存 + 加载后恢复，所有卡片脚本一次性受益，无需每个脚本各写一遍。
 _CARD_ENV_PUSH_CARD_IMAGE="${PUSH_CARD_IMAGE-}"
@@ -47,21 +47,13 @@ if [ -z "${_HELPER_ENV_LOADED:-}" ]; then
   if [ -f "${_CARD_UTILS_DIR}/../project_config.sh" ]; then
     source "${_CARD_UTILS_DIR}/../project_config.sh"
   fi
-  # 与全局优先级一致：web/.env 优先，缺失时回退 scripts/.env
-  _CARD_ENV_FILE="${ENV_FILE:-${_CARD_UTILS_DIR}/../web/.env}"
-  if [ ! -f "${_CARD_ENV_FILE}" ]; then
-    _CARD_ENV_FILE="${_CARD_UTILS_DIR}/.env"
-  fi
-  if [ -f "${_CARD_ENV_FILE}" ]; then
-    set -a
-    # shellcheck disable=SC1091
-    source "${_CARD_ENV_FILE}"
-    set +a
-    export _HELPER_ENV_LOADED=1
-  fi
+  # 运行时配置唯一真源：hp_env_config（DB_* 引导连接仍由 web/.env 提供）
+  source "${_CARD_UTILS_DIR}/../env_config.sh"
+  load_db_env_config
+  export _HELPER_ENV_LOADED=1
 fi
 
-# 恢复调用方显式传入的开关（仅当调用方确实传过，未传时保持 .env 的语义）
+# 恢复调用方显式传入的开关（仅当调用方确实传过，未传时保持数据库配置的语义）
 # 用 if 而非 `[ -n x ] && export`：后者在 set -e 脚本中条件为假时返回 1，会直接把脚本打断
 if [ -n "${_CARD_ENV_PUSH_CARD_IMAGE}" ]; then
   export PUSH_CARD_IMAGE="${_CARD_ENV_PUSH_CARD_IMAGE}"

@@ -73,6 +73,34 @@ export const readEnvConfigMap = async (): Promise<Record<string, string>> => {
   return result;
 };
 
+/** 引导连接键与进程级变量：由 web/.env / 启动环境提供，不由数据库覆盖 */
+const BOOTSTRAP_ENV_KEYS = new Set([
+  'DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME',
+  'NODE_ENV', 'PATH', 'HOME', 'USER', 'SHELL',
+]);
+
+/** 可安全注入 process.env 的键名：大写字母、数字、下划线 */
+const ENV_KEY_PATTERN = /^[A-Z0-9_]+$/;
+
+/**
+ * 把数据库运行时配置注入 process.env
+ * @returns {Promise<number>} 注入的配置项数量
+ * @description hp_env_config 是运行时配置的唯一真源，web/.env 只保留 DB_* 引导连接。
+ *   多行正文（如 AI_PERSONA）不能放进程环境变量，跳过；DB_* 与进程级变量同样跳过，
+ *   避免连接池在注入后与自身连接配置冲突。
+ */
+export const applyDbEnvConfig = async (): Promise<number> => {
+  const map = await readEnvConfigMap();
+  let count = 0;
+  Object.entries(map).forEach(([key, value]) => {
+    if (!ENV_KEY_PATTERN.test(key) || BOOTSTRAP_ENV_KEYS.has(key)) return;
+    if (/[\r\n]/.test(value)) return;
+    process.env[key] = value;
+    count += 1;
+  });
+  return count;
+};
+
 /**
  * 写入数据库配置表
  * @param {Record<string, string>} updates - 待写入的配置项

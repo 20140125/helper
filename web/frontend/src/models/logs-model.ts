@@ -154,7 +154,7 @@ export class LogsModel extends BaseModel {
       { colKey: 'source', title: t.logs.colSource, width: 160 },
       { colKey: 'address', title: t.logs.colAddress, minWidth: 260 },
       { colKey: 'source_type', title: t.logs.fieldType, width: 120 },
-      { colKey: 'hostname', title: t.logs.fieldHost, width: 140 },
+      { colKey: 'hostname', title: t.logs.fieldHost, width: 200 },
       { colKey: 'pid', title: t.logs.fieldPid, width: 100 },
       { colKey: 'actions', title: t.logs.colActions, width: 110, fixed: 'right' as const },
     ];

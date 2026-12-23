@@ -289,12 +289,8 @@ if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "collect" ]; then
     source "${_HORO_DIR}/../project_config.sh"
     LOG_FILE="external_data.log"
     source "${PROJECT_DIR}/log_utils.sh"
-    if [ -f "${ENV_FILE:-}" ]; then
-        set -a
-        # shellcheck disable=SC1090
-        source "${ENV_FILE}"
-        set +a
-    fi
+    source "${PROJECT_DIR}/env_config.sh"
+    load_db_env_config
     JUHE_API_KEY="${JUHE_HOROSCOPE_KEY:-}"
     ZODIAC_SIGN="${ZODIAC_SIGN:-$(bash "${PROJECT_DIR}/get_zodiac_sign.sh" 2>/dev/null || printf '水瓶座')}"
     # 独立 collect 入口：写库时开启全字段（标准列 + raw + __compact）

@@ -353,7 +353,10 @@ graph TB
 cp web/.env.example web/.env
 ```
 
-> 脚本与 Web 服务读同一份配置：`web/.env` 优先，缺失时才回退 `scripts/.env`（由 `project_config.sh` 统一解析）。
+> `web/.env`（缺失时回退 `scripts/.env`，由 `project_config.sh` 解析）只保留 `DB_*` 数据库连接引导配置；
+> 下表所有运行时配置项都存 `hp_env_config`，由 Web「系统配置」页维护。
+> 脚本经 `env_config.sh` 从库加载（`SCHED_*` 由 `schedule_config.sh` 每轮循环重读，改库即生效），
+> 日志保留天数由 `log_db.sh` 查库读取。
 
 | 变量 | 必填 | 说明 |
 |------|------|------|

@@ -1,11 +1,8 @@
-import fs from 'fs';
-import path from 'path';
-import dotenv from 'dotenv';
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from '@/utils/database/connection';
 import { getUserPermissionsByEmail } from '@/utils/rbac';
 import { isAdminEmail } from '@/utils/auth';
-import { SCRIPTS_DIR, WEB_DIR } from '@/utils/paths';
+import { readEnvConfigMap } from '@/utils/env-config';
 import { runInspection, type InspectionResult } from './inspection';
 import { isValidCron, matchCron } from './cron';
 
@@ -19,7 +16,7 @@ import { isValidCron, matchCron } from './cron';
  *   1. 运行标记入库（hp_ai_inspection_state 的 scheduler 行），Web 重启不再重复巡检；
  *   2. 到点判定改为「时间窗」而非「精确相等」，定时器漂移不会整天漏跑，
  *      服务晚启动也能在补跑窗口内补一次（AI_INSPECTOR_CATCHUP_MINUTES）；
- *   3. 每分钟重读 .env 的 AI_INSPECTOR_* 键，改配置不用重启 Web；
+ *   3. 每分钟重读 hp_env_config 的 AI_INSPECTOR_* 键，改配置不用重启 Web；
  *   4. 未启用 / 跑挂了都要有日志，不再静默。
  */
 
@@ -71,7 +68,7 @@ export interface InspectorStatus {
   lastResult: InspectionRunRecord | null;
 }
 
-/** 需要支持热更新的环境变量键（改 .env 后 60s 内自动生效） */
+/** 需要支持热更新的配置键（改 hp_env_config 后 60s 内自动生效） */
 const INSPECTOR_ENV_KEYS = [
   'AI_INSPECTOR_ENABLED',
   'AI_INSPECTOR_TIME',
@@ -262,24 +259,20 @@ export const savePersistedState = async (persisted: PersistedState = state): Pro
 };
 
 /**
- * 重新加载 .env 中的 AI_INSPECTOR_* 配置
- * @returns {void}
- * @description process.env 不会因为文件被改而更新，所以每分钟自己 parse 一次。
- *   只覆盖巡检相关的键，避免误伤其它配置；web/.env 优先，缺失时回退 scripts/.env。
+ * 重新加载 hp_env_config 中的 AI_INSPECTOR_* 配置
+ * @returns {Promise<void>}
+ * @description process.env 不会因为数据库配置被改而更新，所以每分钟自己读一次。
+ *   只覆盖巡检相关的键，避免误伤其它配置；多行正文不进环境变量。
  */
-const reloadInspectorEnv = (): void => {
-  const files = [path.join(WEB_DIR, '.env'), path.join(SCRIPTS_DIR, '.env')];
-  for (const file of files) {
-    try {
-      if (!fs.existsSync(file)) continue;
-      const parsed = dotenv.parse(fs.readFileSync(file, 'utf-8'));
-      INSPECTOR_ENV_KEYS.forEach((key) => {
-        if (typeof parsed[key] === 'string') process.env[key] = parsed[key] as string;
-      });
-      return;
-    } catch (err) {
-      console.warn(`[ai-inspect] 解析 ${file} 失败，沿用当前配置：${(err as Error).message}`);
-    }
+const reloadInspectorEnv = async (): Promise<void> => {
+  try {
+    const map = await readEnvConfigMap();
+    INSPECTOR_ENV_KEYS.forEach((key) => {
+      const value = map[key];
+      if (typeof value === 'string' && !/[\r\n]/.test(value)) process.env[key] = value;
+    });
+  } catch (err) {
+    console.warn(`[ai-inspect] 读取 hp_env_config 失败，沿用当前配置：${(err as Error).message}`);
   }
 };
 
@@ -545,7 +538,7 @@ const resetIfNewDay = async (now: Date): Promise<void> => {
  */
 const tick = async (): Promise<void> => {
   await stateReady;
-  reloadInspectorEnv();
+  await reloadInspectorEnv();
   const config = readInspectorConfig();
   await resetIfNewDay(new Date());
 

@@ -28,7 +28,7 @@ import { AI_CHAT_SEND_BODY_LIMIT } from '@/types/ai-chat';
 import { AI_CHAT_SKIN_BODY_LIMIT } from '@/types/ai-chat-skin';
 import { syncSuperAdminFromEnv } from '@/utils/rbac/db';
 import { loadApiPermissionRules } from '@/utils/rbac';
-import { ensureEnvConfigSeed } from '@/utils/env-config';
+import { applyDbEnvConfig, ensureEnvConfigSeed } from '@/utils/env-config';
 import { flushTriggerRuns } from '@/utils/trigger';
 import { initKnowledgeDocs } from '@/utils/knowledge';
 import { refreshAiSkillDocs, startAiSkillDocsAutoRefresh } from '@/utils/ai-chat/skill-docs';
@@ -102,9 +102,8 @@ if (outboundProxy) {
 }
 
 const app = express();
-const PORT = Number(process.env.WEB_PORT) || 9527;
+// 端口与运行时配置由 hp_env_config 在 bootstrap 阶段注入，故在启动时才读取，不能固化成顶层常量
 const DEV_MODE = process.env.NODE_ENV === 'development';
-const VITE_PORT = Number(process.env.VITE_PORT) || 5173;
 
 app.use(cors());
 // AI Chat 发送接口会携带 base64 图片（数 MB 级），单独放宽 body 上限。
@@ -374,7 +373,7 @@ if (DEV_MODE) {
   app.use('*', (req, res) => {
     const options: http.RequestOptions = {
       hostname: 'localhost',
-      port: Number(VITE_PORT),
+      port: Number(process.env.VITE_PORT) || 5173,
       path: req.originalUrl,
       method: req.method,
       headers: req.headers,
@@ -425,7 +424,9 @@ process.on('SIGINT', gracefulExit);
  * @description 监听端口并启动日志清理、AI Trace 清理与定时巡检
  */
 const startWebServer = (): void => {
-  app.listen(PORT, '0.0.0.0', () => {
+  const port = Number(process.env.WEB_PORT) || 9527;
+  const vitePort = Number(process.env.VITE_PORT) || 5173;
+  app.listen(port, '0.0.0.0', () => {
     const localIp = getLocalIp();
     purgeLogs();
     // 启动时清理过期的 AI Trace 库记录（只保留最近 N 个月，失败不影响启动）
@@ -439,10 +440,10 @@ const startWebServer = (): void => {
     // 把 shell 写入的规则提醒正文分发到 SSE 长连接
     startRulePushDispatcher();
     console.log('✅ Helper Web 管理界面已启动');
-    console.log(`🌐 访问地址: http://${localIp}:${PORT}  (可通过服务器 IP 访问)`);
+    console.log(`🌐 访问地址: http://${localIp}:${port}  (可通过服务器 IP 访问)`);
     console.log(`📁 项目目录: ${PROJECT_DIR}`);
     if (DEV_MODE) {
-      console.log(`🔥 开发模式：前端请求代理到 Vite dev server (http://${localIp}:${VITE_PORT})`);
+      console.log(`🔥 开发模式：前端请求代理到 Vite dev server (http://${localIp}:${vitePort})`);
       console.log('   请同时运行：cd web/frontend && npm run dev');
     }
   });
@@ -560,6 +561,12 @@ const initRuntimeState = async (): Promise<void> => {
  *   不要执行 helper_database.sql 全量初始化（会 DROP 所有表）
  */
 const bootstrap = async (): Promise<void> => {
+  try {
+    const count = await applyDbEnvConfig();
+    console.log(`⚙️  运行时配置已从 hp_env_config 加载 ${count} 项`);
+  } catch (err) {
+    console.warn('[DB] 加载 hp_env_config 失败，本次仅使用 web/.env 的引导连接配置：', (err as Error).message);
+  }
   await initRuntimeState();
   startWebServer();
 };

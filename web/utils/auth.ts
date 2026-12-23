@@ -99,8 +99,18 @@ export const isAdminEmail = (email: string): boolean => isSuperAdminEmail(email)
 // JWT 工具函数
 // ==============================
 
-/** JWT 密钥（从环境变量读取，未配置则使用随机生成的默认值） */
-const JWT_SECRET = process.env.JWT_SECRET ?? `helper-jwt-secret-${Math.random().toString(36).slice(2)}`;
+/** JWT 密钥未配置时的进程内兜底值，保证同一进程签发与校验一致 */
+let fallbackJwtSecret = '';
+
+/**
+ * 运行时读取 JWT 密钥
+ * @returns {string} 当前生效的密钥
+ * @description 配置由 hp_env_config 在启动时注入 process.env，晚于本模块加载，因此不能固化成顶层常量
+ */
+const getJwtSecret = (): string => {
+  if (!fallbackJwtSecret) fallbackJwtSecret = `helper-jwt-secret-${Math.random().toString(36).slice(2)}`;
+  return process.env.JWT_SECRET || fallbackJwtSecret;
+};
 
 /** JWT 有效期（7天） */
 const JWT_EXPIRES_IN = '7d';
@@ -112,7 +122,7 @@ const JWT_EXPIRES_IN = '7d';
  */
 export const signJwt = (email: string): string => {
   const payload: JwtPayload = { email };
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: JWT_EXPIRES_IN });
 };
 
 /**
@@ -122,7 +132,7 @@ export const signJwt = (email: string): string => {
  */
 export const verifyJwt = (token: string): JwtPayload | null => {
   try {
-    return jwt.verify(token, JWT_SECRET) as JwtPayload;
+    return jwt.verify(token, getJwtSecret()) as JwtPayload;
   } catch {
     return null;
   }

@@ -3,8 +3,14 @@ export interface UpdateConfigBody {
   updates?: Record<string, string>;
 }
 
-/** 禁止修改的系统环境变量 key 列表 */
-export const FORBIDDEN_KEYS = ['PATH', 'HOME', 'USER', 'SHELL'];
+/**
+ * 禁止通过配置页修改的键
+ * @description 进程级系统变量 + DB_* 引导连接：后者只在 web/.env 生效，写库不会改变实际连接
+ */
+export const FORBIDDEN_KEYS = [
+  'PATH', 'HOME', 'USER', 'SHELL',
+  'DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME',
+];
 
 /**
  * 旧版 .env 模型配置键的前缀

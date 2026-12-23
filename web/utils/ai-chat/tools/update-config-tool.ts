@@ -1,4 +1,4 @@
-import { readEnvFile, writeEnvFile, formatEnvValue } from '@/utils/env';
+import { readEnvConfigMap, upsertEnvConfig } from '@/utils/env-config';
 import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /** 命中即视为敏感值（回显时脱敏，不把密钥原文写进会话上下文） */
@@ -49,7 +49,7 @@ const validateKey = (key: string): ToolResult | null => {
 };
 
 /**
- * 校验配置中是否存在该键且值有变化（读 .env 之后）
+ * 校验配置中是否存在该键且值有变化（读 hp_env_config 之后）
  * @param {Record<string, string>} env - 现有配置
  * @param {string} key - 归一化后的 key
  * @param {string} value - 归一化后的新值
@@ -93,14 +93,14 @@ const buildResult = (key: string, before: string, value: string, sensitive: bool
     before: maybeMask(sensitive, before),
     after: maybeMask(sensitive, value),
     sensitive,
-    restart_hint: '多数配置需重启 Web 服务后生效（可用 manage_service 重启，或提示用户手动重启）',
+    restart_hint: '配置写入 hp_env_config 后立即生效；巡检/调度类键在下一轮循环（60 秒内）刷新',
   },
-  summary: `已更新配置 ${key}${sensitive ? '（值已脱敏）' : ''}，多数配置需重启 Web 服务后生效`,
+  summary: `已更新配置 ${key}${sensitive ? '（值已脱敏）' : ''}，写入数据库后立即生效`,
 });
 
 /**
  * update_config 工具实现（配置写能力）
- * @description 改系统配置（web/.env）。配置写错会让整个系统起不来，因此只放开「改已有键」，
+ * @description 改系统配置（hp_env_config）。配置写错会让整个系统起不来，因此只放开「改已有键」，
  *   不允许凭空新增键；并纳入副作用白名单——严格模式下先建审批单，由超级管理员通过后生效。
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
@@ -113,13 +113,13 @@ export const updateConfigTool: ToolImplementation = {
     const invalid = validateKey(key);
     if (invalid) return invalid;
 
-    const env = readEnvFile();
+    const env = await readEnvConfigMap();
     const rejected = validateEnv(env, key, value);
     if (rejected) return rejected;
 
     const before = env[key];
-    // 同配置页：值含空格或 | & $ 等字符时补引号，避免脚本 source .env 时被拆成命令
-    writeEnvFile({ [key]: formatEnvValue(value) });
+    // 同配置页：直接写库，值原样保存，不需要为 shell source 补引号
+    await upsertEnvConfig({ [key]: value });
 
     const sensitive = SENSITIVE_PATTERN.test(key);
     return buildResult(key, before, value, sensitive);

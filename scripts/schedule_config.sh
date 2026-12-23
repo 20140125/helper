@@ -1,18 +1,18 @@
 #!/bin/bash
 
 # ======================================
-# 定时任务调度配置（统一从 .env 读取，支持热更新）
+# 定时任务调度配置（统一从 hp_env_config 读取，支持热更新）
 # ======================================
 #
 # 功能说明：
-#   1. 所有定时任务的时间点 / 开关 / 轮询间隔统一从 ENV_FILE（web/.env）读取
-#   2. 守护进程每轮循环开头调用 sched_reload() 重读，改完配置无需重启即生效
+#   1. 所有定时任务的时间点 / 开关 / 轮询间隔统一从 hp_env_config 读取
+#   2. 守护进程每轮循环开头调用 sched_reload() 重读数据库，改完配置无需重启即生效
 #   3. 取值一律走 sched_get <键> <默认值>：没配就用默认值，保证永不为空
 #
 # 取值优先级：
-#   ENV_FILE（web/.env） > 进程环境变量 > 调用方传入的默认值
-#   —— 文件优先是为了热更新：进程启动时若已 source 过 .env，
-#      只有「以文件为准」才能让「页面改了 → 下一轮循环生效」成立
+#   hp_env_config > web/.env（仅 DB_* 引导连接，仅作兼容兜底） > 进程环境变量 > 调用方默认值
+#   —— 数据库优先是为了热更新：进程启动时已注入过配置，
+#      只有「每轮以库为准」才能让「页面改了 → 下一轮循环生效」成立
 #
 # 停用方式：把对应时间点留空即可（SCHED_LUNCH_TIME=），不需要单独的 ENABLED 开关。
 #   时间为空 → 该任务永不触发；整个键不配 → 使用下面的默认值。
@@ -34,7 +34,7 @@
 #                                    （annual_scheduler.sh 每轮查库覆盖，backup_mysql.sh 也会校验）
 #   LOG_RETENTION_DAYS=15            日志保留天数（由 log_db.sh 读取，非 SCHED_ 前缀）
 #
-# 使用方式（需先 source project_config.sh 拿到 ENV_FILE）：
+# 使用方式（需先 source project_config.sh 拿到 PROJECT_DIR）：
 #   source "${PROJECT_DIR}/schedule_config.sh"
 #   sched_reload                                  # 每轮循环开头调一次
 #   sched_get SCHED_PREFETCH_TIME 01:00
@@ -46,13 +46,19 @@
 # ======================================
 
 # -----------------------------------------
-# 重读配置：把 ENV_FILE 里 SCHED_ 开头的键同步为同名 shell 变量
+# 重读配置：以 hp_env_config 的 SCHED_ 键为准，同步为同名 shell 变量
 # -----------------------------------------
 # 只认 SCHED_[A-Z0-9_]+ 形式的键名，键名受控后 printf -v 赋值无注入风险；
-# 文件不存在或没有相关键时什么都不做——各取值点用默认值兜底。
+# web/.env 只剩 DB_* 引导连接，保留文件读取只为兼容老环境；数据库不可用时沿用默认值。
 # -----------------------------------------
 sched_reload() {
-    [ -n "${ENV_FILE:-}" ] && [ -f "${ENV_FILE}" ] || return 0
+    if ! declare -F reload_sched_env_from_db >/dev/null 2>&1 && [ -f "${PROJECT_DIR:-}/env_config.sh" ]; then
+        source "${PROJECT_DIR}/env_config.sh"
+    fi
+    [ -n "${ENV_FILE:-}" ] && [ -f "${ENV_FILE}" ] || {
+        if declare -F reload_sched_env_from_db >/dev/null 2>&1; then reload_sched_env_from_db; fi
+        return 0
+    }
 
     local key value
     while IFS='=' read -r key value; do
@@ -67,6 +73,8 @@ sched_reload() {
         printf -v "${key}" '%s' "${value}"
     done < <(grep -E '^SCHED_[A-Z0-9_]+=' "${ENV_FILE}" 2>/dev/null)
 
+    # 数据库配置最后覆盖，保证「页面改了 → 下一轮循环生效」
+    if declare -F reload_sched_env_from_db >/dev/null 2>&1; then reload_sched_env_from_db; fi
     return 0
 }
 

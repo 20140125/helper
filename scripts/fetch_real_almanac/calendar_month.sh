@@ -160,12 +160,8 @@ if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "collect" ]; then
     source "${_ALM_DIR}/../project_config.sh"
     LOG_FILE="external_data.log"
     source "${PROJECT_DIR}/log_utils.sh"
-    if [ -f "${ENV_FILE:-}" ]; then
-        set -a
-        # shellcheck disable=SC1090
-        source "${ENV_FILE}"
-        set +a
-    fi
+    source "${PROJECT_DIR}/env_config.sh"
+    load_db_env_config
     JUHE_CALENDAR_API_KEY="${JUHE_CALENDAR_KEY:-${JUHE_ALMANAC_KEY:-}}"
     collect_calendar_month
     exit $?

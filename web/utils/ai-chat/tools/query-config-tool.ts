@@ -1,4 +1,4 @@
-import { readEnvFile } from '@/routes/utils';
+import { readEnvConfigMap } from '@/utils/env-config';
 import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /**
@@ -28,7 +28,7 @@ const MASKED = '***（已脱敏）';
 
 /**
  * query_config 工具实现
- * @description 查询「系统配置」（web/.env，缺失时回退 scripts/.env）的键与值；命中敏感特征的键（密钥/Token/Webhook 地址等）一律脱敏。
+ * @description 查询「系统配置」（hp_env_config，web/.env 只保留 DB_* 引导连接）的键与值；命中敏感特征的键（密钥/Token/Webhook 地址等）一律脱敏。
  *              只读，不修改任何配置。
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
@@ -38,7 +38,7 @@ const MASKED = '***（已脱敏）';
 export const queryConfigTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     const kw = typeof args.keyword === 'string' ? args.keyword.toLowerCase().trim() : '';
-    const env = readEnvFile();
+    const env = await readEnvConfigMap();
 
     const entries = Object.entries(env)
       .filter(([key]) => (kw ? key.toLowerCase().includes(kw) : true))

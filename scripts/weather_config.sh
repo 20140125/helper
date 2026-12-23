@@ -42,6 +42,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/project_config.sh"
 # 按需加载缓存数据库通道（webhooks.json 等改用库内条目）
 source "${PROJECT_DIR}/cache_db.sh"
+# 运行时配置唯一真源：hp_env_config
+source "${PROJECT_DIR}/env_config.sh"
 
 # ======================================
 # 加载 .env 文件
@@ -59,6 +61,9 @@ else
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] ⚠️  警告: 未找到配置文件，请复制 web/.env.example 为 web/.env 并配置" >&2
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] 💡 提示: cp ${ROOT_DIR}/web/.env.example ${ROOT_DIR}/web/.env" >&2
 fi
+
+# 运行时配置从 hp_env_config 覆盖引导配置（web/.env 只保留 DB_* 连接信息）
+load_db_env_config
 
 # ======================================
 # 时区设置
