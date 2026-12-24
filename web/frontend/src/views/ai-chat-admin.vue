@@ -3,14 +3,9 @@
     :page-loading="pageLoading"
     :title="t.aiChatAdmin.pageTitle"
     :subtitle="t.aiChatAdmin.subtitle"
+    :refresh-label="t.common.refresh"
+    @refresh="load"
   >
-    <template #actions>
-      <t-button variant="outline" size="large" @click="load">
-        <template #icon><t-icon name="refresh" /></template>
-        {{ t.common.refresh }}
-      </t-button>
-    </template>
-
     <card-panel :title="t.aiChatAdmin.listTitle" icon="chart-bubble" icon-theme="primary">
       <template #title-extra>
         <span class="ai-admin-total">{{ t.aiChatAdmin.totalRuns(total) }}</span>

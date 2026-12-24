@@ -165,6 +165,10 @@ export interface Locale {
     daemonRestartFailed: string;
     logEmpty: string;
     logLoadFailed: string;
+    currentAccount: string;
+    platform: string;
+    logSources: string;
+    navPages: string;
   };
   config: {
     pageTitle: string;
@@ -454,7 +458,6 @@ export interface Locale {
   };
   cache: {
     pageTitle: string;
-    subtitle: string;
     selectPlaceholder: string;
     fileListTitle: string;
     fileCount: (arg0: unknown) => string;
@@ -1649,8 +1652,6 @@ export interface Locale {
     fieldLabel: string;
     fieldHelp: string;
     sourceHint: string;
-    resetBtn: string;
-    resetConfirm: string;
     charCount: string;
   };
   messages: {
@@ -1689,5 +1690,9 @@ export interface Locale {
     announcementEmpty: string;
     announcementEmptyHint: string;
     inboxEmptyHint: string;
+  };
+  brand: {
+    wordmark: string;
+    tagline: string;
   };
 };

@@ -4,15 +4,10 @@
     :title="t.externalData.pageTitle"
     :subtitle="t.externalData.subtitle"
     :disable-anchor="true"
+    :refresh-label="t.common.refresh"
+    :refreshing="pageLoading"
+    @refresh="refresh"
   >
-    <template #actions>
-      <div class="external-data-top-actions">
-        <t-button variant="outline" size="large" :loading="pageLoading" @click="refresh">
-          <template #icon><t-icon name="refresh" /></template>
-          {{ t.common.refresh }}
-        </t-button>
-      </div>
-    </template>
 
     <card-panel :title="t.externalData.listTitle" icon="server" icon-theme="secondary">
       <template #title-extra>
@@ -44,22 +39,7 @@
           />
         </div>
 
-        <div class="external-data-filter-field u-form-field">
-          <span class="external-data-filter-label u-field-label">{{ t.externalData.filterKeyword }}</span>
-          <t-input
-            v-model="keyword"
-            clearable
-            :placeholder="t.externalData.keywordPlaceholder"
-            class="external-data-filter-keyword"
-            @enter="handleSearch"
-          />
-        </div>
-
         <div class="external-data-filter-actions">
-          <t-button theme="primary" @click="handleSearch">
-            <template #icon><t-icon name="search" /></template>
-            {{ t.externalData.searchBtn }}
-          </t-button>
           <t-button variant="outline" @click="resetFilters">
             <template #icon><t-icon name="rollback" /></template>
             {{ t.externalData.resetBtn }}
@@ -109,7 +89,7 @@ import ExternalDataDetailDrawer from '@/components/external-data/external-data-d
 import { useExternalDataModel } from '@/models/external-data-model';
 
 const {
-  t, pageLoading, batches, total, source, channel, keyword,
+  t, pageLoading, batches, total, source, channel,
   sourceOptions, channelOptions, batchColumns, itemColumns, page, pageSize,
   items, currentBatch, itemsLoading, drawerVisible, canEdit, refresh,
   handleSearch, resetFilters, onPageChange, viewItems, deleteBatch, closeDrawer,

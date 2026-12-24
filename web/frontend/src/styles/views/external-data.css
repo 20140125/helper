@@ -1,16 +1,5 @@
-.external-data-top-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
 .external-data-filter-select {
   width: 200px;
-}
-
-.external-data-filter-keyword {
-  width: 240px;
 }
 
 .external-data-filter-actions {
@@ -22,8 +11,7 @@
 
 @media (max-width: 768px) {
   .external-data-filter-actions,
-  .external-data-filter-select,
-  .external-data-filter-keyword {
+  .external-data-filter-select {
     width: 100%;
   }
 

@@ -47,8 +47,18 @@ export class TemplatesStore {
     skillSuffix: string;
   } {
     const localeStore = useLocaleStore();
-    const { templateNames, styleNames, skillSuffix } = localeStore.t.messageTemplates;
-    return { templateNames, styleNames, skillSuffix };
+    // 语言包未就绪（EMPTY_LOCALE）或该命名空间缺子对象时兜底为空映射，
+    // 避免下游 override[value] 在首屏/切换语言瞬间读 undefined 报错
+    const messages = (localeStore.t.messageTemplates ?? {}) as Partial<{
+      templateNames: Record<string, string>;
+      styleNames: Record<string, string>;
+      skillSuffix: string;
+    }>;
+    return {
+      templateNames: messages.templateNames ?? {},
+      styleNames: messages.styleNames ?? {},
+      skillSuffix: messages.skillSuffix ?? '',
+    };
   }
 
   /**

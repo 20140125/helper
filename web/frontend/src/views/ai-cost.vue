@@ -3,8 +3,10 @@
     :page-loading="pageLoading"
     :title="t.aiCost.pageTitle"
     :subtitle="t.aiCost.subtitle"
+    :refresh-label="t.aiCost.refresh"
+    @refresh="loadStats"
   >
-    <!-- 工具栏：统计范围 + 天数 + 刷新 -->
+    <!-- 工具栏：统计范围 + 天数 -->
     <div class="ai-cost-toolbar">
       <t-radio-group :value="scope" @change="handleScopeChange">
         <t-radio-button value="me">{{ t.aiCost.scopeMe }}</t-radio-button>
@@ -21,7 +23,6 @@
         class="ai-cost-days u-w-120"
         @change="handleDaysChange"
       />
-      <t-button theme="default" @click="loadStats">{{ t.aiCost.refresh }}</t-button>
     </div>
 
     <!-- 手动巡检：跑一轮只读 Agent，把系统健康简报直接呈现在本页 -->

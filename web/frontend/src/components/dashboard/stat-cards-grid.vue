@@ -1,5 +1,5 @@
 <template>
-  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start">
     <!-- Web 服务 -->
     <service-status-card
       :label="t.dashboard.webService"
@@ -65,6 +65,40 @@
       :tags="ruleTypeSummary"
       :empty-text="t.rules.noRules"
     />
+
+    <!-- 项目信息：紧跟自定义规则，填满同一网格行 -->
+    <card-panel :title="t.dashboard.projectInfo" icon="folder" icon-theme="amber">
+      <div class="flex flex-col gap-1.5">
+        <div
+          v-for="(item, index) in projectInfoItems"
+          :key="item.label"
+          class="flex items-center justify-between gap-2 text-xs px-3 py-1.5 rounded-lg"
+          :style="index === 0
+            ? 'background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.08); border: 1px solid var(--border-color);'
+            : 'background: rgba(var(--accent-amber-rgb, 245, 158, 11), 0.06); border: 1px solid rgba(var(--accent-amber-rgb, 245, 158, 11), 0.15);'"
+        >
+          <span style="color: var(--text-muted);">{{ item.label }}</span>
+          <span class="font-mono text-right" style="color: var(--text-primary); max-width: 65%; word-break: break-all;">{{ item.value }}</span>
+        </div>
+      </div>
+    </card-panel>
+
+    <!-- 快捷操作：与项目信息同排在自定义规则之后 -->
+    <card-panel :title="t.dashboard.shortcuts" icon="play-circle" icon-theme="green">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <t-button
+          v-for="item in shortcutItems"
+          :key="item.route"
+          variant="outline"
+          block
+          @click="emit('goTo', item.route)"
+        >
+          <template #icon><t-icon :name="item.icon" /></template>
+          {{ item.label }}
+        </t-button>
+      </div>
+      <p v-if="!shortcutItems.length" class="text-xs" style="color: var(--text-muted);">—</p>
+    </card-panel>
   </div>
 </template>
 
@@ -73,6 +107,7 @@ import type { Permission } from '@/types/permission';
 import ServiceStatusCard from '@/components/dashboard/service-status-card.vue';
 import InfoStatCard from '@/components/dashboard/info-stat-card.vue';
 import StatCard from '@/components/common/stat-card.vue';
+import CardPanel from '@/components/common/card-panel.vue';
 import type { useStatusStore } from '@/stores/status';
 import type { useRulesStore } from '@/stores/rules';
 import type { Locale } from '@/types/locale';
@@ -102,6 +137,10 @@ defineProps<{
   enabledRulesCount: number;
   /** 规则类型摘要 */
   ruleTypeSummary: Array<{type: string, label: string, count: number}>;
+  /** 项目信息展示条目（来自首屏聚合与语言包） */
+  projectInfoItems: Array<{ label: string; value: string }>;
+  /** 快捷操作入口（已按权限过滤） */
+  shortcutItems: Array<{ label: string; icon: string; route: string }>;
 }>();
 
 const emit = defineEmits<{
@@ -117,6 +156,8 @@ const emit = defineEmits<{
   (e: 'daemonStop'): void;
   /** 重启守护进程 */
   (e: 'daemonRestart'): void;
+  /** 跳转到快捷操作指定页面 */
+  (e: 'goTo', name: string): void;
 }>();
 
 </script>

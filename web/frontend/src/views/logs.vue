@@ -4,14 +4,9 @@
     :title="t.logs.pageTitle"
     :subtitle="t.logs.subtitle"
     :disable-anchor="true"
+    :refresh-label="t.common.refresh"
+    @refresh="load"
   >
-    <template #actions>
-      <t-button variant="outline" size="large" @click="load">
-        <template #icon><t-icon name="refresh" /></template>
-        {{ t.common.refresh }}
-      </t-button>
-    </template>
-
     <card-panel :title="t.logs.fileListTitle" icon="file-paste" icon-theme="primary">
       <template #title-extra>
         <span class="logs-total muted-caption">{{ t.logs.logCount(total) }}</span>

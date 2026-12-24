@@ -78,6 +78,26 @@ export const getAmapJson = async (url: string): Promise<Record<string, unknown> 
 /** 判断字符串是否已是「经度,纬度」坐标 */
 export const isCoord = (v: string): boolean => /^\d+(\.\d+)?\s*,\s*\d+(\.\d+)?$/.test(v.trim());
 
+/**
+ * 地点别名 → 系统配置中的地址或坐标
+ * @param {string} place - 用户/模型给出的地点
+ * @returns {string} 解析后的地址或坐标；未命中别名或配置为空时原样返回
+ * @description 家/公司取自 hp_env_config 的 AMAP_HOME_ADDR / AMAP_WORK_ADDR（启动时已注入 process.env）；
+ *   配置值允许「地名|经度,纬度」，取管道后的坐标直接复用，避免再把地名送去地理编码
+ */
+export const resolvePlaceAlias = (place: string): string => {
+  const raw = place.trim();
+  const key = raw.toLowerCase();
+  const config = ['home', '家', '家里', '我家'].includes(key)
+    ? (process.env.AMAP_HOME_ADDR ?? '')
+    : ['work', '公司', 'company', '单位'].includes(key)
+      ? (process.env.AMAP_WORK_ADDR ?? '')
+      : '';
+  const value = config.trim();
+  if (!value) return raw;
+  return value.includes('|') ? (value.split('|').pop() ?? '').trim() : value;
+};
+
 /** 缓存最多保留条数：地址解析结果常年累积，超了按更新时间淘汰最旧的 */
 const MAX_CACHE_ENTRIES = 200;
 
@@ -148,7 +168,8 @@ export const writeGeocodeCache = async (address: string, coord: string): Promise
  * @description 先查本地缓存（与通勤脚本共用），命中就不打接口，省额度
  */
 export const toCoord = async (place: string, city: string): Promise<string> => {
-  const trimmed = place.trim();
+  // 「家 / 公司」等别名先解析成配置里的地址或坐标，后续仍走缓存 / 地理编码的同一套逻辑
+  const trimmed = resolvePlaceAlias(place).trim();
   if (isCoord(trimmed)) return trimmed.replace(/\s/g, '');
 
   const cache = await readGeocodeCache();

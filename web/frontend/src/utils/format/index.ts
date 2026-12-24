@@ -4,6 +4,7 @@ export {
   formatSize,
   formatBytesUsage,
   formatLogTime,
+  formatExternalSlot,
   formatDuration,
   formatNumber,
   formatPercent,

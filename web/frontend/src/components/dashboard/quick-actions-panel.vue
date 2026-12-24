@@ -1,15 +1,5 @@
 <template>
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-    <!-- 项目信息 -->
-    <card-panel :title="t.dashboard.projectInfo" icon="folder" icon-theme="amber">
-      <div>
-        <p class="text-xs mb-2" style="color: var(--text-muted);">{{ t.dashboard.projectDir }}</p>
-        <p class="text-sm font-mono break-all px-3 py-2.5 rounded-lg" style="color: var(--accent-primary); background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.08); border: 1px solid var(--border-color);">
-          {{ statusStore.projectDir }}
-        </p>
-      </div>
-    </card-panel>
-
     <!-- 服务器信息 -->
     <card-panel :title="t.dashboard.serverInfo" icon="server" icon-theme="cyan">
       <div v-if="statusStore.hostname" class="flex flex-col gap-1.5">
@@ -26,20 +16,6 @@
       <p v-else class="text-xs" style="color: var(--text-muted);">—</p>
     </card-panel>
 
-    <!-- 快捷操作 -->
-    <card-panel :title="t.dashboard.shortcuts" icon="play-circle" icon-theme="green">
-      <div class="flex flex-col gap-2.5">
-        <t-button
-          variant="outline"
-          size="large"
-          block
-          @click="emit('goToLogs')"
-        >
-          <template #icon><t-icon name="file-paste" /></template>
-          {{ t.dashboard.shortcutLogs }}
-        </t-button>
-      </div>
-    </card-panel>
   </div>
 </template>
 
@@ -55,11 +31,6 @@ defineProps<{
   statusStore: ReturnType<typeof useStatusStore>;
   /** 服务器信息项列表（主机名 / 系统 / IP 等键值对） */
   serverInfoItems: Array<{ label: string; value: string }>;
-}>();
-
-const emit = defineEmits<{
-  /** 跳转到日志页面 */
-  (e: 'goToLogs'): void;
 }>();
 
 </script>

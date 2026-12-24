@@ -16,7 +16,9 @@
         <div class="login-card__icon-wrap">
           <t-icon name="notification" size="28px" />
         </div>
+        <span class="login-card__wordmark">{{ t.brand.wordmark }}</span>
         <h2 class="login-card__title">{{ t.login.appName }}</h2>
+        <p class="login-card__tagline">{{ t.brand.tagline }}</p>
         <p class="login-card__desc">{{ t.login.desc }}</p>
       </div>
 

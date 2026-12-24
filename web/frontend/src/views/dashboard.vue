@@ -27,20 +27,22 @@
       :daemon-uptime="daemonUptime"
       :enabled-rules-count="enabledRulesCount"
       :rule-type-summary="ruleTypeSummary"
+      :project-info-items="projectInfoItems"
+      :shortcut-items="shortcutItems"
       @web-start="webStart"
       @web-stop="webStop"
       @web-restart="webRestart"
       @daemon-start="daemonStart"
       @daemon-stop="daemonStop"
       @daemon-restart="daemonRestart"
+      @go-to="goToShortcut"
     />
 
-    <!-- 项目信息与快捷操作 -->
+    <!-- 服务器信息 -->
     <quick-actions-panel
       :t="t"
       :status-store="statusStore"
       :server-info-items="serverInfoItems"
-      @go-to-logs="goToLogs"
     />
   </page-layout>
 </template>
@@ -66,7 +68,9 @@ const {
   daemonStart,
   daemonStop,
   daemonRestart,
-  goToLogs,
+  projectInfoItems,
+  shortcutItems,
+  goToShortcut,
   webRunning,
   webPid,
   launcherPid,

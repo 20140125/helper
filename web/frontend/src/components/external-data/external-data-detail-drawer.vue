@@ -152,7 +152,7 @@ import FormDrawer from '@/components/common/form-drawer.vue';
 import { EXTERNAL_DATA_DETAIL_FIELDS } from '@/constants/external-data';
 import { jsonToMarkdown } from '@/utils/external-data';
 import { writeClipboard } from '@/utils/clipboard';
-import { prettifyJson } from '@/utils/format';
+import { formatExternalSlot, prettifyJson } from '@/utils/format';
 import type { Locale } from '@/types/locale';
 import type { ExternalDataBatch, ExternalDataColumn, ExternalDataItem } from '@/types/external-data';
 
@@ -205,7 +205,7 @@ const batchMeta = computed<Array<{ label: string; value: string }>>(() => {
   return [
     { label: t.colSource, value: batch.source },
     { label: t.colChannel, value: batch.channel },
-    { label: t.colSlot, value: batch.slot },
+    { label: t.colSlot, value: formatExternalSlot(batch.slot) },
     { label: t.colFetchedAt, value: String(batch.fetched_at ?? '') },
     { label: t.colItemCount, value: String(batch.item_count) },
   ];

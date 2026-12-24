@@ -1,4 +1,5 @@
 import type { ChatMessage, ToolImpl } from '@/types/ai-chat';
+import { extractMessageText } from './content';
 import { lastUserText } from './planning';
 
 /** 工具裁剪结果 */
@@ -116,7 +117,7 @@ const SCENARIO_PATTERNS: Array<{ name: string; pattern: RegExp }> = [
   { name: 'ops', pattern: /服务|端口|进程|pid|守护|daemon|launcher|重启|启停|挂了|起不来|排障|排查|报错|日志|cpu|内存|磁盘|资源|状态|提醒没发|脚本没跑|9527|3001/i },
   { name: 'knowledge', pattern: /知识库|文档|规范|怎么用|怎么配置|怎么新增|项目结构|源码|代码|文件|页面在哪|rag|检索|扩展开发/i },
   { name: 'business', pattern: /规则|模板|文案|权限|角色|rbac|webhook|页面|接口|api|缓存|白名单|节假日|工作日|提醒|quotes|会话|历史对话/i },
-  { name: 'external', pattern: /天气|热搜|新闻|行情|股票|基金|黄金|汇率|油价|星座|黄历|日历|历史今天|空气|aqi|地图|地址|路线|poi|经纬度|翻译|ip|联网|搜索|查一下/i },
+  { name: 'external', pattern: /天气|热搜|新闻|行情|股票|基金|黄金|汇率|油价|星座|黄历|日历|历史今天|空气|aqi|地图|地址|路线|路径|规划|导航|出行|通勤|驾车|公交|地铁|步行|骑行|怎么走|多远|多久|poi|经纬度|翻译|ip|联网|搜索|查一下/i },
   { name: 'push', pattern: /推送|发到群|企微|群消息|通知|发群|发消息|send/i },
   { name: 'script', pattern: /脚本|执行|跑一下|出图|卡片|生成图|绘图|架构图|时序图/i },
   { name: 'write', pattern: /修改|改成|设置|设为|新增|创建|删除|清空|覆盖|写入|导入|重建|开启|关闭|保存|编辑|审批|改名/i },
@@ -146,6 +147,22 @@ export const detectToolScenarios = (text: string): string[] => {
  * @description 只影响发给模型的 tool schema 与 system prompt 工具名；工具执行仍走全局 findTool，
  *   因此不会破坏已发生的 tool_call。未命中任何场景时使用 default 小工具包，避免空工具列表。
  */
+/**
+ * 最近几轮用户原话，用于场景检测
+ * @param {ChatMessage[]} messages - 完整会话消息
+ * @param {number} [count] - 取最近几条用户消息
+ * @returns {string} 拼接后的文本
+ * @description 连续追问常是「那它呢」「输出数据展示」这类指代，本轮文本没有场景语义；
+ *   把上一问一起带进来，工具包才不会在追问时突然只剩基础工具。
+ */
+const recentUserText = (messages: ChatMessage[], count = 3): string =>
+  messages
+    .filter((m) => m.role === 'user')
+    .slice(-count)
+    .map((m) => extractMessageText(m.content))
+    .filter(Boolean)
+    .join(' ');
+
 export const selectToolsByScenario = (
   tools: ToolImpl[],
   messagesOrText: ChatMessage[] | string,
@@ -153,12 +170,14 @@ export const selectToolsByScenario = (
   const text = typeof messagesOrText === 'string'
     ? messagesOrText
     : lastUserText(messagesOrText);
-  // 用户显式说出工具名时返回全量，避免裁剪掉他指定的工具
+  // 用户显式说出工具名时返回全量，避免裁剪掉他指定的工具（只看本轮，历史里的工具名不触发）
   const lowerText = text.toLowerCase();
   if (tools.some((tool) => lowerText.includes(tool.name.toLowerCase()))) {
     return { tools, scenarios: ['explicit-tool'], full: true };
   }
-  const scenarios = detectToolScenarios(text);
+  // 场景检测用最近几轮用户原话，保留连续追问的上下文语义
+  const scopeText = typeof messagesOrText === 'string' ? text : recentUserText(messagesOrText);
+  const scenarios = detectToolScenarios(scopeText);
   if (scenarios.includes('all')) {
     return { tools, scenarios, full: true };
   }

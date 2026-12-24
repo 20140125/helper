@@ -194,16 +194,22 @@ export class RulesModel extends BaseModel {
     mergeHandlerRegistries(
       createRuleHandlers(),
       this.templatesStore.createHandlers(),
+      // 规则表单的「模板类型」直接读 store 的响应式选项，避免闭包缓存导致下拉为空、
+      // 以及已选值只显示内部 key（solar_term）而不是显示名
+      { 'messageTemplates.typeOptions': () => this.templatesStore.typeOptions },
     ),
   );
 
   /**
    * 规则表单字段配置
    * @type {ComputedRef<AutoFormField[]>}
-   * @description 根据 rawRuleFields + handlers 动态生成
+   * @description 根据 rawRuleFields + handlers 动态生成；显式依赖模板字典，
+   *   确保 /api/templates 返回后重新增强字段，下拉选项不会停留在空数组
    */
   ruleFormFields: ComputedRef<AutoFormField[]> = computed(() => {
     if (this.rawRuleFields.value.length === 0) return [];
+    // 只依赖配置本身，不在字段增强阶段提前求值 typeOptions（首屏语言包未就绪时会触发 map）
+    void this.templatesStore.config;
     return enhanceFields(this.rawRuleFields.value, this.ruleHandlers.value);
   });
   // ==============================
@@ -411,14 +417,15 @@ export class RulesModel extends BaseModel {
     try {
       await Promise.all([
         this.playgroundStore.fetchTemplates(),
-        this.templatesStore.fetchConfig(),
+        // 强制刷新：进入规则页时确保模板字典是最新的，避免命中旧缓存导致选项为空
+        this.templatesStore.fetchConfig(true),
       ]);
       const fields = this.playgroundStore.getFieldsById('rule-form');
       if (fields.length > 0) {
         this.rawRuleFields.value = fields;
       }
-    } catch {
-      // 静默失败，降级使用空 fields
+    } catch (err) {
+      console.warn('[rules] 表单字段或模板配置加载失败：', (err as Error).message);
     }
   };
 

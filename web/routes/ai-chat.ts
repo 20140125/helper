@@ -861,8 +861,11 @@ router.post('/send', async (req: Request, res: Response) => {
   }
 
   // 6) 跑 Agent Loop，按事件转发到 SSE
-  //    落库保留全部历史，但只把最近 N 条上下文发给 LLM，避免历史无限增长撑爆 token
-  const contextMessages = conv.messages.slice(-LLM_CONTEXT_MESSAGE_LIMIT);
+  //    落库保留全部历史，但只把最近 N 条上下文发给 LLM，避免历史无限增长撑爆 token；
+  //    裁剪后从最近的 user 轮次起始，避免把 assistant 的 tool_calls 与其 tool 结果拆开
+  const tailMessages = conv.messages.slice(-LLM_CONTEXT_MESSAGE_LIMIT);
+  const firstUserIndex = tailMessages.findIndex((m) => m.role === 'user');
+  const contextMessages = firstUserIndex > 0 ? tailMessages.slice(firstUserIndex) : tailMessages;
   try {
     const generator = runAgentLoop({
       messages: [systemPrompt, ...contextMessages],
@@ -890,10 +893,18 @@ router.post('/send', async (req: Request, res: Response) => {
     // 9) 长期记忆沉淀：异步执行，不阻塞本次响应；失败只记日志
     if (finalMessages) {
       const lastAssistant = [...finalMessages].reverse().find((m) => m.role === 'assistant');
+      // 连续追问常是「那它呢」这类指代，把上一问一起交给抽取器，跨轮语义才沉淀得下来
+      const previousUser = conv.messages
+        .slice(0, -1)
+        .filter((m) => m.role === 'user')
+        .slice(-1)
+        .map((m) => extractMessageText(m.content))
+        .join('');
+      const turnUserText = previousUser ? `上一问：${previousUser}\n本轮：${userText}` : userText;
       void rememberFromTurn({
         userEmail: email,
         conversationId: conv.id,
-        userText: userText,
+        userText: turnUserText,
         assistantText: lastAssistant ? extractMessageText(lastAssistant.content) : '',
         model,
       });

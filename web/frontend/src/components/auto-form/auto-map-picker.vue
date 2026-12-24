@@ -235,7 +235,20 @@ const openDialog = (): void => {
 };
 
 /**
- * 初始化地图：以配置城市为中心，绑定点击事件
+ * 恢复编辑态已有坐标：地图居中并打点
+ * @returns {boolean} 坐标有效并已定位返回 true
+ * @description 行内编辑时 model 为「地名|经度,纬度」，打开弹窗需定位到该坐标；
+ *   openDialog 已把坐标写进 pickedLocation，这里只负责地图侧呈现
+ */
+const restorePickedLocation = (): boolean => {
+  const [lng, lat] = pickedLocation.value.split(',').map(Number);
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return false;
+  markPoint({ lng, lat }, pickedName.value || displayText.value);
+  return true;
+};
+
+/**
+ * 初始化地图：已有坐标优先定位打点，否则以配置城市为中心，绑定点击事件
  * @returns {void}
  * @description 重复打开对话框时复用实例，避免多次 new Map 造成容器错乱
  */
@@ -243,10 +256,16 @@ const initMap = (): void => {
   if (!sdk || !mapContainer.value) return;
   if (map) {
     map.clearMap();
+    // clearMap 会移除覆盖物，旧实例引用要一并清掉，否则 markPoint 复用失效的 marker
+    marker = null;
+    infoWindow = null;
+    restorePickedLocation();
     return;
   }
   map = new sdk.Map(mapContainer.value, { zoom: 13, resizeEnable: true });
   map.on('click', onMapClick);
+  // 编辑态直接定位到已有坐标，不再让异步的城市地理编码覆盖中心点
+  if (restorePickedLocation()) return;
   const geocoder = new sdk.Geocoder({ city: city.value });
   geocoder.getLocation(city.value, (status, result) => {
     const first = result.geocodes?.[0]?.location;

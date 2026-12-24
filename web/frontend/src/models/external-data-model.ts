@@ -3,6 +3,7 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { ExternalDataService } from '@/services/external-data-service';
 import { EXTERNAL_DATA_ITEM_PAGE_SIZE, EXTERNAL_DATA_PAGE_SIZE } from '@/constants/external-data';
+import { formatExternalSlot } from '@/utils/format';
 import type { Locale } from '@/types/locale';
 import type {
   ExternalDataBatch,
@@ -10,6 +11,22 @@ import type {
   ExternalDataItem,
   ExternalDataMessages,
 } from '@/types/external-data';
+
+/**
+ * 榜单下拉是否保留为可读选项
+ * @param {string} channel - 接口返回的渠道 / 榜单原值
+ * @returns {boolean} 可读名称返回 true
+ * @description 历史批次里混有日期片段与内部 key（1001 / 10-14 / CN_2026 / all），
+ *   它们是抓取去重键的一部分，不适合给用户当筛选项；接口仍按原值返回，不影响按原值查询
+ */
+const isReadableChannel = (channel: string): boolean => {
+  const text = String(channel ?? '').trim();
+  if (!text || text === 'all') return false;
+  if (/^[\d-]{2,}$/.test(text)) return false;
+  if (/^\d{4}-\d{2}(-\d{2})?/.test(text)) return false;
+  if (/^[A-Z]{2}[_-]\d{4}$/.test(text)) return false;
+  return true;
+};
 
 /**
  * 外部数据管理页面数据模型类
@@ -84,13 +101,6 @@ export class ExternalDataModel extends BaseModel {
   channel: Ref<string> = ref('');
 
   /**
-   * 批次关键字
-   * @type {Ref<string>}
-   * @description 点击查询或回车时才参与请求，输入过程不触发
-   */
-  keyword: Ref<string> = ref('');
-
-  /**
    * 当前页码
    * @type {Ref<number>}
    * @description 从 1 开始，筛选变化后重置为 1
@@ -157,7 +167,11 @@ export class ExternalDataModel extends BaseModel {
     return [
       { colKey: 'source', title: t.colSource, width: 160, ellipsis: true },
       { colKey: 'channel', title: t.colChannel, width: 140, ellipsis: true },
-      { colKey: 'slot', title: t.colSlot, width: 180, ellipsis: true },
+      {
+        colKey: 'slot', title: t.colSlot, width: 180, ellipsis: true,
+        // 只展示日期；小时槽是批次去重键的一部分，详情/删除仍用原始 row.slot
+        cell: (_h: unknown, ctx: { row: ExternalDataBatch }): string => formatExternalSlot(ctx.row.slot),
+      },
       { colKey: 'fetched_at', title: t.colFetchedAt, width: 180, ellipsis: true },
       { colKey: 'item_count', title: t.colItemCount, width: 110 },
       { colKey: 'actions', title: t.colActions, width: 160 },
@@ -191,12 +205,14 @@ export class ExternalDataModel extends BaseModel {
     this.sources.value.map((item) => ({ label: item, value: item })));
 
   /**
-   * 渠道筛选下拉选项
+   * 榜单筛选下拉选项
    * @type {ComputedRef<Array<{ label: string; value: string }>>}
-   * @description 选项值来自后端返回的渠道清单，清空由 clearable 承担
+   * @description 只保留可读榜单名，过滤掉日期片段与内部 key；清空由 clearable 承担
    */
   channelOptions: ComputedRef<Array<{ label: string; value: string }>> = computed(() =>
-    this.channels.value.map((item) => ({ label: item, value: item })));
+    this.channels.value
+      .filter(isReadableChannel)
+      .map((item) => ({ label: item, value: item })));
 
   // ==============================
   // 公共方法
@@ -212,7 +228,6 @@ export class ExternalDataModel extends BaseModel {
       const res = await this.service.fetchBatches({
         source: this.source.value || undefined,
         channel: this.channel.value || undefined,
-        keyword: this.keyword.value.trim() || undefined,
         limit: this.pageSize,
         offset: (this.page.value - 1) * this.pageSize,
       });
@@ -237,7 +252,7 @@ export class ExternalDataModel extends BaseModel {
 
   /**
    * 提交筛选条件，重置到第一页
-   * @description 下拉变化、关键字回车与搜索按钮共用同一入口
+   * @description 数据源 / 榜单下拉变化即触发，不再需要关键字与搜索按钮
    */
   handleSearch = (): void => {
     this.page.value = 1;
@@ -246,12 +261,11 @@ export class ExternalDataModel extends BaseModel {
 
   /**
    * 重置全部筛选条件并重新查询
-   * @description 清空来源、渠道与关键字后回到第一页
+   * @description 清空来源与渠道后回到第一页
    */
   resetFilters = (): void => {
     this.source.value = '';
     this.channel.value = '';
-    this.keyword.value = '';
     this.page.value = 1;
     void this.loadBatches();
   };

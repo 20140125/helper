@@ -3591,5 +3591,17 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'aiChatAdmin.viewSkillDoc', 'aiChatAdmin', '["aiChatAdmin","viewSkillDoc"]', 'View skill doc', 'text', 6322),
   ('zh', 'aiChatAdmin.viewSkillDoc', 'aiChatAdmin', '["aiChatAdmin","viewSkillDoc"]', '查看技能说明书', 'text', 6322),
   ('en', 'skillStore.locateNotFound', 'skillStore', '["skillStore","locateNotFound"]', 'No matching skill doc found; showing all skills', 'text', 6323),
-  ('zh', 'skillStore.locateNotFound', 'skillStore', '["skillStore","locateNotFound"]', '未找到对应的说明书，已显示全部技能', 'text', 6323)
+  ('zh', 'skillStore.locateNotFound', 'skillStore', '["skillStore","locateNotFound"]', '未找到对应的说明书，已显示全部技能', 'text', 6323),
+  ('en', 'brand.wordmark', 'brand', '["brand","wordmark"]', 'HELPER', 'text', 6324),
+  ('zh', 'brand.wordmark', 'brand', '["brand","wordmark"]', 'HELPER', 'text', 6324),
+  ('en', 'brand.tagline', 'brand', '["brand","tagline"]', 'Reminders that run themselves', 'text', 6325),
+  ('zh', 'brand.tagline', 'brand', '["brand","tagline"]', '让提醒自己跑起来', 'text', 6325),
+  ('en', 'dashboard.currentAccount', 'dashboard', '["dashboard","currentAccount"]', 'Current account', 'text', 6326),
+  ('zh', 'dashboard.currentAccount', 'dashboard', '["dashboard","currentAccount"]', '当前账号', 'text', 6326),
+  ('en', 'dashboard.platform', 'dashboard', '["dashboard","platform"]', 'Platform', 'text', 6327),
+  ('zh', 'dashboard.platform', 'dashboard', '["dashboard","platform"]', '系统标识', 'text', 6327),
+  ('en', 'dashboard.logSources', 'dashboard', '["dashboard","logSources"]', 'Log sources', 'text', 6328),
+  ('zh', 'dashboard.logSources', 'dashboard', '["dashboard","logSources"]', '日志来源', 'text', 6328),
+  ('en', 'dashboard.navPages', 'dashboard', '["dashboard","navPages"]', 'Pages', 'text', 6329),
+  ('zh', 'dashboard.navPages', 'dashboard', '["dashboard","navPages"]', '导航页面', 'text', 6329)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);

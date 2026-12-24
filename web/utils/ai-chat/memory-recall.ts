@@ -74,8 +74,8 @@ export const rankMemoriesByQuery = (items: MemoryItem[], query: string): MemoryR
  * @param {number} [limit] - 最多注入条数
  * @param {number} [fallbackCount] - 相关命中不足时最多补足的常驻条数
  * @returns {MemoryRecallPlan} 注入顺序与命中明细
- * @description 相关命中优先且不强行塞满 limit；常驻条目按历史热度取，用于保住用户画像，
- *   只在相关条目不够时补齐，因此不会再出现「十来条固定老记忆占满上下文」的情况。
+ * @description 相关命中优先且不强行塞满 limit；兜底位一半给最近沉淀的记忆、一半给高频常驻条目，
+ *   保住用户画像的同时让上一轮刚记下的事实能进入下一轮，避免老高频条目长期霸占上下文。
  */
 export const planMemoryRecall = (
   items: MemoryItem[],
@@ -86,17 +86,24 @@ export const planMemoryRecall = (
   const relevant = rankMemoriesByQuery(items, query).slice(0, limit);
   const pickedIds = new Set(relevant.map((hit) => hit.id));
   const fallbackRoom = Math.min(fallbackCount, Math.max(0, limit - relevant.length));
-  const fallback = [...items]
-    .sort((a, b) => b.hits - a.hits || b.updated_at - a.updated_at)
-    .filter((item) => !pickedIds.has(item.id))
-    .slice(0, fallbackRoom)
-    .map((item): MemoryRecallHit => ({
+  const rest = items.filter((item) => !pickedIds.has(item.id));
+  const recent = [...rest].sort((a, b) => b.updated_at - a.updated_at || b.hits - a.hits);
+  const frequent = [...rest].sort((a, b) => b.hits - a.hits || b.updated_at - a.updated_at);
+  const recentRoom = Math.ceil(fallbackRoom / 2);
+  const fallback: MemoryRecallHit[] = [];
+  const usedIds = new Set<string>();
+  for (const item of [...recent.slice(0, recentRoom), ...frequent]) {
+    if (fallback.length >= fallbackRoom) break;
+    if (usedIds.has(item.id)) continue;
+    usedIds.add(item.id);
+    fallback.push({
       id: item.id,
       content: item.content,
       score: 0,
       matched: [],
       reason: 'fallback',
-    }));
+    });
+  }
   const hits = [...relevant, ...fallback];
   return { ids: hits.map((hit) => hit.id), hits };
 };

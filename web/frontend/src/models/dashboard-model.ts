@@ -6,6 +6,8 @@ import { WebServiceService } from '@/services/web-service-service';
 import { useStatusStore } from '@/stores/status';
 import { useRulesStore } from '@/stores/rules';
 import { useBootstrapStore } from '@/stores/bootstrap';
+import { useNavigationStore } from '@/stores/navigation';
+import type { Permission } from '@/types/permission';
 import { getRuleTypeLabel, getWeekdays } from '@/constants/rules';
 import { BaseModel } from '@/models/base-model';
 import { formatUptimeSeconds, formatBytesUsage } from '@/utils/format';
@@ -176,6 +178,45 @@ export class DashboardModel extends BaseModel {
       { label: 'Node.js', value: this.statusStore.nodeVersion },
     ];
     return items.filter((item) => !!item.value);
+  });
+
+  /**
+   * 项目信息条目
+   * @type {ComputedRef<Array<{label: string, value: string}>>}
+   * @description 全部复用首屏聚合、账号、导航与语言包已有数据，不额外请求接口
+   */
+  projectInfoItems: ComputedRef<Array<{ label: string; value: string }>> = computed(() => {
+    const d = this.localeStore.t.dashboard;
+    const brand = this.localeStore.t.brand;
+    const items = [
+      { label: d.projectDir, value: this.statusStore.projectDir },
+      { label: d.platform, value: `${brand.wordmark} · ${brand.tagline}` },
+      { label: d.currentAccount, value: this.authStore.email },
+      { label: d.logSources, value: String(useBootstrapStore().logs.length) },
+      { label: d.navPages, value: String(useNavigationStore().items.length) },
+    ];
+    return items.filter((item) => !!item.value);
+  });
+
+  /**
+   * 快捷操作入口
+   * @type {ComputedRef<Array<{label: string, icon: string, route: string}>>}
+   * @description 只放高频只读页面，按当前账号的 VIEW 权限过滤；文案复用 menu / dashboard 命名空间
+   */
+  shortcutItems: ComputedRef<Array<{ label: string; icon: string; route: string }>> = computed(() => {
+    const t = this.localeStore.t;
+    const candidates: Array<{ label: string; icon: string; route: string; permission: Permission }> = [
+      { label: t.dashboard.shortcutLogs, icon: 'file-paste', route: 'logs', permission: 'logs:view' },
+      { label: t.menu.config, icon: 'setting', route: 'config', permission: 'config:view' },
+      { label: t.menu.rules, icon: 'filter', route: 'rules', permission: 'rules:view' },
+      { label: t.menu.externalData, icon: 'data', route: 'external-data', permission: 'cache:view' },
+      { label: t.menu.aiChatAdmin, icon: 'chart-bubble', route: 'ai-chat-admin', permission: 'ai-chat:view' },
+      { label: t.menu.approvals, icon: 'check-circle', route: 'approvals', permission: 'ai-approvals:view' },
+      { label: t.menu.database, icon: 'server', route: 'database', permission: 'database:view' },
+    ];
+    return candidates
+      .filter((item) => this.permissionStore.hasPermission(item.permission))
+      .map(({ label, icon, route }) => ({ label, icon, route }));
   });
 
   /**
@@ -461,6 +502,15 @@ export class DashboardModel extends BaseModel {
    */
   goToLogs = (): void => {
     this.router.push({ name: 'logs' });
+  };
+
+  /**
+   * 跳转到快捷操作指定页面
+   * @param {string} name - 路由名（来自 hp_nav_items 下发的可访问页面）
+   * @returns {void}
+   */
+  goToShortcut = (name: string): void => {
+    this.router.push({ name });
   };
 
   /**

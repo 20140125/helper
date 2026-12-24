@@ -317,8 +317,9 @@ main() {
         else
             FROM_IN="work"; TO_IN="home"
         fi
-        from_addr=$(resolve_place "$FROM_IN")
-        to_addr=$(resolve_place "$TO_IN")
+        # 别名展开后可能仍是「地名|经度,纬度」（配置页/地图选点口径），再解析一次直接取坐标
+        from_addr=$(resolve_place "$(resolve_place "$FROM_IN")")
+        to_addr=$(resolve_place "$(resolve_place "$TO_IN")")
     else
         # 传了就必须成对，单边没法规划路线
         if [ -z "$from_addr" ] || [ -z "$to_addr" ]; then

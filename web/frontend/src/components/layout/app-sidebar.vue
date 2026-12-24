@@ -13,13 +13,16 @@
     :style="isMobile ? {} : { width: collapsed ? '64px' : '220px' }"
   >
     <div class="sidebar-inner">
-      <!-- Logo -->
+      <!-- 品牌区：米色纸感底 + 金色描线铃铛 + HELPER 字标 + 定位语 -->
       <div class="sidebar-logo">
         <div class="logo-icon">
-          <t-icon name="notification" size="20px" style="color: var(--sidebar-logo-icon-color, #fff);" />
+          <t-icon name="notification" size="20px" />
         </div>
         <transition name="fade">
-          <span v-if="!isMobile ? !collapsed : true" class="logo-text">{{ t.sidebar.appName }}</span>
+          <div v-if="!isMobile ? !collapsed : true" class="logo-brand">
+            <span class="logo-text" :title="t.sidebar.appName">{{ t.brand.wordmark }}</span>
+            <span class="logo-tagline">{{ t.brand.tagline }}</span>
+          </div>
         </transition>
         <!-- 移动端关闭按钮 -->
         <t-button

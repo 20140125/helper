@@ -7,6 +7,7 @@ import {
   isCoord,
   readGeocodeCache,
   writeGeocodeCache,
+  resolvePlaceAlias,
 } from './_amap-shared';
 
 /** 归一化后的入参（模块内部使用，不对外暴露） */
@@ -37,7 +38,8 @@ const fieldText = (record: Record<string, unknown>, key: string): string => Stri
  * @returns {GeocodeParams} 归一化参数
  */
 const parseParams = (args: Record<string, unknown>): GeocodeParams => ({
-  address: paramText(args.address),
+  // 「家 / 公司」别名先解析成系统配置中的地址或坐标
+  address: resolvePlaceAlias(paramText(args.address)),
   location: paramText(args.location).replace(/\s/g, ''),
   city: paramText(args.city),
 });
@@ -144,6 +146,15 @@ const buildForwardResult = (
 const forwardGeocode = async (key: string, params: GeocodeParams): Promise<ToolResult> => {
   // 原实现 `city ? `${address}` : address` 与 address 等价，缓存键保持不变
   const cacheKey = params.address;
+  // 别名解析后可能直接是坐标（家/公司配置为「地名|经度,纬度」），不必再打地理编码接口
+  if (isCoord(cacheKey)) {
+    const coord = cacheKey.replace(/\s/g, '');
+    return {
+      ok: true,
+      data: { address: params.address, location: coord, from_cache: true },
+      summary: `${params.address} → ${coord}（系统配置）`,
+    };
+  }
   const cached = (await readGeocodeCache())[cacheKey];
   if (cached) {
     return {

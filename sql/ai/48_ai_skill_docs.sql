@@ -96,7 +96,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 只读、无权限码、无需用户同意；共享层 250ms 节流、8s 超时，连续调用会排队。
 - `AMAP_KEY` 从进程变量或 `web/.env` 读、缓存 5 分钟，必须是 Web 服务 API 类型。
 - `level` / `center` / `adcode` 照抄返回，禁止编造；固定 `extensions=base`，拿不到边界 / 商圈 / 街道多边形。', '{"type":"object","required":["keywords"],"properties":{"keywords":{"type":"string","description":"行政区名称，如\\"广东\\"\\"深圳\\"\\"南山区\\"；也接受 adcode"},"subdistrict":{"type":"number","description":"是否返回下级：0 不返回（默认）/ 1 返回下一级 / 2 返回下两级"}}}', '[]', 1, 0),
-  ('amap_geocode', '地址与坐标互转：传 `address` 出坐标，传 `location` 反查地址与省市区 `adcode`。问「深圳北站的经纬度」「113.93,22.53 是哪儿」时用；周边商户用 `amap_poi`，候选用 `amap_inputtips`，区划层级用 `amap_district`。Schema 两参数非必填、实现却要求至少一个且 `location` 优先；正向写 `hp_cache_amap_geocode`，命中缓存只回坐标不带省市区；只读。', 'read', '["amap_geocode"]', '# amap_geocode
+  ('amap_geocode', '地址与坐标互转：传 `address` 出坐标，传 `location` 反查地址与省市区 `adcode`。问「深圳北站的经纬度」「113.93,22.53 是哪儿」时用；周边商户用 `amap_poi`，候选用 `amap_inputtips`，区划层级用 `amap_district`。Schema 两参数非必填、实现却要求至少一个且 `location` 优先；正向写 `hp_cache_amap_geocode`，命中缓存只回坐标不带省市区；只读。 地点支持别名 家/home、公司/work（自动取系统配置中的家/公司地址），无需反问用户要具体地址；', 'read', '["amap_geocode"]', '# amap_geocode
 
 地址与坐标二合一，触发于「市民中心的坐标」「113.93,22.53 是什么地方」。
 
@@ -208,7 +208,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 ## 注意事项
 - 只读、无权限码、无需同意，但周边模式解析中文地址会写 `hp_cache_amap_geocode`；共享层 250ms 节流、8s 超时。', '{"type":"object","required":["keywords"],"properties":{"city":{"type":"string","description":"城市名（关键字搜索时用于限定范围，能提高准确度）"},"types":{"type":"string","description":"POI 类型编码（如\\"餐饮服务\\"\\"加油站\\"），可选，与 keywords 二选一或同时给"},"offset":{"type":"number","description":"返回条数，默认 8，最大 25"},"radius":{"type":"number","description":"周边搜索半径（米），默认 1000，最大 50000"},"keywords":{"type":"string","description":"搜索关键字，如\\"川菜\\"\\"充电桩\\"\\"停车场\\"\\"星巴克\\""},"location":{"type":"string","description":"中心点：中文地址或\\"经度,纬度\\"；给了就按周边搜索"}}}', '[]', 1, 0),
-  ('amap_route', '高德路线规划：`origin` / `destination` 必填（中文地址或坐标，先解析成经纬度），返回距离、耗时与步骤 / 换乘。问「从公司到机场开车多久」「怎么坐地铁去市民中心」时用；找地点用 `amap_poi`，单点坐标用 `amap_geocode`，出图用 `amap_static_map`。`mode` 只认 `driving` / `transit` / `walking` / `bicycling`，其余回退 `driving`；`transit` 必须带 `city`；只读。', 'read', '["amap_route"]', '# amap_route
+  ('amap_route', '高德路线规划：`origin` / `destination` 必填（中文地址或坐标，先解析成经纬度），返回距离、耗时与步骤 / 换乘。问「从公司到机场开车多久」「怎么坐地铁去市民中心」时用；找地点用 `amap_poi`，单点坐标用 `amap_geocode`，出图用 `amap_static_map`。`mode` 只认 `driving` / `transit` / `walking` / `bicycling`，其余回退 `driving`；`transit` 必须带 `city`；只读。 地点支持别名 家/home、公司/work（自动取系统配置中的家/公司地址），无需反问用户要具体地址；', 'read', '["amap_route"]', '# amap_route
 
 两点之间的驾车 / 公交 / 步行 / 骑行路线，返回距离、预计耗时与关键步骤，触发于「从公司到宝安机场开车要多久」。
 

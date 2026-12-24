@@ -120,3 +120,12 @@ export const formatLogTime = (loggedAt: string): string => {
   const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/.exec(loggedAt);
   return match ? `${match[1]} ${match[2]}` : loggedAt;
 };
+
+/**
+ * 外部数据时间槽展示为日期
+ * @description slot 形如 YYYY-MM-DD 或 YYYY-MM-DDTHH，T 后的小时槽只用于批次去重与最新批次判定；
+ *              列表列与批次详情共用此函数，接口参数仍传原始 slot
+ * @param {string} slot - 原始时间槽
+ * @returns {string} 形如 2026-12-23 的日期
+ */
+export const formatExternalSlot = (slot: string): string => String(slot ?? '').split('T')[0];

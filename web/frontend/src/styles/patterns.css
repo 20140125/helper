@@ -11,7 +11,8 @@
 }
 
 .u-empty-state__icon {
-  opacity: 0.3;
+  color: var(--brand-gold);
+  opacity: 0.65;
   margin-bottom: 12px;
 }
 

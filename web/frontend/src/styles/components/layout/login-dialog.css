@@ -31,36 +31,50 @@
   width: 48px;
   height: 48px;
   border-radius: 14px;
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  color: #fff;
+  background: var(--brand-paper);
+  border: 1px solid var(--brand-gold);
+  color: var(--brand-gold);
   margin-bottom: 16px;
-  box-shadow:
-    0 8px 24px rgba(99, 102, 241, 0.4),
-    0 2px 8px rgba(99, 102, 241, 0.2);
+  box-shadow: 0 8px 24px rgba(200, 162, 74, 0.18);
   position: relative;
 }
 
-/* 图标光晕 */
+/* 图标光晕：金色细描线外圈 */
 .login-card__icon-wrap::before {
   content: '';
   position: absolute;
   inset: -6px;
   border-radius: 24px;
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(139, 92, 246, 0.1));
+  border: 1px solid rgba(200, 162, 74, 0.35);
   z-index: -1;
+}
+
+.login-card__wordmark {
+  color: var(--brand-gold);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  margin-bottom: 6px;
+}
+
+.login-card__tagline {
+  color: var(--brand-gold);
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  margin: 0 0 12px;
 }
 
 .login-card__title {
   font-size: 20px;
   font-weight: 700;
-  color: #111827;
+  color: var(--text-primary);
   margin: 0 0 8px;
   letter-spacing: -0.3px;
 }
 
 .login-card__desc {
   font-size: 14px;
-  color: #9ca3af;
+  color: var(--text-secondary);
   margin: 0;
   line-height: 1.6;
 }
@@ -92,24 +106,24 @@
 /* 输入框样式 */
 .login-form__input :deep(.t-input) {
   border-radius: 10px;
-  border-color: #e5e7eb;
-  background: #f9fafb;
+  border-color: var(--border-color);
+  background: var(--input-bg);
   transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
 }
 
 .login-form__input :deep(.t-input:hover) {
-  border-color: #a5b4fc;
-  background: #fff;
+  border-color: var(--border-hover);
+  background: var(--bg-card);
 }
 
 .login-form__input :deep(.t-input.t-is-focused) {
-  border-color: #6366f1;
-  background: #fff;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+  border-color: var(--accent-primary);
+  background: var(--bg-card);
+  box-shadow: 0 0 0 3px rgba(var(--accent-primary-rgb, 99, 102, 241), 0.12);
 }
 
 .login-form__input :deep(.t-input__prefix) {
-  color: #9ca3af;
+  color: var(--text-secondary);
 }
 
 /* 验证码行 */
@@ -129,14 +143,14 @@
   white-space: nowrap;
   min-width: 120px;
   border-radius: 10px !important;
-  border-color: #6366f1 !important;
-  color: #6366f1 !important;
+  border-color: var(--brand-gold) !important;
+  color: var(--brand-gold) !important;
   font-weight: 500;
   transition: background 0.2s, color 0.2s !important;
 }
 
 .login-form__send-btn:hover:not(:disabled) {
-  background: rgba(99, 102, 241, 0.06) !important;
+  background: rgba(200, 162, 74, 0.08) !important;
 }
 
 /* 登录按钮 */
@@ -146,20 +160,22 @@
   font-weight: 600 !important;
   letter-spacing: 1px;
   height: 48px !important;
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%) !important;
-  border: none !important;
-  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.45);
+  /* 品牌 CTA：米色纸感底 + 金色描线，与 HELPER 字标、favicon 同一套符号 */
+  background: var(--brand-paper) !important;
+  border: 1px solid var(--brand-gold) !important;
+  color: #111827 !important;
+  box-shadow: 0 4px 16px rgba(200, 162, 74, 0.25) !important;
   transition: box-shadow 0.2s, transform 0.15s !important;
 }
 
 .login-form__submit-btn:hover:not(:disabled) {
-  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.55) !important;
+  box-shadow: 0 8px 24px rgba(200, 162, 74, 0.4) !important;
   transform: translateY(-1px);
 }
 
 .login-form__submit-btn:active {
   transform: translateY(0) !important;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35) !important;
+  box-shadow: 0 2px 8px rgba(200, 162, 74, 0.25) !important;
 }
 
 /* 错误提示样式 */
@@ -178,7 +194,7 @@
   border-radius: 8px;
   background: rgba(16, 185, 129, 0.08);
   border: 1px solid rgba(16, 185, 129, 0.2);
-  color: #059669;
+  color: var(--accent-green);
   font-size: 13px;
   line-height: 1.5;
 }
