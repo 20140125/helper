@@ -82,6 +82,13 @@
               @update:model-value="(val) => (section.form!.value = val)"
             />
           </template>
+
+          <!-- 登录验证码邮件：编辑中的表单值实时驱动邮件预览 -->
+          <auth-code-mail-preview
+            v-if="section.key === 'authCodeMail'"
+            :t="t"
+            :form="authCodeMailForm"
+          />
         </config-section-card>
       </div>
     </div>
@@ -96,10 +103,12 @@ import ConfigSectionCard from '@/components/config/config-section-card.vue';
 import AutoForm from '@/components/auto-form/index.vue';
 import WebhookSection from '@/components/config/webhook-section.vue';
 import BackgroundSection from '@/components/config/background-section.vue';
+import AuthCodeMailPreview from '@/components/config/auth-code-mail-preview.vue';
 
 const {
   t,
   pageLoading,
+  authCodeMailForm,
   editingKey,
   sectionColumns,
   getColumnRef,

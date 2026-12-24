@@ -58,7 +58,7 @@ cd helper
 
 # 2. 配置环境变量
 cp web/.env.example web/.env
-# 编辑 .env，填写企业微信 Webhook 和 API Keys
+# .env 只填 DB_* 数据库连接；Webhook 与 API Keys 在 Web 管理界面 /「系统配置」页维护（存 hp_env_config）
 
 # 3. 安装 Python 依赖
 pip3 install lunar-python

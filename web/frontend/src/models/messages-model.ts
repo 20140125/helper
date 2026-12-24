@@ -248,6 +248,21 @@ export class MessagesModel extends BaseModel {
   /** 默认接入坐席号（第一个在线坐席） */
   mySeatNo = computed(() => this.seats.value.find((seat) => seat.status === 'online')?.seat_no ?? '');
 
+  /**
+   * 客服概览下发的坐席身份标记
+   * @type {Ref<boolean>}
+   * @description 由 /support/overview 按席位绑定账号判定，与 messages:support 权限解耦
+   */
+  isSeat: Ref<boolean> = ref(false);
+
+  /**
+   * 当前登录人是否为人工客服坐席
+   * @type {ComputedRef<boolean>}
+   * @description 坐席不该看到用户侧「联系人工客服」入口，也不该给自己发起服务请求；
+   *   seats 兼容旧版聚合数据（只有有客服权限时才下发）
+   */
+  isSupportSeat = computed<boolean>(() => this.isSeat.value || this.seats.value.length > 0);
+
   /** 人工客服会话 ID：未读角标与状态反馈都按该会话聚合 */
   supportConversationId: Ref<number> = ref(0);
 
@@ -293,8 +308,12 @@ export class MessagesModel extends BaseModel {
     );
   });
 
-  /** 未读总数：统一收件箱口径，聊天消息也已写入 hp_user_messages */
-  totalUnread = computed(() => this.realtime.unread);
+  /**
+   * 收件箱未读数
+   * @type {ComputedRef<number>}
+   * @description 与「我的消息」列表同源；全局 unread 还含被列表过滤的 chat / user 类型，顶栏角标仍按 tab 汇总
+   */
+  totalUnread = computed(() => this.messages.value.length);
 
   /** 记录当前会话草稿，供切换会话时恢复 */
   saveDraft = (value: string): void => {
@@ -416,21 +435,6 @@ export class MessagesModel extends BaseModel {
       const res = await this.service.setPreference(channel, enabled);
       if (res.code !== 0) throw new Error(res.message);
       if (this.overview.value) this.overview.value.preferences[channel] = enabled;
-    } catch (err) {
-      MessagePlugin.error((err as Error).message);
-    }
-  };
-
-  /**
-   * 设置规则提醒实时推送总开关
-   * @param {boolean} enabled - 是否启用
-   * @returns {Promise<void>}
-   */
-  setGlobalSwitch = async (enabled: boolean): Promise<void> => {
-    try {
-      const res = await this.service.setGlobalSwitch(enabled);
-      if (res.code !== 0) throw new Error(res.message);
-      if (this.overview.value) this.overview.value.globalEnabled = enabled;
     } catch (err) {
       MessagePlugin.error((err as Error).message);
     }
@@ -823,8 +827,16 @@ export class MessagesModel extends BaseModel {
         (seat) => seat.seat_no === res.data.seatNo,
       )?.display_name ?? '';
       this.seats.value = res.data.seats;
+      this.isSeat.value = Boolean(res.data.isSeat);
       this.pendingSupport.value = res.data.pending;
       this.queuePosition.value = res.data.queuePosition ?? 0;
+      // 刷新页面后恢复坐席正在服务的用户，避免回复落到普通单聊通道；
+      // 已切到别的联系人时不改，防止 refreshChat 拿 servingPeer 错拉客服会话历史
+      const ownedSeats = new Set(this.seats.value.map((seat) => seat.seat_no));
+      const serving = (res.data.pending ?? []).find(
+        (item) => item.status === 'human' && item.seat_no && ownedSeats.has(item.seat_no),
+      )?.user_email ?? '';
+      if (!this.chatPeer.value || this.chatPeer.value === serving) this.servingPeer.value = serving;
     } catch (err) {
       MessagePlugin.error((err as Error).message);
     }
@@ -837,6 +849,7 @@ export class MessagesModel extends BaseModel {
    * @returns {Promise<void>}
    */
   openSupport = async (): Promise<void> => {
+    if (this.isSupportSeat.value) return;
     await this.openChat(this.supportPeer);
     await this.loadSupport();
     if (this.supportStatus.value !== 'idle' || this.supportRequesting) return;
@@ -856,6 +869,8 @@ export class MessagesModel extends BaseModel {
    * 人工客服接入某个会话
    * @param {string} userEmail - 提问用户邮箱
    * @returns {Promise<void>}
+   * @description 已由本坐席接入时后端幂等返回；此时 openChat 会短路，需主动刷新历史并给出提示，
+   *   否则按钮看起来毫无反应，刷新页面后也会丢失 servingPeer 导致回复走错通道
    */
   takeSupport = async (userEmail: string): Promise<void> => {
     if (!this.mySeatNo.value) return;
@@ -865,6 +880,8 @@ export class MessagesModel extends BaseModel {
       this.servingPeer.value = userEmail;
       this.supportSeat.value = res.data.seatNo;
       await Promise.all([this.openChat(userEmail), this.loadSupport()]);
+      if (this.chatPeer.value === userEmail) await this.refreshChat();
+      MessagePlugin.success(this.localeStore.t.messages.supportResumed);
     } catch (err) {
       MessagePlugin.error((err as Error).message);
     }
@@ -933,18 +950,21 @@ export const useMessagesModel = () => {
    * 消费「联系人工客服」跳转意图
    * @description 打开客服会话后立刻从 URL 抹掉 support 参数：既保证已在消息中心时
    *   从 AI 抽屉跳转也能生效，也保证下次点击仍能触发同一个意图，URL 保持干净。
-   * @returns {void}
+   *   先等客服概览返回再判断坐席身份，避免首屏异步时序让坐席绕过入口收敛。
+   * @returns {Promise<void>}
    */
-  const consumeSupportIntent = (): void => {
+  const consumeSupportIntent = async (): Promise<void> => {
     model.tab.value = 'chat';
-    void model.openSupport();
     void router.replace({ query: { ...route.query, support: undefined } });
+    await model.loadSupport();
+    if (model.isSupportSeat.value) return;
+    void model.openSupport();
   };
 
   onMounted(() => {
     model.mounted();
     if (route.query.tab === 'chat') model.tab.value = 'chat';
-    if (route.query.support === '1') consumeSupportIntent();
+    if (route.query.support === '1') void consumeSupportIntent();
   });
 
   // 已在消息中心时再点顶栏铃铛，query 变化也要能切换标签
@@ -954,7 +974,7 @@ export const useMessagesModel = () => {
 
   // AI 助手抽屉 / 顶栏带 support=1 时，无论是否已在本页都要直达人工客服会话
   watch(() => route.query.support, (value) => {
-    if (value === '1') consumeSupportIntent();
+    if (value === '1') void consumeSupportIntent();
   });
 
   watch(model.draft, (value) => { model.saveDraft(value); });

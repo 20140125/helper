@@ -36,6 +36,11 @@ import { queryCacheTool } from '@/utils/ai-chat/tools/query-cache-tool';
 import { translateTool } from '@/utils/ai-chat/tools/translate-tool';
 import { loadSkillTool } from '@/utils/ai-chat/tools/load-skill-tool';
 import { skillStoreTool } from '@/utils/ai-chat/tools/skill-store-tool';
+import { manageGreetingsTool } from '@/utils/ai-chat/tools/manage-greetings-tool';
+import { applyWrites, parseWrites } from '@/utils/ai-chat/tools/_greetings-write';
+import { selectToolsByScenario } from '@/utils/ai-chat/tool-scope';
+import { buildSystemPrompt } from '@/utils/ai-chat/system-prompt';
+import { refreshAiPrompt } from '@/utils/ai-chat/persona-store';
 import { queryProjectMapTool } from '@/utils/ai-chat/tools/query-project-map-tool';
 import { readProjectFileTool } from '@/utils/ai-chat/tools/read-project-file-tool';
 import {
@@ -46,7 +51,9 @@ import {
   parseSkillFrontmatter,
   initAiSkillDocs,
 } from '@/utils/ai-chat/skill-docs';
-import type { ToolContext, ToolImplementation, ToolResult } from '@/types/ai-chat';
+import { APPROVABLE_TOOLS, MUTATION_TOOLS, SIDE_EFFECT_TOOLS } from '@/types/ai-chat';
+import type { ToolContext, ToolImpl, ToolImplementation, ToolResult } from '@/types/ai-chat';
+import type { GreetingItem } from '@/types/greetings';
 
 /**
  * 评测用「全权限」集合：由工具与技能文档声明的权限码推导，不再依赖本地枚举
@@ -575,13 +582,23 @@ test('amap/新工具内部模块未被注册成工具', () => {
   assert.ok(!ALL_TOOLS.some((t) => t.name.startsWith('_')), '存在下划线开头的工具名');
 });
 
+/**
+ * 需要高德 Key 的参数防御用例：未配置时跳过，避免把断言变成环境检查
+ * @description 高德工具先校验 AMAP_KEY 再校验入参，CI / 本地无 Key 时这些提示不可达
+ */
+const requireAmapKey = (): void => {
+  if (!process.env.AMAP_KEY?.trim()) skip('未配置 AMAP_KEY');
+};
+
 test('amap_geocode/缺少入参时给可恢复提示', async () => {
+  requireAmapKey();
   const tool = findTool('amap_geocode');
   assert.ok(tool);
   expectFailureWithHint(await invoke(tool, {}), 'address');
 });
 
 test('amap_geocode/坐标格式非法时给可恢复提示', async () => {
+  requireAmapKey();
   const tool = findTool('amap_geocode');
   assert.ok(tool);
   // 传非坐标字符串：应被拦下而不是打接口
@@ -589,18 +606,21 @@ test('amap_geocode/坐标格式非法时给可恢复提示', async () => {
 });
 
 test('amap_inputtips/缺少关键字时给可恢复提示', async () => {
+  requireAmapKey();
   const tool = findTool('amap_inputtips');
   assert.ok(tool);
   expectFailureWithHint(await invoke(tool, { city: '深圳' }), 'keywords');
 });
 
 test('amap_district/缺少关键字时给可恢复提示', async () => {
+  requireAmapKey();
   const tool = findTool('amap_district');
   assert.ok(tool);
   expectFailureWithHint(await invoke(tool, {}), 'keywords');
 });
 
 test('amap_static_map/缺少位置或尺寸格式非法时给可恢复提示', async () => {
+  requireAmapKey();
   const tool = findTool('amap_static_map');
   assert.ok(tool);
   expectFailureWithHint(await invoke(tool, {}), 'location');
@@ -619,6 +639,198 @@ test('amap_static_map/图片地址走本站代理且不泄露 Key', async () => 
   assert.ok(!url.includes('restapi.amap.com'), '不应直接引用高德域名');
 });
 
+// ──────────────────────────
+// manage_greetings：任意分组 / 批量写入的纯逻辑与硬约束
+// ──────────────────────────
+
+/** 祝福语写入演算用的两条现有条目（立春 + 一条生日模板） */
+const greetingFixture = (): GreetingItem[] => [
+  { id: 'solar_terms::立春', group: 'solar_terms', name: '立春', content: '旧内容' },
+  { id: 'birthday::0', group: 'birthday', name: '', content: '生日快乐' },
+];
+
+test('manage_greetings/契约：登记 mutation 说明书但不自动建审批单', () => {
+  assert.ok(findTool('manage_greetings'), 'manage_greetings 未注册');
+  assert.deepEqual(getToolRecord('manage_greetings')?.requiredPermissions, ['greetings:edit']);
+  const props = getToolSchema('manage_greetings')?.properties ?? {};
+  ['action', 'items', 'group', 'content', 'user_consent_phrase'].forEach((key) => {
+    assert.ok(key in props, `参数 schema 缺少 ${key}`);
+  });
+  assert.ok(SIDE_EFFECT_TOOLS.includes('manage_greetings'), '应列入串行执行的副作用工具');
+  assert.ok(!MUTATION_TOOLS.includes('manage_greetings'), '内容编辑不应被严格模式强制建单');
+});
+
+test('manage_greetings/无编辑权限或缺少 consent 直接拒绝', async () => {
+  const args = {
+    group: 'solar_terms', name: '立春', content: '新内容', user_consent_phrase: '更新系统的立春祝福语',
+  };
+  expectFailureWithHint(await invoke(manageGreetingsTool, args, ['greetings:view']), 'greetings:edit');
+  expectFailureWithHint(await invoke(manageGreetingsTool, { ...args, user_consent_phrase: '' }, ['greetings:edit']), 'user_consent_phrase');
+});
+
+test('manage_greetings/upsert 一次改 / 加任意分组且保留换行原文', () => {
+  const threeLines = '立春风暖，万物启新。\n愿你眼里有春色。\n新的一年，日日都有好光景。';
+  const parsed = parseWrites({
+    action: 'upsert',
+    items: [
+      { group: 'solar_terms', name: '立春', content: threeLines },
+      { group: 'special_days', name: '测试日', content: '## 标题\n\n正文' },
+      { group: 'birthday', content: '新模板' },
+    ],
+    user_consent_phrase: '更新系统的立春祝福语',
+  });
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  const applied = applyWrites(greetingFixture(), parsed.value.writes);
+  assert.equal(applied.ok, true);
+  if (!applied.ok) return;
+  assert.equal(applied.value.items.length, 4);
+  assert.deepEqual(applied.value.changes.map((c) => c.action), ['updated', 'created', 'created']);
+  assert.equal(applied.value.items.find((i) => i.id === 'solar_terms::立春')?.content, threeLines);
+  assert.equal(applied.value.items.find((i) => i.id === 'special_days::测试日')?.content, '## 标题\n\n正文');
+  assert.equal(applied.value.items.find((i) => i.id === 'birthday::1')?.content, '新模板');
+});
+
+test('manage_greetings/顶层公共字段可作为 items 元素的缺省值', () => {
+  // 回归：审批单把 group 写在顶层、name / content 放在 items 里，通过后执行报 items[0] group 非法
+  const approvalArgs = {
+    action: 'upsert',
+    group: 'solar_terms',
+    items: [{ name: '立春', content: '立春风暖，万物启新。\n愿你眼里有春色。\n新的一年，日日都有好光景。' }],
+    user_consent_phrase: '更新系统的立春祝福语，按照三行的格式操作',
+  };
+  const parsed = parseWrites(approvalArgs);
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.equal(parsed.value.writes[0].group, 'solar_terms');
+  const applied = applyWrites(greetingFixture(), parsed.value.writes);
+  assert.equal(applied.ok, true);
+  if (!applied.ok) return;
+  assert.equal(applied.value.items.find((i) => i.id === 'solar_terms::立春')?.content, approvalArgs.items[0].content);
+
+  // 多条批量共享顶层 group，元素显式给了分组时以元素为准
+  const mixed = parseWrites({
+    action: 'upsert',
+    group: 'solar_terms',
+    items: [
+      { name: '雨水', content: '雨水将至' },
+      { group: 'birthday', content: '岁岁常欢愉' },
+    ],
+  });
+  assert.equal(mixed.ok, true);
+  if (!mixed.ok) return;
+  assert.deepEqual(mixed.value.writes.map((w) => w.group), ['solar_terms', 'birthday']);
+
+  // 给 id 时分组仍由 id 反推，不被顶层 group 覆盖
+  const byId = parseWrites({
+    action: 'update',
+    group: 'birthday',
+    items: [{ id: 'solar_terms::立春', content: '新内容' }],
+  });
+  assert.equal(byId.ok, true);
+  if (!byId.ok) return;
+  assert.equal(byId.value.writes[0].group, 'solar_terms');
+});
+
+test('manage_greetings/改名与 birthday 按 id 更新', () => {
+  const parsed = parseWrites({
+    action: 'update',
+    items: [
+      { id: 'solar_terms::立春', group: 'solar_terms', new_name: '新立春' },
+      { id: 'birthday::0', group: 'birthday', content: '新生日模板' },
+    ],
+  });
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  const applied = applyWrites(greetingFixture(), parsed.value.writes);
+  assert.equal(applied.ok, true);
+  if (!applied.ok) return;
+  assert.equal(applied.value.items.find((i) => i.id === 'solar_terms::新立春')?.content, '旧内容');
+  assert.equal(applied.value.items.find((i) => i.id === 'birthday::0')?.content, '新生日模板');
+});
+
+test('manage_greetings/delete 按 id 或分组名称定位且不误删', () => {
+  const parsed = parseWrites({
+    action: 'delete',
+    items: [
+      { id: 'birthday::0', group: 'birthday' },
+      { group: 'solar_terms', name: '立春' },
+    ],
+  });
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  const applied = applyWrites(greetingFixture(), parsed.value.writes);
+  assert.equal(applied.ok, true);
+  if (!applied.ok) return;
+  assert.equal(applied.value.items.length, 0);
+  assert.deepEqual(applied.value.changes.map((c) => c.action), ['deleted', 'deleted']);
+
+  const noId = parseWrites({ action: 'delete', group: 'birthday' });
+  assert.equal(noId.ok, true);
+  if (!noId.ok) return;
+  const rejected = applyWrites(greetingFixture(), noId.value.writes);
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) expectFailureWithHint(rejected.result, 'id');
+});
+
+test('manage_greetings/非法入参与整批演算失败都给可恢复提示', () => {
+  const badGroup = parseWrites({ group: '节气', name: '立春', content: 'X' });
+  assert.equal(badGroup.ok, false);
+  if (!badGroup.ok) expectFailureWithHint(badGroup.result, 'solar_terms');
+  const noName = parseWrites({ group: 'holidays', content: 'X' });
+  assert.equal(noName.ok, false);
+  if (!noName.ok) expectFailureWithHint(noName.result, 'name');
+  const tooMany = parseWrites({ items: Array.from({ length: 51 }, () => ({ group: 'birthday', content: 'X' })) });
+  assert.equal(tooMany.ok, false);
+  if (!tooMany.ok) expectFailureWithHint(tooMany.result, '50');
+
+  const parsed = parseWrites({
+    action: 'update',
+    items: [
+      { group: 'solar_terms', name: '立春', content: 'A' },
+      { group: 'holidays', name: '春节', content: 'B' },
+    ],
+  });
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  const applied = applyWrites(greetingFixture(), parsed.value.writes);
+  assert.equal(applied.ok, false);
+  if (!applied.ok) expectFailureWithHint(applied.result, '条目不存在');
+});
+
+test('request_approval/审批工具清单由 APPROVABLE_TOOLS 派生', () => {
+  const toolProp = getToolSchema('request_approval')?.properties?.tool as { description?: string } | undefined;
+  const desc = toolProp?.description ?? '';
+  const body = findSkillDocByTool('request_approval')?.body ?? '';
+  const list = APPROVABLE_TOOLS.join(' / ');
+  assert.ok(desc.includes(list), 'tool 参数说明未注入当前 APPROVABLE_TOOLS 清单');
+  assert.ok(body.includes(list), '说明书正文未注入当前 APPROVABLE_TOOLS 清单');
+  assert.ok(!desc.includes('{{APPROVABLE_TOOLS}}') && !body.includes('{{APPROVABLE_TOOLS}}'), '占位符未被填充');
+  APPROVABLE_TOOLS.forEach((name) => {
+    assert.ok(desc.includes(name), `request_approval 的 tool 参数说明漏了 ${name}`);
+    assert.ok(body.includes(name), `request_approval 说明书正文漏了 ${name}`);
+  });
+});
+
+test('system-prompt/增删改工具清单由 MUTATION_TOOLS 派生', () => {
+  const prompt = buildSystemPrompt(true, ['query_logs']);
+  assert.ok(!prompt.includes('{{MUTATION_TOOLS}}'), '人设里的 MUTATION_TOOLS 占位符未被填充');
+  MUTATION_TOOLS.forEach((name) => {
+    assert.ok(prompt.includes(name), `system prompt 漏了 ${name}`);
+  });
+});
+
+test('tool-scope/一句话即可拿到祝福语写入与查询工具', () => {
+  const fake: ToolImpl[] = ['manage_greetings', 'query_greetings', 'query_knowledge'].map((name) => ({
+    name,
+    invoke: async () => ({ ok: true, data: {} }),
+  }));
+  const scoped = selectToolsByScenario(fake, '更新系统的立春祝福语，按照三行的格式操作');
+  const names = scoped.tools.map((t) => t.name);
+  assert.ok(names.includes('manage_greetings'), '写场景未注入 manage_greetings');
+  assert.ok(names.includes('query_greetings'), '同一轮应能查原文再写');
+});
+
 /**
  * 主流程：跑用例 → 打印汇总 → 按失败数决定退出码
  * @returns {Promise<void>}
@@ -630,7 +842,6 @@ const main = async (): Promise<void> => {
   // md 技能说明书已改为数据库真源，先载入快照，否则技能相关用例会读到空清单
   try {
     const count = await initAiSkillDocs();
-    refreshPermissionCodes();
     console.log(`技能快照：已载入 ${count} 个 md 技能\n`);
   } catch (err) {
     console.warn(`技能快照载入失败，技能相关用例可能失败：${(err as Error).message}\n`);
@@ -639,9 +850,18 @@ const main = async (): Promise<void> => {
   // 工具参数 Schema 已改为数据库真源，先载入快照，否则 schema / 工具定义用例会读到空值
   try {
     const schemaCount = await initToolSchemas();
+    // 权限码由工具快照推导，必须在快照载入后刷新，否则 invoke() 的「全权限」其实是空集
+    refreshPermissionCodes();
     console.log(`工具参数 Schema：已载入 ${schemaCount} 份\n`);
   } catch (err) {
     console.warn(`工具参数 Schema 载入失败，相关用例可能失败：${(err as Error).message}\n`);
+  }
+
+  // 人设正文同样是数据库真源，system prompt 用例依赖它来校验工具清单占位符
+  try {
+    await refreshAiPrompt();
+  } catch (err) {
+    console.warn(`人设快照载入失败，system prompt 用例可能失败：${(err as Error).message}\n`);
   }
 
   console.log(`工具层单测：共 ${registry.length} 个用例${filter ? `（过滤：${filter}）` : ''}\n`);

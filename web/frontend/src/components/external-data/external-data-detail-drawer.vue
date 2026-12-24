@@ -5,7 +5,6 @@
     :header="t.externalData.detailTitle"
     :footer="false"
     :close-on-overlay-click="true"
-    desktop-size="72%"
     @close="emit('close')"
   >
     <div class="external-data-detail">
@@ -49,13 +48,19 @@
             <span class="external-data-subtitle" :title="row.subtitle ?? ''">{{ row.subtitle || '—' }}</span>
           </template>
           <template #image_url="{ row }">
-            <t-image-viewer v-if="row.image_url" :images="[String(row.image_url)]">
+            <!-- 榜单图片多来自外部 CDN（如 i0.hdslb.com），带本站 Referer 会被防盗链判 403，缩略图与大图预览都不发送 Referer -->
+            <t-image-viewer
+              v-if="row.image_url"
+              :images="[String(row.image_url)]"
+              image-referrerpolicy="no-referrer"
+            >
               <template #trigger="{ open }">
                 <img
                   class="external-data-thumb"
                   :src="row.image_url"
                   :alt="row.title ?? ''"
                   :title="t.common.preview"
+                  referrerpolicy="no-referrer"
                   loading="lazy"
                   @click.stop="open()"
                 />

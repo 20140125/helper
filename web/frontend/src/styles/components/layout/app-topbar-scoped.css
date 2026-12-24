@@ -19,8 +19,7 @@
 }
 
 .theme-selector-btn:hover .theme-preview-dot {
-  transform: scale(1.1);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25), 0 0 8px var(--glow-primary);
+  box-shadow: 0 0 0 2px var(--border-hover);
 }
 
 .theme-label {

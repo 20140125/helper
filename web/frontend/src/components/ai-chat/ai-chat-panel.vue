@@ -18,8 +18,10 @@
           :conversations="conversations"
           :health="health"
           :tools-count="availableTools.length"
+          :tools="availableTools"
           @select-example="sendExample"
           @select-conversation="selectConversation"
+          @select-tool="onSelectTool"
         />
 
         <!-- 向上翻页：还有历史时显示加载入口，滚动到顶部也会自动加载 -->
@@ -81,12 +83,15 @@
       :t="t"
       :streaming="streaming"
       :examples="welcomeExamples"
+      :context-index="contextExampleIndex"
+      :show-support="showSupport"
       @select-example="sendExample"
       @contact-support="emit('contact-support')"
     />
 
     <!-- 输入区：textarea + 内嵌工具栏 + 发送/停止按钮 -->
     <chat-input-area
+      ref="inputAreaRef"
       v-model:input="input"
       v-model:enable-tools="enableTools"
       v-model:enable-web-search="enableWebSearch"
@@ -124,7 +129,9 @@ const props = withDefaults(defineProps<{
   model: object;
   /** 面板是否激活（抽屉显隐） */
   active?: boolean;
-}>(), { active: true });
+  /** 是否展示「联系人工客服」快捷入口（客服坐席账号隐藏） */
+  showSupport?: boolean;
+}>(), { active: true, showSupport: true });
 
 const emit = defineEmits<{
   /** 点击正文里的站内路由链接 */
@@ -154,6 +161,7 @@ const {
   removePendingImage,
   availableTools,
   welcomeExamples,
+  contextExampleIndex,
   renderItems,
   selectConversation,
   sendMessage,
@@ -176,8 +184,21 @@ const {
 /** 消息滚动容器模板 ref，激活后交给模型注册滚动监听 */
 const scrollContainer = ref<HTMLDivElement | null>(null);
 
+/** 输入区组件 ref：抽屉激活后自动聚焦，可直接开口说话 */
+const inputAreaRef = ref<{ focus: () => void } | null>(null);
+
 /** 正文站内链接已由气泡内部 router.push，这里只把事件继续上抛供父层收起抽屉 */
 const onNavigate = (path: string): void => { emit('navigate', path); };
+
+/**
+ * 选中「全部能力」里的工具：指定本轮能力并把焦点交回输入框
+ * @param {string} name - 工具名
+ * @returns {void}
+ */
+const onSelectTool = (name: string): void => {
+  pinnedSkill.value = `tool:${name}`;
+  inputAreaRef.value?.focus();
+};
 
 /**
  * 激活时首次加载数据并注册滚动容器，失活时解绑
@@ -194,6 +215,7 @@ watch(() => props.active, async (active) => {
   if (!props.active || !scrollContainer.value) return;
   attachScrollContainer(scrollContainer.value);
   void scrollToBottom();
+  inputAreaRef.value?.focus();
 }, { immediate: true });
 
 onBeforeUnmount(() => { detachScrollContainer(); });

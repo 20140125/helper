@@ -22,8 +22,8 @@ description: "helper 项目 scripts/ 目录 Shell 脚本编写规范。Use this 
 ## 核心规则（展开看 references）
 
 1. **路径初始化**：`SCRIPT_DIR` + `source project_config.sh`
-2. **日志**：用 `log_info/log_success/log_warning/log_error` 而非 `echo`——log_utils 支持日志级别、文件轮转和 JSON 格式
-3. **配置加载顺序**：`weather → holiday → LOG_FILE → log_utils → 其他`
+2. **日志**：用 `log_info/log_success/log_warning/log_error` 而非 `echo`——每条日志写 `hp_run_logs`，支持日志级别与 JSON / TEXT 终端格式（`LOG_FORMAT` 只影响终端），不再落盘、无文件轮转
+3. **配置加载顺序**：`weather → holiday → LOG_FILE（仅来源标识）→ log_utils → 其他`
 4. **按需加载**：未调用就不 source；纯数据输出工具不载 log_utils
 5. **启动/结束横幅**：38 个 `=` 分割线 + 脚本名 + 时间
 6. **消息发送**：`send_wecom_message` + `python3` JSON 转义 + 签名 `💡 *此消息由智能提醒系统发送*`

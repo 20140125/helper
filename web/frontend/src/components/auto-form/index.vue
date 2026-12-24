@@ -207,7 +207,7 @@
               :placeholder="child.placeholder"
               :clearable="child.clearable"
               :disabled="resolveDisabled(child)"
-              :filterable="child.filterable"
+              :filterable="child.filterable !== false"
               :popup-props="{
                 zIndex: 9527,
                 overlayInnerStyle: selectOverlayStyle,
@@ -236,7 +236,7 @@
               :placeholder="child.placeholder"
               :clearable="child.clearable !== false"
               :disabled="resolveDisabled(child)"
-              :filterable="child.filterable"
+              :filterable="child.filterable !== false"
               multiple
               :popup-props="{
                 zIndex: 9527,
@@ -373,7 +373,7 @@
               :placeholder="child.placeholder"
               :clearable="child.clearable !== false"
               :disabled="resolveDisabled(child)"
-              :filterable="child.filterable"
+              :filterable="child.filterable !== false"
               :options="resolveChildTreeData(child)"
               :popup-props="{
                 zIndex: 9527,
@@ -391,7 +391,7 @@
               :placeholder="child.placeholder"
               :clearable="child.clearable !== false"
               :disabled="resolveDisabled(child)"
-              :filterable="child.filterable"
+              :filterable="child.filterable !== false"
               :data="resolveChildTreeData(child)"
               :popup-props="{
                 zIndex: 9527,
@@ -476,7 +476,7 @@
           :placeholder="field.placeholder"
           :clearable="field.clearable"
           :disabled="resolveDisabled(field)"
-          :filterable="field.filterable"
+          :filterable="field.filterable !== false"
           :popup-props="{
             zIndex: 9527,
             overlayInnerStyle: selectOverlayStyle,
@@ -505,7 +505,7 @@
           :placeholder="field.placeholder"
           :clearable="field.clearable !== false"
           :disabled="resolveDisabled(field)"
-          :filterable="field.filterable"
+          :filterable="field.filterable !== false"
           multiple
           :popup-props="{
             zIndex: 9527,
@@ -710,7 +710,7 @@
           :placeholder="field.placeholder"
           :clearable="field.clearable !== false"
           :disabled="resolveDisabled(field)"
-          :filterable="field.filterable"
+          :filterable="field.filterable !== false"
           :options="resolveTreeData(field)"
           :popup-props="{
             zIndex: 9527,
@@ -728,7 +728,7 @@
           :placeholder="field.placeholder"
           :clearable="field.clearable !== false"
           :disabled="resolveDisabled(field)"
-          :filterable="field.filterable"
+          :filterable="field.filterable !== false"
           :multiple="field.multiple"
           :data="resolveTreeData(field)"
           :popup-props="{

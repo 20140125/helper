@@ -25,6 +25,7 @@
           <t-select
             v-model="namespace"
             :options="namespaceOptions"
+            filterable
             class="i18n-filter-ns"
             @change="handleNamespaceChange"
           />

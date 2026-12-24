@@ -7,7 +7,8 @@
 # 功能说明：
 #   凌晨预获取所有数据并写入缓存数据库
 #   包含：天气、历史、黄历、星座、励志语录
-#   末尾：调用 collect_all.sh 定时抓取全部外部数据源，直接写入 hp_external_* 结构化表
+#   末尾：调用 collect_all.sh 定时抓取外部数据源，直接写入 hp_external_* 结构化表
+#         （finance 行情不在凌晨预取，改由 A 股大盘 09:30 / 15:30 推送时抓取入库）
 #
 # 依赖：
 #   - fetch_real_weather.sh（天气API）

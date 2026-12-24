@@ -11,7 +11,6 @@ import {
   AI_CHAT_ADMIN_SCOPE_ME,
   AI_CHAT_ADMIN_MESSAGE_SCOPE_RUN,
   AI_CHAT_ADMIN_DAYS_VALUES,
-  AI_CHAT_ADMIN_PERMISSIONS,
   AI_CHAT_ADMIN_SKILL_DOC_VIEW_PERMISSION,
 } from '@/constants/ai-chat-admin';
 import type { TableColumn } from '@/types/table';
@@ -192,11 +191,10 @@ export class AiChatAdminModel extends BaseModel {
 
   /**
    * 是否可查看全量数据
-   * @returns {boolean} 拥有 RBAC 查看/编辑权限时为 true
+   * @returns {boolean} 仅超级管理员可查看他人运行记录
    */
   get canSeeAll(): boolean {
-    const permissions = this.permissionStore.permissions ?? [];
-    return AI_CHAT_ADMIN_PERMISSIONS.some((p) => permissions.includes(p as Permission));
+    return this.authStore.isAdmin;
   }
 
   /**
@@ -223,31 +221,32 @@ export class AiChatAdminModel extends BaseModel {
   /**
    * 运行列表列定义
    * @type {ComputedRef<TableColumn[]>}
-   * @description 数值列统一在 cell 中格式化，状态与操作列由视图插槽渲染
+   * @description 数值列统一在 cell 中格式化，状态与操作列由视图插槽渲染；
+   *   所有列开启 ellipsis 保证内容单行不换行，超长时省略并悬停查看完整内容
    */
   columns: ComputedRef<TableColumn[]> = computed(() => {
     const t = this.t.value.aiChatAdmin;
     return [
       {
-        colKey: 'started_at', title: t.colTime, width: 180,
+        colKey: 'started_at', title: t.colTime, width: 180, ellipsis: true,
         cell: (_h: unknown, ctx: { row: AiChatAdminRun }) => this.formatTime(ctx.row.started_at),
       },
-      { colKey: 'user', title: t.colUser, minWidth: 170 },
-      { colKey: 'model', title: t.colModel, minWidth: 150 },
+      { colKey: 'user', title: t.colUser, minWidth: 240, ellipsis: true },
+      { colKey: 'model', title: t.colModel, minWidth: 150, ellipsis: true },
       {
-        colKey: 'duration_ms', title: t.colDuration, width: 110,
+        colKey: 'duration_ms', title: t.colDuration, width: 110, ellipsis: true,
         cell: (_h: unknown, ctx: { row: AiChatAdminRun }) => this.formatDuration(ctx.row.duration_ms),
       },
-      { colKey: 'iterations', title: t.colIterations, width: 90 },
+      { colKey: 'iterations', title: t.colIterations, width: 90, ellipsis: true },
       {
-        colKey: 'total_tokens', title: t.colTokens, width: 110,
+        colKey: 'total_tokens', title: t.colTokens, width: 110, ellipsis: true,
         cell: (_h: unknown, ctx: { row: AiChatAdminRun }) => this.formatTokens(ctx.row.total_tokens),
       },
-      { colKey: 'tool_calls', title: t.colToolCalls, width: 100 },
-      { colKey: 'tool_failures', title: t.colFailures, width: 100 },
-      { colKey: 'cost_cny', title: t.colCost, width: 110 },
-      { colKey: 'status', title: t.colStatus, width: 110 },
-      { colKey: 'actions', title: t.colActions, width: 110, fixed: 'right' as const },
+      { colKey: 'tool_calls', title: t.colToolCalls, width: 100, ellipsis: true },
+      { colKey: 'tool_failures', title: t.colFailures, width: 100, ellipsis: true },
+      { colKey: 'cost_cny', title: t.colCost, width: 110, ellipsis: true },
+      { colKey: 'status', title: t.colStatus, width: 110, ellipsis: true },
+      { colKey: 'actions', title: t.colActions, width: 110, ellipsis: true, fixed: 'right' as const },
     ];
   });
 
@@ -552,7 +551,7 @@ export class AiChatAdminModel extends BaseModel {
   /**
    * 页面挂载
    * @returns {void}
-   * @description 管理员默认看全量，普通用户看自己
+   * @description 超管默认看全量，其余身份看自己
    */
   mounted = (): void => {
     if (this.canSeeAll) this.scope.value = AI_CHAT_ADMIN_SCOPE_ALL;

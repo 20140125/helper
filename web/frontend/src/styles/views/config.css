@@ -1,6 +1,7 @@
 .config-flow {
   display: flex;
-  align-items: flex-start;
+  /* 两列等高：较短列的空白区也属于 .config-column 容器，Sortable 才能接收「拖到列末尾空白处」的放置 */
+  align-items: stretch;
   gap: 20px;
 }
 

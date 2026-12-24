@@ -29,6 +29,10 @@ LOG_FILE="daemon.log"
 ANNUAL_SCRIPT="${SCRIPT_DIR}/annual_scheduler.sh"
 ANNUAL_PID_FILE="${SCRIPT_DIR}/annual_scheduler.pid"
 
+# 管理动作互斥锁：watchdog 常驻循环、登录自举与仪表盘按钮可能并发调用本脚本，
+# 两个 start 会各拉起一个实例再互相清理，导致守护进程反复重启
+LOCK_FILE="${SCRIPT_DIR}/daemon.lock"
+
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"
 
@@ -114,7 +118,8 @@ start_daemon() {
   fi
 
   # 子进程自己通过 log_utils.sh 入库；这里丢弃 stdio，避免 nohup 生成 nohup.out
-  nohup bash "$DAEMON_SCRIPT" > /dev/null 2>&1 &
+  # 9>&- 关闭锁 fd，避免后台守护进程继承后长期持锁、后续管理动作全部拿不到锁
+  nohup bash "$DAEMON_SCRIPT" 9>&- > /dev/null 2>&1 &
   local pid=$!
   # 等待子进程写入自己的 PID 文件（启动时可能有多实例清理，需要较长时间）
   for i in $(seq 1 8); do
@@ -162,7 +167,7 @@ start_annual() {
     return 1
   fi
 
-  nohup bash "$ANNUAL_SCRIPT" > /dev/null 2>&1 &
+  nohup bash "$ANNUAL_SCRIPT" 9>&- > /dev/null 2>&1 &
   local pid=$!
   # 等待子进程写入自己的 PID 文件（启动时可能有多实例清理，需要较长时间）
   for i in $(seq 1 8); do
@@ -232,6 +237,15 @@ show_status() {
 # ======================================
 
 ACTION="${1:-start}"
+
+# 只有会改变进程状态的动作需要互斥；status 只读，不参与排队
+if [ "$ACTION" = "start" ] || [ "$ACTION" = "stop" ] || [ "$ACTION" = "restart" ]; then
+  exec 9>"$LOCK_FILE"
+  if ! flock -w 5 9; then
+    log_warning "已有守护进程管理操作在执行，跳过本次 ${ACTION}"
+    exit 0
+  fi
+fi
 
 case "$ACTION" in
   start)

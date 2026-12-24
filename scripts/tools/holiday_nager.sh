@@ -7,7 +7,8 @@
 #   1. 查询指定国家/地区、指定年份的公共假期（免费公开接口，无需 API Key）
 #   2. 展示日期、当地名称与英文名
 #   3. 支持与其它卡片脚本一致的输出模式（card / data / json）
-#   4. collect 模式：直接抓接口 → 结果写入 hp_external_*（不写 api_responses 归档）
+#   4. collect 模式：直接抓接口 → 结果写入 hp_external_*（不写 api_responses 归档），
+#      一年只抓一次：目标年份已有 CN-<year> 批次时直接跳过，不再打接口
 #
 # 数据源：https://date.nager.at/api/v3/PublicHolidays/{year}/{countryCode}
 # 说明：数据源覆盖 100+ 国家；中国法定节假日以项目内 holiday_config.sh 为准，
@@ -19,7 +20,7 @@
 #   bash scripts/tools/holiday_nager.sh collect    # 定时抓取写入新结构化表
 #
 # 作者：智能提醒系统
-# 更新：2026-11-28
+# 更新：2026-12-24（collect 改为一年一次）
 # ======================================
 
 set -uo pipefail
@@ -103,12 +104,34 @@ print(json.dumps(out, ensure_ascii=False))
 '
 }
 
+# ── 年度闸门：目标年份已有该 channel 批次即认为今年抓过 ──
+# external_data_read 返回最新批次的条目，slot 为 YYYY-MM-DD，前 4 位就是年份
+_holiday_year_collected() {
+    local rows
+    rows="$(_external_data_call external_data_read "$EXTERNAL_SOURCE" "${COUNTRY}-${YEAR}")" || return 1
+    printf '%s' "$rows" | YEAR="$YEAR" python3 -c '
+import json, os, sys
+try:
+    rows = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+year = os.environ.get("YEAR", "")
+sys.exit(0 if rows and str(rows[0].get("slot") or "").startswith(year) else 1)
+'
+}
+
 # ── collect 模式：直接抓接口 → 解析 → 写 hp_external_* ──
 collect_to_db() {
     local slot channel raw parsed tmp_dir manifest ch file count
     local channels=0 items=0 fail=0
     slot="$(TZ=Asia/Shanghai date '+%Y-%m-%d')"
     channel="${COUNTRY}-${YEAR}"
+    # 一年抓一次：当年已有批次就跳过，避免每天重复请求 Nager.Date 与堆积同内容批次
+    if _holiday_year_collected; then
+        log_info "公共假期 ${YEAR} 年批次已存在，跳过（一年只抓一次）"
+        printf 'source=%s channel=%s slot=%s items=0 skipped=year_collected\n' "$EXTERNAL_SOURCE" "$channel" "$slot"
+        return 0
+    fi
     if ! raw="$(fetch_collect "$COUNTRY" "$YEAR")" || [ -z "$raw" ]; then
         log_error "公共假期 collect 抓取失败（${COUNTRY} ${YEAR}）"
         return 1

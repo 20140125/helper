@@ -58,15 +58,6 @@ export class MessagesService extends BaseService {
   };
 
   /**
-   * 设置规则提醒实时推送总开关
-   * @param {boolean} enabled - 是否启用
-   * @returns {Promise<MessagesEnvelope<Record<string, never>>>} 操作结果
-   */
-  setGlobalSwitch = async (enabled: boolean): Promise<MessagesEnvelope<Record<string, never>>> => {
-    return this.put<MessagesEnvelope<Record<string, never>>>('/messages/config', { enabled });
-  };
-
-  /**
    * 读取与某人的聊天历史
    * @param {string} peer - 对方邮箱
    * @returns {Promise<MessagesEnvelope<ChatHistory>>} 聊天历史

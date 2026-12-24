@@ -98,6 +98,8 @@ const SCENARIO_TOOL_NAMES: Record<string, string[]> = {
     'create_skill_doc',
     'create_rule',
     'manage_rule',
+    'manage_greetings',
+    'query_greetings',
     'annual_update',
     'query_config',
     'query_rules',
@@ -116,11 +118,11 @@ const SCENARIO_TOOL_NAMES: Record<string, string[]> = {
 const SCENARIO_PATTERNS: Array<{ name: string; pattern: RegExp }> = [
   { name: 'ops', pattern: /服务|端口|进程|pid|守护|daemon|launcher|重启|启停|挂了|起不来|排障|排查|报错|日志|cpu|内存|磁盘|资源|状态|提醒没发|脚本没跑|9527|3001/i },
   { name: 'knowledge', pattern: /知识库|文档|规范|怎么用|怎么配置|怎么新增|项目结构|源码|代码|文件|页面在哪|rag|检索|扩展开发/i },
-  { name: 'business', pattern: /规则|模板|文案|权限|角色|rbac|webhook|页面|接口|api|缓存|白名单|节假日|工作日|提醒|quotes|会话|历史对话/i },
+  { name: 'business', pattern: /规则|模板|文案|祝福语|节气|节日|权限|角色|rbac|webhook|页面|接口|api|缓存|白名单|节假日|工作日|提醒|quotes|会话|历史对话/i },
   { name: 'external', pattern: /天气|热搜|新闻|行情|股票|基金|黄金|汇率|油价|星座|黄历|日历|历史今天|空气|aqi|地图|地址|路线|路径|规划|导航|出行|通勤|驾车|公交|地铁|步行|骑行|怎么走|多远|多久|poi|经纬度|翻译|ip|联网|搜索|查一下/i },
   { name: 'push', pattern: /推送|发到群|企微|群消息|通知|发群|发消息|send/i },
   { name: 'script', pattern: /脚本|执行|跑一下|出图|卡片|生成图|绘图|架构图|时序图/i },
-  { name: 'write', pattern: /修改|改成|设置|设为|新增|创建|删除|清空|覆盖|写入|导入|重建|开启|关闭|保存|编辑|审批|改名/i },
+  { name: 'write', pattern: /修改|改成|改为|换成|替换|更新|设置|设为|新增|创建|添加|补上|录入|删除|清空|覆盖|写入|导入|重建|开启|关闭|保存|编辑|审批|改名/i },
 ];
 
 /** 明确询问工具能力时返回全量，避免裁剪掉正在讨论的工具 */

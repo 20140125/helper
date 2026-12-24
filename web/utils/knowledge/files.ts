@@ -1,5 +1,4 @@
 import path from 'path';
-import { KNOWLEDGE_USER_DIR } from '@/types/knowledge';
 
 /** 文档名合法格式：中文、字母、数字、下划线、横线，可带 .md 后缀 */
 const DOC_NAME_PATTERN = /^[\w\u4e00-\u9fa5-]+(\.md)?$/i;
@@ -20,14 +19,6 @@ export const normalizeDocName = (raw: string): string | null => {
   if (!DOC_NAME_PATTERN.test(name)) return null;
   return name.toLowerCase().endsWith('.md') ? name.slice(0, -3) : name;
 };
-
-/**
- * 判断文档相对路径是否属于用户维护目录
- * @param {string} relativePath - 相对项目根的文档路径
- * @returns {boolean} 位于 knowledge/ 目录时返回 true
- */
-export const isUserDocPath = (relativePath: string): boolean =>
-  relativePath.replace(/\\/g, '/').startsWith(`${KNOWLEDGE_USER_DIR}/`);
 
 /**
  * 校验并规范化知识文档相对路径

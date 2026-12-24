@@ -261,13 +261,13 @@
   color: var(--text-secondary) !important;
 }
 
-/* 亮色主题下的特殊覆盖（迁移自原 style.css 中 [data-theme="light"] .sidebar-footer .collapse-btn） */
-[data-theme="light"] .sidebar-footer .app-collapse-btn.t-button {
+/* 亮色主题下的特殊覆盖（所有亮色主题统一由 theme-mode 驱动） */
+[theme-mode="light"] .sidebar-footer .app-collapse-btn.t-button {
   color: var(--sidebar-text-secondary) !important;
   border-color: rgba(0, 0, 0, 0.1) !important;
 }
 
-[data-theme="light"] .sidebar-footer .app-collapse-btn.t-button:hover:not(:disabled):not(.t-is-disabled) {
+[theme-mode="light"] .sidebar-footer .app-collapse-btn.t-button:hover:not(:disabled):not(.t-is-disabled) {
   color: var(--sidebar-text) !important;
   background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.08) !important;
 }

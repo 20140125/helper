@@ -20,20 +20,9 @@
           <t-select
             v-model="source"
             clearable
+            filterable
             :options="sourceOptions"
             :placeholder="t.externalData.filterSource"
-            class="external-data-filter-select"
-            @change="handleSearch"
-          />
-        </div>
-
-        <div class="external-data-filter-field u-form-field">
-          <span class="external-data-filter-label u-field-label">{{ t.externalData.filterChannel }}</span>
-          <t-select
-            v-model="channel"
-            clearable
-            :options="channelOptions"
-            :placeholder="t.externalData.filterChannel"
             class="external-data-filter-select"
             @change="handleSearch"
           />
@@ -89,8 +78,8 @@ import ExternalDataDetailDrawer from '@/components/external-data/external-data-d
 import { useExternalDataModel } from '@/models/external-data-model';
 
 const {
-  t, pageLoading, batches, total, source, channel,
-  sourceOptions, channelOptions, batchColumns, itemColumns, page, pageSize,
+  t, pageLoading, batches, total, source,
+  sourceOptions, batchColumns, itemColumns, page, pageSize,
   items, currentBatch, itemsLoading, drawerVisible, canEdit, refresh,
   handleSearch, resetFilters, onPageChange, viewItems, deleteBatch, closeDrawer,
 } = useExternalDataModel();

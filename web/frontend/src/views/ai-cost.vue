@@ -20,6 +20,7 @@
       <t-select
         :value="days"
         :options="daysOptions"
+        filterable
         class="ai-cost-days u-w-120"
         @change="handleDaysChange"
       />

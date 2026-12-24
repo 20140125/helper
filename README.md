@@ -18,7 +18,7 @@
 
 ```bash
 cp web/.env.example web/.env
-# 编辑 .env，填写 API Keys（Webhook 已迁移到 Web 界面管理）
+# .env 只填 DB_* 数据库连接；API Keys / 调度时间等运行时配置在 Web「系统配置」页维护（存 hp_env_config）
 ```
 
 ### 2. 启动守护进程
@@ -109,11 +109,12 @@ bash scripts/start_web.sh status    # 查看状态
 | 页面 | 功能 |
 |------|------|
 | 仪表盘 | 守护进程状态监控、快速控制 |
-| 系统配置 | 编辑 `.env` 配置项；上传全站系统背景图 |
+| 系统配置 | 维护 `hp_env_config` 运行时配置（保存立即生效）；上传全站系统背景图 |
 | 运行日志 | 按记录查看 `hp_run_logs`：来源类型 / 级别 / 关键词筛选、分页、展开详情；列表直接显示请求地址 |
 | 自定义规则 | 规则 CRUD 与测试 |
 | AI 审批 | 贾维斯增删改审批单：通过执行 / 驳回（仅超级管理员） |
 | 技能库 | 贾维斯技能唯一入口（`hp_ai_skill_docs`）：安装 / 卸载、编辑说明书正文与 AI 帮写 |
+| AI 回话分析 | 按运行查看步骤分析、会话内容、工具汇总与本次消耗 |
 | 贾维斯人设 | 编辑贾维斯完整 system prompt（正文存 `hp_env_config.AI_PERSONA`），保存后下一次对话生效 |
 | 导航数据管理 | 维护侧边栏分组、页面入口与贾维斯页面注册表（数据库唯一真源） |
 | 数据库管理 | MySQL 连接状态、库表结构与数据预览、SQL 执行、建表脚本初始化（仅超级管理员） |
@@ -133,19 +134,82 @@ bash scripts/start_web.sh status    # 查看状态
 
 ---
 
+## 贾维斯 Agent 架构
+
+Web 服务内嵌的运维 Agent「贾维斯」：拿系统真实数据 → 给结论 → 给排障建议。入口有三类：Web 对话、企业微信群消息 / Webhook、无人值守巡检（`inspection-scheduler`）。
+
+### 一次请求的时序
+
+```mermaid
+sequenceDiagram
+    participant U as 用户 / 群消息 / 巡检
+    participant W as chat-webhook
+    participant P as system-prompt 组装
+    participant L as Agent Loop
+    participant T as 工具层（快照）
+    participant D as MySQL 业务表
+    U->>W: 一条消息
+    W->>P: 人设(AI_PERSONA) + 工具名 + 技能索引 + 长期记忆
+    P->>L: system prompt + 历史消息
+    loop 最多 N 轮：只读工具并发、副作用工具串行
+        L->>T: getAvailableTools / buildToolDefinitions
+        T->>D: 读 description / parameters / required_permissions 快照
+        L->>LLM: 工具定义 + 上下文
+        LLM-->>L: tool_calls 或最终正文
+        L->>D: 执行工具（副作用先过 consent / 审批）
+        D-->>L: 结构化结果（注入清洗后回灌）
+    end
+    L->>D: 写 hp_ai_run_traces / hp_ai_messages
+    L-->>U: 结论
+```
+
+### 关键设计取舍
+
+| 取舍 | 做法 | 原因 |
+|------|------|------|
+| 技能渐进式披露 | 说明书正文存 `hp_ai_skill_docs`，常驻提示词只放「技能名 + 一句话说明」，命中后由 `load_skill` 取全文 | 省常驻 token；改技能不改代码、不重启、不发版 |
+| 工具定义入库 | `description` / `parameters` / `required_permissions` 全在技能表，`*-tool.ts` 只剩 `invoke` | 单一真源 + 10 秒轮询热更新 |
+| 并发边界 | 只读工具 `Promise.all` 并发，副作用工具串行 | 查询多为本地 IO；并行推送会放大成重复消息 |
+| 失败自愈 | 参数失败时只保留必填项降级重试；反思轮次与迭代轮次双重上限 | 少烧 token，又避免模型卡死 |
+| 安全护栏 | `user_consent_phrase` 摘录原话、`request_approval` 审批单、提示注入清洗 / 边界 / 告警三层 | 副作用操作不靠模型自觉 |
+| 上下文隔离 | `delegate_task` 子 Agent 独立上下文、只有只读工具 | 大量原始返回不挤占主上下文 |
+| 可观测 | 每次运行写 trace（步骤 / token / 耗时 / 成本），「AI 回话分析」页按步骤、会话、工具汇总复盘 | 能回答"它为什么这么调" |
+
+> 结构化外部数据（`hp_external_batch` / `hp_external_item`）由定时采集器写入，卡片、AI、Web 只读，不再触发网络请求。
+
+### 评测与回归
+
+| 命令 | 作用 |
+|------|------|
+| `cd web && npm run test:tools` | 工具层离线单测：技能 / Schema 快照、权限、consent、参数防御（CI 自动跑） |
+| `npm run eval -- --dry-run` | 评测环境前置检查：种子库、工具定义、样本集，不调 LLM（CI 自动跑） |
+| `npm run eval` | 40 条单轮评测，断言工具选择 / 参数 / consent，并与 `evals/baseline.json` 对比 |
+| `npm run eval -- --update-baseline` | 固化新基线，生成 `evals/baseline.json` 与 `evals/baseline.md` |
+
+改 system prompt、工具描述或模型后跑一次评测，通过率 / 工具选择准确率 / 拒答正确率 / 平均 token 一起看，退化就回滚。CI 的 `web:test` 阶段会起一份 MySQL service、导入 `helper_database.sql` 种子，再跑单测、规范巡检与评测前置检查。
+
+### 5 分钟演示动线
+
+1. `/skill-store` 停用某个技能 → 立刻问贾维斯，技能索引随之变化（改库即生效，无需重启）。
+2. 问「系统整体状态怎么样 / 最近日志有没有 ERROR」→ 观察它并发调用只读工具。
+3. `/ai-chat-admin` 打开这次运行 → 看步骤分析、会话内容、工具汇总与本次消耗。
+4. 让副作用操作走一遍 `request_approval` → 在「AI 审批」页通过后才真正执行。
+5. 跑 `npm run eval`，对照 `evals/baseline.md` 讲评测闭环。
+
+---
+
 ## 配置说明
 
-主要配置项在 `web/.env` 中，完整说明见知识库管理页的「03 配置初始化」，或 [web/README.md](web/README.md)。
+运行时配置的唯一真源是 MySQL `hp_env_config`，由 Web「系统配置」页维护，保存后立即生效；调度类键每轮从库热更新。`web/.env` 只保留 `DB_*` 数据库连接引导配置（缺失时回退 `scripts/.env`，由 `project_config.sh` 解析），不再回写。完整说明见知识库管理页的「03 配置初始化」「环境变量配置」或 [web/README.md](web/README.md)。
 
-> 脚本与 Web 服务的加载顺序一致：`web/.env` 优先，它不存在时才回退 `scripts/.env`。只维护一份即可。
-
-| 变量 | 说明 |
+| 配置项（系统配置页维护） | 说明 |
 |------|------|
 | `JUHE_WEATHER_KEY` | 聚合数据天气 API Key |
 | `JUHE_ALMANAC_KEY` | 聚合数据黄历 API Key |
 | `JUHE_HOROSCOPE_KEY` | 聚合数据星座 API Key |
 | `WEATHER_CITY_NAME` | 天气查询城市（默认：深圳） |
 | `BIRTHDAY_LIST` | 生日配置列表 |
+| `SCHED_BACKUP_TIME` | 服务器落盘备份时间，留空即不执行 |
 | `WEB_PORT` | Web 界面端口（默认：9527） |
 
 > **Webhook 配置**已迁移到 Web 管理界面，启动后在「系统配置」页面添加机器人即可。

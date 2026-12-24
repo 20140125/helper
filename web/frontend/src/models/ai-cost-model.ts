@@ -7,13 +7,11 @@ import {
   AI_COST_DAYS_OPTIONS,
   AI_COST_SCOPE_ALL,
   AI_COST_SCOPE_ME,
-  AI_COST_ADMIN_PERMISSIONS,
   EMPTY_AI_COST_SUMMARY,
   AI_INSPECTION_POLL_INTERVAL_MS,
   AI_INSPECTION_POLL_MAX_ROUNDS,
 } from '@/constants/ai-cost';
 import type { TableColumn } from '@/types/table';
-import type { Permission } from '@/types/permission';
 import type {
   AiCostSummary,
   AiInspectionResult,
@@ -104,11 +102,10 @@ export class AiCostModel extends BaseModel {
 
   /**
    * 是否可查看全量统计
-   * @returns {boolean} 拥有 RBAC 查看/编辑权限时为 true
+   * @returns {boolean} 仅超级管理员可查看他人用量
    */
   get canSeeAll(): boolean {
-    const permissions = this.permissionStore.permissions ?? [];
-    return AI_COST_ADMIN_PERMISSIONS.some((p) => permissions.includes(p as Permission));
+    return this.authStore.isAdmin;
   }
 
   /**

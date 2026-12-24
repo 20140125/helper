@@ -17,11 +17,14 @@
         </div>
       </div>
       <t-textarea
+        ref="textareaRef"
         v-model="input"
         class="ai-chat-input__textarea"
         :placeholder="t.aiChat.inputPlaceholder"
         :autosize="{ minRows: 3, maxRows: 6 }"
         :disabled="disabled || streaming"
+        @focus="focused = true"
+        @blur="focused = false"
         @keydown.enter.exact.prevent="onEnter"
       />
       <div class="ai-chat-input__inline-bar">
@@ -220,26 +223,40 @@
 
         </div>
         <div class="ai-chat-input__inline-bar-right">
-          <t-button
-            v-if="streaming"
-            theme="danger"
-            variant="outline"
-            size="medium"
-            shape="circle"
-            @click="emit('stop')"
+          <!-- 接近字数上限时提示剩余空间，超限变红，避免「发送按钮灰掉但不知为何」 -->
+          <span
+            v-if="showLengthHint"
+            class="ai-chat-input__length-hint"
+            :class="{ 'is-over': isOverLimit }"
           >
-            <template #icon><t-icon name="stop-circle" /></template>
-          </t-button>
-          <t-button
-            v-else
-            theme="primary"
-            size="medium"
-            shape="circle"
-            :disabled="!canSend"
-            @click="emit('send')"
-          >
-            <template #icon><t-icon name="send" /></template>
-          </t-button>
+            {{ input.length }}/{{ MAX_INPUT_LENGTH }}
+          </span>
+          <!-- 快捷键提示：只在输入过程中出现，不常驻占用工具栏 -->
+          <span v-if="showKeyHint" class="ai-chat-input__key-hint">{{ t.aiChat.inputHint }}</span>
+          <t-tooltip :content="streaming ? t.aiChat.stop : t.aiChat.send" placement="top">
+            <t-button
+              v-if="streaming"
+              theme="danger"
+              variant="outline"
+              size="medium"
+              shape="circle"
+              :aria-label="t.aiChat.stop"
+              @click="emit('stop')"
+            >
+              <template #icon><t-icon name="stop-circle" /></template>
+            </t-button>
+            <t-button
+              v-else
+              theme="primary"
+              size="medium"
+              shape="circle"
+              :disabled="!canSend"
+              :aria-label="t.aiChat.send"
+              @click="emit('send')"
+            >
+              <template #icon><t-icon name="send" /></template>
+            </t-button>
+          </t-tooltip>
         </div>
       </div>
     </div>
@@ -248,6 +265,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { INPUT_LENGTH_HINT_RATIO, MAX_INPUT_LENGTH } from '@/constants/ai-chat';
 import type { LlmModelOption, LlmModelGroupSection } from '@/types/ai-chat';
 import type { Locale } from '@/types/locale';
 
@@ -280,6 +298,12 @@ const emit = defineEmits<{
 /** 隐藏的文件选择器（点击图片按钮时程序化唤起） */
 const fileInputRef = ref<HTMLInputElement | null>(null);
 
+/** 输入框组件 ref（TDesign textarea expose focus，供抽屉打开后自动聚焦） */
+const textareaRef = ref<{ focus: () => void } | null>(null);
+
+/** 输入框是否聚焦（控制快捷键提示的显隐） */
+const focused = ref(false);
+
 /** 输入框文本（v-model，Vue 3.4+ defineModel 语法糖） */
 const input = defineModel<string>('input', { required: true });
 
@@ -306,6 +330,25 @@ const pendingImages = defineModel<string[]>('pendingImages', { required: true })
 
 /** 技能选择器下拉面板开关状态（局部 UI 状态） */
 const skillPopupOpen = ref(false);
+
+/** 是否接近 / 超过输入字数上限 */
+const showLengthHint = computed<boolean>(() =>
+  input.value.length >= MAX_INPUT_LENGTH * INPUT_LENGTH_HINT_RATIO);
+
+/** 是否已超过输入字数上限（超限后发送按钮会被禁用） */
+const isOverLimit = computed<boolean>(() => input.value.length > MAX_INPUT_LENGTH);
+
+/** 快捷键提示：仅在可用且有输入 / 聚焦时出现，避免常驻噪音 */
+const showKeyHint = computed<boolean>(() =>
+  !props.disabled && !props.streaming && (focused.value || input.value.length > 0));
+
+/**
+ * 聚焦输入框（抽屉打开后由父组件调用）
+ * @returns {void}
+ */
+const focusInput = (): void => { textareaRef.value?.focus(); };
+
+defineExpose({ focus: focusInput });
 
 /** 当前选中模型的展示名称（在可选列表中匹配，未匹配则退化为 ID、再退化为默认 placeholder） */
 const currentModelLabel = computed((): string => {

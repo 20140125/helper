@@ -38,10 +38,10 @@ export class KnowledgeService extends BaseService {
   };
 
   /**
-   * 导入系统文档为用户文档副本
+   * 导入系统文档：原地改为可编辑状态
    * @param {string} docPath - 系统文档相对路径
-   * @returns {Promise<KnowledgeImportResponse>} 导入后的用户文档
-   * @description 原系统文档保持不变，仅复制内容到 knowledge/ 目录
+   * @returns {Promise<KnowledgeImportResponse>} 状态变更后的文档
+   * @description 只更新 is_system 标志，不复制正文、不新增记录
    */
   importDoc = async (docPath: string): Promise<KnowledgeImportResponse> => {
     return this.post<KnowledgeImportResponse>(`/knowledge/docs/${encodeURIComponent(docPath)}/import`);
@@ -58,21 +58,21 @@ export class KnowledgeService extends BaseService {
   };
 
   /**
-   * 更新用户知识文档
-   * @param {string} docPath - 用户文档相对路径
+   * 更新可编辑知识文档
+   * @param {string} docPath - 可编辑文档相对路径
    * @param {{ content: string }} payload - 新的 Markdown 正文
    * @returns {Promise<KnowledgeDocResponse>} 更新后的文档响应
-   * @description 覆盖写入指定文档并触发索引失效；系统文档由后端拒绝修改
+   * @description 覆盖写入指定文档并触发索引失效；只读系统文档由后端拒绝修改
    */
   updateDoc = async (docPath: string, payload: { content: string }): Promise<KnowledgeDocResponse> => {
     return this.put<KnowledgeDocResponse>(`/knowledge/docs/${encodeURIComponent(docPath)}`, payload);
   };
 
   /**
-   * 删除用户知识文档
-   * @param {string} docPath - 用户文档相对路径
+   * 删除可编辑知识文档
+   * @param {string} docPath - 可编辑文档相对路径
    * @returns {Promise<KnowledgeDocResponse>} 删除操作响应
-   * @description 删除指定文档并触发索引失效；系统文档由后端拒绝删除
+   * @description 删除指定文档并触发索引失效；只读系统文档由后端拒绝删除
    */
   deleteDoc = async (docPath: string): Promise<KnowledgeDocResponse> => {
     return this.del<KnowledgeDocResponse>(`/knowledge/docs/${encodeURIComponent(docPath)}`);

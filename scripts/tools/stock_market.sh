@@ -12,9 +12,10 @@
 #        json         同上，非 JSON 响应会包成 {"raw": "..."}
 #
 # 说明：
-#   盘中实时行情不做日内缓存归档（缓存会展示凌晨的过期价格），
-#   故本脚本始终打真实接口，不做预取：15:00 由自定义规则定时拉取当日行情。
-#   模式开关由 card_utils.sh 公共库统一解析，data / json 模式不产生任何图片文件。
+#   盘中实时行情不做凌晨预取（缓存会展示过期价格）；finance 数据源以两次推送为准：
+#   09:30 / 15:30 由自定义规则拉起本脚本，出卡片前先 collect_finance 写入 hp_external_*，
+#   卡片再读同一批数据。data / json 为只读调试模式，不写库也不产生图片文件。
+#   模式开关由 card_utils.sh 公共库统一解析。
 #
 # 使用方式：
 #   bash scripts/tools/stock_market.sh [data|json]
@@ -24,7 +25,7 @@
 #   bash scripts/tools/stock_market.sh data       # 出接口原始数据
 #
 # 作者：智能提醒系统
-# 更新：2026-10-10
+# 更新：2026-12-24（行情数据源改为推送时抓取入库）
 # ======================================
 
 set -euo pipefail
@@ -180,6 +181,16 @@ main() {
     local date_str
     date_str=$(get_date_str)
     
+    # 行情数据源以两次推送为准：出卡片前抓一次并写 hp_external_*，
+    # 本轮 fetch_gtimg_quotes 读到的就是刚落库的批次（slot=YYYY-MM-DDTHH）。
+    # data / json 调试模式只读不写库；collect 失败时强制直连，避免用到过期批次。
+    if [ "${CARD_OUTPUT_MODE:-card}" = "card" ]; then
+        if ! FULL_FIELDS=1 collect_finance >/dev/null; then
+            log_warning "腾讯行情 collect 失败，改用直连接口出卡片"
+            export GTIMG_FORCE_DIRECT=1
+        fi
+    fi
+
     local raw_data
     raw_data=$(fetch_data) || exit 1
     

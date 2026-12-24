@@ -334,24 +334,20 @@ router.get('/tools', (req: Request, res: Response) => {
 // 5.2 运行统计（成本 / 延迟 / 工具失败率）
 // ──────────────────────────
 
-/** 拥有其中任一权限即视为管理员，可查看全量统计（普通用户只能看自己） */
-const ADMIN_LIKE_PERMISSIONS = ['rbac:view', 'rbac:edit'];
-
 /**
  * 获取 AI 运行统计
  * @route GET /stats?days=7&scope=me|all
  * @description 数据源为 hp_ai_run_traces（每次 /send 落一条记录）；
- *   scope=all 需要管理员权限，否则静默降级为 me，不让普通用户探测他人用量。
+ *   scope=all 仅超管生效，其余身份静默降级为 me，不让普通用户探测他人用量。
  */
 router.get('/stats', async (req: Request, res: Response) => {
-  const { email, permissions } = getUser(req);
+  const { email } = getUser(req);
   if (!email) {
     return returnResponse(res, ErrorCode.UNAUTHORIZED, {}, '未识别到用户身份');
   }
   const rawDays = Number(req.query.days);
   const days = Number.isFinite(rawDays) && rawDays > 0 ? Math.min(Math.floor(rawDays), 90) : 7;
-  const canSeeAll = ADMIN_LIKE_PERMISSIONS.some((p) => permissions.includes(p));
-  const scope = req.query.scope === 'all' && canSeeAll ? 'all' : 'me';
+  const scope = req.query.scope === 'all' && req.userIsAdmin === true ? 'all' : 'me';
 
   const to = Date.now();
   const from = to - days * 24 * 60 * 60 * 1000;

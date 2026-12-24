@@ -21,8 +21,8 @@
   </t-drawer>
 </template>
 <script setup lang="ts">
-import { computed } from 'vue';
-import { FormMode } from '@/constants/form';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { DRAWER_SIZE, FormMode } from '@/constants/form';
 import type { Locale } from '@/types/locale';
 
 const props = withDefaults(defineProps<{
@@ -36,11 +36,11 @@ const props = withDefaults(defineProps<{
   mode?: FormMode;
   /** 确认按钮文案（显式覆盖 mode 映射，用于如"执行发送"等特殊文案） */
   confirmText?: string;
-  /** 桌面端宽度，默认 720px */
+  /** 桌面端宽度，默认取 DRAWER_SIZE.FORM */
   desktopSize?: string;
-  /** 移动端宽度，默认 92vw */
+  /** 移动端宽度，默认铺满视口 */
   mobileSize?: string;
-  /** 是否为移动端 */
+  /** 是否为移动端；不传时组件自行按 768px 断点判断，避免调用方漏传导致窄抽屉 */
   isMobile?: boolean;
   /** 只读模式：true=隐藏确认按钮，显示关闭按钮 */
   readonly?: boolean;
@@ -58,9 +58,8 @@ const props = withDefaults(defineProps<{
   loading: false,
   mode: FormMode.Create,
   confirmText: '',
-  desktopSize: '50%',
+  desktopSize: DRAWER_SIZE.FORM,
   mobileSize: '100vw',
-  isMobile: false,
   readonly: false,
   cancelBtn: undefined,
   showHeaderClose: false,
@@ -79,7 +78,26 @@ defineEmits<{
 /** 抽屉显示状态（v-model，Vue 3.4+ defineModel 语法糖） */
 const modelValue = defineModel<boolean>({ required: true });
 
-const drawerSize = computed(() => props.isMobile ? props.mobileSize : props.desktopSize);
+/** 768px 断点自动检测：所有抽屉共用同一移动端判定，调用方无需重复传参 */
+const autoIsMobile = ref(false);
+let mediaQuery: MediaQueryList | null = null;
+const handleBreakpointChange = (event: MediaQueryListEvent | MediaQueryList): void => {
+  autoIsMobile.value = event.matches;
+};
+
+onMounted(() => {
+  mediaQuery = window.matchMedia('(max-width: 768px)');
+  handleBreakpointChange(mediaQuery);
+  mediaQuery.addEventListener('change', handleBreakpointChange);
+});
+
+onBeforeUnmount(() => {
+  mediaQuery?.removeEventListener('change', handleBreakpointChange);
+  mediaQuery = null;
+});
+
+const drawerSize = computed(() =>
+  (props.isMobile ?? autoIsMobile.value) ? props.mobileSize : props.desktopSize);
 
 /** 按优先级决定确认按钮文案：显式 confirmText > mode 自动映射 > 兜底 saveBtn */
 const resolvedConfirmText = computed(() => {

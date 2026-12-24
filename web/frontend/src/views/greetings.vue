@@ -18,6 +18,7 @@
         v-model="filterGroup"
         :options="groupOptions"
         :placeholder="t.greetings.filterGroupPlaceholder"
+        filterable
         size="large"
         style="width: 180px;"
         clearable

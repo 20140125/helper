@@ -228,9 +228,9 @@ export class KnowledgeModel extends BaseModel {
   };
 
   /**
-   * 导入系统文档为用户文档副本
+   * 导入系统文档：原地改为可编辑状态
    * @param {KnowledgeDoc} doc - 系统文档元信息
-   * @description 原系统文档保持不变，导入后可在用户文档中编辑或删除
+   * @description 只改状态不新增数据，导入后该文档可直接编辑或删除
    */
   importDoc = async (doc: KnowledgeDoc): Promise<void> => {
     try {

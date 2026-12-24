@@ -1,5 +1,6 @@
 import type { AiSkillMeta } from '@/types/ai-chat-skill';
 import { getAiPrompt } from './persona-store';
+import { fillToolListPlaceholders } from './tool-list-placeholders';
 
 /**
  * AI Chat 的 system prompt 组装
@@ -8,6 +9,8 @@ import { getAiPrompt } from './persona-store';
  *   提示词句子，只把库里正文里的占位符替换成本轮会话的纯数据。
  * @note 占位符写在正文里，位置可自由移动；删掉某个占位符就表示不再注入对应数据，
  *   完全由数据库里那个字段决定最终 system prompt。库里为空时正文为空，启动日志会告警。
+ * @note {{APPROVABLE_TOOLS}} / {{MUTATION_TOOLS}} 由 tool-list-placeholders 按代码常量注入，
+ *   与 {{AVAILABLE_TOOLS}} 等按会话注入的占位符共用同一套填充链路。
  * @note 保持同步签名是有意为之：主会话 / 巡检 / 群消息 / 子 Agent / 评测都在同步上下文里构建提示词。
  */
 
@@ -71,5 +74,5 @@ export const buildSystemPrompt = (
   prompt = fillPlaceholder(prompt, TOOLS_PLACEHOLDER, tools);
   prompt = fillPlaceholder(prompt, SKILLS_PLACEHOLDER, buildSkillIndex(skillMetas ?? []));
   prompt = fillPlaceholder(prompt, MEMORY_PLACEHOLDER, buildMemoryItems(memories ?? []));
-  return prompt;
+  return fillToolListPlaceholders(prompt);
 };

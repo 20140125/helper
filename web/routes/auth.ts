@@ -17,14 +17,13 @@ import {
   setAuthCookie,
   clearAuthCookie,
   buildAuthCodeMailHtml,
+  buildAuthCodeMailSubject,
+  getAuthCodeMailConfig,
   returnResponse,
   ErrorCode,
 } from './utils';
 
 const router = Router();
-
-/** 验证码有效期（毫秒） */
-const AUTH_CODE_TTL_MS = 5 * 60 * 1000;
 
 // ==============================
 // POST /api/auth/send-code
@@ -33,8 +32,8 @@ const AUTH_CODE_TTL_MS = 5 * 60 * 1000;
 
 /**
  * POST /send-code
- * @description 生成6位验证码并落库，通过 SMTP 发送到用户填写的邮箱，验证码5分钟内有效；
- *   系统配置了默认验证码且邮箱为超管时跳过邮件
+ * @description 生成6位验证码并落库，通过 SMTP 发送到用户填写的邮箱，有效期、主题与正文文案
+ *   均来自 hp_env_config 的登录验证码邮件配置；系统配置了默认验证码且邮箱为超管时跳过邮件
  * @body {{ email: string }} 接收验证码的邮箱地址
  * @returns {{ ok: boolean; message: string }} 发送结果
  */
@@ -42,6 +41,7 @@ router.post('/send-code', async (req: Request, res: Response) => {
   try {
     const { email } = req.body as { email?: string };
     const fromName = getAuthMailFromName();
+    const mailConfig = await getAuthCodeMailConfig();
 
     if (!email || !email.trim()) {
       return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '请输入邮箱地址');
@@ -52,7 +52,7 @@ router.post('/send-code', async (req: Request, res: Response) => {
     // 系统配置里的默认验证码仅对超级管理员邮箱生效，命中时跳过 SMTP
     const defaultCode = isAdminEmail(targetEmail) ? await getDefaultAuthCode() : '';
     const code = defaultCode || generateAuthCode();
-    await saveAuthCode(targetEmail, code, Date.now() + AUTH_CODE_TTL_MS);
+    await saveAuthCode(targetEmail, code, Date.now() + mailConfig.ttlMinutes * 60 * 1000);
 
     if (defaultCode) {
       return returnResponse(res, ErrorCode.SUCCESS, {}, '已启用系统默认验证码，无需发送邮件');
@@ -63,8 +63,8 @@ router.post('/send-code', async (req: Request, res: Response) => {
     await transporter.sendMail({
       from: `"${fromName}" <${senderEmail}>`,
       to: targetEmail,
-      subject: '【智能提醒管理平台】登录验证码',
-      html: buildAuthCodeMailHtml(code),
+      subject: buildAuthCodeMailSubject(mailConfig),
+      html: buildAuthCodeMailHtml(code, mailConfig),
     });
 
     return returnResponse(res, ErrorCode.SUCCESS, {}, '验证码已发送');

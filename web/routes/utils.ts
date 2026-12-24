@@ -57,8 +57,12 @@ export {
   recordUserLogin,
   setAuthCookie,
   clearAuthCookie,
-  buildAuthCodeMailHtml,
 } from '@/utils/auth';
+export {
+  buildAuthCodeMailHtml,
+  buildAuthCodeMailSubject,
+  getAuthCodeMailConfig,
+} from '@/utils/auth-code-mail';
 export {
   DEFAULT_AUTH_CODE_KEY,
   AI_PERSONA_KEY,
@@ -386,9 +390,9 @@ export type { AmapGeocodeEntry, AmapGeocodeWriteBody } from '@/types/amap-geocod
 
 export {
   normalizeDocName,
-  isUserDocPath,
   listKnowledgeDocs,
-  readKnowledgeDoc,
+  readDocRecord,
+  isEditableDoc,
   readDocByPath,
   normalizeKnowledgeDocPath,
   writeKnowledgeDoc,

@@ -51,11 +51,10 @@ meta: {
   icon: 'api',
   inMenu: true,
   menuGroup: 'features',
-  permissions: [Permission.API_MANAGEMENT_VIEW],
 } satisfies RouteMeta,
 ```
 
-`permissions` 首个 VIEW 权限供 `BaseModel.canEdit()` 推导 EDIT 权限。
+访问权限与超管标记不再写在路由 `meta` 上：由 `/api/navigation` 下发的 `routeRules` 提供（`hp_nav_items` 为唯一真源），`BaseModel.canEdit()` 据此推导 EDIT 权限码；权限码只是字符串，`web/types/permission.ts` 只导出 `Permission = string`。
 
 ---
 

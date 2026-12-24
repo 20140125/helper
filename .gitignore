@@ -2,6 +2,8 @@
 # 兼容/防御性规则：日志已全量写入 hp_run_logs，运行时不再产生 .log 文件
 *.log
 *.pid
+# flock 运行锁（daemon.sh 管理动作互斥、reminder_daemon.sh 单实例）
+*.lock
 __pycache__
 node_modules
 uploads
@@ -23,3 +25,6 @@ web/.runtime/
 
 # MySQL 全库备份（含敏感数据，绝不入库）
 backups/
+
+# 评测单次结果快照（基线 baseline.json / baseline.md 需要提交）
+web/evals/results/

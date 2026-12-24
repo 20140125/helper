@@ -3,10 +3,13 @@
  * @description name / description / required_permissions / parameters 的唯一真源是 `hp_ai_skill_docs`：
  *   启动时从库载入，外部直连改库由轮询兜底；工具文件只保留 invoke。
  *   保持同步 getter 是有意为之：巡检 / 子 Agent / 群消息 / 评测都在同步上下文构建工具定义。
+ * @note 文案里的 {{APPROVABLE_TOOLS}} / {{MUTATION_TOOLS}} 在载入快照时按代码常量填充，
+ *   新增工具只需改 types/ai-chat.ts 的清单，不用同步改说明书。
  */
 import type { RowDataPacket } from 'mysql2';
 import type { ToolDefinition } from '@/types/ai-chat';
 import { getPool } from '@/utils/database/connection';
+import { fillToolListPlaceholders } from './tool-list-placeholders';
 
 /** 工具入参 Schema（与 OpenAI function calling 协议一致） */
 export type ToolParameters = ToolDefinition['function']['parameters'];
@@ -53,6 +56,20 @@ const asJson = <T,>(v: unknown, fallback: T): T => {
 };
 
 /**
+ * 填充参数 Schema 各字符串字段里的工具清单占位符
+ * @param {ToolParameters | null} params - 库里的参数 Schema
+ * @returns {ToolParameters | null} 填充后的 Schema
+ * @description Schema 来自 JSON 解析，序列化后整体替换再解析即可覆盖任意层级的 description；
+ *   无占位符时直接返回原对象，避免多余开销
+ */
+const hydrateParameters = (params: ToolParameters | null): ToolParameters | null => {
+  if (!params) return null;
+  const raw = JSON.stringify(params);
+  if (!raw.includes('{{')) return params;
+  return JSON.parse(fillToolListPlaceholders(raw)) as ToolParameters;
+};
+
+/**
  * 从数据库全量刷新工具注册记录
  * @returns {Promise<number>} 载入的记录数
  * @description 只载入启用的工具；单行解析失败跳过并告警
@@ -67,9 +84,9 @@ export const refreshToolSchemas = async (): Promise<number> => {
     try {
       next.set(name, {
         name,
-        description: String(row.description ?? ''),
+        description: fillToolListPlaceholders(String(row.description ?? '')),
         requiredPermissions: asJson<string[]>(row.required_permissions, []),
-        parameters: row.parameters == null ? null : asJson<ToolParameters | null>(row.parameters, null),
+        parameters: hydrateParameters(row.parameters == null ? null : asJson<ToolParameters | null>(row.parameters, null)),
       });
     } catch (err) {
       console.warn(`[DB] 工具 ${name} 注册记录解析失败：`, (err as Error).message);

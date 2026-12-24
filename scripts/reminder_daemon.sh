@@ -65,26 +65,18 @@ source "${PROJECT_DIR}/log_utils.sh"
 # 第5.1步：引入调度配置（时间点 / 开关 / 节拍统一从 .env 读，支持热更新）
 source "${PROJECT_DIR}/schedule_config.sh"
 
-# 第6步：防止多实例运行（使用 pgrep 检测所有同名进程，而不仅依赖 PID 文件）
+# 第6步：单实例约束（运行锁 + ps 兜底检测，不再由新实例清理旧实例）
 PID_FILE="${PROJECT_DIR}/reminder_daemon.pid"
+LOCK_FILE="${PROJECT_DIR}/reminder_daemon.lock"
 
-# 检查是否有其他同名进程在运行（排除自身，使用 ps+grep 避免 pgrep -f 匹配自身命令行）
-other_pids=$(ps -eo pid,args | grep "bash.*reminder_daemon.sh" | grep -v grep | awk '{print $1}' | grep -v "^$$\$")
-if [ -n "$other_pids" ]; then
-    other_count=$(echo "$other_pids" | wc -l)
-    log_warning "检测到 ${other_count} 个其他守护进程实例，正在清理后启动..."
-    for old_pid in $other_pids; do
-        kill "$old_pid" 2>/dev/null
-    done
-    sleep 2
-    # 强制清理仍然存活的
-    for old_pid in $other_pids; do
-        if kill -0 "$old_pid" 2>/dev/null; then
-            kill -9 "$old_pid" 2>/dev/null
-        fi
-    done
-    # 等待旧进程的 EXIT trap 完全执行完毕，避免新 PID 文件被误删
-    sleep 1
+# flock 在进程存活期间持有、退出自动释放。并发启动时后到的实例直接让位，
+# 避免 daemon.sh / watchdog 的多个启动源各拉起一个实例再互相 kill 后全部退出。
+# 不再用 ps+grep 做多实例检测：命令替换 fork 出的子 shell 会继承同一条
+# bash ...reminder_daemon.sh 命令行，被当成「另一个实例」而误杀/误退出
+exec 9>"$LOCK_FILE"
+if ! flock -n 9; then
+    log_warning "已有守护进程持有运行锁，本实例退出（PID: $$）"
+    exit 0
 fi
 
 echo $$ > "$PID_FILE"
@@ -185,7 +177,7 @@ while true; do
     if sched_due SCHED_PREFETCH_TIME 01:00; then
         if [ "$PREFETCH_SENT_DATE" != "$CURRENT_DATE" ]; then
             if [ -f "${PROJECT_DIR}/daily_data_manager.sh" ]; then
-                bash "${PROJECT_DIR}/daily_data_manager.sh" prefetch &
+                bash "${PROJECT_DIR}/daily_data_manager.sh" prefetch 9>&- &
             fi
             PREFETCH_SENT_DATE="$CURRENT_DATE"
             _save_sent_state
@@ -219,7 +211,7 @@ while true; do
             update_last_triggered_at "$rule_id"
             rule_name=$(get_rule_name_by_id "$rule_id")
             log_info "⏰ 自定义规则触发: ${rule_name:-$rule_id} @ ${CURRENT_TIME}"
-            bash "$CUSTOM_RULES_SCRIPT" run_one "$rule_id" &
+            bash "$CUSTOM_RULES_SCRIPT" run_one "$rule_id" 9>&- &
         done
     fi
 

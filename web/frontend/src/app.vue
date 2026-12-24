@@ -60,6 +60,9 @@
           <router-view v-if="authStore.isLoggedIn" :key="authStore.routerViewKey" />
         </t-content>
 
+        <!-- 全站页脚：品牌、版权年份与守护进程状态，固定在内容区下方 -->
+        <app-footer :t="t" :daemon-running="statusStore.daemonRunning" />
+
         <!--
           全局浮窗按钮：放在 .page-content 之外，避免被全局 `.page-content > *`
           规则强加 `position: relative; z-index: 1`（会让 router-view 出来的页面
@@ -103,6 +106,7 @@ import { useLoginModel } from '@/models/login-model';
 import Watermark from '@/components/layout/watermark.vue';
 import AppSidebar from '@/components/layout/app-sidebar.vue';
 import AppTopbar from '@/components/layout/app-topbar.vue';
+import AppFooter from '@/components/layout/app-footer.vue';
 import LoginDialog from '@/components/layout/login-dialog.vue';
 import TabBar from '@/components/layout/tab-bar.vue';
 import BackToTop from '@/components/common/back-to-top.vue';

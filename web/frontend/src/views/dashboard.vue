@@ -4,6 +4,7 @@
       <t-button
         variant="outline"
         size="large"
+        :loading="refreshing"
         @click="refresh"
       >
         <template #icon><t-icon name="refresh" /></template>
@@ -29,6 +30,7 @@
       :rule-type-summary="ruleTypeSummary"
       :project-info-items="projectInfoItems"
       :shortcut-items="shortcutItems"
+      :server-info-items="serverInfoItems"
       @web-start="webStart"
       @web-stop="webStop"
       @web-restart="webRestart"
@@ -37,13 +39,6 @@
       @daemon-restart="daemonRestart"
       @go-to="goToShortcut"
     />
-
-    <!-- 服务器信息 -->
-    <quick-actions-panel
-      :t="t"
-      :status-store="statusStore"
-      :server-info-items="serverInfoItems"
-    />
   </page-layout>
 </template>
 
@@ -51,7 +46,6 @@
 import { useDashboardModel } from '@/models/dashboard-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import StatCardsGrid from '@/components/dashboard/stat-cards-grid.vue';
-import QuickActionsPanel from '@/components/dashboard/quick-actions-panel.vue';
 
 const {
   t,
@@ -60,6 +54,7 @@ const {
   canEdit,
   daemonLoading,
   pageLoading,
+  refreshing,
   enabledRulesCount,
   ruleTypeSummary,
   todayWeekday,

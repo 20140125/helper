@@ -42,6 +42,48 @@ const ENV_CONFIG_SEEDS = [
     description: '贾维斯完整 system prompt；数据库为唯一真源，正文为空时请到人设页填写，保存后下一次对话即时生效',
     sortOrder: 93,
   },
+  {
+    key: 'AUTH_CODE_MAIL_SUBJECT',
+    group: '邮件/登录',
+    description: '登录验证码邮件主题；留空用「【智能提醒管理平台】登录验证码」',
+    sortOrder: 95,
+  },
+  {
+    key: 'AUTH_CODE_MAIL_BRAND',
+    group: '邮件/登录',
+    description: '登录验证码邮件标题（品牌名）；留空用「智能提醒管理平台」',
+    sortOrder: 96,
+  },
+  {
+    key: 'AUTH_CODE_MAIL_SUBTITLE',
+    group: '邮件/登录',
+    description: '登录验证码邮件副标题；留空用「登录验证码」',
+    sortOrder: 97,
+  },
+  {
+    key: 'AUTH_CODE_MAIL_CODE_LABEL',
+    group: '邮件/登录',
+    description: '验证码卡片内提示语；留空用「您的登录验证码为」',
+    sortOrder: 98,
+  },
+  {
+    key: 'AUTH_CODE_MAIL_EXPIRY_HINT',
+    group: '邮件/登录',
+    description: '有效期提示语，{minutes} 会替换为实际有效分钟数；留空用默认提示',
+    sortOrder: 99,
+  },
+  {
+    key: 'AUTH_CODE_MAIL_CODE_COLOR',
+    group: '邮件/登录',
+    description: '验证码颜色（#RRGGBB）；留空用 #2563eb',
+    sortOrder: 100,
+  },
+  {
+    key: 'AUTH_CODE_TTL_MINUTES',
+    group: '邮件/登录',
+    description: '验证码有效分钟数（1-60）；留空用 5 分钟',
+    sortOrder: 101,
+  },
 ];
 
 /**

@@ -21,6 +21,7 @@
         <t-select
           :value="days"
           :options="daysOptions"
+          filterable
           class="ai-admin-days-select"
           @change="handleDaysChange"
         />
@@ -76,7 +77,6 @@
       :header="t.aiChatAdmin.detailTitle"
       :footer="false"
       :close-on-overlay-click="true"
-      desktop-size="72%"
       @close="closeDetail"
     >
       <run-detail-panel

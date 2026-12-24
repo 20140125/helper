@@ -2,7 +2,7 @@
 // 项目知识库文档读写（hp_knowledge_docs）
 // @description 数据库是知识库真源；文档全文由种子 SQL 导入，管理页 / 贾维斯写库
 // ==============================
-import type { RowDataPacket } from 'mysql2';
+import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { getPool } from './connection';
 import {
   KNOWLEDGE_DOCS_COLUMNS,
@@ -94,6 +94,21 @@ export const saveUserKnowledgeDoc = async (row: KnowledgeDocRecord): Promise<voi
        \`file_mtime\` = VALUES(\`file_mtime\`)`,
     toParams(row),
   );
+};
+
+/**
+ * 把系统文档原地标记为可编辑
+ * @param {string} docPath - 相对项目根的文档路径
+ * @returns {Promise<boolean>} 命中只读系统文档并改为可编辑时返回 true
+ * @description 导入只改 is_system 状态、不复制正文；已是用户文档或路径不存在时不动任何数据
+ */
+export const markKnowledgeDocEditable = async (docPath: string): Promise<boolean> => {
+  const [result] = await getPool().query<ResultSetHeader>(
+    `UPDATE \`${KNOWLEDGE_DOCS_TABLE}\` SET \`is_system\` = 0
+     WHERE CONCAT(\`source_dir\`, '/', \`name\`) = ? AND \`is_system\` = 1`,
+    [docPath],
+  );
+  return result.affectedRows > 0;
 };
 
 /**

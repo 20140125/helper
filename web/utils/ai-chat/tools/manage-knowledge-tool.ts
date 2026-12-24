@@ -1,24 +1,25 @@
 import type { ToolContext, ToolImplementation, ToolResult } from '@/types/ai-chat';
-import { KNOWLEDGE_MAX_DOC_BYTES } from '@/types/knowledge';
+import { KNOWLEDGE_MAX_DOC_BYTES, KNOWLEDGE_USER_DIR } from '@/types/knowledge';
 import {
   deleteKnowledgeDoc,
   importSystemDoc,
-  isUserDocPath,
+  isEditableDoc,
   normalizeDocName,
-  readKnowledgeDoc,
+  normalizeKnowledgeDocPath,
+  readDocRecord,
   writeKnowledgeDoc,
 } from '@/utils/knowledge';
 import { buildKnowledgeIndex, resetKnowledgeIndex } from '../knowledge';
 
-/** 文档名解析结果：通过携带归一化文档名，失败携带错误工具结果 */
-type NameVerdict =
-  | { ok: true; name: string }
+/** 文档路径解析结果：通过携带库内 doc_path，失败携带错误工具结果 */
+type PathVerdict =
+  | { ok: true; path: string }
   | { ok: false; error: ToolResult };
 
 /** 文档写操作的执行上下文（模块内部使用） */
 type DocCall = {
   action: string;
-  name: string;
+  path: string;
   args: Record<string, unknown>;
 };
 
@@ -60,7 +61,7 @@ const refreshIndex = async (): Promise<number> => {
 };
 
 /**
- * 解析 action（去首尾空白）
+ * 读取 action（去首尾空白）
  * @param {Record<string, unknown>} args - 工具入参
  * @returns {string} 归一化后的 action
  */
@@ -80,70 +81,77 @@ const validatePermission = (ctx: ToolContext): ToolResult | null => {
 };
 
 /**
- * 解析并校验文档名
+ * 解析并校验文档路径
  * @param {Record<string, unknown>} args - 工具入参
- * @returns {NameVerdict} 校验结果
+ * @returns {PathVerdict} 校验结果
+ * @description name 可传文档名（落到 knowledge/）或完整相对路径（导入后仍在原目录的系统文档）
  */
-const resolveName = (args: Record<string, unknown>): NameVerdict => {
+const resolvePath = (args: Record<string, unknown>): PathVerdict => {
   const rawName = trimmedText(args.name);
+  if (rawName.includes('/') || rawName.includes('\\')) {
+    const docPath = normalizeKnowledgeDocPath(rawName);
+    if (!docPath) {
+      return { ok: false, error: { ok: false, data: `非法文档路径：${rawName}` } };
+    }
+    return { ok: true, path: docPath };
+  }
   const name = normalizeDocName(rawName);
   if (!name) {
     return { ok: false, error: { ok: false, data: `非法文档名：${rawName || '(空)'}；不能含路径分隔符、.. 或控制字符` } };
   }
-  return { ok: true, name };
+  return { ok: true, path: `${KNOWLEDGE_USER_DIR}/${name}.md` };
 };
 
 /**
- * import：导入系统文档副本并重建索引
+ * import：把系统文档原地改为可编辑状态并重建索引
  * @param {Record<string, unknown>} args - 工具入参
  * @returns {Promise<ToolResult>} 工具结果
  */
 const handleImport = async (args: Record<string, unknown>): Promise<ToolResult> => {
   const docPath = trimmedText(args.path);
   if (!docPath) return { ok: false, data: 'path 不能为空' };
-  if (isUserDocPath(docPath)) {
-    return { ok: false, data: 'import 只能导入系统文档；用户文档无需导入' };
+  if (isEditableDoc(docPath)) {
+    return { ok: false, data: 'import 只用于只读系统文档；该文档已是可编辑状态' };
   }
   const doc = await importSystemDoc(docPath);
-  if (!doc) return { ok: false, data: `导入失败：${docPath} 不存在、不可访问或 knowledge/ 下已有同名文档` };
+  if (!doc) return { ok: false, data: `导入失败：${docPath} 不存在或已是可编辑状态` };
   const chunkCount = await refreshIndex();
   return {
     ok: true,
     data: { doc, chunkCount },
-    summary: `已导入系统文档副本 ${doc.path}，索引已重建（${chunkCount} 个片段）`,
+    summary: `已将系统文档 ${doc.path} 改为可编辑状态（原地改状态，未新增文档），索引已重建（${chunkCount} 个片段）`,
   };
 };
 
 /**
- * delete：删除用户文档并重建索引
+ * delete：删除可编辑文档并重建索引
  * @param {DocCall} call - 执行上下文
  * @returns {Promise<ToolResult>} 工具结果
  */
 const handleDelete = async (call: DocCall): Promise<ToolResult> => {
-  const existed = readKnowledgeDoc(call.name) !== null;
-  if (!existed) return { ok: false, data: `用户文档不存在：${call.name}.md` };
-  await deleteKnowledgeDoc(call.name);
+  if (!isEditableDoc(call.path)) return { ok: false, data: `可编辑文档不存在：${call.path}` };
+  await deleteKnowledgeDoc(call.path);
   const chunkCount = await refreshIndex();
   return {
     ok: true,
-    data: { name: call.name, chunkCount },
-    summary: `已删除用户文档 ${call.name}.md，索引已重建（${chunkCount} 个片段）`,
+    data: { path: call.path, chunkCount },
+    summary: `已删除文档 ${call.path}，索引已重建（${chunkCount} 个片段）`,
   };
 };
 
 /**
  * create / update 与文档是否已存在的交叉校验
  * @param {string} action - 归一化后的 action
- * @param {string} name - 归一化后的文档名
+ * @param {string} docPath - 文档相对路径
  * @param {boolean} exists - 文档是否已存在
  * @returns {ToolResult | null} 冲突时返回错误结果，否则返回 null
  */
-const validateExistence = (action: string, name: string, exists: boolean): ToolResult | null => {
+const validateExistence = (action: string, docPath: string, exists: boolean): ToolResult | null => {
   if (action === 'create' && exists) {
-    return { ok: false, data: `用户文档已存在：${name}.md；如需覆盖请改用 update` };
+    return { ok: false, data: `文档已存在：${docPath}；如需覆盖请改用 update` };
   }
   if (action === 'update' && !exists) {
-    return { ok: false, data: `用户文档不存在：${name}.md；如需新建请改用 create` };
+    return { ok: false, data: `文档不存在：${docPath}；如需新建请改用 create` };
   }
   return null;
 };
@@ -151,15 +159,15 @@ const validateExistence = (action: string, name: string, exists: boolean): ToolR
 /**
  * 组装 create / update 的 summary
  * @param {string} action - 归一化后的 action
- * @param {string} name - 归一化后的文档名
+ * @param {string} docPath - 文档相对路径
  * @param {number} chunkCount - 重建后的片段数
  * @returns {string} summary 文案
  */
-const buildWriteSummary = (action: string, name: string, chunkCount: number): string =>
-  `${action === 'create' ? '已新建' : '已更新'}用户文档 knowledge/${name}.md，索引已重建（${chunkCount} 个片段）`;
+const buildWriteSummary = (action: string, docPath: string, chunkCount: number): string =>
+  `${action === 'create' ? '已新建' : '已更新'}文档 ${docPath}，索引已重建（${chunkCount} 个片段）`;
 
 /**
- * create / update：写入用户文档并重建索引
+ * create / update：写入可编辑文档并重建索引
  * @param {DocCall} call - 执行上下文
  * @returns {Promise<ToolResult>} 工具结果
  */
@@ -167,15 +175,18 @@ const handleWrite = async (call: DocCall): Promise<ToolResult> => {
   const content = rawText(call.args.content);
   const invalid = validateContent(content);
   if (invalid) return { ok: false, data: invalid };
-  const exists = readKnowledgeDoc(call.name) !== null;
-  const existenceError = validateExistence(call.action, call.name, exists);
+  const record = readDocRecord(call.path);
+  if (record?.is_system === 1) {
+    return { ok: false, data: `系统文档只读：${call.path}；请先 import 改为可编辑状态` };
+  }
+  const existenceError = validateExistence(call.action, call.path, record !== null);
   if (existenceError) return existenceError;
-  await writeKnowledgeDoc(call.name, content);
+  await writeKnowledgeDoc(call.path, content);
   const chunkCount = await refreshIndex();
   return {
     ok: true,
-    data: { name: call.name, path: `knowledge/${call.name}.md`, bytes: Buffer.byteLength(content, 'utf-8'), chunkCount },
-    summary: buildWriteSummary(call.action, call.name, chunkCount),
+    data: { path: call.path, bytes: Buffer.byteLength(content, 'utf-8'), chunkCount },
+    summary: buildWriteSummary(call.action, call.path, chunkCount),
   };
 };
 
@@ -200,7 +211,7 @@ const dispatchDoc = async (call: DocCall): Promise<ToolResult> => {
 /**
  * manage_knowledge 工具实现（RAG 知识库写入）
  * @description 只负责 create/update/delete/import 四类写操作；list/read/reindex 已拆到 query_knowledge_docs。
- *   docs/ 下的系统文档只读，只能通过 import 复制成 knowledge/ 用户文档后修改。
+ *   docs/ 下的系统文档只读，import 只把 is_system 置 0 原地转为可编辑，不复制副本。
  *   本工具在 MUTATION_TOOLS 白名单里，严格模式下由 agent-loop 自动建审批单，不当场执行。
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
@@ -213,8 +224,8 @@ export const manageKnowledgeTool: ToolImplementation = {
     const denied = validatePermission(ctx);
     if (denied) return denied;
     if (action === 'import') return handleImport(args);
-    const verdict = resolveName(args);
+    const verdict = resolvePath(args);
     if (!verdict.ok) return verdict.error;
-    return dispatchDoc({ action, name: verdict.name, args });
+    return dispatchDoc({ action, path: verdict.path, args });
   },
 };

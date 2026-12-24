@@ -137,6 +137,10 @@ sched_due() {
 sched_in_window() {
     local target_hh="${1%%:*}"
     local target_mm="${1##*:}"
+    # 非 HH:mm 的脏配置不能进算术扩展：$((10#"01)) 属致命语法错误，会直接终止守护进程
+    case "${target_hh}${target_mm}" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
     local window="${2:-$(sched_get SCHED_WINDOW_MINUTES 2)}"
 
     case "${window}" in

@@ -6,12 +6,14 @@
 # 功能说明：
 #   1. 抓取 Hacker News AI 相关热门新闻 Top10
 #   2. 生成卡片（与 tencent_hot 等模板保持同款风格）
+#   3. collect 模式：结构化写入 hp_external_*（source=ai_news），不渲染卡片
 #
 # 使用方式：
 #   bash scripts/tools/ai_news_card_gen.sh
+#   bash scripts/tools/ai_news_card_gen.sh collect
 #
 # 作者：智能提醒系统
-# 更新：2026-04-27
+# 更新：2026-12-24（新增 collect 模式）
 # ======================================
 
 set -euo pipefail
@@ -99,7 +101,85 @@ console.log(JSON.stringify(out));
     render_card "$SVG_FILE" "$OUTPUT_FILE"
 }
 
+EXTERNAL_SOURCE="ai_news"
+
+# store.sh 自带 set -euo pipefail：放进子 shell 调用，避免影响卡片脚本的 shell 选项
+_external_data_call() {
+    local fn="$1"; shift
+    ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )
+}
+
+# collect 模式：抓 HN AI 新闻 → 结构化写入 hp_external_*（不渲染卡片）
+collect_to_db() {
+    local slot raw items_json tmp_file count
+    slot="$(TZ=Asia/Shanghai date '+%Y-%m-%dT%H')"
+    if ! raw="$(fetch_data)" || [ -z "$raw" ]; then
+        log_error "HN AI 新闻 collect 抓取失败"
+        return 1
+    fi
+    if ! items_json="$(parse_data "$raw")" || [ -z "$items_json" ] || [ "$items_json" = "[]" ]; then
+        log_error "HN AI 新闻 collect 解析失败"
+        return 1
+    fi
+    if ! tmp_file="$(mktemp "${TMPDIR:-/tmp}/ai_news.XXXXXX.json")"; then
+        log_error "HN AI 新闻 collect 创建临时文件失败"
+        return 1
+    fi
+    if ! printf '%s' "$items_json" | python3 -c '
+import json, sys
+try:
+    rows = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+if not isinstance(rows, list) or not rows:
+    sys.exit(1)
+items = []
+for i, row in enumerate(rows, 1):
+    if not isinstance(row, dict):
+        continue
+    title = str(row.get("title") or "").strip()
+    if not title:
+        continue
+    score = str(row.get("score") or "").strip()
+    try:
+        num = float(score) if score else None
+    except ValueError:
+        num = None
+    compact = {
+        "rank_no": len(items) + 1,
+        "title": title,
+        "value_text": score or None,
+        "value_num": num,
+        "item_type": "news",
+        "extra": {},
+    }
+    item = dict(compact)
+    item["extra"] = {"__compact": compact, "raw": row}
+    items.append(item)
+if not items:
+    sys.exit(1)
+print(json.dumps(items, ensure_ascii=False))
+' > "$tmp_file"; then
+        rm -f "$tmp_file"
+        log_error "HN AI 新闻 collect 结构化失败"
+        return 1
+    fi
+    count="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$tmp_file")"
+    if ! _external_data_call external_data_ingest "$EXTERNAL_SOURCE" "" "$slot" "$tmp_file"; then
+        rm -f "$tmp_file"
+        log_error "HN AI 新闻 collect 入库失败"
+        return 1
+    fi
+    rm -f "$tmp_file"
+    printf 'source=%s slot=%s items=%s\n' "$EXTERNAL_SOURCE" "$slot" "$count"
+}
+
 main() {
+    if [ "${1:-}" = "collect" ]; then
+        collect_to_db || exit 1
+        exit 0
+    fi
+
     log_info "======================================"
     log_info "AI 新闻 Top15 卡片生成启动"
     log_info "当前时间: $(date '+%Y-%m-%d %H:%M:%S')"

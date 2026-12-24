@@ -9,18 +9,18 @@
 ```typescript
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { returnResponse, ErrorCode, attachUserInfo, requirePermission, Permission, readItems, writeItems } from './utils';
+import { returnResponse, ErrorCode, attachUserInfo, requirePermission, readItems, writeItems } from './utils';
 import type { CreateItemBody } from '../types/example';
 
 const router = Router();
 
 /** @route GET / */
-router.get('/', attachUserInfo, requirePermission(Permission.DASHBOARD_VIEW), (_req, res) => {
+router.get('/', attachUserInfo, requirePermission('dashboard:view'), (_req, res) => {
   return returnResponse(res, ErrorCode.SUCCESS, { items: readItems() }, '');
 });
 
 /** @route POST / */
-router.post('/', attachUserInfo, requirePermission(Permission.DASHBOARD_VIEW), (req, res) => {
+router.post('/', attachUserInfo, requirePermission('dashboard:view'), (req, res) => {
   const { name } = req.body as CreateItemBody;
   if (!name) return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '缺少必填字段：name');
   // 业务逻辑...
@@ -34,10 +34,10 @@ export default router;
 
 | 模式 | 用法 | 适用场景 |
 |------|------|---------|
-| `withPermission`（推荐） | `server.ts` 注册时 `app.use('/api/xxx', ...withPermission(router, { read, write }))` | 路由内全部接口都需要鉴权 |
-| `requirePermission`（路由内） | 每个 handler 单独加 `attachUserInfo, requirePermission(...)` | 混合型：部分接口公开，部分需鉴权（如 `permission-apply`） |
+| `withPermission`（推荐） | `server.ts` 注册时 `app.use('/api/xxx', ...withPermission(xxxRouter))`，按 `req.baseUrl` + HTTP 方法查 `hp_api_permissions` 得到所需权限码（最长前缀匹配，未登记映射一律拒绝放行） | 路由内全部接口都需要鉴权 |
+| `requirePermission`（路由内） | 每个 handler 单独加 `attachUserInfo, requirePermission('xxx:yyy')` | 混合型：部分接口公开，部分需鉴权（如 `permission-apply`） |
 
-不要再加 `verifyToken`——JWT 已全局注册，重复鉴权无意义。当前用户 email 用 `req.userEmail`（由 `attachUserInfo` 注入）。
+权限码是字符串（`web/types/permission.ts` 只导出 `Permission = string`），真源在 `hp_permissions`；新增接口在 `hp_api_permissions` 登记映射并同步 `sql/rbac/07_api_permissions.sql`，无需改代码。不要再加 `verifyToken`——JWT 已全局注册，重复鉴权无意义。当前用户 email 用 `req.userEmail`（由 `attachUserInfo` 注入）。
 
 每个接口加 `/** @route METHOD /path */` 注释，响应统一 `returnResponse(res, ErrorCode.xxx, data, msg)`。
 

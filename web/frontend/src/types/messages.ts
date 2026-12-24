@@ -162,8 +162,6 @@ export interface MessagesOverview {
   chatUnread: number;
   /** 本人接收偏好 */
   preferences: PushPreferences;
-  /** 规则提醒实时推送总开关 */
-  globalEnabled: boolean;
   /** 会话列表 */
   conversations: Conversation[];
   /** 其它用户邮箱 */
@@ -235,6 +233,8 @@ export interface SupportOverview {
   seatNo: string | null;
   /** 聊天会话 ID */
   conversationId: number;
+  /** 当前登录人是否绑定了启用坐席（与 messages:support 权限解耦，用于收敛提问侧入口） */
+  isSeat: boolean;
   /** 当前登录人可用坐席 */
   seats: SupportSeat[];
   /** 启用坐席的工号到绑定真人账号映射 */

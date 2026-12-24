@@ -3,6 +3,7 @@ import Sortable from 'sortablejs';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { ConfigService } from '@/services/config-service';
 import { READONLY_KEYS } from '@/constants/config';
+import { AUTH_CODE_MAIL_FORM_DEFAULTS } from '@/constants/auth-code-mail';
 import PROVINCE_CITY_DATA from '@/data/city-data';
 import { useWebhooksStore } from '@/stores/webhooks';
 import { useTemplatesStore } from '@/stores/templates';
@@ -125,6 +126,7 @@ export class ConfigModel extends BaseModel {
    */
   almanacForm: Ref<Record<string, unknown>> = ref({
     JUHE_ALMANAC_KEY: '',
+    JUHE_CALENDAR_KEY: '',
   });
 
   /**
@@ -202,6 +204,13 @@ export class ConfigModel extends BaseModel {
   });
 
   /**
+   * 登录验证码邮件表单数据
+   * @type {Ref<Record<string, unknown>>}
+   * @description 邮件主题、标题 / 副标题、验证码提示语、有效期与颜色；编辑时下方预览随表单实时更新
+   */
+  authCodeMailForm: Ref<Record<string, unknown>> = ref({ ...AUTH_CODE_MAIL_FORM_DEFAULTS });
+
+  /**
    * 定时巡检与外部消息入口表单数据
    * @type {Ref<Record<string, unknown>>}
    * @description 巡检开关、时间/cron、是否推群、执行身份、补跑窗口与失败上限，以及外部渠道令牌
@@ -217,6 +226,7 @@ export class ConfigModel extends BaseModel {
     AI_CHAT_WEBHOOK_TOKEN: '',
     AI_CHAT_WEBHOOK_EMAIL: '',
     AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS: false,
+    REALTIME_PUSH_ENABLED: true,
   });
 
   /**
@@ -444,6 +454,14 @@ export class ConfigModel extends BaseModel {
   }
 
   /**
+   * 登录验证码邮件字段配置
+   * @returns {AutoFormField[]} 从 JSON 模板增强后的字段配置
+   */
+  private get authCodeMailFields(): AutoFormField[] {
+    return this.getEnhancedFields('config-auth-code-mail');
+  }
+
+  /**
    * 定时巡检与外部消息入口字段配置
    * @returns {AutoFormField[]} 从 JSON 模板增强后的字段配置
    */
@@ -554,6 +572,15 @@ export class ConfigModel extends BaseModel {
         fields: this.mailFields,
       },
       {
+        key: 'authCodeMail',
+        title: this.localeStore.t.config.sectionAuthCodeMail,
+        icon: 'mail',
+        iconColor: '#f97316',
+        barColor: 'linear-gradient(180deg, #f97316, #fb923c)',
+        form: this.authCodeMailForm,
+        fields: this.authCodeMailFields,
+      },
+      {
         key: 'inspector',
         title: this.localeStore.t.config.sectionInspector,
         icon: 'time',
@@ -646,6 +673,7 @@ export class ConfigModel extends BaseModel {
 
     this.almanacForm.value = {
       JUHE_ALMANAC_KEY: config.JUHE_ALMANAC_KEY ?? '',
+      JUHE_CALENDAR_KEY: config.JUHE_CALENDAR_KEY ?? '',
       _isEditing: false,
     };
 
@@ -700,6 +728,11 @@ export class ConfigModel extends BaseModel {
       DEFAULT_AUTH_CODE: config.DEFAULT_AUTH_CODE ?? '',
     };
 
+    // 登录验证码邮件文案（空值回退到与 32 号种子一致的默认值）
+    this.authCodeMailForm.value = Object.fromEntries(
+      Object.entries(AUTH_CODE_MAIL_FORM_DEFAULTS).map(([key, fallback]) => [key, config[key] ?? fallback]),
+    );
+
     // 长期记忆与单价表已下沉到每个模型配置组，由 /api/ai-model-configs 单独加载
 
     // 定时巡检与外部消息入口
@@ -714,6 +747,8 @@ export class ConfigModel extends BaseModel {
       AI_CHAT_WEBHOOK_TOKEN: config.AI_CHAT_WEBHOOK_TOKEN ?? '',
       AI_CHAT_WEBHOOK_EMAIL: config.AI_CHAT_WEBHOOK_EMAIL ?? '',
       AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS: config.AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS === 'true',
+      // 规则提醒实时推送总开关：单值存 hp_env_config，对全体用户生效
+      REALTIME_PUSH_ENABLED: config.REALTIME_PUSH_ENABLED !== 'false',
     };
 
     // 定时任务调度（时间留空即停用该任务；清理日期是逗号分隔字符串，回填成多选数组）
@@ -756,6 +791,7 @@ export class ConfigModel extends BaseModel {
       JUHE_WEATHER_KEY: String(weather.JUHE_WEATHER_KEY ?? ''),
       WEATHER_CITY_NAME: String(weather.WEATHER_CITY_NAME ?? ''),
       JUHE_ALMANAC_KEY: String(almanac.JUHE_ALMANAC_KEY ?? ''),
+      JUHE_CALENDAR_KEY: String(almanac.JUHE_CALENDAR_KEY ?? ''),
       JUHE_HOROSCOPE_KEY: String(horoscope.JUHE_HOROSCOPE_KEY ?? ''),
       AMAP_KEY: String(amap.AMAP_KEY ?? ''),
       AMAP_HOME_ADDR: String(amap.AMAP_HOME_ADDR ?? ''),
@@ -776,6 +812,11 @@ export class ConfigModel extends BaseModel {
       MAIL_FROM_ADDRESS: String(mail.MAIL_FROM_ADDRESS ?? ''),
       MAIL_FROM_NAME: String(mail.MAIL_FROM_NAME ?? ''),
       DEFAULT_AUTH_CODE: String(mail.DEFAULT_AUTH_CODE ?? ''),
+      ...Object.fromEntries(
+        Object.keys(AUTH_CODE_MAIL_FORM_DEFAULTS)
+          .map((key) => [key, String(this.authCodeMailForm.value[key] ?? '')]),
+      ),
+      REALTIME_PUSH_ENABLED: inspector.REALTIME_PUSH_ENABLED ? 'true' : 'false',
       AI_INSPECTOR_ENABLED: inspector.AI_INSPECTOR_ENABLED ? 'true' : 'false',
       AI_INSPECTOR_TIME: String(inspector.AI_INSPECTOR_TIME ?? ''),
       AI_INSPECTOR_SCHEDULE: String(inspector.AI_INSPECTOR_SCHEDULE ?? ''),

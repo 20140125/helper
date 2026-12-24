@@ -17,6 +17,7 @@
         :value="filterScene"
         :options="sceneOptions"
         :placeholder="t.reminderQuotes.scenePlaceholder"
+        filterable
         size="large"
         style="width: 160px;"
         clearable

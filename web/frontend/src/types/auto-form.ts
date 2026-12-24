@@ -218,7 +218,7 @@ export interface AutoFormGroupChild {
   forceEnabled?: boolean;
   /** 是否显示清除按钮 */
   clearable?: boolean;
-  /** 是否可搜索（select 有效） */
+  /** 是否可搜索（select 有效），默认开启；显式传 false 可关闭 */
   filterable?: boolean;
   /** 日期选择器格式，默认 'YYYY-MM-DD' */
   dateFormat?: string;
@@ -285,7 +285,7 @@ export interface AutoFormField {
   showWordLimit?: boolean;
   /** 是否显示清除按钮（input / select 有效） */
   clearable?: boolean;
-  /** 是否可搜索（select / multi-select / cascader / tree-select 有效） */
+  /** 是否可搜索（select / multi-select / cascader / tree-select 有效），默认开启；显式传 false 可关闭 */
   filterable?: boolean;
   /** textarea 自动高度配置 */
   autosize?: { minRows?: number; maxRows?: number };

@@ -3,8 +3,6 @@ import type { Request, Response } from 'express';
 import { returnResponse, ErrorCode } from '@/utils/response';
 import { addRealtimeClient, listOnlineUsers, pushToUser } from '@/utils/realtime';
 import {
-  isRealtimePushEnabled,
-  setRealtimePushEnabled,
   listUserEmails,
   listPushPreferences,
   setPushPreference,
@@ -82,6 +80,15 @@ const canSupport = (req: Request): boolean =>
   (req.userPermissions ?? []).includes('messages:support');
 
 /**
+ * 当前登录人是否绑定了启用的客服坐席
+ * @param {string} email - 登录邮箱
+ * @returns {Promise<boolean>} 是坐席返回 true
+ * @description 用于拦截提问侧接口：坐席账号不能给自己发起人工客服请求。
+ *   allow_self_service 只决定自动分配 / 手动接单时是否排除自己，不作为提问侧开关。
+ */
+const isSeatAccount = async (email: string): Promise<boolean> => (await listSeats(email)).length > 0;
+
+/**
  * 统一错误处理
  * @param {Response} res - 响应
  * @param {unknown} err - 异常
@@ -130,14 +137,13 @@ router.get('/overview', async (req: Request, res: Response) => {
   const email = emailOf(req, res);
   if (!email) return;
   try {
-    const [announcements, messages, unread, chatUnread, preferences, globalEnabled, users, conversations] =
+    const [announcements, messages, unread, chatUnread, preferences, users, conversations] =
       await Promise.all([
         listAnnouncements(),
         listUserMessages(email),
         unreadCount(email),
         chatUnreadCount(email),
         listPushPreferences(email),
-        isRealtimePushEnabled(),
         listUserEmails(),
         listConversations(email),
       ]);
@@ -147,7 +153,6 @@ router.get('/overview', async (req: Request, res: Response) => {
       unread,
       chatUnread,
       preferences,
-      globalEnabled,
       conversations,
       users: users.filter((item) => item !== email),
       online: listOnlineUsers(),
@@ -235,27 +240,6 @@ router.put('/preferences', async (req: Request, res: Response) => {
   }
   try {
     await setPushPreference(email, channel as MutablePushChannel, enabled !== false);
-    returnResponse(res, ErrorCode.SUCCESS, {}, 'success');
-  } catch (err) {
-    handleError(res, err);
-  }
-});
-
-/**
- * 设置规则提醒长链接推送总开关
- * @route PUT /api/messages/config
- * @body {{ enabled: boolean }}
- */
-router.put('/config', async (req: Request, res: Response) => {
-  const email = emailOf(req, res);
-  if (!email) return;
-  if (!canPublish(req)) {
-    returnResponse(res, 403, {}, '无权限修改全局推送开关');
-    return;
-  }
-  try {
-    const { enabled } = req.body as { enabled?: boolean };
-    await setRealtimePushEnabled(enabled !== false);
     returnResponse(res, ErrorCode.SUCCESS, {}, 'success');
   } catch (err) {
     handleError(res, err);
@@ -367,15 +351,17 @@ router.get('/support/overview', async (req: Request, res: Response) => {
     await reclaimStaleSupportSessions();
     const session = await getOrCreateSupportSession(email);
     const seats = canSupport(req) ? await listSeats(email) : [];
-    const allowSelf = seats.some((seat) => Number(seat.allow_self_service) === 1);
-    // 只有绑定到具体席位的人才能看到待接入队列并接入
-    const pending = seats.length > 0 ? await listPendingSupport(allowSelf ? '' : email) : [];
+    // 只有绑定到具体席位的人才能看到待接入队列并接入；始终排除坐席自己，
+    // 避免历史遗留的自发起会话让坐席在队列里「接入自己」
+    const pending = seats.length > 0 ? await listPendingSupport(email) : [];
     const queuePosition = session.status === 'waiting_human' ? await queuePositionOf(email) : 0;
     const seatAccounts = await listSeatAccounts();
     returnResponse(res, ErrorCode.SUCCESS, {
       status: session.status,
       seatNo: session.seat_no,
       conversationId: session.conversation_id,
+      // 与权限解耦：只要绑定了席位，提问侧入口就必须收敛，避免无权限坐席仍能给自己发请求
+      isSeat: await isSeatAccount(email),
       seats,
       seatAccounts,
       pending,
@@ -430,6 +416,10 @@ router.get('/support/history', async (req: Request, res: Response) => {
 router.post('/support/request', async (req: Request, res: Response) => {
   const email = emailOf(req, res);
   if (!email) return;
+  if (await isSeatAccount(email)) {
+    returnResponse(res, ErrorCode.FORBIDDEN, {}, '客服坐席账号不能发起人工客服请求');
+    return;
+  }
   try {
     const session = await getOrCreateSupportSession(email);
     if (session.status !== 'idle') {
@@ -463,6 +453,10 @@ router.post('/support/request', async (req: Request, res: Response) => {
 router.post('/support/chat', async (req: Request, res: Response) => {
   const email = emailOf(req, res);
   if (!email) return;
+  if (await isSeatAccount(email)) {
+    returnResponse(res, ErrorCode.FORBIDDEN, {}, '客服坐席账号不能发起人工客服请求');
+    return;
+  }
   const { content, clientId } = req.body as { content?: string; clientId?: string };
   const text = String(content ?? '').trim();
   const clientKey = String(clientId ?? '').trim().slice(0, 64);

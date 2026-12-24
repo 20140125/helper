@@ -1,11 +1,16 @@
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, type ComputedRef, type Ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type ComputedRef, type Ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { AiChatService } from '@/services/ai-chat-service';
+import { useNavigationStore } from '@/stores/navigation';
 import { ChatRole } from '@/types/ai-chat';
 import {
   buildAiChatRenderItems,
   convertToUiMessages,
+  rankAiChatExamples,
+  readAiChatDraft,
+  writeAiChatDraft,
   findPrevUserIndex,
   findPrevUserText,
   findToolCallById,
@@ -50,6 +55,20 @@ export class AiChatModel extends BaseModel {
    */
   service: AiChatService = new AiChatService();
 
+  /**
+   * 导航配置 Store
+   * @type {ReturnType<typeof useNavigationStore>}
+   * @description 用于把当前路由映射成页面名称，供快捷示例的上下文排序使用
+   */
+  navigationStore: ReturnType<typeof useNavigationStore> = useNavigationStore();
+
+  /**
+   * 路由实例
+   * @type {ReturnType<typeof useRouter>}
+   * @description 在 setup 期间（模型实例化时）取得，避免在 computed 求值阶段调用 inject
+   */
+  private router: ReturnType<typeof useRouter> = useRouter();
+
   // ==============================
   // 状态变量（ref）
   // ==============================
@@ -83,8 +102,18 @@ export class AiChatModel extends BaseModel {
   /**
    * 输入框内容
    * @type {Ref<string>}
+   * @description 初值按登录邮箱恢复上次未发送的草稿；发送后立即清空并同步清草稿
    */
-  input: Ref<string> = ref('');
+  input: Ref<string> = ref(readAiChatDraft(this.authStore.email));
+
+  /**
+   * 输入草稿持久化监听的停止函数
+   * @type {ReturnType<typeof watch>}
+   * @description 类实例化时（setup 期间）创建，beforeUnmount 中显式停止；空串时移除草稿
+   */
+  private draftWatcher = watch(this.input, (text) => {
+    writeAiChatDraft(this.authStore.email, text);
+  });
 
   /**
    * 待发送的图片附件（Data URL 列表）
@@ -287,11 +316,45 @@ export class AiChatModel extends BaseModel {
   });
 
   /**
+   * 把 i18n key 解析成当前语言的菜单名
+   * @type {(key: string) => string}
+   * @description 只处理 `namespace.key` 两段式 key，解析失败返回空串
+   */
+  private localizedLabel = (key: string): string => {
+    const [namespace, leaf] = key.split('.');
+    const section = (this.localeStore.t as unknown as Record<string, Record<string, string>>)[namespace];
+    return section?.[leaf] ?? '';
+  };
+
+  /**
+   * 当前页面上下文下的快捷示例排序结果
+   * @type {ComputedRef<{ examples: string[]; contextIndex: number }>}
+   * @description 用路由名匹配导航项，取中英文页面名作为关键词；切换页面时自动重排
+   */
+  private contextExampleResult: ComputedRef<{ examples: string[]; contextIndex: number }> = computed(() => {
+    const routeName = this.router.currentRoute.value.name as string | undefined;
+    const item = this.navigationStore.items.find((nav) => nav.routeName === routeName);
+    const labels = item ? [item.labelZh, this.localizedLabel(item.labelKey)] : [];
+    return rankAiChatExamples(
+      this.localeStore.t.aiChat.examples,
+      labels,
+      this.localeStore.t.aiChat.welcomeCapabilities,
+    );
+  });
+
+  /**
    * 欢迎页示例问题列表
    * @type {ComputedRef<string[]>}
-   * @description 跟随 i18n 语言切换；点击后会作为初始 prompt 发送给 LLM
+   * @description 跟随 i18n 语言切换，并把与当前页面相关的示例提到最前
    */
-  welcomeExamples: ComputedRef<string[]> = computed(() => this.localeStore.t.aiChat.examples);
+  welcomeExamples: ComputedRef<string[]> = computed(() => this.contextExampleResult.value.examples);
+
+  /**
+   * 首个「当前页面相关」示例的下标
+   * @type {ComputedRef<number>}
+   * @description -1 表示无匹配；供快捷 chips 给推荐项加上下文标记
+   */
+  contextExampleIndex: ComputedRef<number> = computed(() => this.contextExampleResult.value.contextIndex);
 
   /**
    * 消息列表渲染项（含居中时间分隔条 + 回合 turnStart 标记）
@@ -1070,6 +1133,7 @@ export class AiChatModel extends BaseModel {
    * @description 终止流式请求、移除 resize 监听、清理复制反馈计时器、
    */
   beforeUnmount = (): void => {
+    this.draftWatcher();
     this.stopStreaming();
     this.stopResizeListener();
     this.detachScrollContainer();

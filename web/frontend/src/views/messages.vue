@@ -58,7 +58,6 @@
               <div v-if="overview?.announcements?.length" class="feed-list flex-col flex">
                 <article v-for="item in overview.announcements" :key="item.id" class="feed-item">
                   <div class="feed-item__head">
-                    <t-tag size="small" variant="light" :theme="MESSAGE_LEVEL_THEME[item.level] ?? 'primary'">{{ item.level }}</t-tag>
                     <strong class="feed-item__title">{{ item.title }}</strong>
                     <time class="feed-item__time">{{ item.created_at }}</time>
                   </div>
@@ -138,14 +137,6 @@
                       @change="(value: boolean) => setPreference(channel, value)"
                     />
                   </label>
-                  <label v-if="overview?.canPublish" class="preference-row preference-row--global">
-                    <span class="preference-name">{{ t.messages.globalSwitch }}</span>
-                    <span class="preference-desc">{{ t.messages.globalSwitchHint }}</span>
-                    <t-switch
-                      :value="overview?.globalEnabled ?? true"
-                      @change="(value: boolean) => setGlobalSwitch(value)"
-                    />
-                  </label>
                 </div>
               </section>
             </div>
@@ -186,7 +177,7 @@
                   theme="primary"
                   @click="takeSupport(item.user_email)"
                 >
-                  {{ t.messages.supportTake }}
+                  {{ item.status === 'human' ? t.messages.supportResume : t.messages.supportTake }}
                 </t-button>
               </div>
             </div>
@@ -434,7 +425,7 @@
                         <strong class="chat-ui-welcome__card-value">{{ overview?.online?.length ?? 0 }}</strong>
                       </div>
                     </button>
-                    <button type="button" class="chat-ui-welcome__card" @click="openSupport">
+                    <button v-if="!isSupportSeat" type="button" class="chat-ui-welcome__card" @click="openSupport">
                       <t-icon name="service" size="18px" class="chat-ui-welcome__card-icon" />
                       <div class="chat-ui-welcome__card-text">
                         <span class="chat-ui-welcome__card-title">{{ t.messages.humanSupport }}</span>
@@ -480,7 +471,7 @@ import AutoForm from '@/components/auto-form/index.vue';
 import ChatBubble from '@/components/common/chat-bubble.vue';
 import ChatComposer from '@/components/common/chat-composer.vue';
 import { renderMarkdownSafe, renderChatContentHtml } from '@/utils/markdown';
-import { MUTABLE_PUSH_CHANNELS, MESSAGE_LEVEL_THEME, MESSAGE_TYPE_THEME } from '@/constants/messages';
+import { MUTABLE_PUSH_CHANNELS, MESSAGE_TYPE_THEME } from '@/constants/messages';
 import { formatServerTime } from '@/utils/format';
 import type { MutablePushChannel, UiChatMessage } from '@/types/messages';
 
@@ -511,7 +502,6 @@ const {
   closePublishDrawer,
   markAllRead,
   setPreference,
-  setGlobalSwitch,
   openChat,
   sendMessage,
   refreshChat,
@@ -527,6 +517,7 @@ const {
   supportSeatName,
   seats,
   mySeatNo,
+  isSupportSeat,
   servingPeer,
   pendingSupport,
   supportMode,
@@ -557,9 +548,11 @@ const isSystemNotice = (msg: UiChatMessage): boolean =>
 /**
  * 人工客服是否出现在联系人列表
  * @description 申请后（排队中 / 已接入）常驻，退出客服聊天或刷新页面也不会失去入口；
- *   未接入且不占位的普通用户仍只看到真人联系人。会话是唯一入口，带状态标签与未读角标。
+ *   未接入且不占位的普通用户仍只看到真人联系人。客服坐席账号永远不显示该入口，
+ *   避免「坐席给用户提供人工服务」与「坐席自己发起客服请求」两条通道混在一起。
  */
-const showSupportEntry = computed(() => supportMode.value || supportStatus.value !== 'idle');
+const showSupportEntry = computed(() =>
+  !isSupportSeat.value && (supportMode.value || supportStatus.value !== 'idle'));
 
 /** 联系人列表上的短状态标签：客服入口出现时标明当前进度 */
 const supportStatusTag = computed(() => {

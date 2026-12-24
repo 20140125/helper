@@ -19,7 +19,8 @@
       </div>
     </div>
     <div class="topbar-right">
-      <t-badge :count="realtimeStore.unread + realtimeStore.chatUnread" :offset="[-4, 2]" size="small">
+      <!-- 站内未读已包含聊天未读（chatUnread 是 unread 的子集），相加会重复计数 -->
+      <t-badge :count="realtimeStore.unread" :offset="[-4, 2]" size="small">
         <t-button
           variant="text"
           class="app-icon-btn app-icon-btn--bordered"
@@ -224,11 +225,12 @@ const router = useRouter();
 const realtimeStore = useRealtimeStore();
 /** 跳转消息中心 */
 /**
- * 顶栏消息入口：有聊天未读时直达「用户沟通」，避免落在收件箱后还要再点一次
+ * 顶栏消息入口：未读全部来自聊天时直达「用户沟通」，避免落在收件箱后还要再点一次
  * @returns {void}
  */
 const goMessages = (): void => {
-  const tab = realtimeStore.chatUnread > 0 && realtimeStore.unread === 0 ? 'chat' : 'inbox';
+  const tab = realtimeStore.chatUnread > 0 && realtimeStore.unread === realtimeStore.chatUnread
+    ? 'chat' : 'inbox';
   void router.push({ path: '/messages', query: { tab } });
 };
 

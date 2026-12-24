@@ -42,12 +42,11 @@
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  margin: 4px 0 2px;
+  margin: 14px 0 6px;
   cursor: pointer;
-  color: var(--sidebar-text-secondary);
-  opacity: 0.7;
+  color: var(--text-muted);
   border-radius: 8px;
-  transition: all 0.2s ease;
+  transition: color 0.16s ease;
   user-select: none;
 }
 
@@ -56,24 +55,20 @@
 }
 
 .nav-group-header:hover {
-  opacity: 1;
-  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.04);
+  color: var(--sidebar-text);
 }
 
 /* 当前激活路由所在分组高亮 */
 .nav-group-header--active {
-  opacity: 1;
-  color: var(--accent-primary);
-  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.06);
+  color: var(--sidebar-text-secondary);
 }
 
 .nav-group-header--active .nav-group-icon {
   color: var(--accent-primary);
-  transform: scale(1.18);
 }
 
 .nav-group-header--active .nav-group-label {
-  color: var(--accent-primary);
+  color: var(--sidebar-text-secondary);
 }
 
 .nav-group-header--disabled {
@@ -88,14 +83,13 @@
 }
 
 .nav-group-header:hover .nav-group-icon {
-  transform: scale(1.18);
-  color: var(--accent-primary);
+  color: var(--sidebar-text);
 }
 
 .nav-group-label {
-  font-size: 14px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.08em;
   flex: 1;
   white-space: nowrap;
   overflow: hidden;

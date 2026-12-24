@@ -16,44 +16,44 @@
    custom 主题沿用 theme store 写入的 --custom-* 变量，切换主题 / 明暗模式时自动重算。 */
 :root[data-theme='dark'],
 :root:not([data-theme]) {
-  --app-bg-primary-solid: #0d1117;
-  --app-bg-secondary-solid: #161b22;
-  --app-bg-card-solid: #1c2333;
-  --app-bg-card-hover-solid: #212a3e;
-  /* 顶栏原色自带 0.95 alpha，这里取不带透明度的同色，保证混合后与其它元素完全一致 */
-  --app-bg-topbar-solid: #0d1117;
+  --app-bg-primary-solid: #0a0b0d;
+  --app-bg-secondary-solid: #101216;
+  --app-bg-card-solid: #131519;
+  --app-bg-card-hover-solid: #181b20;
+  /* 顶栏原色不带透明度，保证混合后与其它元素完全一致 */
+  --app-bg-topbar-solid: #0a0b0d;
 }
 
 :root[data-theme='light'] {
-  --app-bg-primary-solid: #f5f7fa;
-  --app-bg-secondary-solid: #eef0f5;
+  --app-bg-primary-solid: #f7f8fa;
+  --app-bg-secondary-solid: #f0f2f5;
   --app-bg-card-solid: #ffffff;
-  --app-bg-card-hover-solid: #f8f9ff;
+  --app-bg-card-hover-solid: #f6f7f9;
   --app-bg-topbar-solid: #ffffff;
 }
 
 :root[data-theme='eye-care'] {
-  --app-bg-primary-solid: #1a2420;
-  --app-bg-secondary-solid: #1f2e28;
-  --app-bg-card-solid: #243530;
-  --app-bg-card-hover-solid: #2a3d36;
-  --app-bg-topbar-solid: #1a2420;
+  --app-bg-primary-solid: #141b17;
+  --app-bg-secondary-solid: #1a231e;
+  --app-bg-card-solid: #1c2620;
+  --app-bg-card-hover-solid: #222e27;
+  --app-bg-topbar-solid: #141b17;
 }
 
 :root[data-theme='eye-care-light'] {
-  --app-bg-primary-solid: #f0f5f0;
-  --app-bg-secondary-solid: #e5ede5;
-  --app-bg-card-solid: #f8fbf8;
-  --app-bg-card-hover-solid: #edf5ed;
-  --app-bg-topbar-solid: #f8fbf8;
+  --app-bg-primary-solid: #f4f7f4;
+  --app-bg-secondary-solid: #edf2ed;
+  --app-bg-card-solid: #ffffff;
+  --app-bg-card-hover-solid: #f5f9f5;
+  --app-bg-topbar-solid: #ffffff;
 }
 
 :root[data-theme='custom'] {
-  --app-bg-primary-solid: var(--custom-bg-primary, #0d1117);
-  --app-bg-secondary-solid: var(--custom-bg-secondary, #161b22);
-  --app-bg-card-solid: var(--custom-bg-card, #1c2333);
-  --app-bg-card-hover-solid: var(--custom-bg-card-hover, #212a3e);
-  --app-bg-topbar-solid: var(--custom-bg-primary, #0d1117);
+  --app-bg-primary-solid: var(--custom-bg-primary, #0a0b0d);
+  --app-bg-secondary-solid: var(--custom-bg-secondary, #101216);
+  --app-bg-card-solid: var(--custom-bg-card, #131519);
+  --app-bg-card-hover-solid: var(--custom-bg-card-hover, #181b20);
+  --app-bg-topbar-solid: var(--custom-bg-primary, #0a0b0d);
 }
 
 /* ===== 统一半透明化 ===== */
@@ -162,13 +162,22 @@ html[data-app-bg='1'] .metric-card {
   background-color: transparent !important;
 }
 
-/* 标签栏原本外层 / t-tabs / 标签项三层叠加显得发黑，只留 t-tabs 一层 */
-html[data-app-bg='1'] .tab-bar,
+/* 标签栏与主内容区同层遮挡：只保留一层半透明底色，避免标签文字直接压在背景图上不可读。
+   轻度模糊进一步抹平图片中的高对比区域，但不叠加额外实色块。 */
+html[data-app-bg='1'] .tab-bar {
+  background-color: var(--bg-card) !important;
+  backdrop-filter: blur(12px);
+}
+
 html[data-app-bg='1'] .t-tabs__operations,
 html[data-app-bg='1'] .t-tabs__nav-item:not(.t-is-active) {
   background-color: transparent !important;
 }
 
+html[data-app-bg='1'] .t-tabs__nav-item {
+  color: var(--text-primary) !important;
+}
+
 html[data-app-bg='1'] .t-tabs__nav-item.t-is-active {
-  background-color: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.12) !important;
+  background-color: rgba(var(--accent-primary-rgb, 139, 156, 255), 0.12) !important;
 }

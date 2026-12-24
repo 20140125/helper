@@ -127,6 +127,9 @@ export const useRealtimeStore = defineStore('realtime', () => {
       if (id && messages.value.some((item) => item.id === id)) return;
       messages.value.unshift(data as unknown as UserMessage);
       unread.value += 1;
+      // chatUnread 是 unread 的子集：客服消息等路径只推 message 不推 unread，这里同步增量；
+      // 随后到达的 unread 事件或 loadOverview 会用服务端精确值覆盖
+      if (data.type === 'chat') chatUnread.value += 1;
     }, false);
     source.addEventListener('unread', (event) => {
       const data = parseEvent((event as MessageEvent<string>).data);

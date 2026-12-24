@@ -6,12 +6,18 @@
   color: var(--text-muted);
 }
 
+.step-timeline {
+  margin-top: 16px;
+}
+
 .step-card {
   margin-bottom: 16px;
   padding: 12px 14px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
   background: var(--bg-secondary);
+  margin-left: 8px;
+  margin-right: 8px;
 }
 
 .step-head {

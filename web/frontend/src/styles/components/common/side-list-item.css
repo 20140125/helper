@@ -19,8 +19,8 @@
 }
 
 .side-list-item.active {
-  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.1);
-  border-left: 3px solid var(--accent-secondary);
+  background: rgba(var(--accent-primary-rgb, 139, 156, 255), 0.08);
+  border-left: 2px solid var(--accent-primary);
 }
 
 .side-list-item__icon {

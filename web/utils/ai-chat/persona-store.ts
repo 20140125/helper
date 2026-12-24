@@ -5,9 +5,9 @@
  *   不用改代码、不用重启、不用发版。库里为空时 system prompt 为空，需在 Web「贾维斯人设」页填写。
  * @note 保持同步 getter 是有意为之：主会话 / 巡检 / 群消息 / 子 Agent / 评测都在同步上下文构建提示词，
  *   异步刷新只发生在启动、保存与后台轮询，避免把整条调用链改成 async。
- * @note 三个占位符由 buildSystemPrompt 按本轮会话替换成纯数据：
- *   {{AVAILABLE_TOOLS}} / {{SKILL_INDEX}} / {{MEMORY_ITEMS}}。
- *   占位符的位置可以自由移动，删掉某个占位符即不再注入对应数据。
+ * @note 三个按本轮会话替换的占位符：{{AVAILABLE_TOOLS}} / {{SKILL_INDEX}} / {{MEMORY_ITEMS}}；
+ *   另有 {{APPROVABLE_TOOLS}} / {{MUTATION_TOOLS}} 按代码里的工具清单常量替换。
+ *   全部由 buildSystemPrompt 填充，占位符的位置可以自由移动，删掉某个占位符即不再注入对应数据。
  */
 import { AI_PERSONA_KEY, readEnvConfigMap } from '@/utils/env-config';
 

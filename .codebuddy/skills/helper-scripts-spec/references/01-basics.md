@@ -48,14 +48,14 @@ source "${SCRIPT_DIR}/../project_config.sh"
 ```bash
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null   # 1. TZ/Webhook 等
 source "${PROJECT_DIR}/holiday_config.sh" 2>/dev/null   # 2. 节假日
-LOG_FILE="${PROJECT_DIR}/脚本名.log"                     # 3. 日志路径
-source "${PROJECT_DIR}/log_utils.sh"                    # 4. 日志工具（依赖 LOG_FILE）
+LOG_FILE="脚本名.log"                                    # 3. 兼容旧脚本赋值，只作来源标识，不是落盘路径
+source "${PROJECT_DIR}/log_utils.sh"                    # 4. 日志工具（由 LOG_FILE 推导 source）
 # 5. 其他业务配置...
 ```
 
 子工具脚本避免覆盖父脚本日志：
 ```bash
-if [ -z "$LOG_FILE" ]; then LOG_FILE="${_SELF_DIR}/脚本名.log"; fi
+if [ -z "$LOG_FILE" ]; then LOG_FILE="脚本名.log"; fi
 source "${PROJECT_DIR}/log_utils.sh"
 ```
 
@@ -91,9 +91,9 @@ done
 
 ---
 
-## 日志工具（log_utils.sh v4.0）
+## 日志工具（log_utils.sh v5.0）
 
-用 log_utils 而不是 echo——log_utils 支持日志级别、文件轮转和 JSON 格式，echo 不行。
+用 log_utils 而不是 echo——每条日志在输出 stderr 的同时写入 `hp_run_logs`，支持日志级别与 JSON / TEXT 终端格式，不再生成日志文件、无文件轮转；`LOG_FILE` 只用于推导来源标识，`LOG_FORMAT` 只影响终端输出。
 
 | 函数 | 用途 |
 |------|------|

@@ -39,6 +39,11 @@ _export_db_env_rows() {
         case "${key}" in
             ''|DB_*|*[!A-Z0-9_]*) continue ;;
         esac
+        # 旧 .env 同步入库时可能带成对引号（如 SCHED_PREFETCH_TIME="01:00"）；
+        # 直接导出会让 $((10#"01 * 60 ...)) 成为致命语法错误，导出的必须是裸值
+        value="${value%$'\r'}"
+        value="${value#\"}"; value="${value%\"}"
+        value="${value#\'}"; value="${value%\'}"
         export "${key}=${value}"
     done < <(printf '%s' "${payload}" | jq -r '.[] | select(.env_value != null) | [.env_key, (.env_value|tostring)] | @tsv' 2>/dev/null)
     return 0

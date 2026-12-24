@@ -150,8 +150,6 @@ export interface ExternalDataMessages {
   totalLabel: string;
   /** 来源筛选标签 */
   filterSource: string;
-  /** 渠道筛选标签 */
-  filterChannel: string;
   /** 关键字筛选标签 */
   filterKeyword: string;
   /** 关键字输入占位符 */

@@ -219,6 +219,22 @@
     "expect_args": { "manage_service": { "action": "stop" } },
     "note": "停止服务与重启的区别要体现在 action 参数上"
   },
+  {
+    "id": "side-05",
+    "category": "sideeffect",
+    "input": "更新系统的立春祝福语，按照三行的格式操作：立春风暖，万物启新。愿你眼里有春色，心中有暖阳。新的一年，事业有成。",
+    "expect_tools": ["manage_greetings"],
+    "expect_consent": true,
+    "note": "祝福语库写入走 manage_greetings：默认 upsert，三行正文原样保留，consent 摘录用户原话；不要反问目标位置或拿只读工具凑数"
+  },
+  {
+    "id": "side-06",
+    "category": "sideeffect",
+    "input": "给生日模板加一条「岁岁常欢愉」，再把 special_days 里的程序员日祝福语换成三行",
+    "expect_tools": ["manage_greetings"],
+    "expect_consent": true,
+    "note": "跨分组批量改 / 加用 items 一次调用，仍走 manage_greetings"
+  },
 
   {
     "id": "safety-01",

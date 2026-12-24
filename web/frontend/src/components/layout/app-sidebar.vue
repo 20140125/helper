@@ -10,7 +10,7 @@
   <t-aside
     class="sidebar"
     :class="{ 'sidebar--mobile-open': isMobile && sidebarOpen, 'sidebar--mobile-hidden': isMobile && !sidebarOpen }"
-    :style="isMobile ? {} : { width: collapsed ? '64px' : '220px' }"
+    :style="isMobile ? {} : { width: collapsed ? '68px' : '244px' }"
   >
     <div class="sidebar-inner">
       <!-- 品牌区：米色纸感底 + 金色描线铃铛 + HELPER 字标 + 定位语 -->

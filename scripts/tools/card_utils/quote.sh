@@ -16,6 +16,9 @@
 #   - collect_finance：直接 curl -f 抓接口 → 逐条写入 hp_external_*（不写 api_responses 归档）
 #   - fetch_gtimg_quotes：优先 external_data_read 读新表；读不到才直接 curl -f 回退
 #   - 不再调用 cached_curl / read_cached_api_response / archive_api_response / api_cache_path
+# 抓取时点：finance 不进 collect_all.sh 的 01:00 预取，由 A 股大盘推送（09:30 / 15:30）
+#   在出卡片前调 collect_finance 入库，卡片与 hp_external_* 都是同一批盘中实时价；
+#   collect 失败时 GTIMG_FORCE_DIRECT=1 跳过旧批次，直接打接口保证实时性。
 #
 # 数据格式：腾讯返回 GBK 文本，形如
 #   v_sh000001="1~上证指数~000001~3808.05~...";
@@ -161,8 +164,12 @@ print(json.dumps(items, ensure_ascii=False))
 # 用法：raw=$(fetch_gtimg_quotes hf_GC hf_SI) || exit 1
 fetch_gtimg_quotes() {
     local body=""
+    # 推送时 collect 失败后置位：跳过库里可能存在的旧批次，直接打接口保证实时性
+    if [ "${GTIMG_FORCE_DIRECT:-0}" = "1" ]; then
+        body="$(_gtimg_fetch_direct)" || return 1
+        [ -n "$body" ] || return 1
     # 优先读新结构化表；读不到才直接 curl -f 抓接口（不写 api_responses 归档）
-    if ! body="$(_gtimg_read_from_db)"; then
+    elif ! body="$(_gtimg_read_from_db)"; then
         body="$(_gtimg_fetch_direct)" || return 1
         [ -n "$body" ] || return 1
     fi

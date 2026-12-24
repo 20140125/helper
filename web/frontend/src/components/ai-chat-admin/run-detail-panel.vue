@@ -1,5 +1,5 @@
 <template>
-  <t-loading :loading="loading">
+  <t-loading class="run-detail-body" :loading="loading">
     <template v-if="detail">
       <div class="run-metrics">
         <div v-for="metric in metrics" :key="metric.label" class="run-metric u-meta-stack">

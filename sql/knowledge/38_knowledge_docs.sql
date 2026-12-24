@@ -6,8 +6,8 @@
 -- 初始化种子快照：文档改动由「数据库管理」页的全库备份下载（或按需开启的服务器落盘备份）保护，如需更新请在知识库管理页维护后手工同步种子
 -- 正文保留 Markdown 原文（真实换行 + 标准 SQL 引号双写）；文件头固定 utf8mb4 与
 --       会话 sql_mode，避免 emoji / 反斜杠 / 引号在不同执行环境下报错或改写正文
--- 注意：本脚本不 DROP 表，系统文档按种子覆盖、用户文档只补缺失，
---       数据库里维护过的用户文档不会因初始化丢失。
+-- 注意：本脚本不 DROP 表，按库内 is_system 判定：只读系统文档按种子覆盖，
+--       可编辑文档（含导入后原地改为可编辑的系统文档）状态与正文全部保留。
 -- doc_path 由 source_dir + name 派生，不再单独入库；(source_dir, name) 为唯一键。
 -- ============================================================
 SET NAMES utf8mb4;
@@ -135,7 +135,7 @@ mindmap
 |------|------|
 | 命令工作目录 | 除特别说明，均在**项目根目录** `helper/` 下执行 |
 | `$HELPER` | 文档里代表项目根目录的绝对路径 |
-| 配置文件 | 环境变量唯一真相源 `web/.env`（脚本与 Web 共用，见 [03](03-配置初始化.md)） |
+| 配置文件 | `web/.env` 只存 `DB_*` 引导连接；运行时配置唯一真相源是 `hp_env_config`（Web「系统配置」页维护，见 [03](03-配置初始化.md)） |
 | 业务数据 | MySQL 结构化业务表为唯一真源（Web 领域模块与 shell 直连 `hp_*` 表），运行时不再有 `.cache/` 文件或缓存键（见 [07](07-数据与规则.md)） |
 | Web 地址 | `http://<机器IP>:9527`，启动器 `3001` |
 | 会真发消息的命令 | 文档中用 ⚠️ 标注，调试时先确认机器人指向的群 |
@@ -184,8 +184,8 @@ mindmap
 ---
 
 **返回**: [主文档](../README.md)  [下一篇：环境准备](01-环境准备.md)
-', '64ddd9adad6fd0608599ef2dca0973180171f3ff406dd25204992bb99a6a1c88', 7746, '2026-11-28 17:18:03')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '71cfe3c0cb6ee4ed4cc50b93eb4bec9ae07336deb929559305cdb17d213c03d8', 7852, '2026-11-28 17:18:03')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 01-环境准备.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -288,7 +288,7 @@ cd web && npx ts-node server.ts
 
 **返回**: [教程索引](00-导航.md) | [上一篇：索引](00-导航.md) | [下一篇：系统概述与项目结构](02-系统概述与项目结构.md)
 ', 'c18da9f3e389745367bc85f668e00ba283f3121533baafda009db7b71ba14458', 3288, '2026-11-27 22:36:39')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 02-系统概述与项目结构.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -319,7 +319,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 | 提醒引擎 | Bash 4+ / Python 3.6+（lunar-python 农历互转） |
 | Web 后端 | Node.js 16+ / Express / TypeScript（ts-node） |
 | Web 前端 | Vue 3 + Vite + TDesign |
-| 数据 | MySQL / MariaDB 是业务数据的唯一真源（`hp_*` 业务表、外部数据 `hp_external_batch` / `hp_external_item`、运行态 `hp_runtime_state`，`sql/` 建表与种子，Web「数据库管理」页管理）；Web 领域模块与 shell 经 `scripts/cache_db.sh` 的 db_query / db_exec 直连业务表读写，运行时零文件依赖；知识库文档全文存 `hp_knowledge_docs`，在管理页 / 贾维斯维护，改完执行 `npm run knowledge:sql` 从库导出种子 |
+| 数据 | MySQL / MariaDB 是业务数据的唯一真源（`hp_*` 业务表、外部数据 `hp_external_batch` / `hp_external_item`、运行态 `hp_runtime_state`，`sql/` 建表与种子，Web「数据库管理」页管理）；Web 领域模块与 shell 经 `scripts/cache_db.sh` 的 db_query / db_exec 直连业务表读写，运行时零文件依赖；知识库文档全文存 `hp_knowledge_docs`，在管理页 / 贾维斯维护；38 号种子只是初始化快照，无导出脚本（文档改动由按需开启的全库备份保护） |
 | 卡片渲染 | SVG → rsvg-convert → PNG |
 
 ---
@@ -452,31 +452,32 @@ graph LR
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：环境准备](01-环境准备.md) | [下一篇：配置初始化](03-配置初始化.md)
-', 'cfd1d154c1509a9f955a1d26c0fbc05c95232daa284fb9cb0c538448fd280867', 7602, '2026-11-28 17:54:14')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '15f0cb8e5bae0f7f95c92fa10984bd74cadfa1767828afd46fa4129285860546', 7721, '2026-11-28 17:54:14')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 03-配置初始化.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
   ('03-配置初始化.md', 'docs', 1, '# 03 配置初始化
 
-**目标**：配好 `web/.env` 与企业微信机器人，让脚本和 Web 读到同一份配置。
+**目标**：配好 `web/.env` 的数据库连接、`hp_env_config` 运行时配置与企业微信机器人，让脚本和 Web 读到同一份配置。
 
 ---
 
-## 1. 配置只有一份：web/.env
+## 1. 配置分两层：引导连接与运行时配置
 
-这是本项目的**唯一真相源**。脚本与 Web 的加载顺序完全一致：
+- **引导连接**：`web/.env` 只保留 `DB_*`（缺失时回退 `scripts/.env`，由 `scripts/project_config.sh` 解析），由 `log_db.sh` / `weather_config.sh` 读取，不提交 git，模板从 `web/.env.example` 复制。
+- **运行时配置**：`hp_env_config` 是唯一真相源，由 Web「系统配置」页维护，保存后立即生效；脚本侧 `scripts/env_config.sh` 从库加载，`SCHED_*` 由 `schedule_config.sh` 每轮循环重读，Web 侧由 `web/utils/env-config.ts` 读写。配置项清单、分组、说明与敏感标记也存该表（种子 `sql/config/32_env_config.sql`，服务启动幂等补种）。
 
 ```mermaid
 graph LR
-    A["启动 / 执行"] --> B{"web/.env 存在?"}
-    B -->|是| C["读 web/.env"]
-    B -->|否| D["回退读 scripts/.env"]
+    A["启动 / 执行"] --> B["web/.env 只取 DB_* 引导连接"]
+    B --> C["连库读 hp_env_config"]
+    C --> D["导出运行时环境变量"]
+    D --> E["Web「系统配置」页改库后立即生效"]
 ```
 
-- 由 `scripts/project_config.sh` 解析 `ENV_FILE`，Web 侧由 `web/types/env.ts` 解析，规则一致。
-- **不要同时维护两份**，否则会出现「页面改了、提醒没生效」。
-- `.env` 不提交 git（已被 `.gitignore` 忽略），模板从 `web/.env.example` 复制。
+- 不要再往 `.env` 写 API Key、邮件、调度时间等运行时键，也不要同时维护两份，否则会出现「页面改了、提醒没生效」。
+- 数据库不可用时读库静默降级（脚本沿用已有环境变量，Web 配置页回退显示 `.env`），恢复后重新从库加载。
 
 ---
 
@@ -484,16 +485,13 @@ graph LR
 
 ```bash
 cp web/.env.example web/.env
-vim web/.env
+vim web/.env        # 只填 DB_HOST / DB_PORT / DB_USER / DB_PASSWORD / DB_NAME
 ```
 
-最小可用配置（先跑通再补）：
+随后登录 Web「系统配置」页填运行时配置（先跑通再补），常见项：
 
-```bash
-# 城市（天气用）
+```text
 WEATHER_CITY_NAME=深圳
-
-# 生日列表：姓名|生日|企业微信ID，多人用分号分隔
 BIRTHDAY_LIST=张三|1990-05-20|@zhangsan
 ```
 
@@ -542,11 +540,11 @@ declare -A HOLIDAYS_2026=(
 | AI | 模型配置在 Web「系统配置 → AI 模型与记忆」维护，存 `hp_ai_model_configs` 表 | 选填 | 原 `.env` 配置已迁移为数据库配置组；保存后立即生效，无需重启 |
 | 服务 | `WEB_PORT`（默认 9527）`VITE_PORT`（默认 5173）`NODE_ENV` | 选填 | Web 端口 / 开发模式 |
 
-> 完整字段说明以 `web/.env.example` 内的注释为准。
+> 完整字段说明以 Web「系统配置」页的分组 / 说明（存 `hp_env_config`）与 `sql/config/32_env_config.sql` 种子为准；`web/.env.example` 只有 DB_* 引导连接。
 
 ---
 
-## 4. 企业微信机器人（不在 .env 里）
+## 4. 企业微信机器人（既不在 .env 也不在 hp_env_config 里）
 
 Webhook 已迁移到 Web 界面管理，数据落在 `hp_webhooks` 表（`sql/reminder/07_webhooks.sql`）：
 
@@ -558,12 +556,16 @@ Webhook 已迁移到 Web 界面管理，数据落在 `hp_webhooks` 表（`sql/re
 
 ## 5. 改完配置要不要重启
 
+运行时配置一律写 `hp_env_config`，不再回写 `.env`，也不需要重启 Web：
+
 | 改动内容 | 提醒脚本 | Web 服务 |
 |---------|---------|---------|
-| API Key、城市、生日列表 | 下次执行自动生效（每次重新 source） | 部分需重启 |
-| `MAIL_*`、`JWT_SECRET` | 不涉及 | **必须重启** |
-| 模型配置（数据库配置组） | 下次执行自动生效 | 立即生效 |
-| 企业微信机器人 | 立即生效 | 立即生效 |
+| API Key、城市、生日列表、`MAIL_*`、`JWT_SECRET` | 下次执行自动生效（每次从库加载） | 立即生效 |
+| `SCHED_*` 调度键 | 下一轮循环重读（60 秒内） | 立即生效 |
+| `AI_INSPECTOR_*` 巡检键 | 每分钟重读（60 秒内） | 立即生效 |
+| 模型配置（`hp_ai_model_configs` 配置组） | 下次执行自动生效 | 立即生效 |
+| 企业微信机器人（`hp_webhooks`） | 立即生效 | 立即生效 |
+| `DB_*` 引导连接 | 需要重新连库 | **需重启 Web**（只能在 `.env` 改，配置页禁止修改） |
 
 重启 Web：`bash scripts/start_web.sh restart`
 
@@ -572,30 +574,32 @@ Webhook 已迁移到 Web 界面管理，数据落在 `hp_webhooks` 表（`sql/re
 ## 6. 验证配置生效
 
 ```bash
-# 脚本侧：应打印 web/.env 路径，并能读到变量
-bash -c ''source scripts/weather_config.sh 2>/dev/null; echo "ENV_FILE=$ENV_FILE"; echo "CITY=${WEATHER_CITY_NAME:-未配置}"; echo "MAIL=${MAIL_HOST:-未配置}"''
+# 脚本侧：从 hp_env_config 加载后能读到运行时变量
+bash -c ''source scripts/env_config.sh; load_db_env_config; echo "CITY=${WEATHER_CITY_NAME:-未配置}"; echo "MAIL=${MAIL_HOST:-未配置}"''
 
 # Web 侧：读到的键数量与关键项
 cd web && npx ts-node -r tsconfig-paths/register -e "
-const env = require(''./utils/env'').readEnvFile();
-console.log(''keys:'', Object.keys(env).length, ''| city:'', env.WEATHER_CITY_NAME || ''-'');
+require(''./utils/env-config'').readEnvConfigMap().then(env =>
+  console.log(''keys:'', Object.keys(env).length, ''| city:'', env.WEATHER_CITY_NAME || ''-''));
 "
 ```
+
+数据库侧也可在「数据库管理」页直接预览 `hp_env_config` 表，核对分组、`is_secret` 与当前值。
 
 ---
 
 ## 7. 检查清单
 
-- [ ] `web/.env` 已创建且内容填写完毕
-- [ ] 脚本侧 `ENV_FILE` 指向 `web/.env`
+- [ ] `web/.env` 已创建且只填了 `DB_*` 引导连接
+- [ ] 「系统配置」页的邮件 / 天气 / 调度等运行时配置已填好（存 `hp_env_config`）
 - [ ] Web 能启动，登录邮箱能收到验证码（SMTP 配好）
 - [ ] 已在 Web 添加至少一个机器人
 
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：系统概述与项目结构](02-系统概述与项目结构.md) | [下一篇：跑通第一个提醒](04-跑通第一个提醒.md)
-', '5cefbf99f1953ac25e7c98d9bb59354b22f442b633811722b4503a83c0faa4cd', 5012, '2026-11-28 17:18:03')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '2f5b9832196eb4ab01806ab4ceabf428deff3a508829474f5e2a45bcda03a4e9', 6467, '2026-11-28 17:18:03')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 04-跑通第一个提醒.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -721,8 +725,8 @@ bash scripts/view_logs.sh view workday   # 指定模块
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：配置初始化](03-配置初始化.md) | [下一篇：提醒脚本体系](05-提醒脚本体系.md)
-', '1c72637c545fb885dceca6b334c207faaa0ff0fc62c84b9cbea14ac6ab8ff172', 3618, '2026-11-28 17:18:03')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', 'c24da038e70f809556d970d140e80cc761526501cea932ca3c7994371bc12f44', 3579, '2026-11-28 17:18:03')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 05-提醒脚本体系.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -870,8 +874,8 @@ bash scripts/annual_update.sh        # 手动跑 6 步流程
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：跑通第一个提醒](04-跑通第一个提醒.md) | [下一篇：Web 管理界面](06-Web管理界面.md)
-', 'ad058564cb54bde232817150513651c3abea85f9b5b8d74b732dcfbca23f188d', 5726, '2026-11-27 22:36:39')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '5369e0a6d09d357e78b0950794c13a49d1e55d63fd94a9a3e8fa88421b021656', 5758, '2026-11-27 22:36:39')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 06-Web管理界面.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -922,7 +926,7 @@ bash -c ''source scripts/weather_config.sh 2>/dev/null; echo "MAIL_HOST=${MAIL_H
 | 分组 | 菜单 | 路径 | 干什么 |
 |------|------|------|--------|
 | 概览 | 仪表盘 | `/dashboard` | 守护进程状态与快速控制、系统概览 |
-| 功能管理 | 系统配置 | `/config` | 编辑 `.env` 配置项 + 管理企业微信机器人 |
+| 功能管理 | 系统配置 | `/config` | 维护 `hp_env_config` 运行时配置（保存立即生效）+ 管理企业微信机器人 |
 | 功能管理 | 自定义规则 | `/rules` | 规则 CRUD、测试触发 |
 | 功能管理 | 消息模板 | `/message-templates` | 提醒类模板 CRUD + 实时预览（技能类无模板正文，推送排版由脚本侧 LLM 负责） |
 | 功能管理 | API 管理 / 接口分类 | `/interface-management`、`/interface-categories` | 内部接口登记与调试执行 |
@@ -938,7 +942,7 @@ bash -c ''source scripts/weather_config.sh 2>/dev/null; echo "MAIL_HOST=${MAIL_H
 
 ## 4. 三个高频操作
 
-**改配置**：系统配置 → 修改 → 保存。普通 env 项写入 `web/.env`，改 `MAIL_*`/`JWT_SECRET` 后**需重启 Web**；`AI_INSPECTOR_*` 例外，调度器每分钟重读一次，保存后 60 秒内自动生效。模型配置存 `hp_ai_model_configs` 表，保存后立即生效、无需重启。
+**改配置**：系统配置 → 修改 → 保存，一律写入 `hp_env_config`，立即生效、无需重启 Web；`SCHED_*` / `AI_INSPECTOR_*` 等调度与巡检键在下一轮循环（60 秒内）热更新。`web/.env` 只保留 `DB_*` 引导连接，配置页不允许修改。模型配置存 `hp_ai_model_configs` 表，保存后立即生效。
 
 系统配置的分区：企业微信机器人、天气 / 老黄历 / 星座、项目配置、生日提醒、卡片全局配置、**邮件配置**（`MAIL_*`，登录验证码）、**AI 模型与记忆**（模型配置组 / `AI_MEMORY_ENABLED` / `AI_COST_PRICING_JSON`）、**定时巡检与外部消息入口**（`AI_INSPECTOR_*` / `AI_CHAT_WEBHOOK_*`）、**系统背景**（上传全站背景图，顶栏主题菜单可调「背景遮挡不透明度」）。
 
@@ -997,8 +1001,8 @@ cd web/frontend && npm run build
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：提醒脚本体系](05-提醒脚本体系.md) | [下一篇：数据与规则](07-数据与规则.md)
-', '68caa768d445987e69561db6b1a2e50a9da8274ea482c1c5f7a3ca83d629fb6d', 6081, '2026-11-28 20:01:52')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '379503b6d57a07caac403b63015dd3f22d8272b1449856699cccd2b1296086ff', 6133, '2026-11-28 20:01:52')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 07-数据与规则.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -1122,8 +1126,8 @@ bash scripts/view_logs.sh view custom_rules
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：Web 管理界面](06-Web管理界面.md) | [下一篇：权限与用户](08-权限与用户.md)
-', 'c74c3bcffc7aa03abbb71920a4c82d7c06b3efb88a2ada335b5cdc3432769f1e', 6895, '2026-11-28 20:00:34')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '3fff6c3d8216d372d01a00438ede5dc807ad13b4b97a5ea56adcb380398ef286', 8859, '2026-11-28 20:00:34')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 08-权限与用户.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -1160,9 +1164,9 @@ ai-approvals:edit     建审批单；通过 / 驳回另需超级管理员身份
 
 **审批权是特例**：`ai-approvals:edit` 只让你建单和看单，**通过 / 驳回必须是超级管理员**（`hp_users.is_admin = 1`）——普通管理员不能自己批自己发起的变更。
 
-- 全量权限定义在 `hp_permissions` 表（含分组、中文名、关联路由），种子 `sql/rbac/03_permissions.sql`
-- 代码里的枚举在 `web/types/permission.ts`
-- 路由上用 `withPermission(router, { read, write })` 挂载，后端统一校验
+- 全量权限码定义在 `hp_permissions` 表（含分组、中文名、关联路由），种子 `sql/rbac/03_permissions.sql`；`web/types/permission.ts` 只导出 `Permission = string`，没有枚举
+- 「接口地址 → 所需权限码」映射在 `hp_api_permissions`（最长前缀匹配），种子 `sql/rbac/07_api_permissions.sql`
+- 路由用 `withPermission(router)` 挂载，后端按 `req.baseUrl` + HTTP 方法查库统一校验，未登记映射一律拒绝放行
 
 ---
 
@@ -1228,8 +1232,8 @@ graph LR
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：数据与规则](07-数据与规则.md) | [下一篇：AI Agent 开发（一）心智模型](09-1-Agent心智模型.md)
-', '8ac53c85e3132fd268a7c034354b86aff527e2b7b691df4873b47057ded4c0ee', 3302, '2026-11-27 22:36:39')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '82d4e1bec78baf0fb6a892a6effd7718ab2d7185182d32ac99d029518538bfbc', 4623, '2026-11-27 22:36:39')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-1-Agent心智模型.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -1373,7 +1377,7 @@ System Prompt 就是**用自然语言写的需求文档**，三段式最稳：
 
 **返回**: [教程索引](00-导航.md) | [上一篇：权限与用户](08-权限与用户.md) | [下一篇：LLM 客户端与流式输出](09-2-LLM客户端与流式.md)
 ', '9cd2e4dcd09179057c21036c3f0b9009caf6914ed680864f58af9c5faae293bf', 6077, '2026-11-20 22:30:42')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-10-评测与测试.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -1594,7 +1598,7 @@ npm run test:tools -- --filter=query_logs   # 只跑某工具的用例
 
 **返回**: [教程索引](00-导航.md) | [上一篇：安全与对抗](09-9-安全与对抗.md) | [下一篇：成本、可观测与前端交互](09-11-成本可观测与前端交互.md)
 ', 'fcd60b6b8c2a6376841ac7fc15db7f1a78b926e56cb8739d117d15dfaeee8abd', 10833, '2026-11-20 22:30:42')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-11-成本可观测与前端交互.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -1779,7 +1783,7 @@ frontend/src/components/ai-chat/
 
 **返回**: [教程索引](00-导航.md) | [上一篇：评测与测试](09-10-评测与测试.md) | [下一篇：信息卡片](10-信息卡片.md)
 ', 'ba5e51c6236cbb2955407fc2ced152e95ad67d2ad9d61bba97ece6d8c8d66d0e', 8581, '2026-11-28 01:53:58')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-2-LLM客户端与流式.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -1942,7 +1946,7 @@ while (true) {
 
 **返回**: [教程索引](00-导航.md) | [上一篇：心智模型与最小实现](09-1-Agent心智模型.md) | [下一篇：工具系统](09-3-Agent工具系统.md)
 ', '3bd6eedb0396005c57c8f5de8b35790fc6a996fd89f76b3fe53e00aca5e0e995', 5911, '2026-11-20 22:30:42')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-3-Agent工具系统.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -2197,13 +2201,13 @@ export const checkConsent = (phrase: string, _kind: ConsentKind) => {
 
 ### 增删改（8 个，默认先建审批单）
 
-会写库 / 改文件的工具。**数据变更必须经人工拍板**：严格模式（`web/.env` 的 `AI_STRICT_SIDE_EFFECTS`，默认 `true`）开启时，这 8 个工具不当场执行，先建审批单，超级管理员在 Web「AI 审批」页（`/approvals`）通过后才会真正执行；此时执行身份与权限取**审批人**。
+会写库 / 改文件的工具。**数据变更必须经人工拍板**：严格模式（`hp_env_config` 的 `AI_STRICT_SIDE_EFFECTS`，默认 `true`）开启时，这 8 个工具不当场执行，先建审批单，超级管理员在 Web「AI 审批」页（`/approvals`）通过后才会真正执行；此时执行身份与权限取**审批人**。
 
 | 工具 | 用途 | 参数 | 所需权限 |
 |------|------|------|---------|
 | `create_rule` | 新建自定义提醒规则 | `name`、`type`、`time`、`condition`、`message`、`template_id` | `rules:edit` |
 | `manage_rule` | 改 / 停用 / 删除已有规则 | `action`(`update`/`toggle`/`delete`)、`rule_id` + 待改字段 | `rules:edit` |
-| `update_config` | 改 `.env` 里**已存在**的键（不允许新增键，敏感值脱敏） | `key`、`value` | `config:edit` |
+| `update_config` | 改 `hp_env_config` 里**已存在**的键（写库立即生效、不允许新增键，敏感值脱敏） | `key`、`value` | `config:edit` |
 | `manage_rbac` | 分配/收回角色、建角色、改角色权限 | `action`、`email`、`role_id`、`role_name`、`permissions` | `rbac:roles:edit`、`rbac:users:edit` |
 | `manage_logs` | 清空运行日志（只覆盖「运行日志」页展示的日志） | `action`(`clear`/`clear_all`)、`log_key` | `logs:edit` |
 | `manage_webhook` | 新增 / 修改 / 删除企微机器人 | `action`(`create`/`update`/`delete`)、`id`、`name`、`url` | `webhook:edit` |
@@ -2246,8 +2250,8 @@ export const checkConsent = (phrase: string, _kind: ConsentKind) => {
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：LLM 客户端与流式](09-2-LLM客户端与流式.md) | [下一篇：循环、规划与反思](09-4-Agent循环与反思.md)
-', '515c6b3db4faed8be2933c65fd365c4105fcba51abb6c97ceb1d2c7587a08194', 15133, '2026-11-27 22:36:39')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '283929e724ca3c2c65291faf17c50070b023c2a6318afee37890ed834aa33863', 15311, '2026-11-27 22:36:39')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-4-Agent循环与反思.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -2417,7 +2421,7 @@ Agent 跑起来是"黑盒"，所以每一步都要产事件（第 02 篇的 SSE�
 
 **返回**: [教程索引](00-导航.md) | [上一篇：工具系统](09-3-Agent工具系统.md) | [下一篇：会话、护栏与工程化](09-5-会话护栏与工程化.md)
 ', '151af5091268283062610161acf61985c251ff3d2b884592f58919b966c41311', 7021, '2026-11-20 22:30:42')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-5-会话护栏与工程化.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -2579,8 +2583,8 @@ POST http://127.0.0.1:3001/api/launcher/restart  { delay_ms: 8000 }
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：循环、规划与反思](09-4-Agent循环与反思.md) | [下一篇：提示词工程](09-6-提示词工程.md)
-', 'dbc05a85249389d71e23d158aae17ca9f3594235c72048fd2b6860057188d9a4', 6831, '2026-11-28 01:53:58')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '076707136b491983bb21b8687cef8daad9ff5578e034118d756b39ebef90b857', 7073, '2026-11-28 01:53:58')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-6-提示词工程.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -2749,8 +2753,8 @@ export const buildSystemPrompt = (enableTools: boolean, toolNames: string[]): st
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：会话、护栏与工程化](09-5-会话护栏与工程化.md) | [下一篇：上下文工程](09-7-上下文工程.md)
-', '9cd258550fb27031b351bd6a4458994a6b483cc1c1eb1df54f905a92beeafc07', 6809, '2026-11-20 22:30:42')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '17ea29ed050c5554ee161a9c85957241ab4c530d7bf4a0e1acc0ce695f298083', 6906, '2026-11-20 22:30:42')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-7-上下文工程.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -2910,7 +2914,7 @@ MAX_MESSAGES_PER_CONVERSATION = 50
 
 **返回**: [教程索引](00-导航.md) | [上一篇：提示词工程](09-6-提示词工程.md) | [下一篇：结构化输出与可靠性](09-8-结构化输出与可靠性.md)
 ', '0cbc2649bef2693822c133a722eaaa14056b00f7a6216fd350cacff52bcdfe68', 6313, '2026-11-20 22:30:42')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-8-结构化输出与可靠性.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -3082,7 +3086,7 @@ if (signal?.aborted) throw err;        // 中断时不再重试
 
 **返回**: [教程索引](00-导航.md) | [上一篇：上下文工程](09-7-上下文工程.md) | [下一篇：安全与对抗](09-9-安全与对抗.md)
 ', '9448f61c23feb66aeb68499e2b7a55386aa5540120ff45304bcf96f1f8e315ab', 7229, '2026-11-20 22:30:42')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-9-安全与对抗.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -3235,8 +3239,8 @@ if (!logKey) {
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：结构化输出与可靠性](09-8-结构化输出与可靠性.md) | [下一篇：评测与测试](09-10-评测与测试.md)
-', '815bc7c84aa5a6cd149af68dcb10c0bd3c4229fbcb02bf23cd750f72d4eab413', 6751, '2026-11-27 22:36:39')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '88173e80120865d073311d8a34f2a1e62650f8f9214f37f65ca3c8b718841721', 6802, '2026-11-27 22:36:39')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 10-信息卡片.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -3319,8 +3323,8 @@ bash scripts/tools/oil_price_card_gen.sh
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：会话、护栏与工程化](09-5-会话护栏与工程化.md) | [下一篇：日志与排障](11-日志与排障.md)
-', 'ed2ac7d28dfbc85a68c565c5efed3da07fa2b361f3c05d864b63d0c3e88aed3c', 2935, '2026-11-28 01:53:58')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '09e1158241714cce77ba2381c6a3578643aea446839802bc3d618214496c53ee', 3133, '2026-11-28 01:53:58')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 11-日志与排障.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -3522,8 +3526,8 @@ bash scripts/daemon.sh restart                              # 多实例时重启
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：信息卡片](10-信息卡片.md) | [下一篇：扩展开发](12-扩展开发.md)
-', '412e0cddd7bd708d1044a5d936a215f6428750d8edd4ca92225149f39e60cfe2', 9424, '2026-11-28 20:01:52')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '07c6b9ce2333e5ed32f87c580c2a03f6eeb7a411c68ce6868a190ab2d07fc56d', 9560, '2026-11-28 20:01:52')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 12-扩展开发.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -3602,8 +3606,8 @@ types/ → services/ → models/ → views/ → constants/ → router/（文案�
 ```
 
 - View 根节点用 `<page-layout>`；表单用 `<form-drawer>` + `<auto-form>`，不裸用 `<t-dialog>`
-- 文案走 i18n：`useLocaleStore().t.xxx`；文案在数据库 `hp_i18n_messages` 维护，静态类型由 `npm run i18n:sql` 导出
-  - 新增文案：先写 zh / en 两条到 `hp_i18n_messages`，再 `cd web && npm run i18n:sql` 导出 `sql/i18n/35_i18n_messages.sql` 与 `types/locale.ts`；`locale.ts` 是生成文件，不要手改
+- 文案走 i18n：`useLocaleStore().t.xxx`；文案在数据库 `hp_i18n_messages` 维护，静态类型由 `npm run i18n:types` 生成
+  - 新增文案：先写 zh / en 两条到 `hp_i18n_messages`，手工补 `sql/i18n/35_i18n_messages.sql` 种子，再 `cd web && npm run i18n:types` 生成 `types/locale.ts`；`locale.ts` 是生成文件，不要手改
 - 双向绑定统一 `defineModel<T>()`，禁止 `prop + emit + computed` 桥接
 - 常量/枚举/UI 映射放 `constants/<模块>.ts`
 - View 超 200 行拆 `components/<模块>/` 子组件
@@ -3643,8 +3647,7 @@ npm run lint:style                        # 规范巡检
 npm run auto-fix                          # 能自动修的交给 ESLint
 npm run lint:unused                       # 未使用 import
 npm run lint:i18n                         # 中文硬编码扫描
-npm run i18n:sql                          # 从 hp_i18n_messages 导出种子 SQL 与 Locale 类型
-npm run knowledge:sql                     # 改完知识库文档后从数据库重新导出种子
+npm run i18n:types                        # 从 hp_i18n_messages 生成 types/locale.ts 静态类型
 ```
 
 ---
@@ -3685,16 +3688,16 @@ bash scripts/你的脚本.sh
 
 - [ ] 脚本有标准文件头、路径初始化、按序加载
 - [ ] 用 `log_utils` 不用 `echo`
-- [ ] 页面遵循五层，文案走 i18n；新 key 已入库并重跑 `npm run i18n:sql`
+- [ ] 页面遵循五层，文案走 i18n；新 key 已入库、手工补 35 号种子并重跑 `npm run i18n:types`
 - [ ] 新 API 已在 `hp_api_items` 登记、权限已同步
-- [ ] 在知识库管理页 / 贾维斯改过文档后已重跑 `npm run knowledge:sql`（从数据库导出种子）；改过前端源码已 `npm run build`
+- [ ] 改过前端源码已 `npm run build`（38 号知识库种子手工维护，无导出脚本）
 - [ ] `tsc --noEmit` 与 `eslint` 通过
 
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：日志与排障](11-日志与排障.md) | [下一篇：部署与运维](13-部署与运维.md)
-', 'd2baba3a3d98ebf7f827169c1745c47013094e4bf6af7a36f4f41bbf6f827554', 6527, '2026-11-28 20:01:51')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', 'e07e7119c5844b630bafbe807f0f6c29002dcfe60fe21bf46ff049555b4e4d20', 6758, '2026-11-28 20:01:51')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 13-部署与运维.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -3821,13 +3824,12 @@ grep "$TOMORROW" scripts/holiday_config.sh          # 节假日/调休
 
 ## 4. 备份
 
-```bash
-cp web/.env web/.env.bak
-cp scripts/holiday_config.sh scripts/holiday_config.sh.bak
-mysqldump -u <user> -p <db> > db_backup_$(date +%F).sql
-```
+运行时配置、规则、Webhook、RBAC、每日数据、外部抓取结果与知识库文档全在 MySQL 里，**备份数据库就等于备份了全部业务数据**；`web/.env` 只含 `DB_*` 引导连接。两种备份方式：
 
-建议纳入定期备份的：`web/.env`（含密钥，注意权限）、MySQL 数据库（规则、Webhook、RBAC、每日数据、外部抓取结果等业务表全在库里，用 `mysqldump` 定期导出）。
+- **按需下载**：仅超级管理员可在「数据库管理」页点「备份数据库」，执行 `hp_database_backup_scripts` 里的 `db://backup_mysql` 脚本，`mysqldump` 全库导出后由后端 gzip 流式下载（`GET /api/database/backup`）。服务器只产生 600 权限的临时脚本并立即清理，不落任何备份文件。
+- **服务器落盘定时备份**：默认不执行；在「系统配置 → 定时任务调度」设置 `SCHED_BACKUP_TIME`（HH:mm，存 `hp_env_config`）后，由 `scripts/backup_mysql.sh` 每日导出到 `backups/mysql/`，按 `BACKUP_RETENTION_DAYS` 清理。
+
+`web/.env.example`、`sql/` 建表与种子脚本都在仓库里，随代码版本管理即可，无需单独备份。
 
 ---
 
@@ -3874,13 +3876,13 @@ cd web && npx ts-node web-launcher.ts  # 3001（可选）
 - [ ] crontab 三条（daemon 开机 + 保活、web 开机）已配
 - [ ] `curl 127.0.0.1:9527` 返回 200
 - [ ] 守护进程状态为运行中
-- [ ] 备份了 `web/.env` 与 MySQL 数据库
+- [ ] 已确认全库备份方案（「数据库管理」页按需下载，或按需开启 `SCHED_BACKUP_TIME` 落盘备份）
 
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：扩展开发](12-扩展开发.md) | [延伸：贾维斯使用说明](14-贾维斯使用说明.md)
-', 'fc8e8ba25f0cac59e4bf65adf800fcebb4a9ea3c2bf708cfd4904782c2df50ec', 6045, '2026-11-28 20:00:55')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '6e8e6989209e45f2a0da75972baba80a3a480b951cb3d3d98ff20be16d0dacca', 6756, '2026-11-28 20:00:55')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 14-贾维斯使用说明.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -4027,7 +4029,7 @@ AI_INSPECTOR_CATCHUP_MINUTES=60    # 补跑窗口：过了 09:30 才启动，60 
 AI_INSPECTOR_MAX_FAILS=3           # 当日连续失败上限，达到后当天不再重试
 ```
 
-**改完不用重启 Web**：调度器每分钟重读一次 `.env` 里的 `AI_INSPECTOR_*`，把 `ENABLED` 从 `false` 改成 `true` 后 60 秒内自动生效（未启用时也会打一条日志提示怎么开）。
+**改完不用重启 Web**：在「系统配置」页把 `AI_INSPECTOR_*` 的 `ENABLED` 从 `false` 改成 `true` 后写入 `hp_env_config`，调度器每分钟重读一次，60 秒内自动生效（未启用时也会打一条日志提示怎么开）。
 
 调度行为：
 
@@ -4057,7 +4059,7 @@ AI_INSPECTOR_MAX_FAILS=3           # 当日连续失败上限，达到后当天�
 
 `query_knowledge` 用 BM25 检索项目知识库，回答「这个项目怎么用 / 怎么加规则」这类问题，不靠模型记忆编。文档全文存 `hp_knowledge_docs`，在 Web「知识库」页或让贾维斯维护；库中所有文档都参与 BM25 检索。
 
-文档全文以 `hp_knowledge_docs` 为唯一真源（种子见 `sql/knowledge/38_knowledge_docs.sql`）：服务启动加载库内文档的内存快照，列表 / 正文 / 检索 / 贾维斯工具都读库；数据库不可用时接口直接返回错误，不降级读文件。管理页与 `manage_knowledge` 的写操作写库并更新快照，不再写 `knowledge/*.md` 文件镜像。改完文档执行 `cd web && npm run knowledge:sql` 从数据库重新导出种子（不再有 `--apply` 回灌）。
+文档全文以 `hp_knowledge_docs` 为唯一真源（种子见 `sql/knowledge/38_knowledge_docs.sql`）：服务启动加载库内文档的内存快照，列表 / 正文 / 检索 / 贾维斯工具都读库；数据库不可用时接口直接返回错误，不降级读文件。管理页与 `manage_knowledge` 的写操作写库并更新快照，不再写 `knowledge/*.md` 文件镜像；`sql/knowledge/38_knowledge_docs.sql` 只是初始化快照，手工维护，不再有导出脚本或 `--apply` 回灌（文档改动由按需开启的全库备份保护）。
 
 ### 9.5 副作用审批（Human-in-the-loop）
 
@@ -4198,8 +4200,8 @@ tools:
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：部署与运维](13-部署与运维.md) | [开发篇：Agent 心智模型](09-1-Agent心智模型.md)
-', '545bdba9d1b6bb1d48910f861430545bd11a0cc93e9d55a6288e5f47858f31b8', 17833, '2026-11-28 17:54:47')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '47ad472ed144dd69d6cf4f3349b1ca665729fc89b7f6b3f0640c6887caeef656', 19120, '2026-11-28 17:54:47')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- scripts开发规范摘要.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -4229,7 +4231,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 - 先设 `SCRIPT_DIR` 和 `_SELF_DIR`
 - 再 `source "${SCRIPT_DIR}/../project_config.sh"`
 
-`project_config.sh` 提供 `PROJECT_DIR`、`ROOT_DIR`、`CACHE_DIR`、`ENV_FILE`。环境变量文件优先级是 `web/.env` 优先，缺失时才回退 `scripts/.env`，Web 服务和脚本读同一份配置。
+`project_config.sh` 提供 `PROJECT_DIR`、`ROOT_DIR`、`CACHE_DIR`、`ENV_FILE`。`ENV_FILE` 优先级是 `web/.env` 优先，缺失时才回退 `scripts/.env`，只用于解析 `DB_*` 引导连接；运行时配置由 `scripts/env_config.sh` 从 `hp_env_config` 加载，Web 服务与脚本读同一张表。
 
 ## 配置加载顺序
 
@@ -4450,8 +4452,8 @@ Crontab 保活：
 ## 维护原则
 
 本摘要是检索入口，不是规范唯一真相源。若完整规范更新，应同步更新本摘要；若两者冲突，以 `.codebuddy/skills/helper-scripts-spec/references/` 下的完整文档为准。
-', '74f6c1aa9a10eca7b08bbe73e303d0f80badd8a7f347d4b28dee3bd9dc67e52b', 9985, '2026-11-28 01:54:15')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '830084f0b4f57bd38e3dda7272944725a6eb7bebeaafe938ce6a9a7d9d56e1cf', 10085, '2026-11-28 01:54:15')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- web开发规范摘要.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -4492,7 +4494,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 ## 前端关键约定
 
 - View 根节点使用 `<page-layout>`；表单使用 `<form-drawer>` + `<auto-form>`，不要裸用 `<t-dialog>` / `<t-form>`。
-- 文案走 `useLocaleStore().t.xxx`，禁止硬编码中文或英文；新 key 登记到数据库 `hp_i18n_messages`，并重跑 `npm run i18n:sql` 导出类型与种子。
+- 文案走 `useLocaleStore().t.xxx`，禁止硬编码中文或英文；新 key 登记到数据库 `hp_i18n_messages`、手工补 35 号种子，并重跑 `npm run i18n:types` 生成类型。
 - 常量、枚举、UI 映射统一放 `constants/<模块>.ts`，不要散落在 Model 或组件里。
 - 双向绑定使用 `defineModel<T>()` 或 `defineModel<T>(''name'')`，禁止写 `prop + update:xxx emit + computed get/set` 桥接三件套。
 - 代码编辑器采用双值：`xxxBody` 是热值，`xxxBodyInitial` 是冷值，分别绑定不同 ref。
@@ -4500,7 +4502,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 - View 超过 200 行时拆到 `components/<模块>/`；子组件不新建 Model，通过 props/emits 与父页面协作。
 - 样式重复达到 2 个文件就提取到 `frontend/src/styles/*.css`。
 - 定时器必须在 `beforeUnmount` 清理。
-- 新增文案先写 zh / en 两条到 `hp_i18n_messages`，再 `cd web && npm run i18n:sql` 导出 `sql/i18n/35_i18n_messages.sql` 与 `types/locale.ts`；`locale.ts` 是生成文件，不要手改。
+- 新增文案先写 zh / en 两条到 `hp_i18n_messages`，手工补 `sql/i18n/35_i18n_messages.sql` 种子，再 `cd web && npm run i18n:types` 生成 `types/locale.ts`；`locale.ts` 是生成文件，不要手改。
 - 覆盖 `style.css` 里 `background: ... !important` 简写时，所有 `background` 长属性都要加 `!important`（简写会同时把 `background-size` 等设为 `!important`）；全局背景图只在 `body` 绘制一次，布局容器透明，避免多层叠加与原始像素裁切。改完 CSS 走 9527 生产模式需重新 `npm run build`。
 - 外部数据页读 `hp_external_batch` / `hp_external_item`，按数据源 / 榜单 / 时间槽检索，删除以整批为单位；页面入口与权限由 `hp_nav_items` 登记、`/api/navigation` 下发，不要把权限写死在路由 meta。
 
@@ -4537,8 +4539,8 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 - `npm run lint:unused`：基于 TypeScript AST 检查未使用 import。
 - `npm run lint:i18n`：扫描中文硬编码并输出 i18n key 建议。
 - `npm run auto-fix`：调用项目 ESLint 自动修复；全量执行前先 `npm run auto-fix -- --dry-run`。
-- `npm run i18n:sql`：新增文案写库后，从 `hp_i18n_messages` 导出 `sql/i18n/35_i18n_messages.sql` 与 `types/locale.ts`。
-- `npm run knowledge:sql`：在知识库管理页 / 贾维斯改完文档后，从 `hp_knowledge_docs` 重新导出 `sql/knowledge/38_knowledge_docs.sql`；数据库是唯一真源，不再有 `--apply` 回灌。
+- `npm run i18n:types`：新增文案写库后，从 `hp_i18n_messages` 生成 `types/locale.ts` 静态类型；35 号种子手工补。
+- 知识库与技能说明书种子都手工维护：38 号种子是初始化快照，文档改动由按需开启的全库备份保护，不再有导出脚本或 `--apply` 回灌。
 
 注意：`check-code-style`、`check-model-service`、`check-a11y`、`check-timer` 只检查不改写；可自动修复的问题统一走 `npm run auto-fix`。
 
@@ -4562,8 +4564,8 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 ## 维护原则
 
 本摘要是检索入口，不是规范的唯一真相源。若完整规范更新，应同步更新本摘要；若两者冲突，以 `.codebuddy/skills/helper-web-spec/references/` 下的完整文档为准。
-', 'f8427ec2593e669afeaf39e1578cf0099772bf49d96850df35e00a2eb8f9fd64', 7822, '2026-11-28 20:01:51')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '8d99e0ba0a730d5e24475c9a23bc7a508ef970529aec5915a6baa0efad15b311', 8058, '2026-11-28 20:01:51')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 贾维斯开发规范说明.md
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
@@ -4576,8 +4578,8 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 - MySQL 结构化业务表：运行时数据的唯一真源，Web 领域模块与 shell 脚本直连读写（shell 走 `scripts/cache_db.sh` 的 `db_query` / `db_exec`）。
 - `sql/`：按业务模块分目录的建表脚本与初始化种子。
 - `docs/`：项目教程与开发文档。
-- 配置唯一真相源是 `web/.env`；业务配置、运行态与日志分别落在 `hp_*` 业务表（规则 `hp_custom_rules`、模板 `hp_message_templates`、权限 `hp_permissions`、每日数据 `hp_daily_data`、日志 `hp_run_logs` 等）。
-- 脚本和 Web 不直接耦合，通过 `.env` 与 MySQL 业务表共享数据；`.cache/` 目录、缓存键与按缓存键整文件覆写的通道都已下线。
+- 运行时配置唯一真相源是 `hp_env_config`（`web/.env` 只存 `DB_*` 引导连接）；业务配置、运行态与日志分别落在 `hp_*` 业务表（规则 `hp_custom_rules`、模板 `hp_message_templates`、权限 `hp_permissions`、每日数据 `hp_daily_data`、日志 `hp_run_logs` 等）。
+- 脚本和 Web 不直接耦合，通过 MySQL 业务表共享数据；`.cache/` 目录、缓存键与按缓存键整文件覆写的通道都已下线。
 
 ## 2. 修改前必须确认
 
@@ -4703,7 +4705,7 @@ bash -n scripts/xxx.sh
 - [12-扩展开发](12-扩展开发.md)
 - [14-贾维斯使用说明](14-贾维斯使用说明.md)
 
-', 'ec3e168ea80a5dfdc5889602cb4b4f046fd148b869821207be29913ecac3b14b', 5480, '2026-11-27 22:36:39')
-  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `is_system` = VALUES(`is_system`), `content` = IF(VALUES(`is_system`) = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(VALUES(`is_system`) = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(VALUES(`is_system`) = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(VALUES(`is_system`) = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
+', '66e8e0ab236362e77053f9df6a2c303f8ff2f5762861b7a6ec607688abc3fa72', 6415, '2026-11-27 22:36:39')
+  ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 SET SESSION sql_mode = @old_sql_mode;

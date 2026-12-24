@@ -41,6 +41,7 @@
         @wheel="onWheel"
       >
         <button
+          v-if="showSupport"
           type="button"
           class="ai-chat-quick-examples__chip ai-chat-quick-examples__chip--support"
           role="listitem"
@@ -56,6 +57,7 @@
           :key="i"
           type="button"
           class="ai-chat-quick-examples__chip"
+          :class="{ 'is-context': i === contextIndex }"
           role="listitem"
           :disabled="streaming"
           :title="ex"
@@ -84,14 +86,18 @@
 import { ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import type { Locale } from '@/types/locale';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   /** i18n 翻译函数（由父组件通过 LocaleStore.t 传入，响应式） */
   t: Locale;
   /** 示例问题列表（由 model.welcomeExamples 提供） */
   examples: string[];
+  /** 首个与当前页面相关的示例下标，-1 表示无匹配 */
+  contextIndex?: number;
+  /** 是否展示「联系人工客服」入口（客服坐席账号隐藏） */
+  showSupport?: boolean;
   /** 是否正在流式响应中，用于禁止点击 */
   streaming: boolean;
-}>();
+}>(), { contextIndex: -1, showSupport: true });
 
 const emit = defineEmits<{
   /** 选中某条示例问题，参数为问题文本；父组件接到后执行 sendExample */

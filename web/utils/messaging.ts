@@ -53,20 +53,6 @@ export const isRealtimePushEnabled = async (): Promise<boolean> => {
 };
 
 /**
- * 写入规则提醒实时推送总开关
- * @param {boolean} enabled - 是否启用
- * @returns {Promise<void>}
- */
-export const setRealtimePushEnabled = async (enabled: boolean): Promise<void> => {
-  await getPool().execute(
-    `INSERT INTO hp_env_config (env_key, env_value, group_name, description, is_secret, sort_order)
-     VALUES (?, ?, '消息中心', '是否启用自定义规则提醒的长链接推送；关闭后仍入库但不推送', 0, 94)
-     ON DUPLICATE KEY UPDATE env_value = VALUES(env_value)`,
-    [REALTIME_PUSH_KEY, enabled ? 'true' : 'false'],
-  );
-};
-
-/**
  * 读取全部用户邮箱
  * @returns {Promise<string[]>} 用户邮箱列表
  */

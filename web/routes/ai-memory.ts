@@ -16,18 +16,18 @@ import {
  * @description 记忆由贾维斯在对话结束后自动抽取沉淀，本路由只做审计与清除：
  *   查看列表 / 召回验证 / 单条删除 / 清空，不提供新增或改写记忆正文的接口。
  *   删除由 memory-store 直接写 hp_ai_memory_items，不再经由缓存键适配层。
- *   默认只操作当前登录用户自己的记忆，指定他人需具备 ai-memory:edit。
+ *   默认只操作当前登录用户自己的记忆，只有超级管理员可指定他人。
  */
 const router = Router();
 
 /**
  * 读取当前登录用户身份
  * @param {Request} req - 请求对象
- * @returns {{ email: string; permissions: string[] }} 邮箱与权限码列表
+ * @returns {{ email: string; isAdmin: boolean }} 邮箱与超管标记
  */
-const getUser = (req: Request): { email: string; permissions: string[] } => ({
+const getUser = (req: Request): { email: string; isAdmin: boolean } => ({
   email: req.userEmail ?? '',
-  permissions: (req.userPermissions ?? []) as string[],
+  isAdmin: req.userIsAdmin === true,
 });
 
 /**
@@ -35,11 +35,11 @@ const getUser = (req: Request): { email: string; permissions: string[] } => ({
  * @param {Request} req - 请求对象
  * @param {Response} res - 响应对象（校验失败时直接写回）
  * @returns {string | null} 目标用户邮箱；已响应错误时返回 null
- * @description 未指定或指定为自己时直接放行；操作他人记忆需要 ai-memory:edit，
- *   避免普通用户借管理页读到或删掉别人的长期事实。
+ * @description 未指定或指定为自己时直接放行；操作他人记忆只认超管身份（hp_users.is_admin），
+ *   避免其它角色借 ai-memory:edit 权限读到或删掉别人的长期事实。
  */
 const resolveTarget = (req: Request, res: Response): string | null => {
-  const { email, permissions } = getUser(req);
+  const { email, isAdmin } = getUser(req);
   if (!email) {
     returnResponse(res, ErrorCode.UNAUTHORIZED, {}, '未识别到用户身份');
     return null;
@@ -49,20 +49,20 @@ const resolveTarget = (req: Request, res: Response): string | null => {
     ? req.query.user.trim()
     : typeof bodyUser === 'string' ? bodyUser.trim() : '';
   if (!raw || raw === email) return email;
-  if (!permissions.includes('ai-memory:edit')) {
+  if (!isAdmin) {
     returnResponse(res, ErrorCode.FORBIDDEN, {}, '无权查看其他用户的记忆');
     return null;
   }
   return raw;
 };
 
-/** @route GET /users 列出已有长期记忆的用户（仅 AI_MEMORY_EDIT 可用） */
+/** @route GET /users 列出已有长期记忆的用户（仅超管可用） */
 router.get('/users', async (req: Request, res: Response) => {
-  const { email, permissions } = getUser(req);
+  const { email, isAdmin } = getUser(req);
   if (!email) {
     return returnResponse(res, ErrorCode.UNAUTHORIZED, {}, '未识别到用户身份');
   }
-  if (!permissions.includes('ai-memory:edit')) {
+  if (!isAdmin) {
     return returnResponse(res, ErrorCode.FORBIDDEN, {}, '无权查看用户列表');
   }
   return returnResponse(res, ErrorCode.SUCCESS, { users: await listMemoryUsers() }, '');

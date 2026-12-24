@@ -31,31 +31,14 @@
   max-height: 400px;
 }
 
-/* 顶部渐变装饰线 */
+/* 顶部渐变装饰线已废弃，保留类名兼容性但不绘制 */
 .rule-card__top-line {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--accent-primary, rgba(99, 102, 241, 0.6)), transparent);
-  opacity: 0;
-  transition: opacity 0.3s ease;
+  display: none;
 }
 
-.rule-card:hover .rule-card__top-line {
-  opacity: 1;
-}
-
-/* 图标 hover 缩放 */
 .rule-card__icon {
   font-size: 1rem;
   display: inline-block;
-  transition: transform 0.25s ease;
-}
-
-.rule-card:hover .rule-card__icon {
-  transform: scale(1.12);
 }
 
 /* 拖拽中的占位样式（Sortable ghostClass） */

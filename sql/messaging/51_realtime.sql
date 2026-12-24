@@ -230,18 +230,12 @@ CREATE TABLE IF NOT EXISTS `hp_support_seats` (
   KEY `idx_available` (`enabled`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='人工客服坐席（工号 / 显示名 / 在线状态 / 并发上限）';
 
--- 默认席位 K001 绑定超级管理员：只有该账号能接入；一个席位一次只服务一个会话，其余按请求时间排队。
--- allow_self_service=1 便于单管理员自测，多人坐席时改为 0 即禁止坐席服务自己发起的会话。
-INSERT IGNORE INTO `hp_support_seats`
-  (`seat_no`, `display_name`, `user_email`, `enabled`, `status`, `max_concurrent`, `allow_self_service`)
-SELECT 'K001', '人工客服 K001', u.`email`, 1, 'online', 1, 1
-FROM (SELECT `email` FROM `hp_users` WHERE `is_admin` = 1 ORDER BY `id` LIMIT 1) u;
-
--- 已有库里历史「公共坐席」补齐绑定并收敛为单会话（仅在未绑定时执行，不覆盖人工配置）
-UPDATE `hp_support_seats`
-SET `user_email` = (SELECT `email` FROM `hp_users` WHERE `is_admin` = 1 ORDER BY `id` LIMIT 1),
-    `max_concurrent` = 1
-WHERE `seat_no` = 'K001' AND `user_email` IS NULL;
+-- 坐席不手工指定账号：席位由 RBAC 配置写入时按 support_agent 角色用户同事务对账
+--   （web/utils/rbac/db.ts → syncSupportSeatsByRole）：分配客服角色即复用空席位或新建 K### 席位，
+--   角色改走 / 收回则解绑停用，释放的席位号可复用。全库初始化时 06 号脚本没有客服角色用户，
+--   因此不预置任何席位，管理员在角色管理页把用户设为「客服」后自动出现坐席。
+-- allow_self_service 只决定自动分配 / 手动接单时是否排除坐席自己；
+-- 坐席账号的提问侧入口与接口一律不开放，不能给自己发起人工客服请求。
 
 -- 旧版把真人邮箱写进 agent_email，坐席模型上线后统一按坐席号解释，清掉无法匹配的历史值
 UPDATE `hp_support_sessions` SET `agent_email` = NULL
@@ -295,7 +289,11 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'messages.announcementEmptyHint', 'messages', '["messages","announcementEmptyHint"]', '发布后会实时推送给全体用户，并保留在这里供回溯', 'text', 6314),
   ('en', 'messages.announcementEmptyHint', 'messages', '["messages","announcementEmptyHint"]', 'Published announcements are pushed to everyone and kept here', 'text', 6314),
   ('zh', 'messages.inboxEmptyHint', 'messages', '["messages","inboxEmptyHint"]', '规则提醒会实时出现在这里', 'text', 6315),
-  ('en', 'messages.inboxEmptyHint', 'messages', '["messages","inboxEmptyHint"]', 'Rule reminders will appear here in real time', 'text', 6315)
+  ('en', 'messages.inboxEmptyHint', 'messages', '["messages","inboxEmptyHint"]', 'Rule reminders will appear here in real time', 'text', 6315),
+  ('zh', 'messages.supportResume', 'messages', '["messages","supportResume"]', '继续回复', 'text', 6316),
+  ('en', 'messages.supportResume', 'messages', '["messages","supportResume"]', 'Resume chat', 'text', 6316),
+  ('zh', 'messages.supportResumed', 'messages', '["messages","supportResumed"]', '已进入客服会话，可直接回复', 'text', 6317),
+  ('en', 'messages.supportResumed', 'messages', '["messages","supportResumed"]', 'Entered the support chat, you can reply now', 'text', 6317)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`),
     `value` = VALUES(`value`), `value_type` = VALUES(`value_type`), `sort_order` = VALUES(`sort_order`);
 

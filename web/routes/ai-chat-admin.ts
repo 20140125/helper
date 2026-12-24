@@ -7,27 +7,17 @@ const router = Router();
 /** 一天的毫秒数 */
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** 拥有其中任一权限即视为管理员，可查看全量用户的回话与用量 */
-const ADMIN_LIKE_PERMISSIONS = ['rbac:view', 'rbac:edit'];
-
 /**
  * 从 req 中读取当前用户上下文
  * @param {Request} req - Express 请求对象
- * @returns {{ email: string; permissions: string[] }} 用户上下文
- * @description 全局 JWT 中间件已把 userEmail / userPermissions 挂到 req 上
+ * @returns {{ email: string; isAdmin: boolean }} 用户上下文
+ * @description 全局 JWT 中间件已把 userEmail / userIsAdmin 挂到 req 上；
+ *   查看全量运行记录只认超管身份，不再由 rbac:* 权限推导
  */
-const getUser = (req: Request): { email: string; permissions: string[] } => ({
+const getUser = (req: Request): { email: string; isAdmin: boolean } => ({
   email: req.userEmail ?? '',
-  permissions: (req.userPermissions ?? []) as string[],
+  isAdmin: req.userIsAdmin === true,
 });
-
-/**
- * 当前用户是否可查看全量数据
- * @param {string[]} permissions - 用户权限码列表
- * @returns {boolean} 是否管理员
- */
-const canSeeAll = (permissions: string[]): boolean =>
-  ADMIN_LIKE_PERMISSIONS.some((permission) => permissions.includes(permission));
 
 /**
  * 读取并夹紧整数查询参数
@@ -45,17 +35,17 @@ const clampInt = (raw: unknown, fallback: number, min: number, max: number): num
 /**
  * 分页查询 AI 运行列表
  * @route GET /runs?days=30&scope=me|all&keyword=&page=1&pageSize=15&onlyWithMessages=true
- * @description scope=all 仅管理员生效，普通用户静默降级为 me，避免探测他人回话；
+ * @description scope=all 仅超管生效，其余身份静默降级为 me，避免探测他人回话；
  *   onlyWithMessages 默认 true，只返回有落盘回话的运行（中断/空跑点开没有内容），
  *   传 false 可查看全部用于排障；列表不含 steps 明细，点开行时再走详情接口。
  */
 router.get('/runs', async (req: Request, res: Response) => {
-  const { email, permissions } = getUser(req);
+  const { email, isAdmin } = getUser(req);
   if (!email) {
     return returnResponse(res, ErrorCode.UNAUTHORIZED, {}, '未识别到用户身份');
   }
   const days = clampInt(req.query.days, 30, 1, 90);
-  const scope = req.query.scope === 'all' && canSeeAll(permissions) ? 'all' : 'me';
+  const scope = req.query.scope === 'all' && isAdmin ? 'all' : 'me';
   const keyword = typeof req.query.keyword === 'string' ? req.query.keyword.trim().slice(0, 100) : '';
   const page = clampInt(req.query.page, 1, 1, 10000);
   const pageSize = clampInt(req.query.pageSize, 15, 1, 100);
@@ -92,7 +82,7 @@ router.get('/runs', async (req: Request, res: Response) => {
  * @description 非管理员只能读取自己发起的运行，记录不存在或不属于本人时返回 404
  */
 router.get('/runs/:runId', async (req: Request, res: Response) => {
-  const { email, permissions } = getUser(req);
+  const { email, isAdmin } = getUser(req);
   if (!email) {
     return returnResponse(res, ErrorCode.UNAUTHORIZED, {}, '未识别到用户身份');
   }
@@ -104,7 +94,7 @@ router.get('/runs/:runId', async (req: Request, res: Response) => {
     const messageScope = req.query.messageScope === 'conversation' ? 'conversation' : 'run';
     const detail = await getAiChatAdminRunDetail(
       runId,
-      canSeeAll(permissions) ? undefined : email,
+      isAdmin ? undefined : email,
       messageScope,
     );
     if (!detail) {

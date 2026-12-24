@@ -75,14 +75,14 @@ export const useXxxModel = () => {
 `canEdit()` 判断编辑权限，内部将 `:view` 替换为 `:edit`：
 
 - **单权限域** → `canEdit()` 不传参（自动推导）
-- **多权限域** → `canEdit(Permission.XXX_VIEW)`
+- **多权限域** → `canEdit('config:view')` 等字符串权限码
 
 ```vue
 <!-- ✅ 单权限域 -->
 <t-button v-if="canEdit()" @click="handleEdit">编辑</t-button>
 
 <!-- ✅ 多权限域 -->
-<t-button v-if="canEdit(Permission.CONFIG_VIEW)">修改配置</t-button>
+<t-button v-if="canEdit('config:view')">修改配置</t-button>
 ```
 
 ### 核心规则

@@ -1,5 +1,6 @@
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from '@/utils/database/connection';
+import { syncSupportSeatsByRole } from '@/utils/support-seats';
 import { formatDate } from '@/utils/script';
 import type { Permission } from '@/types/permission';
 import type { PermissionMeta, PermissionType, RbacConfig, RoleConfig, UserRole } from '@/types/rbac';
@@ -124,7 +125,8 @@ export const readRbacConfigFromDb = async (): Promise<RbacConfig> => {
  * 把 RBAC 配置整体持久化到数据库
  * @param {RbacConfig} config - 完整 RBAC 配置
  * @returns {Promise<void>}
- * @description 单事务内重建角色权限与用户绑定，保持与旧「整文件覆盖」一致的语义
+ * @description 单事务内重建角色权限与用户绑定，并按客服角色用户集合对账坐席席位，
+ *   保持与旧「整文件覆盖」一致的语义
  */
 export const writeRbacConfigToDb = async (config: RbacConfig): Promise<void> => {
   const conn = await getPool().getConnection();
@@ -198,6 +200,9 @@ export const writeRbacConfigToDb = async (config: RbacConfig): Promise<void> => 
         );
       }
     }
+
+    // 5. 坐席按客服角色对账：与角色绑定同事务，避免席位仍指向已不是客服的账号
+    await syncSupportSeatsByRole(conn, config);
     await conn.commit();
   } catch (err) {
     await conn.rollback();

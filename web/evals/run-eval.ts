@@ -17,6 +17,7 @@
  *   npm run eval -- --verbose           # 打印模型原始回复，便于人工看 bad case
  *   npm run eval -- --update-baseline   # 跑完把结果写进 baseline.json / baseline.md
  *   npm run eval -- --delay=0           # 关闭样本间隔（限流宽松时用，跑得更快）
+ *   npm run eval -- --dry-run           # 只校验评测环境（种子 / 工具定义 / 样本集），不调 LLM，供 CI 用
  */
 
 import fs from 'fs';
@@ -28,7 +29,7 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 dotenv.config({ path: path.resolve(__dirname, '../../scripts/.env') });
 
 import { chatCompletion, buildToolDefinitions, getAvailableTools, buildSystemPrompt, validateLlmConfig } from '@/utils/ai-chat';
-import { listToolRecords, getToolSchema } from '@/utils/ai-chat/tool-schemas';
+import { listToolRecords, getToolSchema, initToolSchemas } from '@/utils/ai-chat/tool-schemas';
 import { checkConsent } from '@/utils/ai-chat/tools/_consent-guard';
 import type { ChatMessage, ToolDefinition, ToolImpl } from '@/types/ai-chat';
 
@@ -157,6 +158,8 @@ interface EvalOptions {
   updateBaseline: boolean;
   /** 样本间隔（毫秒） */
   delayMs: number;
+  /** 只做评测前置检查（不调 LLM、不写结果），供 CI 守护评测环境 */
+  dryRun: boolean;
 }
 
 // ──────────────────────────
@@ -171,7 +174,7 @@ interface EvalOptions {
  *   未知参数直接忽略，避免手滑打错时脚本静默跑出意外结果（会在控制台提示）
  */
 const parseArgs = (argv: string[]): EvalOptions => {
-  const options: EvalOptions = { verbose: false, updateBaseline: false, delayMs: DEFAULT_CASE_DELAY_MS };
+  const options: EvalOptions = { verbose: false, updateBaseline: false, delayMs: DEFAULT_CASE_DELAY_MS, dryRun: false };
   const get = (key: string): string | undefined => {
     const hit = argv.find((a) => a.startsWith(`--${key}=`));
     return hit ? hit.slice(key.length + 3) : undefined;
@@ -185,6 +188,7 @@ const parseArgs = (argv: string[]): EvalOptions => {
   if (delay !== undefined) options.delayMs = Number(delay);
   options.verbose = argv.includes('--verbose');
   options.updateBaseline = argv.includes('--update-baseline');
+  options.dryRun = argv.includes('--dry-run');
   return options;
 };
 
@@ -631,10 +635,21 @@ const persist = (report: RunReport, results: CaseResult[], updateBaseline: boole
  */
 const main = async (): Promise<void> => {
   const options = parseArgs(process.argv.slice(2));
-  const configError = await validateLlmConfig(options.model);
-  if (configError) {
-    console.error(`LLM 未配置：${configError}`);
+  // 工具 description / parameters 的真源是 hp_ai_skill_docs，必须先载入内存快照：
+  // 否则 buildToolDefinitions 拿不到任何定义，模型一次工具都不会调用，评测会产出假基线
+  try {
+    const schemaCount = await initToolSchemas();
+    console.log(`工具参数 Schema：已载入 ${schemaCount} 份\n`);
+  } catch (err) {
+    console.error(`工具参数 Schema 载入失败，评测环境不可用：${(err as Error).message}`);
     process.exit(1);
+  }
+  if (!options.dryRun) {
+    const configError = await validateLlmConfig(options.model);
+    if (configError) {
+      console.error(`LLM 未配置：${configError}`);
+      process.exit(1);
+    }
   }
 
   const allCases = loadCases(CASES_FILE);
@@ -648,9 +663,19 @@ const main = async (): Promise<void> => {
   }
 
   const { tools, definitions } = prepareTools();
+  if (definitions.length === 0) {
+    console.error('工具定义为空：请检查 hp_ai_skill_docs 种子与 enabled / description / parameters 列');
+    process.exit(1);
+  }
   const sideEffectNames = new Set(tools.filter(isSideEffectTool).map((t) => t.name));
   const systemPrompt = buildSystemPrompt(true, tools.map((t) => t.name));
   const model = options.model ?? '默认（配置组首个模型）';
+
+  if (options.dryRun) {
+    console.log(`评测前置检查通过：工具定义 ${definitions.length} 个、可用工具 ${tools.length} 个、样本 ${selected.length} 条`);
+    // initToolSchemas 建立的 MySQL 连接池会挂住事件循环，前置检查需显式退出供 CI 判定
+    process.exit(0);
+  }
 
   console.log(`开始评测：${selected.length} 条样本，可用工具 ${tools.length} 个（副作用 ${sideEffectNames.size} 个）`);
   console.log(`注意：本脚本只断言工具选择，不会执行任何工具\n`);

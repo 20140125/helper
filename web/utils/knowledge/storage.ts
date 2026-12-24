@@ -4,7 +4,6 @@
 // ==============================
 export {
   normalizeDocName,
-  isUserDocPath,
   getDocContentBytes,
   normalizeKnowledgeDocPath,
 } from './files';
@@ -13,7 +12,8 @@ export {
   refreshKnowledgeDocs,
   getKnowledgeDocEntries,
   listKnowledgeDocs,
-  readKnowledgeDoc,
+  readDocRecord,
+  isEditableDoc,
   readDocByPath,
 } from './state';
 export {

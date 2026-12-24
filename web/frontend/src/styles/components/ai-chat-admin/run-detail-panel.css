@@ -1,5 +1,10 @@
 @import '@/styles/common.css';
 
+/* 详情内容整体内收，避免 Tab、指标与消息卡片贴着抽屉背景边缘 */
+.run-detail-body {
+  padding: 0 16px;
+}
+
 .run-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
@@ -21,7 +26,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin: 12px 0;
+  margin: 12px 8px;
 }
 
 .run-error {
@@ -45,4 +50,10 @@
   padding: 24px 0;
   text-align: center;
   color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+  .run-detail-body {
+    padding: 0 8px;
+  }
 }

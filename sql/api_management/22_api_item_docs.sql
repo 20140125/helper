@@ -2375,7 +2375,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 获取配置
 { "code": 0, "data": { ... }, "message": "" }
 ```
 
-- `data`：{ config: { ...env, ...dbConfig, PROJECT_DIR } }，.env 与 hp_env_config 合并后的配置项（数据库运行时配置优先覆盖同名 .env 键），并附加项目根目录
+- `data`：{ config: { ...dbConfig, PROJECT_DIR } }，直接返回 `hp_env_config` 的运行时配置项并附加项目根目录；`hp_env_config` 是唯一真源，`web/.env` 只保留 `DB_*` 数据库连接引导配置
 
 ## 调用示例
 
@@ -2400,7 +2400,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 更新配置
 
 ## 用途
 
-更新 scripts/.env 文件中的配置项，禁止修改系统环境变量
+更新 `hp_env_config` 里的运行时配置项（保存后立即生效），禁止修改系统环境变量
 
 ## 鉴权与权限
 
@@ -2421,7 +2421,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 更新配置
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `updates` | `Record<string, string>` | 是 | 需要更新的键值对（UpdateConfigBody），缺失或非对象返回 400「参数错误：需要 updates 对象」；内部键名由 .env / hp_env_config 决定，代码未限定具体键 |
+| `updates` | `Record<string, string>` | 是 | 需要更新的键值对（UpdateConfigBody），缺失或非对象返回 400「参数错误：需要 updates 对象」；键名由 `hp_env_config` 的配置项清单决定，代码未限定具体键 |
 
 ## 响应
 
@@ -2431,7 +2431,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 更新配置
 { "code": 0, "data": { ... }, "message": "" }
 ```
 
-- `data`：成功返回空 data {}，message「配置已保存」或「配置已保存（数据库项立即生效，.env 项需重启 Web）」
+- `data`：成功返回空 data {}，message「配置已保存到数据库，立即生效」
 
 ## 调用示例
 
@@ -2444,7 +2444,7 @@ curl -X POST \'http://localhost:9527/api/config\' \\
 
 ## 备注
 
-- 禁止修改 FORBIDDEN_KEYS = [\'PATH\',\'HOME\',\'USER\',\'SHELL\']，命中返回 403「不允许修改系统环境变量」；LLM_ 前缀键被忽略；已在 hp_env_config 登记的键写库并立即生效，其余写 .env（值含空格或 | & $ 等字符时补引号）；经 withPermission 校验
+- 禁止修改 FORBIDDEN_KEYS = [\'PATH\',\'HOME\',\'USER\',\'SHELL\']，命中返回 403「不允许修改系统环境变量」；LLM_ 前缀键被忽略；所有键一律写 `hp_env_config` 并立即生效，不再回写 `web/.env`、无需重启 Web；`AI_PERSONA` 为空会被拒绝且保存后刷新内存快照让下一次对话生效；经 withPermission 校验
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_config_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
@@ -3434,7 +3434,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 建表脚本清单
 
 ## 用途
 
-列出 helper_database.sql 与 sql/ 下的脚本
+列出入口聚合器 helper_database.sql、sql/ 下的建表脚本与 hp_database_backup_scripts 里的库内备份脚本
 
 ## 鉴权与权限
 
@@ -3463,7 +3463,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 建表脚本清单
 { "code": 0, "data": { ... }, "message": "" }
 ```
 
-- `data`：{ scripts } 建表 SQL 脚本清单（DatabaseScriptFile：path、module、size），入口聚合器 helper_database.sql 排在最前
+- `data`：{ scripts } SQL 脚本清单（DatabaseScriptFile：path、module、size）；入口聚合器 helper_database.sql 排在最前，其后是 `sql/` 下的建表脚本，最后追加 `hp_database_backup_scripts` 的库内备份脚本（path 形如 `db://backup_mysql`）。库内脚本清单读取失败时只返回文件脚本
 
 ## 调用示例
 
@@ -3474,7 +3474,7 @@ curl -X GET \'http://localhost:9527/api/database/scripts\' \\
 
 ## 备注
 
-- 需 database 相关权限（super_admin 角色）；脚本来自项目 sql/ 目录
+- 需 database 相关权限（super_admin 角色）；脚本来自入口聚合器、项目 sql/ 目录与 `hp_database_backup_scripts` 表，`db://` 前缀的库内脚本仅超管可在「数据库管理」页查看
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_database_scripts' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
@@ -3488,7 +3488,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 读取建表脚本
 
 ## 用途
 
-读取白名单内单个 SQL 脚本正文
+读取白名单内单个文件脚本正文，或超管读取库内备份脚本正文
 
 ## 鉴权与权限
 
@@ -3505,7 +3505,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 读取建表脚本
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `path` | `string` | 是 | SQL 脚本相对项目根的路径，取 String(req.query.path ?? \'\')；空串会被白名单校验拒绝 |
+| `path` | `string` | 是 | 文件脚本相对项目根的路径，或 `db://<script_key>` 形式的库内备份脚本路径（如 `db://backup_mysql`）；取 String(req.query.path ?? \'\')；`db://` 前缀仅超管可读，空串会被白名单校验拒绝 |
 
 ### 请求体（application/json）
 
@@ -3530,10 +3530,59 @@ curl -X GET \'http://localhost:9527/api/database/script?path=<path>\' \\
 
 ## 备注
 
-- 固定脚本白名单：resolveSqlFile 只允许 DATABASE_INIT_ENTRY（helper_database.sql）或以 \'sql/\' 开头的路径，且解析后必须位于项目目录内、扩展名为 .sql，否则返回 400「只允许访问 helper_database.sql 与 sql/ 目录下的脚本」/「SQL 脚本路径不合法」；文件不存在返回 404；需 database 相关权限
+- `db://` 前缀走 readBackupScript 读 `hp_database_backup_scripts`，仅超管可读（否则 403）；其余路径由 resolveSqlFile 白名单校验，只允许 DATABASE_INIT_ENTRY（helper_database.sql）或以 \'sql/\' 开头的路径，且解析后必须位于项目目录内、扩展名为 .sql，否则返回 400「只允许访问 helper_database.sql 与 sql/ 目录下的脚本」/「SQL 脚本路径不合法」；文件不存在返回 404；需 database 相关权限
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_database_script' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 下载全库备份
+
+`GET /api/database/backup`
+
+- 接口标识：`api_database_backup`
+- 分类：`cat_database`
+
+## 用途
+
+仅超管：执行库内备份脚本，mysqldump 导出全库并 gzip 流式下载（服务器不落备份文件）
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 前缀 `/api/database` → `database:view`（读方法取 read_permission_code）；由 `withPermission` 中间件按 `hp_api_permissions` 校验，路由内另按 `req.userIsAdmin` 硬校验仅超管。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+无
+
+## 响应
+
+成功不走 `returnResponse` 包装，直接返回二进制流：`Content-Type: application/gzip`、`Content-Disposition: attachment; filename="<库名>_<时间戳>.sql.gz"`。准备阶段失败时返回统一 `{ code, data, message }` 错误响应（如备份脚本停用 / 正文不合法 / mysqldump 失败），已开始下载后失败则断开连接并记录日志。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/database/backup\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -o helper_backup.sql.gz
+```
+
+## 备注
+
+- 脚本正文唯一真源是 `hp_database_backup_scripts` 的 `db://backup_mysql`，脚本标识由后端固定、不接受前端传入；服务器只产生 600 权限的临时脚本文件并立即清理，不生成任何备份文件
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_database_backup' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
 UPDATE `hp_api_items` SET `doc_markdown` = '# 只读查询
 
@@ -4640,7 +4689,7 @@ curl -X PUT \'http://localhost:9527/api/knowledge/docs/<name>\' \\
 
 ## 备注
 
-- 仅用户文档可编辑；系统文档只读返回 403，提示先导入为用户文档；文档不存在返回 404
+- 仅 is_system=0 的可编辑文档能更新；系统文档只读返回 403，提示先导入改为可编辑状态；文档不存在返回 404
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_knowledge_base_update_doc' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
@@ -4825,7 +4874,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 导入系统文档
 
 ## 用途
 
-把系统文档复制为 knowledge/ 下的用户文档，原文档保持不变
+把系统文档原地改为可编辑状态，不复制正文、不新增记录
 
 ## 鉴权与权限
 
@@ -4856,7 +4905,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 导入系统文档
 { "code": 0, "data": { ... }, "message": "" }
 ```
 
-- `data`：data = { doc }：导入后的用户文档副本元信息
+- `data`：data = { doc }：状态变更后的文档元信息
 
 ## 调用示例
 
@@ -4869,7 +4918,7 @@ curl -X POST \'http://localhost:9527/api/knowledge/docs/<docPath>/import\' \\
 
 ## 备注
 
-- 原系统文档保持不变，仅复制内容到 knowledge/ 目录供编辑；成功后 resetKnowledgeIndex；文档不可访问或用户目录已有同名文档返回 400
+- 只把 is_system 置 0，原地转为可编辑、不新增记录；成功后 resetKnowledgeIndex；文档不存在或已是可编辑状态返回 400
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_knowledge_base_import_doc' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
@@ -5619,6 +5668,7 @@ curl -X PUT \'http://localhost:9527/api/rbac/users/<email>/role\' \\
 ## 备注
 
 - 超级管理员邮箱的角色不可修改；roleId=\'super_admin\' 不可手动分配给其他用户
+- 角色写入与客服坐席同事务对账：设成 `support_agent` 会复用空席位或新建 K### 坐席，改成其它角色 / 收回角色会解绑停用其席位（坐席不手工指定账号）
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_rbac_users_update_role' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');

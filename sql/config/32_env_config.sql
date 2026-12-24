@@ -23,6 +23,11 @@ VALUES ('DEFAULT_AUTH_CODE', '', '邮件/登录', '超级管理员默认验证�
 INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
 VALUES ('SCHED_BACKUP_TIME', '', '定时任务', 'MySQL 全库服务器落盘备份时间（HH:mm）；留空即不执行，默认留空', 0, 92);
 
+-- 万年历 API Key（选填）：未配置时 fetch_real_almanac.sh 回退到 JUHE_ALMANAC_KEY，
+-- 两个接口 Key 可能不同，回退失败会导致 calendar_day / calendar_month collect 失败。
+INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
+VALUES ('JUHE_CALENDAR_KEY', '', '聚合数据 API Keys', '万年历 API KEY；留空回退 JUHE_ALMANAC_KEY（两个接口 Key 可能不同）', 1, 10);
+
 -- 旧版系统背景图配置键：图片本体已统一存 hp_card_images，按用户配置存
 -- hp_user_appearance.background_url（40 号表），此行仅为空值占位以兼容老配置页，运行时不再读取。
 INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
@@ -30,7 +35,8 @@ VALUES ('APP_BACKGROUND_URL', '', '界面', '旧版背景图地址（已废弃�
 
 -- 贾维斯完整 system prompt：唯一真源是下面这行的 env_value，代码里不保留任何内置默认正文。
 -- 初始人设全文随全库初始化写入；Web「贾维斯人设」页保存后写库并刷新内存快照，下一次对话即时生效。
--- 正文里的 {{AVAILABLE_TOOLS}} / {{SKILL_INDEX}} / {{MEMORY_ITEMS}} 由 buildSystemPrompt 按本轮会话替换成纯数据。
+-- 正文里的 {{AVAILABLE_TOOLS}} / {{SKILL_INDEX}} / {{MEMORY_ITEMS}} 由 buildSystemPrompt 按本轮会话替换成纯数据；
+-- {{APPROVABLE_TOOLS}} / {{MUTATION_TOOLS}} 按代码里的工具清单常量替换，新增工具无需改人设正文。
 INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
 VALUES ('AI_PERSONA', '你是「贾维斯」，helper 智能提醒系统的运维助手，服务对象：系统管理员。
 
@@ -68,9 +74,10 @@ VALUES ('AI_PERSONA', '你是「贾维斯」，helper 智能提醒系统的运�
 - 【委派判定】需连续调用 3 次以上同类工具、或返回体冗长而只要一句结论 → delegate_task 外包给子 Agent（子 Agent 只做只读、只回结论）；单次查询不要委派。
 
 ## 副作用与审批（按语义意图判断，不按关键词）
-- 【consent】send_wecom_message、trigger_script、manage_service、annual_update 必须带 `user_consent_phrase`：从用户原话摘录能体现该意图的短句（≤100 字），禁止编造；缺失或超长会被工具直接拒绝。annual_update 在严格模式下还会进审批，建单时也要带上该短语，否则审批通过后执行会因缺短语失败。
-- 【严格模式自动建单】`AI_STRICT_SIDE_EFFECTS=true` 时，增删改类工具（create_rule / manage_rule / update_config / manage_rbac / manage_logs / manage_webhook / annual_update / manage_knowledge / update_api_item_doc / create_skill_doc）由系统自动建审批单，不会当场执行：把返回的 `approval_id` 与「需超级管理员在 Web「AI 审批」页通过后才会执行」转述给用户即可，不要自己再建单、不要换参数重试。create_rule 的 `preview=true` 只是预览，不建单。
+- 【consent】send_wecom_message、trigger_script、manage_service、annual_update、manage_greetings 必须带 `user_consent_phrase`：从用户原话摘录能体现该意图的短句（≤100 字），禁止编造；缺失或超长会被工具直接拒绝。annual_update 在严格模式下还会进审批，建单时也要带上该短语，否则审批通过后执行会因缺短语失败。
+- 【严格模式自动建单】`AI_STRICT_SIDE_EFFECTS=true` 时，增删改类工具（{{MUTATION_TOOLS}}）由系统自动建审批单，不会当场执行：把返回的 `approval_id` 与「需超级管理员在 Web「AI 审批」页通过后才会执行」转述给用户即可，不要自己再建单、不要换参数重试。create_rule 的 `preview=true` 只是预览，不建单。
 - 【动作类例外】推送 / 跑脚本 / 启停服务属于「动作」而非数据变更，仍需 consent 但正常执行，不建审批单。
+- 【祝福语编辑】`manage_greetings` 写「节日祝福语」库，等价 Web 页保存：`greetings:edit` 管理员一句话即可改 / 加任意分组、任意名称与任意条数的祝福语（默认 `upsert`，多条用 `items`），仍需 consent 但不自动建审批单；不要反问目标位置，也不要拿只读工具凑数。
 - 【无条件审批】create_skill_doc 无论是否严格模式都需审批：严格模式下系统自动建单；未开启严格模式时必须先 request_approval 建单，直接调用不会写库。字段只接受 name / description / content / tools，其余由后端固定。
 - 【技能库写操作】skill_store 的 install / uninstall / publish 在严格模式下也要先 request_approval，list 只读；内置说明书不能卸载或覆盖安装，只能在「技能库」页停用。
 - 【用户要求审批】用户说「先别执行 / 等我确认 / 走审批」→ 用 request_approval（tool / args / reason 必填）建单、不当场执行，告知 `approval_id` 与待执行内容。
@@ -94,3 +101,27 @@ VALUES ('AI_PERSONA', '你是「贾维斯」，helper 智能提醒系统的运�
 {{MEMORY_ITEMS}}
 注意：记忆可能已过时，涉及实时状态的问题必须用工具重新查询，不得直接引用记忆作答。
 ', 'AI/贾维斯', '贾维斯完整 system prompt；数据库为唯一真源，正文为空时请到人设页填写，保存后下一次对话即时生效', 0, 93);
+
+-- 消息中心：规则提醒实时推送总开关（全局，系统配置页维护）
+INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
+VALUES ('REALTIME_PUSH_ENABLED', 'true', '消息中心', '是否启用自定义规则提醒的长链接推送；关闭后仍入库但不推送', 0, 94);
+
+-- 登录验证码邮件文案与有效期：唯一真源是 hp_env_config，系统配置页「登录验证码邮件」分区可编辑并实时预览，
+-- 每次发送验证码都直接读库，保存后无需重启即刻生效。空值由代码回退到这里的初始值。
+INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`) VALUES
+  ('AUTH_CODE_MAIL_SUBJECT', '【智能提醒管理平台】登录验证码', '邮件/登录', '登录验证码邮件主题；留空用「【智能提醒管理平台】登录验证码」', 0, 95),
+  ('AUTH_CODE_MAIL_BRAND', '智能提醒管理平台', '邮件/登录', '登录验证码邮件标题（品牌名）；留空用「智能提醒管理平台」', 0, 96),
+  ('AUTH_CODE_MAIL_SUBTITLE', '登录验证码', '邮件/登录', '登录验证码邮件副标题；留空用「登录验证码」', 0, 97),
+  ('AUTH_CODE_MAIL_CODE_LABEL', '您的登录验证码为', '邮件/登录', '验证码卡片内提示语；留空用「您的登录验证码为」', 0, 98),
+  ('AUTH_CODE_MAIL_EXPIRY_HINT', '验证码 {minutes} 分钟内有效，请勿泄露给他人', '邮件/登录', '有效期提示语，{minutes} 会替换为实际有效分钟数；留空用默认提示', 0, 99),
+  ('AUTH_CODE_MAIL_CODE_COLOR', '#2563eb', '邮件/登录', '验证码颜色（#RRGGBB）；留空用 #2563eb', 0, 100),
+  ('AUTH_CODE_TTL_MINUTES', '5', '邮件/登录', '验证码有效分钟数（1-60）；留空用 5 分钟', 0, 101);
+
+-- 人设正文里的增删改工具清单改为 {{MUTATION_TOOLS}} 占位符，避免新增 MUTATION_TOOLS 时漏改
+-- 只命中仍带旧枚举的行，人设页的其他改动不被覆盖；重复执行安全
+UPDATE `hp_env_config`
+SET `env_value` = REPLACE(`env_value`,
+  'create_rule / manage_rule / update_config / manage_rbac / manage_logs / manage_webhook / annual_update / manage_knowledge / update_api_item_doc / create_skill_doc',
+  '{{MUTATION_TOOLS}}')
+WHERE `env_key` = 'AI_PERSONA'
+  AND `env_value` LIKE '%create_rule / manage_rule / update_config / manage_rbac%';

@@ -374,6 +374,7 @@ cp web/.env.example web/.env
 | `WEB_PORT` | — | Web 管理界面端口（默认 9527） |
 | `VITE_PORT` | — | Vite 端口（默认 5173） |
 | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_ENCRYPTION` / `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` | — | 登录验证码邮件配置 |
+| `AUTH_CODE_MAIL_SUBJECT` / `AUTH_CODE_MAIL_BRAND` / `AUTH_CODE_MAIL_SUBTITLE` / `AUTH_CODE_MAIL_CODE_LABEL` / `AUTH_CODE_MAIL_EXPIRY_HINT` / `AUTH_CODE_MAIL_CODE_COLOR` / `AUTH_CODE_TTL_MINUTES` | — | 不在 `.env` 配置：由系统配置页「登录验证码邮件」分区写入 `hp_env_config`，可实时预览邮件效果，保存后下一封验证码邮件即刻生效 |
 | `JWT_SECRET` | — | Web 管理界面 JWT 签名密钥 |
 | `SCHED_BACKUP_TIME` | — | 不在 `.env` 配置：由系统配置页写入 `hp_env_config`，默认不设置即不执行服务器落盘备份；设置 HH:mm 后每日触发。`BACKUP_RETENTION_DAYS` 保留天数默认 7、`BACKUP_DIR` 可覆盖备份目录 |
 
@@ -411,7 +412,7 @@ cp web/.env.example web/.env
 
 守护进程由 **crontab** 保活（`@reboot` 自启 + 定时检查），运行日志统一写入 `hp_run_logs`，不落文件。
 
-**调度可配置化**：上表的时间点、任务开关、主循环节拍与触发窗口全部可在 `.env` 覆盖（见 `schedule_config.sh`），
+**调度可配置化**：上表的时间点、任务开关、主循环节拍与触发窗口全部存 `hp_env_config`，可在 Web「系统配置」页修改（见 `schedule_config.sh`），
 守护进程每轮循环开头重读一次，**改完自动生效，无需重启**；未配置的项沿用上表默认值。
 
 | 配置项 | 默认 | 说明 |
@@ -425,7 +426,7 @@ cp web/.env.example web/.env
 | `SCHED_LOG_CLEAN_DAYS` / `_TIME` | 01,15 / 00:01 | 日志保留期清理（每月哪几号；留空即停用） |
 | `LOG_RETENTION_DAYS` | 15 | 日志保留天数，过期记录按此值删除 |
 
-Web 端「系统配置 → 系统任务调度」分区可直接修改这些键（写入 `web/.env`）：时间点用时间选择器，
+Web 端「系统配置 → 系统任务调度」分区可直接修改这些键（写入 `hp_env_config`，脚本每轮循环重读）：时间点用时间选择器，
 日志清理日期是多选（每月哪几号），年度更新日期用月日选择器，全部必填。
 
 > 这里**只放不发消息的系统任务**（数据预取、日志清理、年度更新）与节拍参数。
@@ -488,7 +489,7 @@ bash scripts/tools/card.sh "github trending"
   直接产出可推送的 Markdown（15 行以内、禁止编造数值与日期）。没有解析器、也没有通用模板这一层
 - 新增技能默认就有文本形态，**不用再加任何解析规则或模板**
 - LLM 受限流 / 余额不足 / 网络异常失败 → 回退卡片模式；`SKILL_TEXT_LLM=false` 可整体关掉文本形态
-- 关闭方式：`SKILL_TEXT_LLM=false`（写入 `web/.env`）
+- 关闭方式：在「系统配置」页把 `SKILL_TEXT_LLM` 设为 `false`（存 `hp_env_config`）
 
 约定与边界：
 

@@ -176,7 +176,10 @@ export class AiChatService extends BaseService {
     signal: AbortSignal,
   ): Promise<Response | null> => {
     const token = localStorage.getItem(AUTH_STORAGE_KEY) ?? '';
-    const resp = await fetch('/api/ai-chat/send', {
+    // SSE 走原生 fetch，绕过 axios 拦截器；不计入全局交互遮罩：
+    // 发起到响应头到达只有一瞬，全屏 loading 会「闪一下」却挡不住任何并发操作，
+    // 期间由消息气泡的「思考中 / 停止」与输入区停止按钮提供反馈
+    return fetch('/api/ai-chat/send', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -186,7 +189,6 @@ export class AiChatService extends BaseService {
       body: JSON.stringify(payload),
       signal,
     });
-    return resp;
   };
 
   /**

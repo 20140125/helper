@@ -1,0 +1,60 @@
+.app-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 57px;
+  padding: 0 40px;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.app-footer__brand,
+.app-footer__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.app-footer__wordmark {
+  color: var(--text-secondary);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.app-footer__tagline {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-footer__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.app-footer__dot.is-running {
+  background: var(--accent-green);
+}
+
+.app-footer__dot.is-stopped {
+  background: var(--accent-red);
+}
+
+@media (max-width: 768px) {
+  .app-footer {
+    height: 34px;
+    padding: 0 16px;
+    font-size: 11px;
+  }
+
+  .app-footer__tagline {
+    display: none;
+  }
+}

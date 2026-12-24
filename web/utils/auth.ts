@@ -197,24 +197,3 @@ export const clearAuthCookie = (res: Response): void => {
   );
 };
 
-// ==============================
-// 邮件模板
-// ==============================
-
-/**
- * 构建登录验证码邮件 HTML 内容
- * @description 渲染 6 位验证码到统一样式的卡片中，避免在路由层硬编码 HTML
- * @param {string} code - 6 位验证码
- * @returns {string} 完整的 HTML 邮件正文
- */
-export const buildAuthCodeMailHtml = (code: string): string => `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; margin: 0 auto; padding: 32px 24px; background: #f8f9fa; border-radius: 12px;">
-          <h2 style="color: #1a1a1a; margin: 0 0 8px;">智能提醒管理平台</h2>
-          <p style="color: #666; margin: 0 0 24px; font-size: 14px;">登录验证码</p>
-          <div style="background: #fff; border-radius: 8px; padding: 24px; text-align: center; border: 1px solid #e5e7eb;">
-            <p style="color: #666; font-size: 14px; margin: 0 0 12px;">您的登录验证码为</p>
-            <div style="font-size: 36px; font-weight: 700; letter-spacing: 8px; color: #2563eb; font-family: monospace;">${code}</div>
-            <p style="color: #999; font-size: 12px; margin: 16px 0 0;">验证码 5 分钟内有效，请勿泄露给他人</p>
-          </div>
-        </div>
-      `;

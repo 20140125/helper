@@ -6,9 +6,11 @@
     - 可通过 alwaysShowMask 让遮罩常亮显示（不依赖 hover）
     - 样式与交互细节均内聚于此，业务方只需传 src/alt/hoverText 等基础属性
   -->
+  <!-- 外部 CDN 图片可能校验 Referer（如 B 站 i0.hdslb.com 会拒绝本站来源返回 403），缩略图与预览统一不发 Referer -->
   <t-image-viewer
     :images="[src]"
     class="image-previewer"
+    image-referrerpolicy="no-referrer"
   >
     <template #trigger="{ open }">
       <div
@@ -22,6 +24,7 @@
           :alt="alt"
           class="image-previewer__img"
           :style="imageStyle"
+          referrerpolicy="no-referrer"
         />
         <div class="image-previewer__hover">
           <span class="image-previewer__hover-inner">

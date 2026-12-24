@@ -1,5 +1,5 @@
 <template>
-  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start">
+  <div class="dashboard-card-flow">
     <!-- Web 服务 -->
     <service-status-card
       :label="t.dashboard.webService"
@@ -10,6 +10,7 @@
         { label: t.dashboard.webService, pid: webPid },
         { label: t.dashboard.daemonProcess, pid: launcherPid },
       ]"
+      :loading="webLoading"
       :show-controls="canEdit('web-service:view')"
       @start="emit('webStart')"
       @stop="emit('webStop')"
@@ -26,6 +27,7 @@
         { label: t.dashboard.dailyReminder, pid: statusStore.daemonPid },
         { label: t.dashboard.annualScheduler, pid: statusStore.annualPid },
       ]"
+      :loading="daemonLoading"
       :show-controls="canEdit('daemon:view')"
       @start="emit('daemonStart')"
       @stop="emit('daemonStop')"
@@ -74,8 +76,8 @@
           :key="item.label"
           class="flex items-center justify-between gap-2 text-xs px-3 py-1.5 rounded-lg"
           :style="index === 0
-            ? 'background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.08); border: 1px solid var(--border-color);'
-            : 'background: rgba(var(--accent-amber-rgb, 245, 158, 11), 0.06); border: 1px solid rgba(var(--accent-amber-rgb, 245, 158, 11), 0.15);'"
+            ? 'background: var(--bg-hover); border: 1px solid var(--border-color);'
+            : 'background: transparent; border: 1px solid var(--border-color);'"
         >
           <span style="color: var(--text-muted);">{{ item.label }}</span>
           <span class="font-mono text-right" style="color: var(--text-primary); max-width: 65%; word-break: break-all;">{{ item.value }}</span>
@@ -98,6 +100,21 @@
         </t-button>
       </div>
       <p v-if="!shortcutItems.length" class="text-xs" style="color: var(--text-muted);">—</p>
+    </card-panel>
+
+    <!-- 服务器信息：占 2 列，与项目信息 / 快捷操作同排，宽度与其它卡片节奏一致 -->
+    <card-panel :title="t.dashboard.serverInfo" icon="server" icon-theme="cyan" class="dashboard-flow-wide">
+      <div v-if="statusStore.hostname" class="dashboard-flow-items">
+        <div
+          v-for="item in serverInfoItems"
+          :key="item.label"
+          class="dashboard-flow-item"
+        >
+          <span class="dashboard-flow-item__label">{{ item.label }}</span>
+          <span class="dashboard-flow-item__value">{{ item.value }}</span>
+        </div>
+      </div>
+      <p v-else class="text-xs" style="color: var(--text-muted);">—</p>
     </card-panel>
   </div>
 </template>
@@ -127,6 +144,12 @@ defineProps<{
   webPid: number | null;
   /** 启动器PID */
   launcherPid: number | null;
+  /** Web 服务启停重启进行中，控制卡片按钮 loading */
+  webLoading: boolean;
+  /** 守护进程启停重启进行中，控制卡片按钮 loading */
+  daemonLoading: boolean;
+  /** 服务器信息展示条目（主机名 / 系统 / 内核 / 资源等） */
+  serverInfoItems: Array<{ label: string; value: string }>;
   /** 显示服务器时间 */
   displayServerTime: string;
   /** 今天是周几 */
@@ -161,3 +184,7 @@ const emit = defineEmits<{
 }>();
 
 </script>
+
+<style scoped>
+@import "@/styles/components/dashboard/stat-cards-grid.css";
+</style>

@@ -8,6 +8,7 @@
  *   因此改技能无需改代码、无需发版、无需重启服务。
  * @note 保持同步 getter 是有意为之：巡检 / 子 Agent / 群消息 / 单测都在同步上下文里构建提示词，
  *   异步刷新只在启动、管理页写入与后台轮询发生，避免把整条调用链改成 async。
+ * @note 正文里的 {{APPROVABLE_TOOLS}} / {{MUTATION_TOOLS}} 在载入快照时按代码常量填充。
  */
 import type {
   AiSkillDoc,
@@ -19,6 +20,7 @@ import {
   getAiSkillDocRevision,
   listAiSkillDocRows,
 } from '@/utils/database/ai-skill-docs';
+import { fillToolListPlaceholders } from './tool-list-placeholders';
 
 /** 单个技能描述的最大长度（字符）；描述由数据库维护，上限覆盖完整工具说明 */
 const MAX_DESCRIPTION_CHARS = 1000;
@@ -101,11 +103,11 @@ let refreshPromise: Promise<number> | null = null;
  */
 const toSkillDoc = (row: import('@/types/ai-skill-doc').AiSkillDocRecord): AiSkillDoc => ({
   name: row.name,
-  description: row.description.slice(0, MAX_DESCRIPTION_CHARS),
+  description: fillToolListPlaceholders(row.description.slice(0, MAX_DESCRIPTION_CHARS)),
   effect: row.effect,
   tools: row.tools,
   source: `db:hp_ai_skill_docs/${row.name}`,
-  body: row.content.trim(),
+  body: fillToolListPlaceholders(row.content.trim()),
 });
 
 /**

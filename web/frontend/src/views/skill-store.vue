@@ -16,6 +16,7 @@
         <t-select
           v-model="statusFilter"
           :options="statusOptions"
+          filterable
           size="large"
           style="width: 160px;"
         />
@@ -87,7 +88,6 @@
       :header="t.skillStore.detailHeader"
       :footer="false"
       :close-on-overlay-click="true"
-      desktop-size="60%"
       @close="closeDetail"
     >
       <div v-if="detail" class="skill-detail">
@@ -157,7 +157,6 @@
       :mode="editFormMode"
       :is-mobile="isMobile"
       :readonly="!canEdit()"
-      desktop-size="60%"
       @confirm="submitEdit"
       @close="closeEdit"
     >

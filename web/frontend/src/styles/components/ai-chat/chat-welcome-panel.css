@@ -225,3 +225,150 @@
   align-items: center;
   gap: 4px;
 }
+
+/* ============================================================
+   「全部能力」能力域目录
+   - 默认只有分组摘要行，展开某组才列出该组工具，不铺满英文技术标识
+   - 无大块底色，靠细分隔线与排版建立层次；颜色走皮肤/主题变量
+   ============================================================ */
+.ai-chat-welcome__all-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ai-chat-welcome__all-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.ai-chat-welcome__all-toggle:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover, rgba(128, 128, 128, 0.1));
+}
+
+.ai-chat-welcome__tool-groups {
+  max-height: 280px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border-color);
+}
+
+.ai-chat-welcome__tool-group {
+  border-bottom: 1px solid var(--border-color);
+}
+
+.ai-chat-welcome__group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.ai-chat-welcome__group-head:hover {
+  background: var(--bg-hover, rgba(128, 128, 128, 0.08));
+}
+
+.ai-chat-welcome__group-icon {
+  color: var(--accent-primary);
+  flex-shrink: 0;
+}
+
+.ai-chat-welcome__group-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: capitalize;
+}
+
+.ai-chat-welcome__group-count {
+  flex-shrink: 0;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--bg-secondary, rgba(128, 128, 128, 0.12));
+  color: var(--text-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.ai-chat-welcome__group-chevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.ai-chat-welcome__group-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 8px 12px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-color);
+}
+
+.ai-chat-welcome__tool-item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ai-chat-welcome__tool-item:hover {
+  background: var(--bg-hover, rgba(128, 128, 128, 0.08));
+}
+
+.ai-chat-welcome__tool-desc {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-chat-welcome__tool-item:hover .ai-chat-welcome__tool-desc {
+  color: var(--accent-primary);
+}
+
+.ai-chat-welcome__tool-name {
+  flex-shrink: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+@media (max-width: 520px) {
+  .ai-chat-welcome__tool-name {
+    display: none;
+  }
+}

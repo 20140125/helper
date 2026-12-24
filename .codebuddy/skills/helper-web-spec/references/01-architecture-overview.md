@@ -44,10 +44,10 @@
 
 ```typescript
 import exampleRouter from './routes/example';
-app.use('/api/example', exampleRouter);
+app.use('/api/example', ...withPermission(exampleRouter));
 ```
 
-> JWT 鉴权已全局注册，自动拦截 `/api/*`，跳过 `/api/auth/*`。新增路由无需添加 `verifyToken`。
+> JWT 鉴权已全局注册，自动拦截 `/api/*`，跳过 `/api/auth/*`。新增路由无需添加 `verifyToken`，但必须在 `hp_api_permissions` 登记「接口地址 → 权限码」映射（并同步 `sql/rbac/07_api_permissions.sql`），否则 `withPermission` 按未登记映射拒绝放行。
 
 ---
 

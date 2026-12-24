@@ -43,6 +43,7 @@
       <ai-chat-panel
         :model="model"
         :active="visible"
+        :show-support="!isSupportSeat"
         @navigate="closeDrawer"
         @contact-support="goHumanSupport"
       />
@@ -51,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onBeforeUnmount } from 'vue';
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import ChatTriggerButton from '@/components/ai-chat/chat-trigger-button.vue';
 import ChatDrawerHeader from '@/components/ai-chat/chat-drawer-header.vue';
@@ -59,6 +60,7 @@ import AiChatPanel from '@/components/ai-chat/ai-chat-panel.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
 import { useAiChatModel } from '@/models/ai-chat-model';
 import { useAiChatSkinStore } from '@/stores/ai-chat-skin';
+import { MessagesService } from '@/services/messages-service';
 
 const router = useRouter();
 /** 皮肤全局状态：抽屉根节点绑定局部 CSS 变量，面板与主体共享同一份配置 */
@@ -136,6 +138,26 @@ const syncBodySkinVars = (style: Record<string, string>, open: boolean): void =>
   }
 };
 
+/** 当前登录人是否为人工客服坐席：坐席不该在贾维斯里看到「联系人工客服」入口 */
+const isSupportSeat = ref(false);
+let seatChecked = false;
+
+/**
+ * 打开抽屉时读一次消息中心的客服概览，按坐席绑定账号判定身份
+ * @returns {Promise<void>}
+ * @description 只拉一次并缓存；请求失败时允许下次打开重试，不影响聊天主流程
+ */
+const checkSupportSeat = async (): Promise<void> => {
+  if (seatChecked) return;
+  seatChecked = true;
+  try {
+    const res = await new MessagesService().fetchSupportOverview();
+    isSupportSeat.value = Boolean(res.data.isSeat) || (res.data.seats ?? []).length > 0;
+  } catch {
+    seatChecked = false;
+  }
+};
+
 /**
  * 抽屉显隐切换：皮肤变量由本层同步，滚动容器由 ai-chat-panel 自行 attach/detach
  * @description onDrawerVisibleChange 传 null 容器，仅负责 body 水印标记与解绑收尾
@@ -143,6 +165,7 @@ const syncBodySkinVars = (style: Record<string, string>, open: boolean): void =>
 watch(visible, async (open) => {
   if (open) {
     void skinStore.load();
+    void checkSupportSeat();
   } else {
     // 关掉抽屉即回到常规尺寸，避免下次打开时被上次的全屏状态影响
     fullscreen.value = false;
@@ -156,8 +179,27 @@ watch(() => skinStore.skinStyle, (style) => {
   syncBodySkinVars(style, visible.value);
 });
 
-/** 组件卸载时清掉 body 上的皮肤变量，避免污染登录页 */
+/**
+ * 全局快捷键 Ctrl/Cmd + K 唤起或收起贾维斯
+ * @param {KeyboardEvent} event - 键盘事件
+ * @returns {void}
+ * @description 与常见 AI 助手一致：任何页面都能直接唤起；无权限时不拦截浏览器默认行为
+ */
+const handleGlobalKeydown = (event: KeyboardEvent): void => {
+  if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
+  if (!hasPermission.value) return;
+  event.preventDefault();
+  if (visible.value) closeDrawer();
+  else openDrawer();
+};
+
+onMounted(() => {
+  window.addEventListener('keydown', handleGlobalKeydown);
+});
+
+/** 组件卸载时清掉 body 上的皮肤变量与全局快捷键，避免污染登录页 */
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleGlobalKeydown);
   syncBodySkinVars({}, false);
 });
 </script>

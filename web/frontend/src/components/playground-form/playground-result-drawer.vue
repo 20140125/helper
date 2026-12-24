@@ -5,7 +5,6 @@
     :header="t.playground.submitHeader"
     :footer="false"
     :close-on-overlay-click="true"
-    desktop-size="520px"
   >
     <pre class="result-output">{{ formattedResult }}</pre>
   </form-drawer>

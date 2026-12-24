@@ -34,6 +34,8 @@
           theme="success"
           variant="outline"
           block
+          :loading="loading"
+          :disabled="loading"
           @click="emit('start')"
         >
           <template #icon><t-icon name="play-circle" /></template>
@@ -45,6 +47,8 @@
           theme="danger"
           variant="outline"
           style="flex: 1"
+          :loading="loading"
+          :disabled="loading"
           @click="emit('stop')"
         >
           <template #icon><t-icon name="stop-circle" /></template>
@@ -55,6 +59,8 @@
           size="large"
           variant="outline"
           style="flex: 1"
+          :loading="loading"
+          :disabled="loading"
           @click="emit('restart')"
         >
           <template #icon><t-icon name="refresh" /></template>

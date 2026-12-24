@@ -48,6 +48,7 @@ export type { AmapGeocodeEntry, AmapGeocodeWriteBody } from '@/types/amap-geocod
 export {
   listKnowledgeDocRows,
   saveUserKnowledgeDoc,
+  markKnowledgeDocEditable,
   deleteKnowledgeDocRow,
 } from './knowledge';
 export {

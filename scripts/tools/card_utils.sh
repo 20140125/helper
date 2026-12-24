@@ -19,7 +19,7 @@
 #   card_utils/svg.sh            SVG 模板 + PNG 渲染 + 企微图片推送
 #   card_utils/misc.sh           通用 curl + HN AI 新闻 + 文本截断 + node PATH 兜底
 #   card_utils/city_map.sh       城市名归一化（中文/拼音 → 统一 slug，防缓存重复落盘）
-#   card_utils/quote.sh          腾讯行情统一取数（多市场一次请求 + 分钟级共享缓存）
+#   card_utils/quote.sh          腾讯行情统一取数（推送时抓取入库 + 展示读最新批次）
 #
 # 使用方式（所有卡片脚本照旧 source 本文件即可，对外 API 完全兼容）：
 #   SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

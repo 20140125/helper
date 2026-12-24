@@ -3,7 +3,6 @@
 // @description 启动时从 hp_knowledge_docs 全量加载内存快照；数据库异常直接向上返回
 // ==============================
 import {
-  KNOWLEDGE_USER_DIR,
   type KnowledgeDoc,
   type KnowledgeDocEntry,
   type KnowledgeDocRecord,
@@ -80,13 +79,32 @@ export const readDocByPath = async (relativePath: string): Promise<string | null
 };
 
 /**
- * 读取用户文档正文
- * @param {string} name - 不含后缀的安全文档名
- * @returns {string | null} 文档内容；不存在时返回 null
+ * 按路径读取快照中的文档记录
+ * @param {string} docPath - 相对项目根的文档路径
+ * @returns {KnowledgeDocRecord | null} 数据库记录；路径非法或不存在时返回 null
+ * @description 可编辑与否由 is_system 决定，不再按 knowledge/ 目录前缀判断
  */
-export const readKnowledgeDoc = (name: string): string | null => {
-  const docPath = `${KNOWLEDGE_USER_DIR}/${name}.md`;
-  return snapshot.find((row) => row.doc_path === docPath)?.content ?? null;
+export const readDocRecord = (docPath: string): KnowledgeDocRecord | null => {
+  const normalized = normalizeKnowledgeDocPath(docPath);
+  if (!normalized) return null;
+  return snapshot.find((row) => row.doc_path === normalized) ?? null;
+};
+
+/**
+ * 判断文档是否可编辑
+ * @param {string} docPath - 相对项目根的文档路径
+ * @returns {boolean} 记录存在且 is_system=0 时返回 true
+ */
+export const isEditableDoc = (docPath: string): boolean => readDocRecord(docPath)?.is_system === 0;
+
+/**
+ * 导入成功后原地更新快照状态
+ * @param {string} docPath - 相对项目根的文档路径
+ * @returns {void}
+ */
+export const setSnapshotEditable = (docPath: string): void => {
+  const row = snapshot.find((item) => item.doc_path === docPath);
+  if (row) row.is_system = 0;
 };
 
 /**

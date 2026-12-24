@@ -18,6 +18,7 @@
         v-model="selectedCategoryId"
         :placeholder="t.apiManagement.filterAllCategories"
         clearable
+        filterable
         size="large"
         style="width: 200px;"
       >
@@ -156,7 +157,6 @@
       :t="t"
       :is-mobile="isMobile"
       :readonly="true"
-      desktop-size="60%"
       :show-header-close="true"
       @close="closeDocDrawer"
     >

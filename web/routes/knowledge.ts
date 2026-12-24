@@ -1,13 +1,11 @@
-import path from 'path';
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import {
   returnResponse,
   ErrorCode,
   listKnowledgeDocs,
-  readKnowledgeDoc,
+  readDocRecord,
   readDocByPath,
-  isUserDocPath,
   importSystemDoc,
   writeKnowledgeDoc,
   deleteKnowledgeDoc,
@@ -61,18 +59,18 @@ router.get('/docs/:docPath', async (req: Request, res: Response) => {
 });
 
 /**
- * 导入系统文档为用户文档副本
+ * 导入系统文档：原地改为可编辑状态
  * @route POST /docs/:docPath/import
- * @description 原系统文档保持不变，仅复制内容到 knowledge/ 目录供编辑
+ * @description 只更新 is_system 标志，不复制正文、不新增记录，重复导入不会产生重复数据
  */
 router.post('/docs/:docPath/import', async (req: Request, res: Response) => {
   try {
     const doc = await importSystemDoc(req.params.docPath ?? '');
     if (!doc) {
-      return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '导入失败：文档不可访问或用户目录已有同名文档');
+      return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '导入失败：文档不存在或已是可编辑状态');
     }
     resetKnowledgeIndex();
-    return returnResponse(res, ErrorCode.SUCCESS, { doc } as Record<string, unknown>, '已导入为用户文档');
+    return returnResponse(res, ErrorCode.SUCCESS, { doc } as Record<string, unknown>, '已改为可编辑状态');
   } catch (error) {
     return dbErrorResponse(res, error, '导入知识文档失败');
   }
@@ -96,13 +94,14 @@ router.post('/docs', async (req: Request, res: Response) => {
     return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '文档内容超过 2MB 限制');
   }
   try {
-    if (readKnowledgeDoc(safeName) !== null) {
+    const docPath = `${KNOWLEDGE_USER_DIR}/${safeName}.md`;
+    if (readDocRecord(docPath) !== null) {
       return returnResponse(res, ErrorCode.BAD_REQUEST, {}, `文档已存在：${safeName}.md`);
     }
 
-    await writeKnowledgeDoc(safeName, content);
+    await writeKnowledgeDoc(docPath, content);
     resetKnowledgeIndex();
-    const doc = (await listKnowledgeDocs()).find((item) => item.path === `${KNOWLEDGE_USER_DIR}/${safeName}.md`);
+    const doc = (await listKnowledgeDocs()).find((item) => item.path === docPath);
     return returnResponse(res, ErrorCode.SUCCESS, { doc } as Record<string, unknown>, '创建成功');
   } catch (error) {
     return dbErrorResponse(res, error, '创建知识文档失败');
@@ -110,16 +109,16 @@ router.post('/docs', async (req: Request, res: Response) => {
 });
 
 /**
- * 更新用户知识文档（系统文档只读，拒绝修改）
+ * 更新可编辑知识文档（只读系统文档拒绝修改）
  * @route PUT /docs/:docPath
  * @body {UpdateKnowledgeDocBody}
  */
 router.put('/docs/:docPath', async (req: Request, res: Response) => {
   const docPath = req.params.docPath ?? '';
-  if (!isUserDocPath(docPath)) {
-    return returnResponse(res, ErrorCode.FORBIDDEN, {}, '系统文档为只读，请先导入为用户文档再编辑');
+  const record = readDocRecord(docPath);
+  if (record?.is_system === 1) {
+    return returnResponse(res, ErrorCode.FORBIDDEN, {}, '系统文档为只读，请先导入改为可编辑状态再编辑');
   }
-  const safeName = normalizeDocName(path.basename(docPath, path.extname(docPath)));
   const { content } = (req.body ?? {}) as UpdateKnowledgeDocBody;
   if (typeof content !== 'string' || !content.trim()) {
     return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '文档内容不能为空');
@@ -128,13 +127,13 @@ router.put('/docs/:docPath', async (req: Request, res: Response) => {
     return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '文档内容超过 2MB 限制');
   }
   try {
-    if (!safeName || readKnowledgeDoc(safeName) === null) {
+    if (!record) {
       return returnResponse(res, ErrorCode.NOT_FOUND, {}, '文档不存在');
     }
 
-    await writeKnowledgeDoc(safeName, content);
+    await writeKnowledgeDoc(docPath, content);
     resetKnowledgeIndex();
-    const doc = (await listKnowledgeDocs()).find((item) => item.path === `${KNOWLEDGE_USER_DIR}/${safeName}.md`);
+    const doc = (await listKnowledgeDocs()).find((item) => item.path === docPath);
     return returnResponse(res, ErrorCode.SUCCESS, { doc } as Record<string, unknown>, '更新成功');
   } catch (error) {
     return dbErrorResponse(res, error, '更新知识文档失败');
@@ -142,17 +141,16 @@ router.put('/docs/:docPath', async (req: Request, res: Response) => {
 });
 
 /**
- * 删除用户知识文档（系统文档只读，拒绝删除）
+ * 删除可编辑知识文档（只读系统文档拒绝删除）
  * @route DELETE /docs/:docPath
  */
 router.delete('/docs/:docPath', async (req: Request, res: Response) => {
   const docPath = req.params.docPath ?? '';
-  if (!isUserDocPath(docPath)) {
+  if (readDocRecord(docPath)?.is_system === 1) {
     return returnResponse(res, ErrorCode.FORBIDDEN, {}, '系统文档为只读，不可删除');
   }
-  const safeName = normalizeDocName(path.basename(docPath, path.extname(docPath)));
   try {
-    if (!safeName || !(await deleteKnowledgeDoc(safeName))) {
+    if (!(await deleteKnowledgeDoc(docPath))) {
       return returnResponse(res, ErrorCode.NOT_FOUND, {}, '文档不存在');
     }
     resetKnowledgeIndex();

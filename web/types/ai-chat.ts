@@ -640,6 +640,8 @@ export const SIDE_EFFECT_TOOLS: string[] = [
   'manage_knowledge',
   'update_api_item_doc',
   'create_skill_doc',
+  // 祝福语库编辑：与 Web 页保存同源，串行执行且允许挂审批（不算严格模式强制建单的增删改）
+  'manage_greetings',
   // 技能库：安装 / 卸载会改库，串行执行且允许挂审批（严格模式在工具内部拦）
   'skill_store',
 ];
@@ -650,6 +652,8 @@ export const SIDE_EFFECT_TOOLS: string[] = [
  *   推送消息、跑脚本、启停服务属于「动作」而非数据变更，不该强制走审批——
  *   它们仍受 consent 短语与权限码约束，但不占用审批队列。
  *   本列表是 SIDE_EFFECT_TOOLS 的子集，新增写工具时记得同步登记。
+ *   例外：manage_greetings 是内容编辑（等价 Web 页保存），已由 greetings:edit 与 consent 短语把关，
+ *   为保证管理员一句话即可落地，不列入本列表；用户明确要求审批时由 request_approval 挂起。
  */
 export const MUTATION_TOOLS: string[] = [
   'create_rule',

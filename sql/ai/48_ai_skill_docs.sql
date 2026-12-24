@@ -9,9 +9,11 @@
 -- 组织方式（一个技能一份说明书，不再有通用入口）：
 --   每个技能独立成行，正文写清触发场景与边界、工具与参数、调用顺序及注意事项，卡片页一技能一卡片。
 --   capability 配置块 / 方向总入口已全部下线，历史种子行由末尾退役段清理；
---   49 个底层工具各对应一份独立说明书（enabled=1 / is_system=0，可装卸）；
+--   50 个底层工具各对应一份独立说明书（enabled=1 / is_system=0，可装卸）；
 --   专题卡、多步套路与单工具别名模板等重复说明书全部删除。
 --   read 类才注入巡检 / 群消息等无人值守场景，action / mutation 类不会被带向副作用。
+--   一句话说明（description）统一三段式：功能与返回 / 「触发语」及替代工具 / 必填参数与权限边界；
+--   全角句号结尾、工具名与参数用反引号、触发语用「」，不超过 200 字（管理页保存上限），细节只在正文写。
 -- 幂等：CREATE TABLE IF NOT EXISTS + INSERT IGNORE，只补缺失项，
 --       不会覆盖管理页里已修改 / 已删除后重新创建的技能，全库重建时也不删表。
 --       末尾的退役段删除已退役的旧系统种子行（管理页自建的 is_system=0 同名技能不动），重复执行安全。
@@ -57,10 +59,10 @@ DELETE FROM `hp_ai_skill_docs` WHERE `is_system` = 0 AND `name` IN (
   'api-catalog', 'cache-inspect', 'ip-lookup', 'log-tail',
   'page-finder', 'permission-pending', 'quote-search', 'translate-text');
 
--- 49 个底层工具各一份独立说明书，默认已安装、可卸载
+-- 50 个底层工具各一份独立说明书，默认已安装、可卸载
 INSERT IGNORE INTO `hp_ai_skill_docs`
   (`name`, `description`, `effect`, `tools`, `content`, `parameters`, `required_permissions`, `enabled`, `is_system`) VALUES
-  ('amap_district', '按行政区名称或 `adcode` 查高德行政区划，返回 `adcode`、级别与中心坐标。问「深圳的行政区划编码」「南山区有哪些街道」时用；经纬度互转用 `amap_geocode`，商户周边用 `amap_poi`，出图用 `amap_static_map`。`keywords` 必填；`subdistrict` 只认 `0` / `1` / `2`、其余回退 `0`，`1` / `2` 都只带一层 `children`；只读，需 `AMAP_KEY`。', 'read', '["amap_district"]', '# amap_district
+  ('amap_district', '按行政区名称或 `adcode` 查高德行政区划，返回 `adcode`、级别与中心坐标。「深圳的行政区划编码」时用；经纬度互转用 `amap_geocode`，商户周边用 `amap_poi`。`keywords` 必填，`subdistrict` 只认 `0` / `1` / `2` 且只带一层 `children`；只读，需 `AMAP_KEY`。', 'read', '["amap_district"]', '# amap_district
 
 查省 / 市 / 区的 `adcode`、级别与中心坐标，触发于「深圳的行政区划编码」「南山区有哪些街道」。
 
@@ -96,7 +98,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 只读、无权限码、无需用户同意；共享层 250ms 节流、8s 超时，连续调用会排队。
 - `AMAP_KEY` 从进程变量或 `web/.env` 读、缓存 5 分钟，必须是 Web 服务 API 类型。
 - `level` / `center` / `adcode` 照抄返回，禁止编造；固定 `extensions=base`，拿不到边界 / 商圈 / 街道多边形。', '{"type":"object","required":["keywords"],"properties":{"keywords":{"type":"string","description":"行政区名称，如\\"广东\\"\\"深圳\\"\\"南山区\\"；也接受 adcode"},"subdistrict":{"type":"number","description":"是否返回下级：0 不返回（默认）/ 1 返回下一级 / 2 返回下两级"}}}', '[]', 1, 0),
-  ('amap_geocode', '地址与坐标互转：传 `address` 出坐标，传 `location` 反查地址与省市区 `adcode`。问「深圳北站的经纬度」「113.93,22.53 是哪儿」时用；周边商户用 `amap_poi`，候选用 `amap_inputtips`，区划层级用 `amap_district`。Schema 两参数非必填、实现却要求至少一个且 `location` 优先；正向写 `hp_cache_amap_geocode`，命中缓存只回坐标不带省市区；只读。 地点支持别名 家/home、公司/work（自动取系统配置中的家/公司地址），无需反问用户要具体地址；', 'read', '["amap_geocode"]', '# amap_geocode
+  ('amap_geocode', '地址与坐标互转：传 `address` 出坐标，传 `location` 反查地址与省市区 `adcode`。「深圳北站的经纬度」时用；区划层级用 `amap_district`。`address` 与 `location` 至少一个、同时给以 `location` 优先；命中缓存只回坐标，家 / 公司别名自动取系统配置；只读。', 'read', '["amap_geocode"]', '# amap_geocode
 
 地址与坐标二合一，触发于「市民中心的坐标」「113.93,22.53 是什么地方」。
 
@@ -133,7 +135,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 该缓存与通勤脚本、独立管理页共用，`amap_poi` / `amap_route` / `amap_static_map` 也读写它，换 `city` 重试可能仍命中旧坐标。
 - 共享层 250ms 节流、8s 超时；`AMAP_KEY` 读进程变量或 `web/.env`、缓存 5 分钟，未配置时所有 amap 工具统一报「未配置高德 Key」。
 - 坐标、地址、`adcode` 照抄返回，禁止补造；缓存命中时字段变少，回答口径要收窄。', '{"type":"object","properties":{"city":{"type":"string","description":"城市名（正向解析时提高准确度，可空）"},"address":{"type":"string","description":"要解析成坐标的中文地址（与 location 二选一）"},"location":{"type":"string","description":"要反查地址的坐标 \\"经度,纬度\\"（与 address 二选一）"}}}', '[]', 1, 0),
-  ('amap_inputtips', '给关键字返回高德输入提示候选，每条含 `name` / `district` / `address` / `location`（后两者常为空）。用户描述模糊、要先确认「具体是哪个地点」时用，如「深圳有哪些叫市民中心的地方」；不传 `city` 即全国检索。要商户详情 / 电话 / 距离用 `amap_poi`，精确坐标用 `amap_geocode`，区划层级用 `amap_district`。`keywords` 必填，`limit` 默认 `8`、夹到 `1~10`；只读，需 `AMAP_KEY`。', 'read', '["amap_inputtips"]', '# amap_inputtips
+  ('amap_inputtips', '给关键字返回高德输入提示候选，含 `name` / `district` / `address` / `location`（后两者常为空）。「深圳有哪些叫市民中心的地方」这类模糊地名先用它确认；商户详情用 `amap_poi`，区划层级用 `amap_district`。`keywords` 必填，`limit` 默认 `8`、夹到 `1~10`；只读，需 `AMAP_KEY`。', 'read', '["amap_inputtips"]', '# amap_inputtips
 
 按关键字列候选地点（名称 / 所属区县 / 详细地址，部分带坐标），触发于「深圳有哪些叫市民中心的地方」。
 
@@ -171,7 +173,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - `address` / `location` 常为空字符串，回答时说「未返回地址」而不是自行补全；`total` 只代表本次返回条数。
 - 共享层 250ms 节流、8s 超时；`AMAP_KEY` 从进程变量或 `web/.env` 读、缓存 5 分钟，未配置统一报「未配置高德 Key」。
 - 候选名照抄 `tips`，禁止补造；模糊地名在用户确认前不要拿去 `amap_static_map` 出图。', '{"type":"object","required":["keywords"],"properties":{"city":{"type":"string","description":"限定城市，如\\"深圳\\"；不传则全国检索"},"limit":{"type":"number","description":"返回条数，默认 8，最多 10"},"keywords":{"type":"string","description":"地点关键字，如\\"市民中心\\"\\"深圳北站\\""}}}', '[]', 1, 0),
-  ('amap_poi', '高德 POI 搜索：`keywords` 必填，给 `location` 走周边搜索（先解析中心点、可设 `radius`），不给走关键字搜索（`city` 限定城市），返回名称、地址、距离、坐标与电话。问「附近有什么川菜」「最近的充电桩」时用；候选用 `amap_inputtips`，坐标互转用 `amap_geocode`，出图用 `amap_static_map`，路线用 `amap_route`。`types` 只是附加过滤、不能替代 `keywords`；零结果也算成功，只读。', 'read', '["amap_poi"]', '# amap_poi
+  ('amap_poi', '高德 POI 搜索：给 `location` 走周边、不给走关键字（`city` 限定城市），返回名称、地址、距离、坐标与电话。「附近有什么川菜」「最近的充电桩」时用；候选用 `amap_inputtips`，坐标互转用 `amap_geocode`，出图用 `amap_static_map`。`keywords` 必填，`types` 只是附加过滤；零结果也算成功，只读。', 'read', '["amap_poi"]', '# amap_poi
 
 按关键字或按中心点周边查地点，给名称 / 地址 / 距离 / 类型 / 坐标 / 电话，触发于「公司附近有什么川菜」。
 
@@ -208,7 +210,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 ## 注意事项
 - 只读、无权限码、无需同意，但周边模式解析中文地址会写 `hp_cache_amap_geocode`；共享层 250ms 节流、8s 超时。', '{"type":"object","required":["keywords"],"properties":{"city":{"type":"string","description":"城市名（关键字搜索时用于限定范围，能提高准确度）"},"types":{"type":"string","description":"POI 类型编码（如\\"餐饮服务\\"\\"加油站\\"），可选，与 keywords 二选一或同时给"},"offset":{"type":"number","description":"返回条数，默认 8，最大 25"},"radius":{"type":"number","description":"周边搜索半径（米），默认 1000，最大 50000"},"keywords":{"type":"string","description":"搜索关键字，如\\"川菜\\"\\"充电桩\\"\\"停车场\\"\\"星巴克\\""},"location":{"type":"string","description":"中心点：中文地址或\\"经度,纬度\\"；给了就按周边搜索"}}}', '[]', 1, 0),
-  ('amap_route', '高德路线规划：`origin` / `destination` 必填（中文地址或坐标，先解析成经纬度），返回距离、耗时与步骤 / 换乘。问「从公司到机场开车多久」「怎么坐地铁去市民中心」时用；找地点用 `amap_poi`，单点坐标用 `amap_geocode`，出图用 `amap_static_map`。`mode` 只认 `driving` / `transit` / `walking` / `bicycling`，其余回退 `driving`；`transit` 必须带 `city`；只读。 地点支持别名 家/home、公司/work（自动取系统配置中的家/公司地址），无需反问用户要具体地址；', 'read', '["amap_route"]', '# amap_route
+  ('amap_route', '高德路线规划：`origin` / `destination` 必填（中文地址或坐标），返回距离、耗时与步骤 / 换乘。「从公司到机场开车多久」时用；找地点用 `amap_poi`，出图用 `amap_static_map`。`mode` 限四种出行方式、`transit` 必须带 `city`；家 / 公司别名自动取系统配置，只读。', 'read', '["amap_route"]', '# amap_route
 
 两点之间的驾车 / 公交 / 步行 / 骑行路线，返回距离、预计耗时与关键步骤，触发于「从公司到宝安机场开车要多久」。
 
@@ -245,7 +247,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 ## 注意事项
 - 只读、无权限码、无需同意，但解析中文地址会写 `hp_cache_amap_geocode`；共享层 250ms 节流、8s 超时。', '{"type":"object","required":["origin","destination"],"properties":{"city":{"type":"string","description":"城市名（公交模式必填；地址解析时也能提高准确度）"},"mode":{"type":"string","description":"出行方式：driving 驾车 / transit 公交地铁 / walking 步行 / bicycling 骑行，默认 driving"},"origin":{"type":"string","description":"起点：中文地址或\\"经度,纬度\\""},"destination":{"type":"string","description":"终点：中文地址或\\"经度,纬度\\""}}}', '[]', 1, 0),
-  ('amap_static_map', '生成高德静态地图的本站图片地址：`location` 必填（中文地址或「经度,纬度」，多点用 `|` 分隔并逐段解析成坐标），可选 `zoom` / `size` / `markers` / `traffic`。用户要「看看在哪」「出张地图」「标一下位置」时用；文字清单用 `amap_poi` / `amap_inputtips`，坐标用 `amap_geocode`，路线用 `amap_route`。返回同源图片地址、服务端补 `AMAP_KEY` 不暴露密钥，工具不下载图片；只读。', 'read', '["amap_static_map"]', '# amap_static_map
+  ('amap_static_map', '生成高德静态地图的本站图片地址：`location` 必填（中文地址或「经度,纬度」，多点用 `|` 分隔），可选 `zoom` / `size` / `markers` / `traffic`。「出张地图」时用；文字清单用 `amap_poi`，坐标用 `amap_geocode`，路线用 `amap_route`。只返回同源图片地址、不下载图片、不暴露 `AMAP_KEY`；只读。', 'read', '["amap_static_map"]', '# amap_static_map
 
 把位置变成可在聊天里直接渲染的静态地图图片地址，触发于「看看深圳北站在哪」「把公司和家标出来」。
 
@@ -282,7 +284,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 ## 注意事项
 - 只读、无权限码、无需同意；地址解析会读写 `hp_cache_amap_geocode`；共享层 250ms 节流、8s 超时。', '{"type":"object","required":["location"],"properties":{"size":{"type":"string","description":"图片尺寸 \\"宽*高\\"，默认 600*400，最大 1024*1024"},"zoom":{"type":"number","description":"缩放级别 1~20，默认 12（越大越近）"},"markers":{"type":"string","description":"自定义标注（高德 markers 语法）：\\"size,颜色,标签|经度,纬度|...\\""},"traffic":{"type":"boolean","description":"是否叠加实时路况，默认 false"},"location":{"type":"string","description":"中心点：中文地址或\\"经度,纬度\\"，多个点用 | 分隔"}}}', '[]', 1, 0),
-  ('annual_update', '跨年维护：执行「年度数据更新」主脚本或 4 个子工具，不传 `tool` 只返回清单。问「年度更新能跑哪些工具」「拉取节假日数据」时用；平时查脚本用 `list_scripts` / `trigger_script`，查节假日用 `query_workday`，改配置用 `update_config`。清单只读；执行硬校验 `trigger:annual-update:edit` 权限与 `user_consent_phrase`（原话摘录、≤100 字），年份取当前年；`args` 按声明顺序传。', 'mutation', '["annual_update"]', '# annual_update
+  ('annual_update', '跨年维护：执行「年度数据更新」主脚本或 4 个子工具，不传 `tool` 只返回清单。「拉取节假日数据」时用；平时查脚本用 `list_scripts` / `trigger_script`。清单只读；执行需 `trigger:annual-update:edit` 权限与 `user_consent_phrase`（原话摘录、≤100 字），年份取当前年。', 'mutation', '["annual_update"]', '# annual_update
 
 执行「年度数据更新」主脚本与 4 个子工具，触发于「拉取节假日数据」。
 
@@ -313,7 +315,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 ## 注意事项
 - `mutation` 副作用，会真实跑脚本、写配置、发企微通知并落 `hp_trigger_runs`；执行循环对副作用工具不做失败重试。', '{"type":"object","properties":{"args":{"type":"array","items":{"type":"string"},"description":"按该工具 params 顺序传入的参数；无参数工具不要传"},"tool":{"type":"string","description":"工具 key，不传则返回清单；取值见描述"},"user_consent_phrase":{"type":"string","description":"从用户原话中摘录、能体现执行意图的短语，禁止编造"}}}', '["trigger:annual-update:view"]', 1, 0),
-  ('create_rule', '新增自定义提醒规则：先 `preview=true` 预览、用户确认后带 `preview_token` 与相同字段再创建。问「每周五提醒我写周报」时用；改删规则用 `manage_rule`，查规则用 `query_rules`，立即推送用 `send_wecom_message`。`name` / `type` / `time` 必填，`message` 与 `template_id` 至少一个，除 `daily` / `workday` 外都要 `condition`；需 `rules:edit`。', 'mutation', '["create_rule"]', '# create_rule
+  ('create_rule', '新增自定义提醒规则：先 `preview=true` 预览，确认后带 `preview_token` 再创建。「每周五提醒我写周报」时用；改删用 `manage_rule`。`name` / `type` / `time` 必填，`message` 与 `template_id` 至少一个，非 `daily` / `workday` 要 `condition`；需 `rules:edit`。', 'mutation', '["create_rule"]', '# create_rule
 
 把口头描述的提醒固化成自定义规则，触发于「每周五 17:30 提醒我写周报」。
 
@@ -351,7 +353,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 ## 注意事项
 - `mutation` 副作用，需 `rules:edit` 权限；`preview=true` 是唯一无副作用分支。新建规则 `webhookIds` 为空，推送目标另配。', '{"type":"object","required":["name","type","time"],"properties":{"name":{"type":"string","description":"规则名称（用户可见）"},"time":{"type":"string","description":"触发时间 HH:mm（24 小时制，如 09:30）"},"type":{"type":"string","description":"规则类型：date / weekday / lunar_date / countdown / monthly / daily / workday"},"enabled":{"type":"boolean","description":"是否立即启用（默认 true）"},"message":{"type":"string","description":"提醒内容（使用模板时可不填）"},"preview":{"type":"boolean","description":"true=只解析并展示预览，不写入；用户确认后带 preview_token 再正式创建"},"condition":{"type":"string","description":"触发条件（daily / workday 类型不填；weekday 填 1-7；date 填 MM-DD；monthly 填日号）"},"output_mode":{"type":"string","description":"卡片技能的输出形态：text=数据文本（默认）/ card=图片卡片；用户明确要\\"图片/卡片\\"时才传 card"},"template_id":{"type":"string","description":"消息模板 ID（与 message 二选一）"},"preview_token":{"type":"string","description":"上一轮 preview=true 返回的 token，确认时原样带回；字段须与预览完全一致"}}}', '["rules:edit"]', 1, 0),
-  ('create_skill_doc', '把新技能说明书写入 `hp_ai_skill_docs`。不要直接调用：工具硬校验 `viaApproval`，须先用 `request_approval` 提交（`args` 填完整参数、`reason` 写用途），超级管理员通过后才写库。只查看用 `load_skill`，知识库文档用 `manage_knowledge`。白名单 `name` / `description` / `content` / `tools`；`effect` 固定 `read`。', 'mutation', '["create_skill_doc"]', '# create_skill_doc
+  ('create_skill_doc', '把新技能说明书写入 `hp_ai_skill_docs`。「新建一个技能说明」时用，但须先用 `request_approval` 提交（`reason` 写用途），超管通过后由审批上下文写库，不要直接调用；只查看用 `load_skill`。白名单 `name` / `description` / `content` / `tools`，`effect` 固定 `read`。', 'mutation', '["create_skill_doc"]', '# create_skill_doc
 
 新建一份 Markdown 技能说明书写入 `hp_ai_skill_docs`，触发于「给 XX 加一份操作说明」，但模型不能直接执行写入。
 
@@ -388,7 +390,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 ## 注意事项
 - `mutation` 副作用，需 `ai-skill-docs:edit`；`viaApproval` 不为 `true` 时硬拒绝，直接调用不会写库，这是代码级保障。', '{"type":"object","required":["name","description","content"],"properties":{"name":{"type":"string","description":"技能名：小写字母、数字、连字符或下划线，2~64 位，创建后不可修改"},"tools":{"type":"array","items":{"type":"string"},"description":"本说明书涉及的工具名，必须是已注册且启用的工具；不填则为空数组"},"content":{"type":"string","description":"Markdown 正文（不含 frontmatter），写清适用场景、步骤与纪律"},"description":{"type":"string","description":"一句话说明（≤200 字符），决定贾维斯什么时候加载这份说明书"}}}', '["ai-skill-docs:edit"]', 1, 0),
-  ('delegate_task', '把「要查很多数据、但只要一句结论」的子任务交给独立上下文的子 Agent 消化原始返回，避免大量数据挤占主上下文。适用日志筛查、长列表提炼、批量统计、多条件交叉比对；单次就能查完的查询直接调 `query_logs` / `query_rules` 等对应工具，不要委派。子 Agent 最多 4 轮迭代，禁用副作用工具、`web_search` 与递归 `delegate_task`；`task` 必填，`allowed_tools` 不传则用全部可用只读工具；只读无权限码。', 'read', '["delegate_task"]', '# delegate_task
+  ('delegate_task', '把「要查很多数据、只要一句结论」的子任务交给独立上下文的子 Agent，避免原始返回挤占主上下文。日志筛查、长列表提炼、批量统计、多条件比对时用；单次能查完的直接调 `query_logs` 等对应工具。`task` 必填，`allowed_tools` 不传则用全部只读工具；最多 4 轮迭代、禁用副作用工具与递归 `delegate_task`，只读无权限码。', 'read', '["delegate_task"]', '# delegate_task
 
 把「要查很多数据、但只要一句结论」的子任务委派给子 Agent 消化，触发于「把最近三天日志里的报错摘出来」。
 
@@ -426,7 +428,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 ## 注意事项
 - 只读、无权限码、无需用户同意；但子 Agent 可用工具仍受当前用户权限过滤，别指望它绕过权限。
 - 子 Agent 禁用全部副作用工具、`web_search` 与递归 `delegate_task`；写操作交回主 Agent，需要审批用 `request_approval`。', '{"type":"object","required":["task"],"properties":{"task":{"type":"string","description":"子任务指令：写清楚要查什么、按什么口径整理、要什么形式的结论"},"allowed_tools":{"type":"array","items":{"type":"string"},"description":"允许子 Agent 使用的工具名（建议只给必需的 1~2 个，如 query_logs / query_rules）"}}}', '[]', 1, 0),
-  ('list_apis', '列出「接口管理」中已启用的接口条目（`item_key`、`name`、`method`、`path`、`description`）和总数。什么时候用：问「系统里接了哪些接口」「有没有天气相关的接口」，可带 `keyword` 按名称、描述、路径模糊筛选。什么时候不用：查分类及数量用 `query_api_categories`；看抓取结果用 `query_api_responses`；改接口说明用 `update_api_item_doc`。只读，无必填参数、无审批、无需用户同意，停用接口不返回。', 'read', '["list_apis"]', '# list_apis
+  ('list_apis', '列出「接口管理」中已启用的接口条目（`item_key`、`name`、`method`、`path`、`description`）与总数。「系统里接了哪些接口」「有没有天气相关的接口」时用，`keyword` 按名称、描述、路径模糊筛选；查分类及数量用 `query_api_categories`，看抓取结果用 `query_api_responses`。只读无必填参数，停用接口不返回。', 'read', '["list_apis"]', '# list_apis
 
 读取「接口管理」中已启用的接口条目元数据，典型触发是「系统里都接入了哪些接口」「有没有跟天气相关的预设接口」。
 
@@ -470,7 +472,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - `keyword` 不匹配 `item_key` / `category_id`，用接口 key 当关键词会查不到。
 - 数据源是 `hp_api_items` 数据库快照，不是代码里的路由清单；不要把模型知道的项目路由当成接口配置。
 - 权限码 `api-management:view` 只决定工具对当前用户是否可见；本工具只读，无需审批、无需 `user_consent_phrase`，可与其它只读工具并发。', '{"type":"object","properties":{"keyword":{"type":"string","description":"按名称/描述/路径模糊匹配"}}}', '["api-management:view"]', 1, 0),
-  ('list_scripts', '列出「脚本触发」页中当前用户可见的脚本（`key`、`script_name`、`category`、`can_execute`）。什么时候用：问「有哪些脚本能手动触发」「有没有生日相关的脚本」，可带 `keyword` 按 `key`、脚本名、分类过滤。什么时候不用：执行用 `trigger_script`；看日志用 `query_logs`。只读、不执行、无必填参数、无审批；数据来自 `hp_trigger_scripts`，按每个脚本的查看权限逐个过滤，`can_execute` 取决于是否持有编辑权限。', 'read', '["list_scripts"]', '# list_scripts
+  ('list_scripts', '列出「脚本触发」页中当前用户可见的脚本（`key`、`script_name`、`category`、`can_execute`）。「有哪些脚本能手动触发」时用，`keyword` 按 `key`、脚本名、分类过滤；执行用 `trigger_script`，看日志用 `query_logs`。只读不执行、无必填参数；数据来自 `hp_trigger_scripts`，按查看权限逐个过滤。', 'read', '["list_scripts"]', '# list_scripts
 
 列出「脚本触发」页中当前用户可见的脚本清单，典型触发是「系统里都能手动触发哪些脚本」「有没有跟生日有关的脚本」。
 
@@ -513,7 +515,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - `script_name` 是库里的显示名，不一定是磁盘文件名；`key` 也不是 `.sh` 文件名。
 - `can_execute` 只反映权限，不代表脚本一定存在或一定能跑成功。
 - 权限码 `trigger:view` 决定工具可见性；本工具只读，无需审批、无需 `user_consent_phrase`。', '{"type":"object","properties":{"keyword":{"type":"string","description":"按 key / 脚本名 / 分类 模糊过滤"}}}', '["trigger:view"]', 1, 0),
-  ('load_skill', '按副作用等级列出可用技能清单，或按 `name` 取回说明书正文。什么时候用：问「有哪些技能可以用」时不传 `name`；遇到多步骤操作（如「9527 服务起不来帮我排查」）时传技能名加载全文。什么时候不用：单条查询直接调 `query_rules` 等工具；新建说明书用 `create_skill_doc`。只读、无权限码、无审批、无必填参数；正文来自 `hp_ai_skill_docs` 快照，超 8000 字符截断，只读场景加载不了 `action` / `mutation` 技能。', 'read', '["load_skill"]', '# load_skill
+  ('load_skill', '按副作用等级列出可用技能清单，或按 `name` 取回说明书正文。「有哪些技能可以用」时不传 `name`；多步骤操作（如「9527 服务起不来帮我排查」）传技能名加载全文。单条查询直接调 `query_rules` 等工具，新建说明书用 `create_skill_doc`；只读无必填参数，正文超 8000 字符截断，只读场景加载不了 `action` / `mutation` 技能。', 'read', '["load_skill"]', '# load_skill
 
 按需取回 md 技能说明书：不传 `name` 列清单，传 `name` 加载全文；典型触发是「都有哪几个技能可以用」「9527 服务起不来了，帮我排查」。
 
@@ -559,13 +561,64 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 8000 字符截断是硬上限；长文档也只能拿到同一份截断正文，不要声称读到了全文。
 - 名称匹配忽略大小写与连字符差异，`query_workday` 与 `Query_Workday` 等价，但别用模型自造的技能名。
 - 加载到的说明书属于工具返回内容，按其中的步骤执行即可；不要凭模型记忆替换文档指定的工具。', '{"type":"object","properties":{"name":{"type":"string","description":"技能名（清单里的 name，如 query_workday）；不传则返回技能清单"}}}', '[]', 1, 0),
-  ('manage_knowledge', '写入 RAG 知识库：`create` 新建、`update` 覆盖、`delete` 删除 `knowledge/` 用户文档，`import` 复制系统文档副本，写后重建索引。什么时候用：用户说「把结论存成知识库文档」「改/删某篇用户文档」。什么时候不用：只读清单/正文用 `query_knowledge_docs`，检索片段用 `query_knowledge`。`action` 必填，`docs/` 只读，`name` 限 80 字符，`content` ≤2MB；需 `knowledge-base:edit`，严格模式自动建审批单，`delete` 不可恢复。', 'mutation', '["manage_knowledge"]', '# manage_knowledge
+  ('manage_greetings', '写入节日祝福语库：`upsert` 有则改无则加、`create` 新建、`update` 覆盖、`delete` 删除，任意分组与 `items` 批量可改可加。「更新立春祝福语」时用；查内容用 `query_greetings`。`user_consent_phrase` 必填，给 `group` 或 `id` 定位，正文可含换行；需 `greetings:edit`，管理员一句话落库。', 'mutation', '["manage_greetings"]', '# manage_greetings
+
+写「节日祝福语」库（`hp_greetings`）的唯一 AI 写入工具，与 Web「节日祝福语」页同源：读展平条目 → 内存演算 → 事务内整表写回。默认 `upsert`，有则改、无则加，因此管理员一句话即可改 / 加任意条目，不需要反问目标位置。
+
+## 何时使用
+- 「更新系统的立春祝福语，按照三行的格式操作」→ 单条传 `group`、`name`、`content`（正文里的换行原样保留）。
+- 「新增一条生日模板」「给 special_days 加个 XX」→ `action=upsert`（或 `create`）传 `group` 与 `content`。
+- 一次改多条 / 跨分组 → `items` 数组，最多 50 条；同名冲突、参数非法时整批不写库。
+- 改名 / 改组 → 传 `new_name` / `new_group`；删除 → `action=delete` 并按 `id` 或 `group` + `name` 定位。
+
+## 何时不用
+- 查祝福语用 `query_greetings`；按关键词粗查同源数据用 `query_cache` 的 `target=greetings`。
+- 三餐寄语 / 工作日提醒寄语 → `query_reminder_quotes`（没有对应写工具）；消息模板 → `query_message_templates`。
+- 节假日日期与调休 → `query_workday`，祝福语不等于日历。
+
+## 用法
+- `action` 默认 `upsert`；`create` 遇同名报错、`update` 遇不存在报错、`delete` 不可恢复。
+- `group` 或 `id` 至少给一个，分组精确枚举：`solar_terms`、`holidays`、`lunar_festivals`、`special_days`、`birthday`；只给 `id` 时从 `<group>::<name>` 反推分组与名称。
+- 顶层同名字段是 `items` 元素的缺省值：单条时可把 `group` / `name` / `content` 写在顶层、`items` 只放差异字段；多条时只共享顶层 `group`，元素显式给了字段以元素为准（给 `id` 的元素仍由 id 反推分组）。
+- 命名型分组用 `group` + `name` 定位（也可直接传 `query_greetings` 返回的 `id`）；`birthday` 是模板池，无名称，`update` / `delete` 必须传 `id`，`upsert` / `create` 追加一条模板。
+- `content` 保留原文（换行、Markdown 都不 trim），单条上限 64 KiB；`update` 不传 `content` 表示只改名 / 改组，`upsert` 命中已有条目时同样沿用旧正文。
+- 名称上限 100 字符且不能含 `::`；改名 / 改组后与同分组已有条目重名会整批拒绝。
+- `user_consent_phrase` 必填：从用户原话摘录体现该写入意图的短句（≤100 字），禁止编造；缺失或超长直接拒绝。
+- 返回 `action`、`changes`（`created` / `updated` / `deleted` 及条目 id / group / name）与写库后的 `total`。
+
+## 参数说明
+
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `action` | string | 否 | `upsert` / `create` / `update` / `delete`，默认 `upsert` |
+| `items` | array | 否 | 批量条目（最多 50），元素字段与顶层单条参数一致；元素缺省字段继承顶层（多条时只共享 `group`），不传时用顶层字段写一条 |
+| `id` | string | 否 | 目标条目 id，`birthday` 的 update / delete 必填 |
+| `group` | string | 否 | 5 个枚举之一；给 `id` 时可省略，命名型分组与 `name` 一起定位；`items` 元素未给 group 时作为公共分组 |
+| `name` | string | 否 | 条目名称；命名型分组新建时必填，`birthday` 忽略 |
+| `content` | string | 否 | 祝福语正文（可含换行与 Markdown）；新建必填，update 可省略 |
+| `new_name` | string | 否 | 改名后的名称，仅 `update` / `upsert` 生效 |
+| `new_group` | string | 否 | 改组后的分组枚举，仅 `update` / `upsert` 生效 |
+| `user_consent_phrase` | string | 是 | 用户原话短句摘录，≤100 字 |
+
+## 步骤
+1. 需要确认原文或 id 时先 `query_greetings`（可由本轮工具清单直接拿到），否则按用户原话里的分组与名称直接写。
+2. 组织 `content` 原文，把 `user_consent_phrase` 摘录成用户原话短句；多条用 `items`。
+3. 一次调用 `manage_greetings`，检查 `ok` 与 `changes`，按实际新建 / 更新 / 删除条数作答。
+4. `ok=false` 时按报错修正参数（分组枚举、name、id、content 或 consent 短语），不要换只读工具凑数。
+
+## 注意事项
+- 写库工具，权限码 `greetings:edit`；viewer 连工具定义都收不到，工具内也会二次校验权限。
+- 副作用工具（`SIDE_EFFECT_TOOLS`）：串行执行、失败不重试；与 Web 页保存等价，严格模式下不自动建审批单，管理员一句话直接生效。
+- 用户明确说「先别执行 / 走审批」时改用 `request_approval`（`tool=manage_greetings`），`args` 里必须带 `user_consent_phrase`，审批通过后由超管执行。
+- 事务内整表写回；整批参数先演算再落库，不会出现局部写入。
+- 不要把 `content` 里的换行压成一行，也不要自己加 Markdown 标题；用户给三行就原样写三行。', '{"type":"object","required":["user_consent_phrase"],"properties":{"action":{"enum":["upsert","create","update","delete"],"type":"string","description":"默认 upsert：有则改、无则加；create 只新建、update 只改、delete 删除"},"items":{"type":"array","description":"批量写入条目（最多 50 条），元素字段与顶层同名单条参数一致；元素缺省字段继承顶层（多条时只共享 group），不传时用顶层字段写一条","items":{"type":"object","properties":{"id":{"type":"string","description":"目标条目 id（query_greetings 返回）；birthday 的 update/delete 必填"},"group":{"enum":["solar_terms","holidays","lunar_festivals","special_days","birthday"],"type":"string","description":"分组；给 id 时可省略（从 id 反推）"},"name":{"type":"string","description":"条目名称；命名型分组必填，birthday 忽略"},"content":{"type":"string","description":"祝福语正文，可含换行与 Markdown；新建必填"},"new_name":{"type":"string","description":"改名后的名称"},"new_group":{"enum":["solar_terms","holidays","lunar_festivals","special_days","birthday"],"type":"string","description":"改组后的分组"}}}},"group":{"enum":["solar_terms","holidays","lunar_festivals","special_days","birthday"],"type":"string","description":"单条写入时的分组；给 id 时可省略；items 元素未给 group 时作为公共分组"},"name":{"type":"string","description":"单条写入时的条目名称"},"content":{"type":"string","description":"单条写入时的祝福语正文（可含换行与 Markdown）"},"user_consent_phrase":{"type":"string","description":"用户原话中体现该写入意图的短句摘录（≤100 字），禁止编造"}}}', '["greetings:edit"]', 1, 0),
+  ('manage_knowledge', '写入 RAG 知识库：`create` 新建、`update` 覆盖、`delete` 删除可编辑文档、`import` 导入系统文档。「把结论存成知识库文档」时用；检索片段用 `query_knowledge`。`action` 必填，`docs/` 只读，需 `knowledge-base:edit`；严格模式自动建审批单，`delete` 不可恢复。', 'mutation', '["manage_knowledge"]', '# manage_knowledge
 
 写入 RAG 知识库的用户文档，典型触发是「把结论写入知识库」「删掉某篇用户文档」。
 
 ## 何时使用
 
-- 把结论、规范沉淀成 `knowledge/` 下的 Markdown 文档，覆盖/删除已有文档，或把 `docs/` 系统文档复制成可编辑副本。
+- 把结论、规范沉淀成 `knowledge/` 下的 Markdown 文档，覆盖/删除已有文档，或把 `docs/` 系统文档原地改为可编辑状态（不复制副本）。
 
 ## 何时不用
 
@@ -574,10 +627,10 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 ## 用法
 
-- `create`：需 `name` + `content`；文档已存在返回「用户文档已存在：X.md；如需覆盖请改用 update」。成功返回 `name`、`path`（`knowledge/X.md`）、`bytes`、`chunkCount`。
-- `update`：需 `name` + `content`，**整篇覆盖**；不存在返回「用户文档不存在：X.md；如需新建请改用 create」。
-- `delete`：只需 `name`，不可恢复；不存在返回「用户文档不存在：X.md」，成功返回 `name`、`chunkCount`。
-- `import`：只需 `path`，把 `docs/` 系统文档复制成 `knowledge/` 副本；传 `knowledge/` 开头路径被拒。失败提示「不存在、不可访问或已有同名文档」，成功返回 `doc`、`chunkCount`；原文档保持只读。
+- `create`：需 `name` + `content`；文档已存在返回「文档已存在：knowledge/X.md；如需覆盖请改用 update」。成功返回 `path`、`bytes`、`chunkCount`。
+- `update`：需 `name` + `content`，**整篇覆盖**；不存在返回「文档不存在：knowledge/X.md；如需新建请改用 create」。
+- `delete`：只需 `name`，不可恢复；不存在返回「可编辑文档不存在：knowledge/X.md」，成功返回 `path`、`chunkCount`。
+- `import`：只需 `path`，把 `docs/` 系统文档的 `is_system` 置 0 原地改为可编辑，不复制正文、不新增记录；已是可编辑状态的路径被拒。失败提示「不存在或已是可编辑状态」，成功返回 `doc`、`chunkCount`。
 - `action` 不在四个枚举内返回「不支持的 action：X」。四种成功写入都会重建索引并返回 `chunkCount`，新内容本轮可被 `query_knowledge` 命中。
 - 严格模式下属 `MUTATION_TOOLS`，调用不当场执行，由系统自动建审批单、超级管理员通过后写库；工具内无 `user_consent_phrase` 校验。
 
@@ -585,8 +638,8 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 | 参数名 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `name` | string | 否 | `create` / `update` / `delete` 必填。`normalizeDocName` 校验：自动去掉 `.md` 后缀，限 80 字符，禁斜杠、反斜杠、`..` 与控制字符，非法返回「非法文档名」。 |
-| `path` | string | 否 | 系统文档相对路径（如 `docs/12-扩展开发.md`），`import` 必填；须相对、以 `.md` 结尾、不含 `..`，且不能是 `knowledge/` 开头。 |
+| `name` | string | 否 | `create` / `update` / `delete` 必填。文档名走 `normalizeDocName`：自动去掉 `.md` 后缀、限 80 字符，落到 `knowledge/` 下；导入后的系统文档可传完整相对路径（如 `docs/12-扩展开发.md`）。非法返回「非法文档名」/「非法文档路径」。 |
+| `path` | string | 否 | 只读系统文档相对路径（如 `docs/12-扩展开发.md`），`import` 必填；须相对、以 `.md` 结尾、不含 `..`，已是可编辑状态的文档会被拒。 |
 | `action` | string | 是 | 必填，枚举 `create` / `update` / `delete` / `import`；其它值返回「不支持的 action」。 |
 | `content` | string | 否 | `create` / `update` 必填的 Markdown 正文；保留原文不 trim，去空白后须非空，UTF-8 ≤ 2MB（`KNOWLEDGE_MAX_DOC_BYTES`），超限返回「content 超过单文档上限」。 |
 
@@ -600,8 +653,8 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 ## 注意事项
 
 - 工具内硬校验 `knowledge-base:edit`，无权返回「当前用户没有知识库编辑权限」；登记权限只决定可见性。
-- `docs/` 系统文档只读，想改只能先 `import` 成 `knowledge/` 副本再 `update`；`delete` / `update` 不可撤销，`update` 是整篇覆盖不是追加。', '{"type":"object","required":["action"],"properties":{"name":{"type":"string","description":"用户文档名（不含 .md），create/update/delete 必填"},"path":{"type":"string","description":"系统文档相对路径，import 必填（如 docs/12-扩展开发.md）"},"action":{"enum":["create","update","delete","import"],"type":"string","description":"操作类型：create 新建用户文档；update 覆盖用户文档；delete 删除用户文档；import 导入系统文档副本"},"content":{"type":"string","description":"Markdown 正文，create/update 必填；建议按标题分节以便检索切块"}}}', '["knowledge-base:edit"]', 1, 0),
-  ('manage_logs', '清空 `hp_run_logs` 记录：`clear` 按 `log_key` 清单个来源，`clear_all` 清所有有记录的来源，返回被清来源与删除条数。什么时候用：用户明确说「把某个来源日志清了」「把所有日志都清空」。什么时候不用：看来源清单或读正文用 `query_logs`；看状态用 `query_system_status`。`action` 必填，`log_key` 必须是清单里的 `source` 原值；清的是库记录、不可恢复；需 `logs:edit`，严格模式自动建审批单。', 'mutation', '["manage_logs"]', '# manage_logs
+- `docs/` 系统文档只读，想改只能先 `import` 原地改为可编辑状态再 `update`（不产生副本）；`delete` / `update` 不可撤销，`update` 是整篇覆盖不是追加。', '{"type":"object","required":["action"],"properties":{"name":{"type":"string","description":"文档名（不含 .md，落到 knowledge/）或完整相对路径，create/update/delete 必填"},"path":{"type":"string","description":"系统文档相对路径，import 必填（如 docs/12-扩展开发.md）"},"action":{"enum":["create","update","delete","import"],"type":"string","description":"操作类型：create 新建用户文档；update 覆盖用户文档；delete 删除用户文档；import 把系统文档原地改为可编辑状态"},"content":{"type":"string","description":"Markdown 正文，create/update 必填；建议按标题分节以便检索切块"}}}', '["knowledge-base:edit"]', 1, 0),
+  ('manage_logs', '清空 `hp_run_logs` 记录：`clear` 按 `log_key` 清单个来源，`clear_all` 清所有有记录的来源。「把所有日志都清空」时用；看来源清单或读正文用 `query_logs`。`action` 必填，`log_key` 必须是清单里的 `source` 原值；清的是库记录、不可恢复，需 `logs:edit`，严格模式自动建审批单。', 'mutation', '["manage_logs"]', '# manage_logs
 
 清空 `hp_run_logs` 里的运行日志记录，典型触发是「把 web_access 日志清空」「把所有日志都清了」。
 
@@ -645,7 +698,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - `clear_all` 以调用瞬间的来源快照为目标集合，`rows=0` 的来源不在其中。
 - 权限码 `logs:edit` 决定工具可见性（登记权限满足任一即可），工具内没有额外硬权限校验。
 - 严格模式下由系统自动建单、超级管理员通过后执行；副作用工具串行执行且失败不会自动降级重试，别重复发起。', '{"type":"object","required":["action"],"properties":{"action":{"enum":["clear","clear_all"],"type":"string","description":"操作类型：clear（清空单个） / clear_all（清空全部）"},"log_key":{"type":"string","description":"hp_run_logs.source 原值（clear 时必填）"}}}', '["logs:edit"]', 1, 0),
-  ('manage_rbac', '改写 RBAC：`assign_role` 分配或改绑角色、`revoke_role` 收回、`create_role` 新建、`update_role_permissions` 全量覆盖权限码。什么时候用：用户说「把某人设成管理员」「建一个只读角色」。什么时候不用：查角色/权限码用 `query_rbac`。`action` 必填，权限码须在 `hp_permissions` 登记，编造会被拒；需 `rbac:roles:edit` 或 `rbac:users:edit`，严格模式自动建审批单；无删除角色动作，内置角色权限也能被覆盖。', 'mutation', '["manage_rbac"]', '# manage_rbac
+  ('manage_rbac', '改写 RBAC：分配 / 收回角色、新建角色、全量覆盖权限码。「把某人设成管理员」时用；查角色 / 权限码用 `query_rbac`。`action` 必填，权限码须在 `hp_permissions` 登记；需 `rbac:roles:edit` / `rbac:users:edit`，严格模式自动建审批单。', 'mutation', '["manage_rbac"]', '# manage_rbac
 
 改写 RBAC 的用户-角色绑定与角色定义，典型触发是「把某人设成管理员」。
 
@@ -688,8 +741,9 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 - 四个 `action` 均不提供删除角色；`update_role_permissions` 是全量覆盖，对内置角色同样生效，调用前先备份权限清单。
 - `update_role_permissions` 全量覆盖而非追加；`assign_role` 对已有绑定是覆盖，等于改角色。
+- 坐席按角色派生、不手工指定账号：`assign_role` 设为 `support_agent` 时同事务复用空席位或新建 K### 席位（默认 online / 并发 1 / 不允许自服务，复用席位保留原有并发与自服务配置），`revoke_role` / 改成其它角色会解绑停用其席位，已有会话由会话回收惰性结束。
 - `hp_permissions` 外的权限码一律拒绝；`email` 转小写存；`rbac:roles:edit`、`rbac:users:edit` 满足任一即可见。', '{"type":"object","required":["action"],"properties":{"email":{"type":"string","description":"用户邮箱（assign_role / revoke_role 必填）"},"action":{"enum":["assign_role","revoke_role","create_role","update_role_permissions"],"type":"string","description":"操作类型"},"role_id":{"type":"string","description":"角色 ID（assign_role / update_role_permissions 必填）"},"role_name":{"type":"string","description":"角色显示名（create_role 必填）"},"description":{"type":"string","description":"角色描述（create_role 可选）"},"permissions":{"type":"string","description":"权限码，英文逗号分隔（create_role / update_role_permissions 必填）"}}}', '["rbac:roles:edit","rbac:users:edit"]', 1, 0),
-  ('manage_rule', '修改、启停、删除已有自定义提醒规则：`update` 只合并传入字段、`toggle` 切换启用、`delete` 整条移除。什么时候用：用户说「把周报提醒改到 18:00」「先停掉喝水提醒」。什么时候不用：新建用 `create_rule`，只读清单用 `query_rules`。`action` 与 `rule_id` 必填且 ID 要先查；`time` 须 `HH:mm`，`type` / `output_mode` 仅登记枚举；`delete` 不可恢复；需 `rules:edit`，严格模式自动建审批单。', 'mutation', '["manage_rule"]', '# manage_rule
+  ('manage_rule', '修改、启停、删除已有自定义提醒规则：`update` 只合并传入字段、`toggle` 切换启用、`delete` 整条移除。「把周报提醒改到 18:00」时用；新建用 `create_rule`。`action` 与 `rule_id` 必填且 ID 要先查；`delete` 不可恢复，需 `rules:edit`，严格模式自动建审批单。', 'mutation', '["manage_rule"]', '# manage_rule
 
 修改、启停、删除已有的自定义提醒规则，典型触发是「把周报提醒改到 18:00」「先停掉喝水提醒」。
 
@@ -732,7 +786,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 ## 注意事项
 
 - `update` 只吃字符串字段与布尔 `enabled`：传数字或字符串布尔会被静默忽略，空补丁反而报错。', '{"type":"object","required":["action","rule_id"],"properties":{"name":{"type":"string","description":"规则名称（update 时可选）"},"time":{"type":"string","description":"触发时间 HH:mm（update 时可选）"},"type":{"type":"string","description":"规则类型（update 时可选）：date / weekday / lunar_date / countdown / monthly / daily / workday"},"action":{"enum":["update","toggle","delete"],"type":"string","description":"操作类型：update / toggle / delete"},"enabled":{"type":"boolean","description":"是否启用（toggle 时可选，不传则取反）"},"message":{"type":"string","description":"提醒内容（update 时可选）"},"rule_id":{"type":"string","description":"规则 ID（rule_xxx），先用 query_rules 查"},"condition":{"type":"string","description":"触发条件（update 时可选）"},"output_mode":{"type":"string","description":"输出形态（update 时可选）：text / card"},"template_id":{"type":"string","description":"消息模板 ID（update 时可选）"}}}', '["rules:edit"]', 1, 0),
-  ('manage_service', '启停/重启/查询 Web 服务（9527）与守护进程：`status` 只读，其余动作调脚本返回存活状态。什么时候用：用户说「把 Web 服务重启一下」「守护进程停掉」。什么时候不用：只看状态用 `query_service_status` / `query_system_status`。`target` 必填且只能 `web` / `daemon`；动作须带 `user_consent_phrase`（用户原话摘录，≤100 字）与 `:edit` 权限；`restart` 对 `web` 借 launcher 延迟 8 秒，`stop` 对 `web` 会连 launcher 一起停。', 'action', '["manage_service"]', '# manage_service
+  ('manage_service', '启停 / 重启 / 查询 Web 服务（9527）与守护进程：`status` 只读，其余动作调脚本返回存活状态。「把 Web 服务重启一下」时用；只看状态用 `query_service_status`。`target` 必填且只能 `web` / `daemon`；动作须带 `user_consent_phrase` 与 `:edit` 权限，停 `web` 会连 launcher 一起停。', 'action', '["manage_service"]', '# manage_service
 
 启停、重启或查询 Web 服务（9527）与提醒守护进程，典型触发是「帮我把 Web 服务重启一下」「守护进程停掉」。
 
@@ -768,7 +822,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 ## 注意事项
 
 - `user_consent_phrase` 必须摘录用户原话，超 100 字判为编造而拒绝。', '{"type":"object","required":["target","action"],"properties":{"action":{"enum":["status","start","stop","restart"],"type":"string","description":"默认 status（只读）"},"target":{"enum":["web","daemon"],"type":"string","description":"web = Web 服务（9527，承载 AI 对话后端）；daemon = 提醒守护进程 + 年度调度器"},"user_consent_phrase":{"type":"string","description":"start / stop / restart 必填：摘录用户原话中能体现该意图的短语"}}}', '["web-service:view","daemon:view"]', 1, 0),
-  ('manage_webhook', '新增、修改、删除企业微信机器人：`create` 需 `name` 与完整 `url`，`update` / `delete` 按 `id` 操作，返回 `url` 脱敏。什么时候用：用户说「加一个叫运维群的机器人」「删掉测试机器人」。什么时候不用：只读清单用 `query_webhooks`，发群消息用 `send_wecom_message`。`action` 必填，`update` / `delete` 必填 `id` 且先查；含 `*` 的脱敏串会被拒，别把 `query_webhooks` 返回值直接回传；`delete` 不可恢复；严格模式自动建审批单。', 'mutation', '["manage_webhook"]', '# manage_webhook
+  ('manage_webhook', '新增、修改、删除企业微信机器人：`create` 需 `name` 与完整 `url`，`update` / `delete` 按 `id` 操作。「加一个叫运维群的机器人」时用；只读清单用 `query_webhooks`。`action` 必填，`update` / `delete` 的 `id` 要先查；含 `*` 的脱敏串会被拒，`delete` 不可恢复，严格模式自动建审批单。', 'mutation', '["manage_webhook"]', '# manage_webhook
 
 新增、修改、删除企业微信机器人（Webhook），典型触发是「加一个叫运维群的机器人」「删掉那个测试机器人」。
 
@@ -810,7 +864,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 - `query_webhooks` 返回的 `url` 含 `*`，**不能**直接回传给 `update`；要改地址必须让用户重新提供完整 URL。
 - `create` 也接受 `style` 且不 trim；`name` / `url` 会 trim，`update` 未传字段沿用原值。', '{"type":"object","required":["action"],"properties":{"id":{"type":"string","description":"Webhook ID（update / delete 必填），先用 query_webhooks 查"},"url":{"type":"string","description":"完整 Webhook 地址（create 必填；update 可选，不能是脱敏串）"},"name":{"type":"string","description":"机器人名称（create 必填；update 可选）"},"style":{"type":"string","description":"消息风格（update 时可选）"},"action":{"enum":["create","update","delete"],"type":"string","description":"操作类型：create / update / delete"}}}', '["webhook:edit"]', 1, 0),
-  ('query_api_categories', '查询「接口管理」的接口分类，返回 `category_key`、`name`、`description` 与该分类下已启用接口数 `enabled_items`。什么时候用：用户问「接口都分了哪些类」「天气类有几个接口」，可带 `keyword` 按分类名或描述筛选。什么时候不用：看具体接口的方法、路径用 `list_apis`；看抓取结果用 `query_api_responses`。只读，无必填参数、无审批、无需用户同意；`keyword` 只匹配分类名与描述，`enabled_items` 只数 `enabled` 的接口，空分类仍以 0 出现。', 'read', '["query_api_categories"]', '# query_api_categories
+  ('query_api_categories', '查询「接口管理」的接口分类，返回 `category_key`、`name`、`description` 与启用接口数 `enabled_items`。「接口都分了哪些类」时用，`keyword` 按分类名或描述筛选；看具体接口的方法、路径用 `list_apis`。只读无必填参数，`enabled_items` 只数启用接口，空分类也出现。', 'read', '["query_api_categories"]', '# query_api_categories
 
 查询「接口管理」的接口分类及各分类下已启用的接口数量，典型触发是「接口都分了哪些类？」「天气类的接口有几个」。
 
@@ -855,7 +909,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 本工具返回的是分类汇总，不是接口明细；接口明细一律以 `list_apis` 为准。
 - 权限码 `api-category:view` 只决定工具可见性；只读工具，无需审批、无需 `user_consent_phrase`，可与其它只读工具并发。
 - `category_id`（`list_apis` 返回）与 `category_key`（本工具返回）读取时已对齐，可直接对照，不要当成两套编号。', '{"type":"object","properties":{"keyword":{"type":"string","description":"按分类名或描述模糊匹配"}}}', '["api-category:view"]', 1, 0),
-  ('query_api_responses', '读取已落库的外部抓取批次：不传 `filename` 列清单（`api` / `keyword` 过滤，`limit` 默认 50），传 `filename` 读正文并截断到 3000 字符。用户问「抓了哪些外部数据」「看看天气那批结果」时用；只查 `hp_external_batch` 快照，不发抓取请求。查接口定义用 `list_apis`，查抓取日志用 `query_logs`，读不截断全文用 `query_cache`。需 `cache:view` 权限，只读无副作用。', 'read', '["query_api_responses"]', '# query_api_responses
+  ('query_api_responses', '读取已落库的外部抓取批次：不传 `filename` 列清单（`api` / `keyword` 过滤、`limit` 默认 50），传 `filename` 读正文并截断到 3000 字符。「看看天气那批结果」时用；只查 `hp_external_batch` 快照，不发抓取请求。查接口定义用 `list_apis`；需 `cache:view` 权限，只读。', 'read', '["query_api_responses"]', '# query_api_responses
 
 查 `hp_external_batch` / `hp_external_item` 中已落库的外部抓取批次（天气、黄历、星座、热搜等最终结构数据），典型场景是「系统里抓了哪些数据」「把某批结果的正文调出来看看」。
 
@@ -895,7 +949,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 数据源是 `hp_external_batch` / `hp_external_item` 最终结构层，底层单次最多取 200 个批次；不再读取原始归档目录。
 - `filename` 有路径穿越校验；`size_kb` / `updated_at` 来自正文字节数与 `fetched_at`。
 - 明细 `content` 固定截断 3000 字符；`query_cache` 读同一批数据但不截断、不给 `entry_keys`。', '{"type":"object","properties":{"api":{"type":"string","description":"按来源类型（抓取批次 source）过滤外部抓取批次，如 almanac / horoscope / weather / dailyword"},"limit":{"type":"number","description":"清单模式返回条数，默认 50，最大 100"},"keyword":{"type":"string","description":"按抓取批次名模糊过滤，如 \\"双子座\\""},"filename":{"type":"string","description":"精确读取某个外部抓取批次的内容（按清单返回的批次名指定，批次来自 hp_external_batch、条目来自 hp_external_item）；不传则列批次清单"}}}', '["cache:view"]', 1, 0),
-  ('query_cache', '按 `target` 查 12 类数据；不传 `target` 返回类型清单。用户问缓存内容/权限配置时用；`date` 只对 `daily_data`、`filename` 只对 `api_response`、`keyword` / `limit` 只对 `greetings` 生效。查接口用 `list_apis`，查提醒寄语用 `query_reminder_quotes`，查规则用 `query_rules`，按分组查祝福语用 `query_greetings`。需 `cache:view` 权限，只读。', 'read', '["query_cache"]', '# query_cache
+  ('query_cache', '按 `target` 查 12 类数据，不传 `target` 返回类型清单。「看看缓存内容」时用；按分组查祝福语用 `query_greetings`。`date` 只对 `daily_data`、`filename` 只对 `api_response`、`keyword` / `limit` 只对 `greetings` 生效；需 `cache:view` 权限，只读。', 'read', '["query_cache"]', '# query_cache
 
 按 `target` 分派到不同业务表或业务函数读库，典型场景是「缓存里有哪些节假日」「看一下角色权限配置」「今天抓的每日数据是什么」。
 
@@ -933,9 +987,9 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 ## 注意事项
 - 只读，需 `cache:view` 权限；`target` 会 trim，`keyword` 不 trim。
 - 名称叫缓存，但多数 `target` 直连业务表；`users` 含全部用户与登录时间，涉及个人信息。', '{"type":"object","properties":{"date":{"type":"string","description":"daily_data 专用，YYYY-MM-DD，默认今天"},"limit":{"type":"number","description":"返回条数，默认 20，最大 200"},"target":{"enum":["holiday","permission_metas","permission_requests","rbac","api_categories","message_templates","month_config","greetings","daily_data","api_response","users","daemon_sent_state"],"type":"string","description":"目标类型；holiday=节假日、rbac=角色权限、greetings=节日祝福语、daily_data=每日数据、api_response=API 响应、daemon_sent_state=守护进程发送状态，其他同名"},"keyword":{"type":"string","description":"greetings 过滤词"},"filename":{"type":"string","description":"api_response 专用；不传则列文件"}}}', '["cache:view"]', 1, 0),
-  ('query_config', '读取 `web/.env`（缺失时回退 `scripts/.env`）的键与值，`keyword` 按键名子串过滤；命中 `SECRET`、`PASSWORD`、`COOKIE`、`WEBHOOK` 等特征的键只返回脱敏值。用户问「现在用哪个大模型」「系统都配了些什么」时用；只读，拿不到密钥明文。改配置用 `update_config`，查配置项含义用 `query_knowledge`，查运行状态用 `query_system_status`。需 `config:view` 权限。', 'read', '["query_config"]', '# query_config
+  ('query_config', '读取 `hp_env_config`（Web「系统配置」页维护的运行时配置唯一真源）的键与值，`keyword` 按键名子串过滤。「现在用哪个大模型」时用；改配置用 `update_config`。命中 `SECRET`、`PASSWORD`、`COOKIE`、`WEBHOOK` 等特征的键只返回脱敏值；需 `config:view` 权限，只读。', 'read', '["query_config"]', '# query_config
 
-读 `web/.env` 的键值（不存在时回退 `scripts/.env`），典型场景是「现在接的是哪个大模型」「系统里都配了哪些开关」。
+读 `hp_env_config`（Web「系统配置」页维护的运行时配置）的键值，典型场景是「现在接的是哪个大模型」「系统里都配了哪些开关」。`web/.env` 只保留 `DB_*` 引导连接，不在查询结果里。
 
 ## 何时使用
 - 「当前系统配置是什么 / 列一下所有配置」→ 不传 `keyword`。
@@ -943,16 +997,16 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 排查某个开关有没有配、配成什么值，且该值不属于密钥类。
 
 ## 何时不用
-- 要新增或修改配置项 → `update_config`；本工具只有读，不写 `.env`。
+- 要新增或修改配置项 → `update_config`；本工具只有读，不改 `hp_env_config`。
 - 要密钥、Token、Webhook 地址的明文 → 拿不到，实现一律脱敏，不要试图换 `keyword` 绕过。
 - 问某个配置项「是什么意思、怎么用」→ `query_knowledge` 取项目文档；问服务是否在跑 → `query_service_status` / `query_system_status`；看日志 → `query_logs`。
 
 ## 用法
-- 直接读 `ENV_FILE`（优先 `web/.env`，仅当它不存在且 `scripts/.env` 存在时回退）：逐行解析，跳过空行与 `#` 开头行，按第一个 `=` 切分并去掉首尾空白；不执行 shell 展开，值的引号会原样保留。
-- 不传 `keyword` 返回全部配置；传 `keyword` 时对键名做小写子串匹配（按键名，不匹配值），顺序保持文件里的顺序。
+- 由 `readEnvConfigMap()` 读 `hp_env_config` 全量配置项；读库失败时由服务端回退 `web/.env`，查询结果不含 `DB_*` 以外的引导项时也属正常。
+- 不传 `keyword` 返回全部配置；传 `keyword` 时对键名做小写子串匹配（按键名，不匹配值），顺序保持库内顺序。
 - 返回 `configs`（每项 `key`、`value`、`masked`）与 `total`；`summary` 会给出配置项数与已脱敏项数。
 - `masked=true` 的项 `value` 固定是 `***（已脱敏）`。敏感判定用正则（忽略大小写）：`SECRET`、`PASSWORD`、`PASSWD`、`PASS(_|$)`、`CREDENTIAL`、`COOKIE`、`DSN`、`WEBHOOK`、`AUTH`、`SIGN`，以及带边界的 `(^|_)(KEY|TOKEN)(_|$)`。带边界是为了不误伤 `LLM_MAX_TOKENS` 这类非敏感键。
-- 无匹配或 `.env` 不存在时返回 `configs=[]`、`total=0` 与「没有匹配的配置项」，此时视为没有读到配置，不要编造默认值。
+- 无匹配或库内无配置项时返回 `configs=[]`、`total=0` 与「没有匹配的配置项」，此时视为没有读到配置，不要编造默认值。
 
 ## 参数说明
 
@@ -963,15 +1017,15 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 ## 步骤
 1. 先想清楚要查哪一类键，用能命中键名的词填 `keyword`；不确定就不传，拿全量 `configs` 再挑。
 2. 逐项读 `key` / `value` / `masked`，只就 `masked=false` 的值作答。
-3. 返回 `total=0` 时，换更短的键名片段重试一次；仍为空就告知当前 `.env` 里没有匹配项。
+3. 返回 `total=0` 时，换更短的键名片段重试一次；仍为空就告知当前系统配置里没有匹配项。
 4. 用户要改配置或要密钥明文时，明确拒绝并说明本工具只读且脱敏，改配置交给 `update_config`。
 
 ## 注意事项
-- 只读（`effect=read`），不改 `.env`、不写库；需 `config:view` 权限。返回的是 `ok=true` 的空结果不代表配置缺失之外的结论。
+- 只读（`effect=read`），不写 `hp_env_config`、不回写 `.env`；需 `config:view` 权限。返回的是 `ok=true` 的空结果不代表配置缺失之外的结论。
 - 敏感键判定按键名特征而非值内容，命中即整值替换；`masked=true` 时不要把占位符当成真实值，也不要向用户索要明文后回填。
-- 读的是 `.env` 文件而非 `process.env`，运行时环境变量覆盖、注释里的说明、多行值都不会出现；引号会原样带回，展示时别再自行解释成数值。
+- 读的是 `hp_env_config` 库内配置项而非 `process.env`，运行时环境变量覆盖、`LLM_*` 旧键不会出现；`AI_PERSONA` 等多行正文也是普通配置项，展示时别再自行解释成数值。
 - 结果可能含内网地址、邮箱等一般敏感信息，只在用户问到时列出，不要一次性把全量 `configs` 回显给无关提问。', '{"type":"object","properties":{"keyword":{"type":"string","description":"按键名模糊过滤，如 LLM / EMAIL / CITY"}}}', '["config:view"]', 1, 0),
-  ('query_conversations', '查询当前登录用户自己的历史会话：不传 `conversation_id` 列清单（可按 `keyword` 过滤标题，`limit` 默认 20），传入则读该会话最近 20 条消息、单条截断 500 字符。用户问「我之前问过什么」「打开那个会话」时用；按登录邮箱隔离，读不到他人会话，也不能新建/删除。查账号身份用 `query_current_user`，查运行日志用 `query_logs`。无需权限码但必须有登录态。', 'read', '["query_conversations"]', '# query_conversations
+  ('query_conversations', '查询当前登录用户自己的历史会话：不传 `conversation_id` 列清单（`keyword` 过滤标题、`limit` 默认 20），传入则读该会话最近 20 条消息、单条截断 500 字符。「我之前问过什么」「打开那个会话」时用；查账号身份用 `query_current_user`，查运行日志用 `query_logs`。按登录邮箱隔离，无需权限码但必须有登录态。', 'read', '["query_conversations"]', '# query_conversations
 
 读当前登录用户自己的历史会话（左侧「历史会话」面板的数据，来自 `hp_ai_conversations` / `hp_ai_messages`），典型场景是「我之前问过什么」「把刚才那个会话翻出来」。
 
@@ -1010,7 +1064,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 会话正文属于用户私人内容，只在本人询问时查询，不要把消息内容转述给其它场景；标题过滤是大小写不敏感的子串匹配，容易误命中，必要时缩小 `limit`。
 - 时间字段是本地时区格式化文本，不是 ISO 时间戳；`message_count` 来自会话头，可能与 `total_messages` 的口径不同，引用时说清是哪个字段。
 - 明细固定截断为 20 条 × 500 字符，长对话要分段判断，禁止用模型知识补齐历史。', '{"type":"object","properties":{"limit":{"type":"number","description":"清单模式返回条数，默认 20，最大 50"},"keyword":{"type":"string","description":"按会话标题模糊过滤"},"conversation_id":{"type":"string","description":"会话 ID；传入则读取该会话的消息，不传则列清单"}}}', '[]', 1, 0),
-  ('query_current_user', '查询当前登录者身份：按 `ctx.userEmail` 从 `hp_v_user_info` 取邮箱、是否超级管理员、角色键与名称、首次与最近登录时间。用户问「我是谁」「我是什么角色」时用；无入参，只读，只返回本人一行，查不到记录会明确报错。查全部用户用 `query_cache` 的 `target=users`，查角色配置用 `query_rbac`，查本人会话用 `query_conversations`。无需权限码但必须有登录态。', 'read', '["query_current_user"]', '# query_current_user
+  ('query_current_user', '查询当前登录者身份：按 `ctx.userEmail` 从 `hp_v_user_info` 取邮箱、是否超级管理员、角色键与名称、首次与最近登录时间。「我是谁」「我是什么角色」时用；查全部用户用 `query_cache` 的 `target=users`，查角色配置用 `query_rbac`。无入参、只读，只返回本人一行；无需权限码但必须有登录态。', 'read', '["query_current_user"]', '# query_current_user
 
 回答「我是谁」类问题的只读工具：按 JWT 注入的 `ctx.userEmail` 查 `hp_v_user_info` 一行，返回当前登录者身份与登录时间。
 
@@ -1052,7 +1106,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 数据来自视图 `hp_v_user_info`，不是 `.env`、不是 RBAC 配置文件；`is_admin` 与 `role_name` 可能不一致，回答「是不是管理员」以 `is_admin` / `role_label` 为准。
 - 只返回当前用户一行，无法传参指定他人邮箱；任何「查一下某某用户」的请求都应改用 `query_cache` 的 `target=users`。
 - 首次/最近登录时间可能是空串（首次登录或未记录），不要解释成具体日期；`role_key` 为 `null` 时说明未分配角色键。', '{"type":"object","properties":{}}', '[]', 1, 0),
-  ('query_greetings', '查询节日祝福语库，`group` 按 5 个枚举分组过滤，`keyword` 按名称或正文子串匹配，`limit` 默认 20、上限 50。用户问「立春的祝福语」「看看生日模板」时用；只读不写库。同源数据可用 `query_cache` 的 `target=greetings` 查（不分组），查提醒寄语用 `query_reminder_quotes`，查节假日日期用 `query_workday`。需 `greetings:view` 权限。', 'read', '["query_greetings"]', '# query_greetings
+  ('query_greetings', '查询节日祝福语库，`group` 按 5 个枚举分组过滤，`keyword` 按名称或正文子串匹配，`limit` 默认 20、上限 50。「立春的祝福语」时用；不分组查同源数据用 `query_cache` 的 `target=greetings`，查节假日日期用 `query_workday`。需 `greetings:view` 权限，只读。', 'read', '["query_greetings"]', '# query_greetings
 
 读「节日祝福语」库（节气、节日、农历节日、特殊日子、生日模板），典型场景是「立春配了什么祝福语」「生日模板有几条」。
 
@@ -1086,14 +1140,14 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 2. 加 `keyword` 缩小到具体节日或正文片段；`keyword` 为空时别期待精确命中。
 3. 检查 `truncated`：为 `true` 时按更小的 `group` 或更具体的 `keyword` 再查一轮，不要一次性下「库里只有这些」的结论。
 4. 引用 `items` 里的 `name` 与 `content` 原文作答；`birthday` 的 `name` 为空属正常，用正文与 `id` 序号说明。
-5. 返回「查询祝福语失败」说明数据库异常，如实告知并停止；用户要改内容时说明本工具只读。
+5. 返回「查询祝福语失败」说明数据库异常，如实告知并停止；用户要改内容时改用 `manage_greetings`，本工具只读。
 
 ## 注意事项
 - 只读，需 `greetings:view` 权限；`group` 精确枚举，传 `节气`、`holiday` 都会被拒。
 - 数据来自数据库内容库展平结果，不是磁盘 JSON 文件；`keyword` 只匹配名称与正文，不匹配 `id` 或 `group`。
 - `limit` 上限 50 且 `total` 是过滤后总数，条数多时务必用 `group` 收窄，避免把前 50 条当成全库。
 - 与 `query_cache` 的 `target=greetings` 同源，但两者过滤能力不同，回答里说清是哪种分组口径。', '{"type":"object","properties":{"group":{"enum":["solar_terms","holidays","lunar_festivals","special_days","birthday"],"type":"string","description":"按分组过滤；不传则查全部"},"limit":{"type":"number","description":"返回条数，默认 20，最大 50"},"keyword":{"type":"string","description":"按名称或祝福语内容模糊匹配，如 \\"立春\\""}}}', '["greetings:view"]', 1, 0),
-  ('query_ip', '查询 IP 归属地（国家/地区/城市/运营商/时区/经纬度），不传 `ip` 时先探测本机出口公网 IP。用户问「我的公网 IP 是多少」「`8.8.8.8` 是哪里的」时用；数据源为 `ip-api.com` 等免费公开接口，8 秒超时、约 45 次/分钟。本组唯一会发外部网络请求的只读工具，需 `cache:view` 权限；查服务状态用 `query_system_status`，查通用资料用 `web_search`，地理编码用 `amap_geocode`。', 'read', '["query_ip"]', '# query_ip
+  ('query_ip', '查询 IP 归属地（国家 / 地区 / 城市 / 运营商 / 时区 / 经纬度），不传 `ip` 时先探测本机出口公网 IP。「我的公网 IP 是多少」时用；地理编码用 `amap_geocode`。数据源为 `ip-api.com` 等免费公开接口，8 秒超时、约 45 次 / 分钟；需 `cache:view` 权限，只读。', 'read', '["query_ip"]', '# query_ip
 
 查 IP 归属地或本机出口公网 IP，运维高频场景是「服务器出口 IP 是多少」「这个来访 IP 是哪里的」。
 
@@ -1131,7 +1185,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 免费公开接口无需 API Key，但限 45 次/分钟、单次 8 秒超时，失败要按错误处理，禁止高频重试或编造归属地。
 - `ip-api.com` 用的是 `http` 明文地址；`status=fail` 时 `message` 来自接口，照抄即可。
 - 返回的经纬度是城市级粗定位，不能当作精确坐标或安全审计证据；内网/保留地址通常查不到，别据此断言「不存在」。', '{"type":"object","properties":{"ip":{"type":"string","description":"要查询的 IPv4/IPv6 地址；不传则查询本机出口公网 IP"}}}', '["cache:view"]', 1, 0),
-  ('query_knowledge', '用 BM25 检索项目知识库（`hp_knowledge_docs` 快照，含 `docs/` 与 `knowledge/`），`query` 必填，`top_k` 默认 3、收敛到 1~5，返回片段的 `source` / `title` / `text`。用户问「怎么新增自定义规则」「守护进程怎么重启」时用，须据片段作答并注明出处。列文档/读全文/重建索引用 `query_knowledge_docs`，写入用 `manage_knowledge`，查源码用 `read_project_file`。无权限码。', 'read', '["query_knowledge"]', '# query_knowledge
+  ('query_knowledge', '用 BM25 检索项目知识库（`hp_knowledge_docs` 快照），返回片段的 `source` / `title` / `text`。「怎么新增自定义规则」时用，须据片段作答并注明出处；列文档 / 读全文 / 重建索引用 `query_knowledge_docs`，写入用 `manage_knowledge`。`query` 必填，`top_k` 默认 3；只读无权限码。', 'read', '["query_knowledge"]', '# query_knowledge
 
 检索本项目知识库（`hp_knowledge_docs` 内存快照，覆盖 `docs/` 与 `knowledge/` 文档），用于回答「怎么用 / 怎么配置 / 怎么扩展」而不是凭模型记忆编。
 
@@ -1173,7 +1227,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 数据源是启动时载入的数据库快照并在进程内缓存，外部直连改库后必须 `reindex` 才可见；不要假设每次调用都重读磁盘文件。
 - `text` 固定截断 900 字符且不返回得分，无法据此判断「第几名更权威」，只能按返回顺序参考。
 - 返回的是文档片段而非执行结果，配置值、日志、状态等实时数据一律用对应查询工具核实。', '{"type":"object","required":["query"],"properties":{"query":{"type":"string","description":"检索关键词（用文档里可能出现的术语，如「自定义规则 新增」「daemon 重启」）"},"top_k":{"type":"number","description":"返回片段数量（1~5，默认 3）"}}}', '[]', 1, 0),
-  ('query_knowledge_docs', '对 RAG 知识库只读管理：`action=list` 列已入库文档，`action=read` 配 `path` 读正文，`action=reindex` 重载快照并重建 BM25 索引；`action` 必填且仅三个取值，`read` 还必须有 `path`，不写文档内容。用户问「列出知识库文档」「读一下开发规范」「重建索引」时用。检索片段用 `query_knowledge`，写入用 `manage_knowledge`（严格模式需审批）。需 `knowledge-base:view` 权限。', 'read', '["query_knowledge_docs"]', '# query_knowledge_docs
+  ('query_knowledge_docs', '对 RAG 知识库只读管理：`action=list` 列文档、`read` 配 `path` 读正文、`reindex` 重建 BM25 索引。「列出知识库文档」「重建索引」时用；检索片段用 `query_knowledge`，写入用 `manage_knowledge`。`action` 必填且仅三个取值；需 `knowledge-base:view` 权限。', 'read', '["query_knowledge_docs"]', '# query_knowledge_docs
 
 补齐 `query_knowledge` 只能看片段的缺口：列文档清单、读整篇正文、重建检索索引，数据全部来自 `hp_knowledge_docs` 快照。
 
@@ -1204,14 +1258,14 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 1. 先 `action=list` 拿到 `docs`，确认目标 `path` 与 `readonly`；不要凭文件名猜完整路径。
 2. `action=read` 时把清单里的 `path` 原样传入；返回「文档不存在或路径非法」就回到清单核对，绝对路径与 `..` 不会被接受。
 3. 用户要重建索引时用 `action=reindex`，读返回的 `sources` / `chunkCount` 判断是否有文档参与；随后可再用 `query_knowledge` 验证检索结果。
-4. 用户要写入内容时转 `manage_knowledge`；`docs/` 系统文档只读，需先 import 成 `knowledge/` 用户文档才能改。
+4. 用户要写入内容时转 `manage_knowledge`；`docs/` 系统文档只读，需先 import 原地改为可编辑状态才能改。
 
 ## 注意事项
 - 只读文档内容（`effect=read`），需 `knowledge-base:view` 权限；`reindex` 虽不改文档，但会刷新内存快照与索引，属于会改变进程状态的操作，别在无关提问里顺手调用。
 - `read` 返回全文不截断，长文档可能占满上下文，优先用 `query_knowledge` 取片段；单文档上限 2MB。
 - 来源是数据库快照而非磁盘文件，`read` 只按 `doc_path` 精确匹配；外部直连改库后先 `reindex` 才能看到新内容。
 - `path` 有路径穿越校验，不能借它读知识库之外的文件；`list` 返回的 `readonly=true` 表示系统文档，不能编辑或删除。', '{"type":"object","required":["action"],"properties":{"path":{"type":"string","description":"文档相对路径，read 必填（如 knowledge/贾维斯开发规范说明.md）"},"action":{"enum":["list","read","reindex"],"type":"string","description":"操作类型：list 列出文档；read 读取文档正文；reindex 重建索引"}}}', '["knowledge-base:view"]', 1, 0),
-  ('query_logs', '查 `hp_run_logs` 运行日志：不传 `log_key` 返回库里真实存在的来源清单（`source`、`rows`、`bytes`、`latest`），传入则读该来源末尾 `lines` 行（默认 50、上限 500）。用户问「有哪些日志能看」「看 web_server 最近 100 行」时用；`log_key` 需形态合法且库里有记录。清空日志用 `manage_logs`，查服务状态用 `query_service_status`。需 `logs:view` 权限，只读。', 'read', '["query_logs"]', '# query_logs
+  ('query_logs', '查 `hp_run_logs` 运行日志：不传 `log_key` 返回来源清单（`source`、`rows`、`bytes`、`latest`），传入则读该来源末尾 `lines` 行（默认 50、上限 500）。「有哪些日志能看」时用；清空日志用 `manage_logs`。`log_key` 须合法且库里有记录；需 `logs:view` 权限，只读。', 'read', '["query_logs"]', '# query_logs
 
 读 `hp_run_logs` 里按 `source` 聚合的运行日志，典型场景是「系统里有哪些日志能看」「看一下 web_server 最近 100 行排错」。
 
@@ -1250,7 +1304,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 只读（`effect=read`），需 `logs:view` 权限；来源清单是库聚合结果，来源名必须逐字复制，中文别名、日志文件路径都不存在。
 - 日志默认保留 15 天（由 `LOG_RETENTION_DAYS` 配置），`bytes` 是正文总字节数不是文件大小；不要把清单统计当成磁盘占用。
 - 日志可能包含请求参数、邮箱等敏感信息，只摘引与问题相关的片段，不要整段回显；禁止凭日志空白编造「系统正常」结论。', '{"type":"object","properties":{"lines":{"type":"number","description":"末尾行数，默认 50，最大 500"},"log_key":{"type":"string","description":"hp_run_logs.source 原值，不传则列出库里全部来源"}}}', '["logs:view"]', 1, 0),
-  ('query_message_templates', '读 `hp_message_templates` 等三表的消息模板：不传 `type` 列类型/风格清单，传 `type` 给 200 字预览，加 `style` 给 4000 字截断全文。问「有哪些模板」「早安模板长什么样」时用；查祝福语用 `query_greetings`，改模板去 Web 页面（`query_pages` 找入口），推送用 `send_wecom_message`。只读，`{xxx}` 占位符原样返回，未知 `type`/`style` 报错，需 `templates:view`。', 'read', '["query_message_templates"]', '# query_message_templates
+  ('query_message_templates', '读 `hp_message_templates` 等三表的消息模板：不传 `type` 列类型 / 风格清单，传 `type` 给预览、加 `style` 给截断全文。「早安模板长什么样」时用；查祝福语用 `query_greetings`，推送用 `send_wecom_message`。只读，未知 `type` / `style` 报错；需 `templates:view`。', 'read', '["query_message_templates"]', '# query_message_templates
 
 读消息模板配置的只读工具：展开 `hp_message_templates`、`hp_template_styles`、`hp_template_names` 三表合成的 `templates` 字典（`template_key` → `style` → 原文），典型触发是「消息模板都有哪几种」「早安模板长什么样」「看 brief 风格全文」。
 
@@ -1288,7 +1342,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 只取合成配置的 `templates` 字典且仅保留字符串值，`styles`、`template_names`（风格中文名）不返回，别声称给出了风格说明。
 - 预览固定 200 字符、全文固定 4000 字符截断；不要把预览当全文，也别把截断内容补写完整。
 - 库不可用不再回退本地 `.cache`，直接报错；不要用模型知识补造模板类型、风格名或文案。', '{"type":"object","properties":{"type":{"type":"string","description":"消息类型（如 morning / birthday / holiday）；不传则返回全部类型清单"},"style":{"type":"string","description":"模板风格（如 default / brief）；需配合 type 使用"}}}', '["templates:view"]', 1, 0),
-  ('query_pages', '读 `hp_nav_items` 全部启用页面，`keyword` 模糊匹配路径/中文名/用途，返回 `path`、`label`、`in_menu`、`permissions`、`covered_by_tools`；不传列全部。问「XX 功能在哪」「有哪些页面」时用；查文档用 `query_knowledge`，查文件结构用 `query_project_map`，`covered_by_tools` 非空优先用对应工具代劳。只读无权限码，入口用相对路径链接，`in_menu=false` 提示直连。', 'read', '["query_pages"]', '# query_pages
+  ('query_pages', '读 `hp_nav_items` 全部启用页面，`keyword` 模糊匹配路径 / 中文名 / 用途，返回 `path`、`label`、`in_menu`、`covered_by_tools`。「XX 功能在哪」时用；查文件结构用 `query_project_map`。`covered_by_tools` 非空优先用对应工具代劳；只读无权限码，入口用相对路径链接。', 'read', '["query_pages"]', '# query_pages
 
 Web 页面入口导航：读 `hp_nav_items` 里全部启用的注册项，给出浏览器直连路径与访问信息，典型触发是「XX 功能在哪」「某个页面怎么进」「系统一共有哪些页面」。
 
@@ -1327,7 +1381,7 @@ Web 页面入口导航：读 `hp_nav_items` 里全部启用的注册项，给出
 - `permissions` 只由单个 `permission_code` 组成（无权限码时为空数组），不要据此宣称列出了完整权限集合；`covered_by_tools` 由库里 JSON 列解析，解析失败为空数组。
 - 页面从菜单收起但路由仍在是常态，`in_menu=false` 不等于页面不存在。
 - 只给入口，不执行页面内的增删改；涉及副作用的操作要转对应工具并遵守其同意/审批要求。', '{"type":"object","properties":{"keyword":{"type":"string","description":"关键字（中文名 / 路径 / 用途），不传返回全部"}}}', '[]', 1, 0),
-  ('query_permission_requests', '从 `hp_permission_requests` 读权限申请单（`request_id`、`email`、`from_path`、`reason`、`status` 及审批信息），`email` 模糊过滤、`status` 默认 `pending`。问「有待审批申请吗」「某人申请过哪些」时用；查角色/权限码用 `query_rbac`，改授权用 `manage_rbac`。只读不能审批（须管理员在「权限申请」页操作），最多 50 条带 `truncated`，需 `rbac:requests:view`。', 'read', '["query_permission_requests"]', '# query_permission_requests
+  ('query_permission_requests', '从 `hp_permission_requests` 读权限申请单（`request_id`、`email`、`status` 及审批信息），`status` 默认 `pending`。「有待审批申请吗」时用，`email` 模糊过滤；改授权用 `manage_rbac`。只读不能审批，最多 50 条带 `truncated`；需 `rbac:requests:view`。', 'read', '["query_permission_requests"]', '# query_permission_requests
 
 权限申请记录查询：读 `hp_permission_requests`，把蛇形列还原成申请单字段，典型触发是「有没有待审批的权限申请」「某人申请过哪些权限」「有没有被拒绝的申请」。
 
@@ -1365,7 +1419,7 @@ Web 页面入口导航：读 `hp_nav_items` 里全部启用的注册项，给出
 - `status` 只 `trim` 不转小写、`email` 会转小写；传状态请用小写枚举原值。
 - 邮箱属个人信息，按用户给的范围查并如实转述，不要外推或编造申请人、原因、审批结论。
 - 唯一真源是 `hp_permission_requests`，库异常向上抛错、不再回退本地 JSON；`from_path` 是申请来源页面，不是审批结果。', '{"type":"object","properties":{"email":{"type":"string","description":"按申请人邮箱模糊匹配"},"status":{"enum":["pending","approved","rejected","all"],"type":"string","description":"按状态过滤，默认 pending"}}}', '["rbac:requests:view"]', 1, 0),
-  ('query_project_map', '扫 `scripts`、`web`、`sql` 与根目录散文件生成结构索引，只取路径/体积/首行注释，不读全文。不传参给顶层概览，传 `path` 列目录下条目，传 `keyword` 搜路径或描述，`type` 只看 `dir`/`file`。问「功能在哪个文件」「scripts 下有哪些脚本」时用；读正文用 `read_project_file`，查文档用 `query_knowledge`。只读，最多 120 条、5 分钟缓存，`docs/` 等不索引，需 `project:view`。', 'read', '["query_project_map"]', '# query_project_map
+  ('query_project_map', '扫 `scripts`、`web`、`sql` 与根目录散文件生成结构索引，只取路径 / 体积 / 首行注释，不读全文。「功能在哪个文件」时用；读正文用 `read_project_file`。`path` 列目录下条目，`keyword` 搜路径或描述，`type` 只看 `dir` / `file`；只读最多 120 条、5 分钟缓存，需 `project:view`。', 'read', '["query_project_map"]', '# query_project_map
 
 项目结构地图：扫描仓库生成「有哪些目录/文件、各是什么」的索引，描述取文件头首行注释，典型触发是「这个功能在哪个文件」「scripts 下有哪些脚本」「web/utils 有哪些模块」。
 
@@ -1405,7 +1459,7 @@ Web 页面入口导航：读 `hp_nav_items` 里全部启用的注册项，给出
 - 只索引 `scripts`、`web`、`sql` 与根目录 `README.md` / `CHANGELOG` / `CONTRIBUTING.md`；`docs/` 不在索引内，要文档用 `query_knowledge`。
 - `node_modules`、`.runtime`、`frontend`、`dist`、`logs` 等目录及图片、`.log`、`.pid`、`.map`、`.pdf` 等后缀一律忽略，查不到属正常。
 - 递归最多 4 层、单次最多 120 条、描述最长 100 字符；`desc` 只是首行注释截取，别当完整文档，也不要补造文件名或路径。', '{"type":"object","properties":{"path":{"type":"string","description":"目录前缀（相对项目根，如 scripts / web/utils）；不传则为顶层概览"},"type":{"enum":["dir","file"],"type":"string","description":"只看目录或只看文件，默认都看"},"keyword":{"type":"string","description":"按路径或描述模糊搜索，如 card、daemon、weather"}}}', '["project:view"]', 1, 0),
-  ('query_rbac', '按 `target` 只读查 RBAC：`overview` 给数量概览，`roles` 给角色及权限码，`users` 给用户-角色绑定，`permissions` 给权限码清单，默认 `overview`，数据来自 `hp_roles` 等表。问「有哪些角色」「谁是什么角色」时用，改授权前先查 `role_id`；改角色用 `manage_rbac`，查申请单用 `query_permission_requests`。只读，逐维校验权限码，每维最多 100 条。', 'read', '["query_rbac"]', '# query_rbac
+  ('query_rbac', '按 `target` 只读查 RBAC：`overview` 数量概览、`roles` 角色及权限码、`users` 用户-角色绑定、`permissions` 权限码清单，默认 `overview`。「有哪些角色」时用，改授权前先查 `role_id`；改角色用 `manage_rbac`。只读，每维最多 100 条。', 'read', '["query_rbac"]', '# query_rbac
 
 RBAC 只读查询：按 `target` 查概览/角色/用户绑定/权限码，典型触发是「有哪些角色」「谁是什么角色」，也用于 `manage_rbac` 改授权前查 `role_id`。
 
@@ -1443,7 +1497,7 @@ RBAC 只读查询：按 `target` 查概览/角色/用户绑定/权限码，典�
 - 登记三个 view 权限码但可见性只需其一，能否查某 `target` 由工具内部二次校验。
 - `overview` 的 `permission_codes` 来自 `hp_permissions` 全量 `code`，与角色数、绑定条数口径不同。
 - 列表截断 100 条、无 `truncated` 标记，`total` ≤ 100，结果多补 `keyword`；邮箱属个人信息，不要补造角色或绑定。', '{"type":"object","properties":{"target":{"enum":["overview","roles","users","permissions"],"type":"string","description":"查询维度，默认 overview"},"keyword":{"type":"string","description":"模糊过滤：roles 按角色名/id，users 按邮箱，permissions 按权限码或名称"}}}', '["rbac:roles:view","rbac:users:view","rbac:permissions:view"]', 1, 0),
-  ('query_reminder_quotes', '从 `hp_reminder_quotes` 读提醒寄语，扁平为 `{id, bucket, content}`，含三餐/周末/调休等桶，`bucket_keyword` 按桶名过滤，`limit` 默认 20、上限 100。问「早餐寄语」「周末问候语」时用；查节日祝福语用 `query_greetings`，查模板用 `query_message_templates`，定时推送用 `create_rule`。只读，需区分 `total`/`returned`，需 `reminder-quotes:view`。', 'read', '["query_reminder_quotes"]', '# query_reminder_quotes
+  ('query_reminder_quotes', '从 `hp_reminder_quotes` 读提醒寄语，扁平为 `{id, bucket, content}`，含三餐 / 周末 / 调休等桶。「早餐寄语」时用，`bucket_keyword` 按桶名过滤、`limit` 默认 20、上限 100；查节日祝福语用 `query_greetings`。只读，需 `reminder-quotes:view`。', 'read', '["query_reminder_quotes"]', '# query_reminder_quotes
 
 提醒寄语库只读查询：读 `hp_reminder_quotes` 并按场景桶扁平化，典型触发是「看一下早餐相关的寄语」「周末问候语有哪些」「列 50 条寄语出来」。
 
@@ -1481,7 +1535,7 @@ RBAC 只读查询：按 `target` 查概览/角色/用户绑定/权限码，典�
 - 唯一真源是 `hp_reminder_quotes`（`category`/`weekday`/`content`），扁平 `id` 由桶名与下标拼成，只在同一快照内稳定，别当数据库主键去更新。
 - `bucket_keyword` 只匹配桶名、不搜 `content` 文本；`limit` 上限 100，别断言「库里一共就这些」。
 - 寄语是给最终用户看的文案，请原样转述，别把不同桶内容混排后当成同一场景。', '{"type":"object","properties":{"limit":{"type":"number","description":"返回条数，默认 20，最大 100"},"bucket_keyword":{"type":"string","description":"bucket 关键词，如 breakfast、weekend；不传返回全部"}}}', '["reminder-quotes:view"]', 1, 0),
-  ('query_rules', '读 `hp_custom_rules` 全部自定义规则，返回 `id`、`name`、`time`、`enabled`、`webhookIds` 等字段，`enabled_only` 默认 `false`。问「配了哪些规则」「只看启用中的」时用；新增用 `create_rule`，改/停/删用 `manage_rule`，推送用 `send_wecom_message`。只读、一次返回全部无分页，需 `rules:view`；`enabled_only` 按 truthy 判断，传字符串 `false` 也生效。', 'read', '["query_rules"]', '# query_rules
+  ('query_rules', '读 `hp_custom_rules` 全部自定义规则，返回 `id`、`name`、`time`、`enabled`、`webhookIds` 等字段。「配了哪些规则」时用；新增用 `create_rule`，改 / 停 / 删用 `manage_rule`。`enabled_only` 默认 `false`、按 truthy 判断；只读、一次返回全部无分页，需 `rules:view`。', 'read', '["query_rules"]', '# query_rules
 
 自定义提醒规则清单：读 `hp_custom_rules` 及 `hp_rule_webhooks` / `hp_webhooks` 关联目标，典型触发是「我配了哪些规则」「只看启用中的」「这条规则几点触发」。
 
@@ -1517,7 +1571,7 @@ RBAC 只读查询：按 `target` 查概览/角色/用户绑定/权限码，典�
 - 真源是 `hp_custom_rules`，`webhookIds` 来自 `hp_rule_webhooks` 与 `hp_webhooks` 关联子查询；删规则时关联行外键级联清理。
 - `enabled_only` 只做 `Boolean` 转换、不做类型校验，传错类型会静默开启过滤，这是最常见误用。
 - 返回配置快照，不保证规则此刻在跑；进程存活用 `query_system_status` / `query_service_status`；`lastTriggeredAt` 由守护进程维护，`custom_content` / `output_mode` 恒空。', '{"type":"object","properties":{"enabled_only":{"type":"boolean","description":"只返回已启用的规则，默认 false"}}}', '["rules:view"]', 1, 0),
-  ('query_service_status', '返回两段服务状态：`web_service` 读 `web.pid` 用 `kill -0` 判活、失效回退 `lsof` 查 9527；`launcher` 用 `lsof` 查 9527 LISTEN 进程（不读 `launcher.pid`），带 `running`/`pid`。问「Web 服务起来了吗」时用；查整机资源用 `query_system_status`，启停用 `manage_service`（需 `user_consent_phrase`）。只读，需 `web-service:view`。', 'read', '["query_service_status"]', '# query_service_status
+  ('query_service_status', '返回两段服务状态：`web_service` 读 `web.pid` 用 `kill -0` 判活、`launcher` 用 `lsof` 查 9527 LISTEN 进程，带 `running` / `pid`。「Web 服务起来了吗」时用；启停用 `manage_service`（需 `user_consent_phrase`）。只读无入参，需 `web-service:view`。', 'read', '["query_service_status"]', '# query_service_status
 
 Web 服务运行状态只读快照：并发取两段进程状态并给 `running`、`pid` 与端口标签，典型触发是「Web 服务现在是起来的吗」「9527 端口有没有在监听」。
 
@@ -1553,7 +1607,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 旧口径「3001 launcher 常驻进程（`launcher.pid`）」与实现不符：`launcher` 分支来自 `lsof` 查 9527 端口 LISTEN，不读 `launcher.pid`；按实现表述，别声称查了 3001 进程。
 - `running` 只表示 PID 存在或端口有监听，不代表服务健康、接口可用，别断言「一切正常」。
 - 依赖 `lsof` 与 `kill -0`，命令不可用或权限不足时可能漏判；`pid=null` 只说明本次没探到，不等于可以自行拉起服务。', '{"type":"object","properties":{}}', '["web-service:view"]', 1, 0),
-  ('query_system_status', '无参数只读返回主机状态：`os`/内核/CPU 核数/Node 版本、内存与磁盘占用（取不到为 `null`）、运行时长，及 `reminder_daemon`、`annual_scheduler` 存活与 PID。问「服务器状态怎么样」「内存还剩多少」「守护进程活着吗」时用；查 9527/3001 进程用 `query_service_status`，启停用 `manage_service`。不返回状态键数量、不启停进程，需 `dashboard:view` 或 `daemon:view`。', 'read', '["query_system_status"]', '# query_system_status
+  ('query_system_status', '无参数只读返回主机状态：`os` / 内核 / CPU 核数 / Node 版本、内存与磁盘占用、运行时长，及 `reminder_daemon`、`annual_scheduler` 存活与 PID。「服务器状态怎么样」时用；启停用 `manage_service`。需 `dashboard:view` 或 `daemon:view`。', 'read', '["query_system_status"]', '# query_system_status
 
 服务器运行状态快照：汇总主机/操作系统/运行时、内存与磁盘占用、运行时长与两个自研守护进程存活情况，典型触发是「服务器现在状态怎么样」「内存还剩多少」「提醒守护进程还活着吗」。
 
@@ -1591,7 +1645,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 底层读守护进程 PID 文件时会顺带清理残留或按 `ps` 结果补写 PID 文件，这是状态读取的自愈行为，不代表本工具可管理进程。
 - 内存来自 `os.totalmem()`/`os.freemem()`、磁盘来自 `df -Pk /`，是整机/根分区口径，不是某进程占用；`used_percent` 为四舍五入整数。
 - 两个守护进程判定口径不同：`reminder_daemon` 有 `ps` 兜底，`annual_scheduler` 只看 PID 文件，文件丢失时后者显示未运行；与 `query_service_status` 分工要讲清。', '{"type":"object","properties":{}}', '["dashboard:view","daemon:view"]', 1, 0),
-  ('query_webhooks', '从 `hp_webhooks` 列企业微信机器人，返回 `id`、`name`、`style`、脱敏 `url` 及 `total`。问「配了哪些 webhook」「有几个推送群」时用；增删改用 `manage_webhook`，推送用 `send_wecom_message`（需 `user_consent_phrase`），定时用 `create_rule`。只读无参，`url` 只留协议/域名/路径加 `?***`，`key` 不展示，需 `webhook:view`。', 'read', '["query_webhooks"]', '# query_webhooks
+  ('query_webhooks', '从 `hp_webhooks` 列企业微信机器人，返回 `id`、`name`、`style`、脱敏 `url` 及 `total`。「配了哪些 webhook」时用；增删改用 `manage_webhook`，推送用 `send_wecom_message`。只读无参，`url` 只留协议 / 域名 / 路径加 `?***`、`key` 不展示；需 `webhook:view`。', 'read', '["query_webhooks"]', '# query_webhooks
 
 企业微信机器人（Webhook）清单：读 `hp_webhooks` 返回配置列表并做 URL 脱敏，典型触发是「现在配了哪些 webhook」「有几个推送群」「某个机器人的 id 是多少」。
 
@@ -1632,7 +1686,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - URL 强制脱敏，`key` 属于敏感凭据，绝不能展示、猜测或写入回答；不要把脱敏串当成可直接调用的完整地址。
 - 查询类问题（「有没有」「查一下」）禁止用 `send_wecom_message` 代替；只有用户明确要求推送时才走推送工具。
 - 机器人数量可能变化，回答以本次返回为准，不要沿用上一轮的 `total`。', '{"type":"object","properties":{}}', '["webhook:view"]', 1, 0),
-  ('query_workday', '调用 `scripts/tools/workday_query.sh` 判定某日或连续多日是否上班（法定节假日、公司特别假、调休上班日）。「今天/明天上班吗」「这周哪几天上班」「最近一个月有哪些假期」时用；查规则配置用 `query_rules`、看节假日源文件用 `read_project_file`，别用模型知识推断周末即放假。无必填参数，`date` 须为 `YYYY-MM-DD`（缺失或格式不符按今天兜底），`days` 默认 1、上限 31；只读，返回逐日星期、放假/调休与区间汇总。', 'read', '["query_workday"]', '# query_workday
+  ('query_workday', '调用 `scripts/tools/workday_query.sh` 判定某日或连续多日是否上班（法定节假日、公司特别假、调休上班日）。「今天 / 明天上班吗」「这周哪几天上班」时用；查规则配置用 `query_rules`，别用模型知识推断周末即放假。`date` 须 `YYYY-MM-DD`、`days` 默认 1 上限 31；只读，返回逐日星期、放假 / 调休与区间汇总。', 'read', '["query_workday"]', '# query_workday
 
 调用 `scripts/tools/workday_query.sh` 判定某日或连续多日是否上班，节假日口径来自 `scripts/holiday_config.sh`（国务院通知 + 公司特别假，标记 2 放假、3 调休上班），典型问法是「今天/明天上班吗」「这周哪几天上班」「最近一个月有哪些假期」。
 
@@ -1668,7 +1722,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 判定优先级：调休上班（标记 3）> 放假（标记 2）> 周一至周五为工作日；周末默认休息日，别用常识补。
 - `date` 只校验格式，`2026-02-30` 这类非法日期会传给脚本自行处理，发现结果异常要提示用户核对日期。
 - 一次最多 31 天，需要跨月/全年时分段多次查询再合并，不要一次塞 365 天。', '{"type":"object","properties":{"date":{"type":"string","description":"起始日期 YYYY-MM-DD，不传则从今天开始"},"days":{"type":"number","description":"连续查询天数，默认 1，最大 31"}}}', '["cache:view"]', 1, 0),
-  ('read_project_file', '按白名单只读查看项目单个文件（带行号）。「某段逻辑怎么写的」「看 `scripts/xxx.sh` 前 80 行」时用，先 `query_project_map` 定位；`docs/` 文档用 `query_knowledge`。只允许 `scripts`、`sql`、`web/utils`、`web/routes`、`web/types`、`web/frontend/src` 与根目录 `README.md`/`CHANGELOG`/`CONTRIBUTING.md`；`path` 必填，超 8000 字符截断。', 'read', '["read_project_file"]', '# read_project_file
+  ('read_project_file', '按白名单只读查看项目单个文件（带行号）。「看 `scripts/xxx.sh` 前 80 行」时用，先 `query_project_map` 定位；`docs/` 文档用 `query_knowledge`。只允许 `scripts`、`sql`、`web/` 下指定目录与根目录文档；`path` 必填，超 8000 字符截断。', 'read', '["read_project_file"]', '# read_project_file
 
 按白名单只读查看项目里单个文件的内容（带行号），用于回答「这段逻辑怎么写的」这类必须看源码的问题。
 
@@ -1705,7 +1759,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 白名单不含 `docs/`；根目录只认上述三个文件，其余根目录文件一律拒绝。
 - 8000 字符上限作用于带行号文本而非原文件；截断后别当成完整文件作答。
 - 禁止段逐段检查，白名单目录里的 `.cache`、`dist` 子目录同样拒绝。', '{"type":"object","required":["path"],"properties":{"path":{"type":"string","description":"相对项目根的文件路径"},"limit":{"type":"number","description":"读取行数，默认 200，最大 500"},"offset":{"type":"number","description":"起始行号（从 1 开始），默认 1"}}}', '["project:view"]', 1, 0),
-  ('request_approval', '把副作用操作挂起为人工审批单（`hp_ai_approvals`）而不当场执行。「先别发，等我确认」「走一下审批」时用；只读查询直接用 `query_config`/`query_logs`，用户没要求确认的推送/脚本直接用 `send_wecom_message`/`trigger_script`。`tool` 必须是 14 个副作用工具之一，`args` 为完整参数，`reason` 必填；严格模式下 `MUTATION_TOOLS` 自动建单，不要重复调用；建单不等于已执行。', 'action', '["request_approval"]', '# request_approval
+  ('request_approval', '把副作用操作挂起为人工审批单（`hp_ai_approvals`）而不当场执行。「先别发，等我确认」时用；未要求确认的推送 / 脚本直接用 `send_wecom_message` / `trigger_script`。`tool` 必须是副作用工具白名单之一，`args` 为完整参数、`reason` 必填；严格模式自动建单，建单不等于已执行。', 'action', '["request_approval"]', '# request_approval
 
 把副作用操作挂起为一张人工审批单（`hp_ai_approvals`）而不当场执行；典型触发是「先别发，等我确认」「走一下审批」。
 
@@ -1721,14 +1775,14 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 查进度别用 `query_permission_requests`，它读页面权限申请，不是 hp_ai_approvals。
 
 ## 用法
-`tool` 须是 `APPROVABLE_TOOLS`（= `SIDE_EFFECT_TOOLS`）之一：`send_wecom_message`、`trigger_script`、`manage_service`、`create_rule`、`annual_update`、`manage_rule`、`update_config`、`manage_rbac`、`manage_logs`、`manage_webhook`、`manage_knowledge`、`update_api_item_doc`、`create_skill_doc`、`skill_store`；否则返回「不支持审批的工具」并列出可用项。`args` 填该工具完整参数，实现不校验、缺省按 `{}` 存；`reason` trim 后必须非空。防重：`listApprovals()`（最多 200 条）里已有 `pending` 且 `tool` 相同、`JSON.stringify(args)` 相同的单，返回其 `approval_id`、`status`、`duplicate: true`。新单写入 hp_ai_approvals，记发起人邮箱与会话 ID，id 形如 `apr_<时间戳>_<随机串>`，`status: pending`，`data` 只有 `approval_id` 与 `status`。作答告知审批单 ID 与待执行内容，强调尚未执行，由超级管理员在「AI 审批」页拍板。
+`tool` 须是 `APPROVABLE_TOOLS`（= `SIDE_EFFECT_TOOLS`）之一：{{APPROVABLE_TOOLS}}；否则返回「不支持审批的工具」并列出可用项。清单由代码常量在载入时注入，新增工具无需改本说明书。`args` 填该工具完整参数，实现不校验、缺省按 `{}` 存；`reason` trim 后必须非空。防重：`listApprovals()`（最多 200 条）里已有 `pending` 且 `tool` 相同、`JSON.stringify(args)` 相同的单，返回其 `approval_id`、`status`、`duplicate: true`。新单写入 hp_ai_approvals，记发起人邮箱与会话 ID，id 形如 `apr_<时间戳>_<随机串>`，`status: pending`，`data` 只有 `approval_id` 与 `status`。作答告知审批单 ID 与待执行内容，强调尚未执行，由超级管理员在「AI 审批」页拍板。
 
 ## 参数说明
 
 | 参数名 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `args` | object | 是 | 待审批工具的完整入参，与直接调用一致；实现取 `args.args ?? {}`，不校验字段，序列化后用于防重比较 |
-| `tool` | string | 是 | 待审批工具名，trim 后须属于 `APPROVABLE_TOOLS`（14 个副作用工具）；只读工具或不存在的名字一律拒绝 |
+| `tool` | string | 是 | 待审批工具名，trim 后须属于 `APPROVABLE_TOOLS`（全部副作用工具）；只读工具或不存在的名字一律拒绝 |
 | `reason` | string | 是 | 申请理由与影响面，trim 后不能为空；严格模式下 agent-loop 也把它当自动建单理由 |
 
 ## 步骤
@@ -1741,8 +1795,9 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 ## 注意事项
 - 权限码 `ai-approvals:edit`。
 - 建单不等于执行：审批人权限不足或不是超级管理员时执行被拒，发起人不能靠审批绕过。
-- `args` 不要塞一次性凭证（如 `create_rule` 的 `preview_token`），自动建单会剔除。', '{"type":"object","required":["tool","args","reason"],"properties":{"args":{"type":"object","description":"该工具的完整参数（与直接调用时一致）"},"tool":{"type":"string","description":"待审批的工具名，必须是副作用工具之一：send_wecom_message / trigger_script / manage_service / create_rule / annual_update / manage_rule / update_config / manage_rbac / manage_logs / manage_webhook / manage_knowledge / update_api_item_doc / create_skill_doc / skill_store"},"reason":{"type":"string","description":"申请理由：为什么要做这件事、影响面是什么"}}}', '["ai-approvals:edit"]', 1, 0),
-  ('send_wecom_message', '把已有的查询结果或用户原文立即推送到企微群（`hp_webhooks` 里全部机器人）。「把刚才的结果发到群里」「提醒大家明天放假」时用；「查看/有没有」类查询用 `query_config`/`query_logs`，定时/每天推送用 `create_rule`，等待确认用 `request_approval`。`content` 与 `user_consent_phrase` 均必填，后者须摘录用户原话、≤100 字且禁止编造；全部机器人成功才返回 `all_success: true`，副作用操作不重试。', 'action', '["send_wecom_message"]', '# send_wecom_message
+- `args` 不要塞一次性凭证（如 `create_rule` 的 `preview_token`），自动建单会剔除。
+- `manage_greetings` 已列入 `APPROVABLE_TOOLS`：用户明确要求走审批时用 `tool=manage_greetings`，`args` 必带 `user_consent_phrase`；未要求审批时直接写库即可。', '{"type":"object","required":["tool","args","reason"],"properties":{"args":{"type":"object","description":"该工具的完整参数（与直接调用时一致）"},"tool":{"type":"string","description":"待审批的工具名，必须是副作用工具之一：{{APPROVABLE_TOOLS}}"},"reason":{"type":"string","description":"申请理由：为什么要做这件事、影响面是什么"}}}', '["ai-approvals:edit"]', 1, 0),
+  ('send_wecom_message', '把已有的查询结果或用户原文立即推送到企微群（`hp_webhooks` 里全部机器人）。「把刚才的结果发到群里」时用；定时推送用 `create_rule`，等待确认用 `request_approval`。`content` 与 `user_consent_phrase` 均必填，后者须摘录用户原话、≤100 字；全部成功才 `all_success: true`，不重试。', 'action', '["send_wecom_message"]', '# send_wecom_message
 
 把已有的查询结果或对话内容立即推送到企业微信群（`hp_webhooks` 里配置的全部机器人），典型触发是「把刚才的结果发到群里」「提醒大家明天放假」。
 
@@ -1780,7 +1835,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 用户同意按语义意图判断：不要因原话没出现「推送」就编造短语，也不要把「查一下有没有」当推送意图。
 - 企微 markdown 不支持表格，工具只做表格转列表与换行还原，不做长度截断；过长正文需自行精简。
 - `content` 里不要带密钥等敏感信息：工具没有脱敏逻辑，会原样发到群。', '{"type":"object","required":["content","user_consent_phrase"],"properties":{"content":{"type":"string","description":"推送内容（Markdown），须来自上游工具返回或用户原文"},"user_consent_phrase":{"type":"string","description":"从用户原话中摘录、能体现推送意图的短语，禁止编造"}}}', '["webhook:edit"]', 1, 0),
-  ('translate', '调用 MyMemory 免费接口把不超过 500 字符的短文本译成指定语言（无需 API Key）。「这句报错什么意思」「把标题译成英文」时用；超 500 字符的长文需自行分段，取项目文件片段用 `read_project_file`，本地文档用 `query_knowledge`，最新事实用 `web_search`。`text` 必填，`target` 默认 `zh-CN`，`source` 默认 `auto`（实现按含中文判 `zh-CN`、否则 `en`）；超时 10 秒，命中日限额会返回失败。', 'read', '["translate"]', '# translate
+  ('translate', '调用 MyMemory 免费接口把不超过 500 字符的短文本译成指定语言（无需 API Key）。「这句报错什么意思」「把标题译成英文」时用；超 500 字符需自行分段，本地文档用 `query_knowledge`，最新事实用 `web_search`。`text` 必填，`target` 默认 `zh-CN`、`source` 默认 `auto`；超时 10 秒，命中日限额返回失败。', 'read', '["translate"]', '# translate
 
 调用 MyMemory 免费公开接口做 ≤500 字符短文本互译（无需 API Key），适合把报错信息、标题、接口返回的英文短句快速看懂。
 
@@ -1818,7 +1873,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - `source: auto` 只是「是否含中文字符」的二选一判断，不是真实语种识别；日/韩/法文等会误判为 `en`，需显式指定 `source`。
 - 译文可能包含接口限额警告，命中时工具返回 `ok:false`，不要把警告当译文展示。
 - 语言码无白名单校验，写错会由接口返回无结果，如实反馈。', '{"type":"object","required":["text"],"properties":{"text":{"type":"string","description":"待翻译内容（≤500 字符）"},"source":{"type":"string","description":"源语言代码，默认 auto（自动识别）"},"target":{"type":"string","description":"目标语言代码，默认 zh-CN（英文填 en）"}}}', '["cache:view"]', 1, 0),
-  ('trigger_script', '执行 `scripts/` 与 `scripts/tools/` 下的 `.sh` 脚本，是出图唯一入口，不传 `script_name` 返回清单。「现在跑一下生日提醒」「给我一张天气卡片」时用；纯查询用 `query_config`，只列清单用 `list_scripts`，定时需求用 `create_rule`。执行时 `script_name`、`user_consent_phrase` 必填（摘录原话、≤100 字），还需 `trigger:*:edit` 或 `skill-map:edit`。', 'action', '["trigger_script"]', '# trigger_script
+  ('trigger_script', '执行 `scripts/` 下的 `.sh` 脚本，是出图唯一入口，不传 `script_name` 返回清单。「给我一张天气卡片」时用；只列清单用 `list_scripts`，定时需求用 `create_rule`。执行时 `script_name`、`user_consent_phrase` 必填，还需 `trigger:*:edit` 或 `skill-map:edit`。', 'action', '["trigger_script"]', '# trigger_script
 
 执行 `scripts/` 与 `scripts/tools/` 下的 `.sh` 脚本，是脚本执行与出图的唯一入口；不传 `script_name` 时只读返回清单。
 
@@ -1854,7 +1909,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 ## 注意事项
 - 副作用工具，Schema 权限码 `trigger:view` 只决定可见性；执行另需 `trigger:*:edit` 或 `skill-map:edit`。
 - 出图入库失败时本地 PNG 仍被清理，`stderr` 有「[卡片入库失败]」，别声称图片已生成。', '{"type":"object","properties":{"script_name":{"type":"string","description":"脚本名（不含路径），如 birthday_reminder.sh / weather_card_gen.sh；不传则返回可用脚本清单"},"user_consent_phrase":{"type":"string","description":"执行时必填：从用户原话中摘录、能体现执行意图的短语，禁止编造"},"args":{"type":"array","items":{"type":"string"},"maxItems":8,"description":"可选：脚本位置参数，仅当脚本需要入参时传（如二维码内容、图表 JSON）"}}}', '["trigger:view"]', 1, 0),
-  ('update_api_item_doc', '把审批通过的 Markdown 说明写回 `hp_api_items.doc_markdown`（只改该列与 `updated_at`）。为接口补说明走审批时用；查 `item_key` 用 `list_apis`，改配置用 `update_config`。`item_key`、`doc_markdown` 必填，首字符须为 `#`、≤65536 字节，`reason`/`summary` 不入库；属 `MUTATION_TOOLS`，须超级管理员通过后执行，权限码 `api-management:edit`。', 'mutation', '["update_api_item_doc"]', '# update_api_item_doc
+  ('update_api_item_doc', '把审批通过的 Markdown 说明写回 `hp_api_items.doc_markdown`。为接口补说明走审批时用；查 `item_key` 用 `list_apis`。`item_key`、`doc_markdown` 必填，首字符须为 `#`、≤65536 字节；属 `MUTATION_TOOLS`，须超管通过后执行，需 `api-management:edit`。', 'mutation', '["update_api_item_doc"]', '# update_api_item_doc
 
 把审批通过的 Markdown 说明写回 `hp_api_items.doc_markdown`，只更新文档列与 `updated_at`；用于给接口补使用说明。
 
@@ -1891,45 +1946,44 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 写库工具（mutation），权限码 `api-management:edit`；`SIDE_EFFECT_TOOLS` 之一，串行执行、失败不重试。
 - 落库字段只有 `doc_markdown` 与 `updated_at`，`reason`、`summary` 都不写入。
 - `item_key` 猜错不会新建条目，只返回「API 条目不存在」；务必先 `list_apis`。', '{"type":"object","required":["item_key","doc_markdown"],"properties":{"reason":{"type":"string","description":"申请理由，便于审批列表阅读；不会写入数据库"},"summary":{"type":"string","description":"一句话摘要，便于审批列表阅读；不会写入数据库"},"item_key":{"type":"string","description":"API 条目 item_key，必须来自 list_apis，不可猜测"},"doc_markdown":{"type":"string","description":"完整的 Markdown 使用说明，必填，首行必须是 # 标题"}}}', '["api-management:edit"]', 1, 0),
-  ('update_config', '修改 `web/.env` 中已存在的键（兼容回退 `scripts/.env`）。「把企微机器人地址换一下」时用；只读查键名用 `query_config`，改规则用 `create_rule`，改机器人列表用 `manage_webhook`。`key`、`value` 必填，新增键与值无变化会被拒；敏感键（`KEY`/`SECRET`/`TOKEN`/`PASSWORD`/`WEBHOOK`/`DSN`）只回显脱敏值；改完需重启 Web 服务。', 'mutation', '["update_config"]', '# update_config
+  ('update_config', '修改 `hp_env_config` 中已存在的键（同 Web「系统配置」页）。「把企微机器人地址换一下」时用；只读查键名用 `query_config`。`key`、`value` 必填，新增键与值无变化会被拒；敏感键（`KEY` / `SECRET` / `TOKEN` / `PASSWORD` / `WEBHOOK` / `DSN`）只回显脱敏值，写库后立即生效。', 'mutation', '["update_config"]', '# update_config
 
-修改系统配置 `web/.env`（兼容回退 `scripts/.env`）中已存在的某个键，典型场景是「把企微机器人地址换一下」「高德 Key 换成 xxx」「关掉某个开关」。
+修改 `hp_env_config`（Web「系统配置」页维护的运行时配置唯一真源）中已存在的某个键，典型场景是「把企微机器人地址换一下」「高德 Key 换成 xxx」「关掉某个开关」。写库后立即生效，无需重启 Web 服务。
 
 ## 何时使用
-- 用户明确要改某个配置值，且该键已在 `.env` 里存在；
+- 用户明确要改某个配置值，且该键已在 `hp_env_config` 里存在；
 - 需要清空某配置时把 `value` 传空串；
-- 改完提醒用户重启 Web 服务。
+- 改完说明「写入数据库后立即生效」，巡检 / 调度类键在下一轮循环（60 秒内）刷新。
 
 ## 何时不用
 - 只读查看配置用 `query_config`（敏感键脱敏）；不确定键名先用它查；
 - 想新增一个键一律拒绝，错误里会列出现有键的前 20 个；不是本工具能力；
 - 改定时规则用 `create_rule`/`manage_rule`，改 Webhook 机器人列表用 `manage_webhook`，改接口文档用 `update_api_item_doc`，改权限用 `manage_rbac`；
-- 重启服务用 `manage_service`，本工具只写文件不重启。
+- `web/.env` 只保留 `DB_*` 引导连接，本工具不写 `.env`、不需要重启服务。
 
 ## 用法
-`key`、`value` 都 trim：`key` 为空返回「key 不能为空：先用 query_config 查看可修改的配置键」，不匹配 `^[A-Za-z0-9_]+$` 返回「key 只能包含字母数字下划线」（允许小写与数字）。随后 `readEnvFile()` 解析当前 `.env`（跳过注释与无 `=` 的行）：`key` 不在其中返回「配置里不存在键 X，不允许新增。现有键（前 20 个）：…」；新值与当前值完全相同返回「X 的新值与当前值相同，无需修改」，不写入。写入用 `writeEnvFile({ [key]: formatEnvValue(value) })`：值含空格或 `|`、`&`、`$` 等 shell 特殊字符时自动补引号（已带成对引号则原样），避免 `source .env` 被拆成命令；逐行替换并保留注释与其它键。键名命中 `/KEY|SECRET|TOKEN|PASSWORD|WEBHOOK|DSN/i` 视为敏感，`before`/`after` 用 `****` 或「前 4 位 + **** + 后 2 位」脱敏，空值显示「（空）」，不回显密钥原文。返回 `data` 含 `key`、`changed: true`、`before`、`after`、`sensitive`、`restart_hint`（多数配置需重启 Web 服务，可用 `manage_service` 重启）。作答按脱敏值说明改动并转述重启提示。
+`key`、`value` 都 trim：`key` 为空返回「key 不能为空：先用 query_config 查看可修改的配置键」，不匹配 `^[A-Za-z0-9_]+$` 返回「key 只能包含字母数字下划线」（允许小写与数字）。随后 `readEnvConfigMap()` 读 `hp_env_config`：`key` 不在其中返回「配置里不存在键 X，不允许新增。现有键（前 20 个）：…」；新值与当前值完全相同返回「X 的新值与当前值相同，无需修改」，不写入。写入用 `upsertEnvConfig({ [key]: value })` 直接写库、值原样保存，不需要为 shell source 补引号。键名命中 `/KEY|SECRET|TOKEN|PASSWORD|WEBHOOK|DSN/i` 视为敏感，`before`/`after` 用 `****` 或「前 4 位 + **** + 后 2 位」脱敏，空值显示「（空）」，不回显密钥原文。返回 `data` 含 `key`、`changed: true`、`before`、`after`、`sensitive`、`restart_hint`（内容为「配置写入 hp_env_config 后立即生效；巡检/调度类键在下一轮循环（60 秒内）刷新」）。作答按脱敏值说明改动并转述生效时机，不要让用户去重启服务。
 
 ## 参数说明
 
 | 参数名 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `key` | string | 是 | 配置键名，trim 后须匹配 `^[A-Za-z0-9_]+$`；必须已存在于 `.env`，不存在即拒绝新增；先用 `query_config` 确认 |
-| `value` | string | 是 | 新值，trim 后写入；传空串表示清空该配置；与当前值相同会被拒绝；含空格或 shell 特殊字符时实现自动加引号 |
+| `key` | string | 是 | 配置键名，trim 后须匹配 `^[A-Za-z0-9_]+$`；必须已存在于 `hp_env_config`，不存在即拒绝新增；先用 `query_config` 确认 |
+| `value` | string | 是 | 新值，trim 后原样写库；传空串表示清空该配置；与当前值相同会被拒绝 |
 
 ## 步骤
 1. 先用 `query_config`（可带 `keyword`）确认键名存在、看清当前值是否脱敏。
 2. 填 `key`、`value` 调用 `update_config`；敏感值不要在对话里复述原文。
-3. `ok:true` 时按 `before`/`after`（可能已脱敏）与 `sensitive` 说明改了什么，并提醒按 `restart_hint` 重启 Web 服务。
+3. `ok:true` 时按 `before`/`after`（可能已脱敏）与 `sensitive` 说明改了什么，并转述「立即生效 / 调度键下一轮循环刷新」。
 4. `ok:false` 时：键不存在→改查 `query_config` 拿正确键名，不要新增；值相同→说明无需修改；字符非法→换成字母数字下划线。
-5. 需要立即生效时用 `manage_service` 重启或让用户手动重启，本工具不会自动重启。
 
 ## 注意事项
-- 写文件工具（mutation），权限码 `config:edit`；在 `MUTATION_TOOLS` 里，严格模式自动建审批单不当场写；也是 `SIDE_EFFECT_TOOLS`，串行不重试。
-- 只允许改已存在的键；`writeEnvFile` 虽具备追加能力，但 `validateEnv` 已挡住新增，别承诺能加键。
-- 改的是 `.env` 文件而非数据库；配置写错可能让服务起不来。
-- `value` 会被 trim，前后空格会丢失；含 `|`/`&`/`$` 的值由实现自动加引号，不要自己再叠引号。
+- 写库工具（mutation），权限码 `config:edit`；在 `MUTATION_TOOLS` 里，严格模式自动建审批单不当场写；也是 `SIDE_EFFECT_TOOLS`，串行不重试。
+- 只允许改已存在的键；`validateEnv` 已挡住新增，别承诺能加键。
+- 改的是 `hp_env_config` 而非 `.env` 文件；`AI_PERSONA` 等多行正文也是普通配置项，配置写错会影响运行时行为。
+- `value` 会被 trim，前后空格会丢失；值原样入库，不要自己再叠引号。
 - 敏感判定是键名子串匹配，比 `query_config` 的边界正则更宽松，命中即脱敏。', '{"type":"object","required":["key","value"],"properties":{"key":{"type":"string","description":"配置键名（大写下划线，如 AMAP_KEY）；先用 query_config 确认"},"value":{"type":"string","description":"要写入的值；传空串表示清空该配置"}}}', '["config:edit"]', 1, 0),
-  ('web_search', '调用智谱 `/web_search` 联网检索返回标题/链接/摘要。时效性或本地知识不足时用；站内日志/规则/缓存用 `query_logs`/`query_rules`/`query_cache`，本地文档用 `query_knowledge`。`query` 必填，`count` 默认 5 上限 10；`engine` 四值中仅 `search-std`、`search-pro` 生效，`search-pro-quark`/`search-pro-sogou` 静默回退 `search-std`；失败不重试。', 'read', '["web_search"]', '# web_search
+  ('web_search', '调用智谱 `/web_search` 联网检索返回标题 / 链接 / 摘要。时效性或本地知识不足时用；站内数据用 `query_logs` / `query_rules`，本地文档用 `query_knowledge`。`query` 必填，`engine` 仅 `search-std`、`search-pro` 生效，其余静默回退 `search-std`；失败不重试。', 'read', '["web_search"]', '# web_search
 
 调用智谱 `/web_search` 做联网检索，返回精简后的标题/链接/媒体/发布日期/摘要，供回答新闻、行情、最新动态等时效性问题。
 
@@ -1965,5 +2019,85 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 只读，权限码 `ai-web-search:view`；列入 `NO_RETRY_TOOLS`，失败不重试，避免重复计费。
 - `engine` 的 Schema 与实现不一致：`search-pro-quark`、`search-pro-sogou` 静默变 `search-std`，别承诺用了夸克/搜狗渠道。
 - `snippet` 最多 500 字符，`content_size` 固定 `medium`。', '{"type":"object","required":["query"],"properties":{"count":{"type":"number","description":"返回条数，默认 5，最大 10"},"query":{"type":"string","description":"检索关键词或自然语言问题"},"engine":{"enum":["search-std","search-pro","search-pro-quark","search-pro-sogou"],"type":"string","description":"检索引擎，默认 search-std，search-pro 质量更高，search-pro-quark 和 search-pro-sogou 为特定渠道。"},"recency":{"enum":["oneDay","oneWeek","oneMonth","oneYear","noLimit"],"type":"string","description":"时效过滤，默认 noLimit；问\\"今天/最新\\"类问题建议传 oneDay 或 oneWeek"}}}', '["ai-web-search:view"]', 1, 0);
+
+-- manage_greetings：工具注册表有它但技能表漏登记，补一条完整说明书（INSERT IGNORE 幂等）
+INSERT IGNORE INTO `hp_ai_skill_docs`
+  (`name`, `description`, `effect`, `tools`, `content`, `parameters`, `required_permissions`, `enabled`, `is_system`) VALUES
+  ('manage_greetings', '写入「节日祝福语」库：`upsert` / `create` / `update` / `delete`，单条或 `items` 批量改分组、名称与正文。「更新立春祝福语」时用；只读清单用 `query_greetings`。需 `greetings:edit` 权限与 `user_consent_phrase`（原话摘录、≤100 字），`items` 最多 50 条。', 'mutation', '["manage_greetings"]', '# manage_greetings
+
+写入「节日祝福语」库：`upsert` / `create` / `update` / `delete`，单条或 `items` 批量改分组、名称与正文。
+
+## 何时使用
+- 「更新立春祝福语」「新增一条生日模板」「删掉春节祝福语」这类明确的内容编辑需求。
+- 一次要改 / 加多组多条数据时传 `items`。
+
+## 何时不用
+- 只读清单、按名称或正文搜索 → `query_greetings`；查三餐寄语用 `query_reminder_quotes`。
+- 改消息模板去 Web「消息模板」页；改提醒规则用 `create_rule` / `manage_rule`。
+- 用户明确要求审批 → `request_approval`，不要直接写库。
+
+## 用法
+- `action` 默认 `upsert`（有则改、无则加），只接受 `upsert` / `create` / `update` / `delete`。
+- 单条时直接传 `group` / `name` / `content` / `id`；批量时传 `items` 数组（最多 50 条），元素字段同单条，缺省字段继承顶层（多条时只共享 `group`）。
+- 命名型分组 `id` 为 `<group>::<name>`，`birthday` 为 `birthday::<index>` 且 `name` 为空串；`id` 可代替 `group` + `name` 定位。
+- `group` 必须是 5 个已登记分组之一；`new_group` / `new_name` 用于改组改名；`delete` 不传 `content`。
+- 演算只在内存进行，任一条失败整批不写；全部成功后事务内整表写回 `hp_greetings` 并重建索引。
+- `content` 保留换行与 Markdown，单条上限 64KB；`name` 上限 100 字符且不能含 `::`。
+
+## 参数说明
+
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `action` | string | 否 | 默认 `upsert`；可选 `create` / `update` / `delete` |
+| `items` | array | 否 | 批量条目（最多 50 条），元素字段同下列单条参数，缺省字段继承顶层（多条时只共享 `group`） |
+| `group` | string | 否 | 5 个已登记分组之一，如 `solar_terms` / `birthday`；`items` 元素未给 group 时作为公共分组 |
+| `name` | string | 否 | 命名型分组必填（或给 `id`），`birthday` 分组不用 |
+| `content` | string | 否 | 新正文，可含换行与 Markdown；`delete` 时不传 |
+| `id` | string | 否 | `query_greetings` 返回的条目 id，可代替 `group` + `name` |
+| `new_name` | string | 否 | 改名后的名称 |
+| `new_group` | string | 否 | 改组后的分组 |
+| `user_consent_phrase` | string | 是 | 用户原话摘录，≤100 字，禁止编造 |
+
+## 步骤
+1. 先用 `query_greetings` 查到目标条目的 `id` / `group` / `name`，避免新建出重复条目。
+2. 组织 `action` 与单条参数或 `items`，摘录用户原话填 `user_consent_phrase`。
+3. 工具先校验 `greetings:edit` 权限与 consent，再整批演算，全部成功才写库。
+4. 按返回的 `changes`（新建 / 更新 / 删除条数）与 `total` 作答。
+
+## 注意事项
+- 写动作列在 `SIDE_EFFECT_TOOLS`（串行、失败不重试），但刻意不在 `MUTATION_TOOLS`：等价于 Web 页保存，严格模式不当场建审批单。
+- `birthday` 是模板池，`update` / `delete` 必须用 `id` 指定；命名型分组改名后不能与已有条目重名。
+- 整表写回，一次 `items` 最多 50 条；`total` 是写库后全库条数，不是本次变更数。', '{"type":"object","properties":{"action":{"enum":["upsert","create","update","delete"],"type":"string","description":"写动作，默认 upsert"},"items":{"type":"array","description":"批量条目（最多 50 条），元素字段同单条参数，缺省字段继承顶层（多条时只共享 group）"},"group":{"type":"string","description":"目标分组，5 个已登记枚举之一；items 元素未给 group 时作为公共分组"},"name":{"type":"string","description":"目标名称，命名型分组必填或给 id"},"content":{"type":"string","description":"新正文，可含换行与 Markdown"},"id":{"type":"string","description":"query_greetings 返回的条目 id"},"new_name":{"type":"string","description":"改名后的名称"},"new_group":{"type":"string","description":"改组后的分组"},"user_consent_phrase":{"type":"string","description":"用户原话摘录，不超过 100 字"}}}', '["greetings:edit"]', 1, 0);
+
+-- request_approval：审批工具清单改为 {{APPROVABLE_TOOLS}} 运行时派生，清理历史行里写死的枚举
+-- 兼容「补 manage_greetings 前后」两种旧清单；只命中仍带枚举的行，管理页其他改动不被覆盖
+UPDATE `hp_ai_skill_docs`
+SET `description` = REPLACE(`description`, '（含 `manage_greetings`）', ''),
+    `content` = REPLACE(
+      REPLACE(`content`, '`send_wecom_message`、`trigger_script`、`manage_service`、`create_rule`、`annual_update`、`manage_rule`、`update_config`、`manage_rbac`、`manage_logs`、`manage_webhook`、`manage_knowledge`、`update_api_item_doc`、`create_skill_doc`、`manage_greetings`、`skill_store`', '{{APPROVABLE_TOOLS}}'),
+      '`send_wecom_message`、`trigger_script`、`manage_service`、`create_rule`、`annual_update`、`manage_rule`、`update_config`、`manage_rbac`、`manage_logs`、`manage_webhook`、`manage_knowledge`、`update_api_item_doc`、`create_skill_doc`、`skill_store`', '{{APPROVABLE_TOOLS}}'),
+    `parameters` = JSON_SET(`parameters`, '$.properties.tool.description',
+      '待审批的工具名，必须是副作用工具之一：{{APPROVABLE_TOOLS}}')
+WHERE `name` = 'request_approval'
+  AND (JSON_EXTRACT(`parameters`, '$.properties.tool.description') LIKE '%send_wecom_message / trigger_script / manage_service%'
+       OR `content` LIKE '%`send_wecom_message`、`trigger_script`、`manage_service`%');
+
+-- manage_greetings：顶层同名字段作为 items 元素缺省值，同步存量说明书正文与参数 Schema
+-- 只命中旧版文案的行，管理页人工改过的正文不被覆盖；重复执行时 REPLACE 无副作用
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(
+      REPLACE(
+        REPLACE(`content`,
+          '- 命名型分组用 `group` + `name` 定位',
+          '- 顶层同名字段是 `items` 元素的缺省值：单条时可把 `group` / `name` / `content` 写在顶层、`items` 只放差异字段；多条时只共享顶层 `group`，元素显式给了字段以元素为准（给 `id` 的元素仍由 id 反推分组）。\n- 命名型分组用 `group` + `name` 定位'),
+        '| `items` | array | 否 | 批量条目（最多 50），元素字段与顶层单条参数一致；不传时用顶层 `group` / `name` / `content` 等写一条 |',
+        '| `items` | array | 否 | 批量条目（最多 50），元素字段与顶层单条参数一致；元素缺省字段继承顶层（多条时只共享 `group`），不传时用顶层字段写一条 |'),
+      '| `group` | string | 否 | 5 个枚举之一；给 `id` 时可省略，命名型分组与 `name` 一起定位 |',
+      '| `group` | string | 否 | 5 个枚举之一；给 `id` 时可省略，命名型分组与 `name` 一起定位；`items` 元素未给 group 时作为公共分组 |'),
+    `parameters` = JSON_SET(`parameters`,
+      '$.properties.items.description', '批量写入条目（最多 50 条），元素字段与顶层同名单条参数一致；元素缺省字段继承顶层（多条时只共享 group），不传时用顶层字段写一条',
+      '$.properties.group.description', '单条写入时的分组；给 id 时可省略；items 元素未给 group 时作为公共分组')
+WHERE `name` = 'manage_greetings'
+  AND `content` LIKE '%元素字段与顶层单条参数一致%';
 
 SET SESSION sql_mode = @old_sql_mode;

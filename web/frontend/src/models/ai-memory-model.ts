@@ -99,10 +99,10 @@ export class AiMemoryModel extends BaseModel {
 
   /**
    * 是否允许切换查看其他用户
-   * @returns {ComputedRef<boolean>} 具备编辑权限时返回 true
+   * @returns {ComputedRef<boolean>} 仅超级管理员可查看他人记忆
    */
   get canSwitchUser(): ComputedRef<boolean> {
-    return computed(() => this.canEdit());
+    return computed(() => this.authStore.isAdmin);
   }
 
   /**
@@ -162,10 +162,10 @@ export class AiMemoryModel extends BaseModel {
 
   /**
    * 加载已有记忆的用户列表
-   * @description 普通用户无编辑权限，跳过请求避免 403 噪音
+   * @description 只有超管能查看他人，其余身份跳过请求避免 403 噪音
    */
   loadUsers = async (): Promise<void> => {
-    if (!this.canEdit()) return;
+    if (!this.authStore.isAdmin) return;
     try {
       const res = await this.service.fetchUsers();
       this.users.value = res.data.users;

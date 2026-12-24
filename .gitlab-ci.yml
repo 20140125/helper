@@ -103,19 +103,42 @@ shell:test:
 web:test:
   stage: test
   image: node:${NODE_VERSION}-alpine
+  # 工具参数 Schema / 技能说明书的真源是 MySQL，单测与评测前置检查都需要一份干净种子库
+  services:
+    - name: mysql:8.0
+      alias: mysql
+  variables:
+    MYSQL_ROOT_PASSWORD: "helper_ci_test"
+    MYSQL_DATABASE: "helper"
+    DB_HOST: "mysql"
+    DB_PORT: "3306"
+    DB_USER: "root"
+    DB_PASSWORD: "helper_ci_test"
+    DB_NAME: "helper"
   cache:
     key: ${CI_COMMIT_REF_SLUG}-node
     paths:
       - web/node_modules/
   before_script:
+    - apk add --no-cache mysql-client
     - cd web
     - npm ci --prefer-offline
   script:
-    - echo "🧪 运行 Web 单元测试..."
-    - npm run test --if-present
+    - echo "🧪 初始化种子库..."
+    - cd "$CI_PROJECT_DIR"
+    - mysql -h mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -e "SOURCE helper_database.sql;"
+    - cd web
+    - echo "🧪 工具层单测（含技能 / Schema 快照 / 权限 / consent 边界）..."
+    - npm run test:tools
+    - echo "🧪 前端规范巡检..."
+    - npm run lint:style
+    - echo "🧪 评测环境前置检查（种子 / 工具定义 / 样本集，不调 LLM）..."
+    - npm run eval -- --dry-run
   rules:
     - changes:
         - web/**/*
+        - sql/**/*
+        - helper_database.sql
 
 # ─────────────────────────────────────────
 # Stage 3: build — 构建

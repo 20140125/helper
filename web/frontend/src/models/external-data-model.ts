@@ -13,22 +13,6 @@ import type {
 } from '@/types/external-data';
 
 /**
- * 榜单下拉是否保留为可读选项
- * @param {string} channel - 接口返回的渠道 / 榜单原值
- * @returns {boolean} 可读名称返回 true
- * @description 历史批次里混有日期片段与内部 key（1001 / 10-14 / CN_2026 / all），
- *   它们是抓取去重键的一部分，不适合给用户当筛选项；接口仍按原值返回，不影响按原值查询
- */
-const isReadableChannel = (channel: string): boolean => {
-  const text = String(channel ?? '').trim();
-  if (!text || text === 'all') return false;
-  if (/^[\d-]{2,}$/.test(text)) return false;
-  if (/^\d{4}-\d{2}(-\d{2})?/.test(text)) return false;
-  if (/^[A-Z]{2}[_-]\d{4}$/.test(text)) return false;
-  return true;
-};
-
-/**
  * 外部数据管理页面数据模型类
  * @description 管理定时抓取最终结果表的批次筛选、分页、条目详情抽屉与批次删除
  */
@@ -80,25 +64,11 @@ export class ExternalDataModel extends BaseModel {
   sources: Ref<string[]> = ref([]);
 
   /**
-   * 可选渠道清单
-   * @type {Ref<string[]>}
-   * @description 由批次列表接口一并返回，避免前端硬编码渠道
-   */
-  channels: Ref<string[]> = ref([]);
-
-  /**
    * 当前筛选来源
    * @type {Ref<string>}
    * @description 空串表示不过滤来源
    */
   source: Ref<string> = ref('');
-
-  /**
-   * 当前筛选渠道
-   * @type {Ref<string>}
-   * @description 空串表示不过滤渠道
-   */
-  channel: Ref<string> = ref('');
 
   /**
    * 当前页码
@@ -204,37 +174,25 @@ export class ExternalDataModel extends BaseModel {
   sourceOptions: ComputedRef<Array<{ label: string; value: string }>> = computed(() =>
     this.sources.value.map((item) => ({ label: item, value: item })));
 
-  /**
-   * 榜单筛选下拉选项
-   * @type {ComputedRef<Array<{ label: string; value: string }>>}
-   * @description 只保留可读榜单名，过滤掉日期片段与内部 key；清空由 clearable 承担
-   */
-  channelOptions: ComputedRef<Array<{ label: string; value: string }>> = computed(() =>
-    this.channels.value
-      .filter(isReadableChannel)
-      .map((item) => ({ label: item, value: item })));
-
   // ==============================
   // 公共方法
   // ==============================
 
   /**
    * 加载当前筛选条件下的抓取批次
-   * @description 列表接口一次性返回当前页、总数与可选来源 / 渠道清单
+   * @description 列表接口一次性返回当前页、总数与可选来源清单
    */
   loadBatches = async (): Promise<void> => {
     this.pageLoading.value = true;
     try {
       const res = await this.service.fetchBatches({
         source: this.source.value || undefined,
-        channel: this.channel.value || undefined,
         limit: this.pageSize,
         offset: (this.page.value - 1) * this.pageSize,
       });
       this.batches.value = res.data.items ?? [];
       this.total.value = res.data.total ?? 0;
       this.sources.value = res.data.sources ?? [];
-      this.channels.value = res.data.channels ?? [];
     } catch (err) {
       this.batches.value = [];
       this.total.value = 0;
@@ -252,7 +210,7 @@ export class ExternalDataModel extends BaseModel {
 
   /**
    * 提交筛选条件，重置到第一页
-   * @description 数据源 / 榜单下拉变化即触发，不再需要关键字与搜索按钮
+   * @description 数据源下拉变化即触发，不再需要关键字与搜索按钮
    */
   handleSearch = (): void => {
     this.page.value = 1;
@@ -261,11 +219,10 @@ export class ExternalDataModel extends BaseModel {
 
   /**
    * 重置全部筛选条件并重新查询
-   * @description 清空来源与渠道后回到第一页
+   * @description 清空来源后回到第一页
    */
   resetFilters = (): void => {
     this.source.value = '';
-    this.channel.value = '';
     this.page.value = 1;
     void this.loadBatches();
   };

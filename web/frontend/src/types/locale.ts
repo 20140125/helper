@@ -217,6 +217,10 @@ export interface Locale {
     backgroundImageTooLarge: string;
     backgroundUploadFailed: string;
     backgroundApplied: string;
+    sectionAuthCodeMail: string;
+    authCodeMailPreview: string;
+    authCodeMailPreviewHint: string;
+    authCodeMailPreviewSubject: string;
   };
   aiModels: {
     pageTitle: string;
@@ -936,6 +940,26 @@ export interface Locale {
       schedBackupTimeHelp: string;
       schedBackupTimePattern: string;
       apiDocMarkdownRequired: string;
+      calendarApiKeyLabel: string;
+      calendarApiKeyPlaceholder: string;
+      authCodeMailTplLabel: string;
+      authCodeMailSubjectLabel: string;
+      authCodeMailSubjectPlaceholder: string;
+      authCodeMailBrandLabel: string;
+      authCodeMailBrandPlaceholder: string;
+      authCodeMailSubtitleLabel: string;
+      authCodeMailSubtitlePlaceholder: string;
+      authCodeMailCodeLabelLabel: string;
+      authCodeMailCodeLabelPlaceholder: string;
+      authCodeMailExpiryHintLabel: string;
+      authCodeMailExpiryHintPlaceholder: string;
+      authCodeMailExpiryHintHelp: string;
+      authCodeMailCodeColorLabel: string;
+      authCodeMailCodeColorHelp: string;
+      authCodeMailCodeColorPattern: string;
+      authCodeMailTtlMinutesLabel: string;
+      authCodeMailTtlMinutesHelp: string;
+      authCodeMailTtlMinutesPattern: string;
     };
   };
   home: {
@@ -1377,6 +1401,7 @@ export interface Locale {
     humanSupport: string;
     fullscreen: string;
     exitFullscreen: string;
+    welcomeAllCapabilities: string;
   };
   amapGeocode: {
     pageTitle: string;
@@ -1540,7 +1565,6 @@ export interface Locale {
     listTitle: string;
     totalLabel: string;
     filterSource: string;
-    filterChannel: string;
     filterKeyword: string;
     keywordPlaceholder: string;
     searchBtn: string;
@@ -1690,6 +1714,8 @@ export interface Locale {
     announcementEmpty: string;
     announcementEmptyHint: string;
     inboxEmptyHint: string;
+    supportResume: string;
+    supportResumed: string;
   };
   brand: {
     wordmark: string;

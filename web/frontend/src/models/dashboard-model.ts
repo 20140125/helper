@@ -231,9 +231,11 @@ export class DashboardModel extends BaseModel {
 
   /**
    * 判断页面是否处于加载状态
-   * @description 如果任一加载状态为true则返回true（覆盖基类 pageLoading）
+   * @description 首屏初始化、服务启停重启与刷新全部都启用全屏遮罩，交互期间屏蔽整页点击
    */
-  override pageLoading = computed(() => this.initLoading.value || this.daemonLoading.value || this.webLoading.value);
+  override pageLoading = computed(
+    () => this.initLoading.value || this.daemonLoading.value || this.webLoading.value || this.refreshing.value,
+  );
 
   // ==============================
   // 公共方法

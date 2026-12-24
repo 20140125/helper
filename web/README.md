@@ -73,6 +73,7 @@ cd web/frontend && npm run build   # 产物输出到 web/public/
 | `NODE_ENV` | — | 设为 `development` 启用开发模式（代理到 Vite） |
 | `JWT_SECRET` | — | JWT 签名密钥（登录鉴权用） |
 | `MAIL_*` | — | 登录验证码邮件配置（`MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_ENCRYPTION` / `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME`） |
+| `AUTH_CODE_MAIL_*` / `AUTH_CODE_TTL_MINUTES` | — | 登录验证码邮件的主题、标题 / 副标题、提示语、颜色与有效期，系统配置页「登录验证码邮件」分区可编辑并实时预览，保存后下一封信即刻生效 |
 
 ---
 
@@ -127,7 +128,7 @@ web/
 ### 功能管理
 | 路径 | 页面 | 功能 |
 |------|------|------|
-| `/config` | 系统配置 | 读写 `.env`（`web/.env` 优先），Webhook 管理 |
+| `/config` | 系统配置 | 读写 `hp_env_config` 运行时配置（保存立即生效），Webhook 管理 |
 | `/rules` | 自定义规则 | 规则 CRUD、测试触发 |
 | `/message-templates` | 消息模板 | 模板 CRUD + 实时预览 |
 | `/interface-management` | 接口管理 | API 条目 CRUD、执行调试 |
@@ -168,7 +169,7 @@ web/
 
 ## 鉴权与权限
 
-- **登录方式**：邮箱 + 验证码（验证码通过 `MAIL_*` 配置的邮箱发出）
+- **登录方式**：邮箱 + 验证码（验证码通过 `MAIL_*` 配置的邮箱发出；邮件文案与有效期由 `hp_env_config` 的 `AUTH_CODE_MAIL_*` / `AUTH_CODE_TTL_MINUTES` 控制）
 - **JWT 鉴权**：除 `/api/auth/*` 外所有 `/api/*` 路径强制校验 `Authorization: Bearer <token>`
 - **RBAC 权限**：`server.ts` 通过 `withPermission(router)` 挂接统一中间件，按请求地址查 `hp_api_permissions` 得到所需权限码，再与查库得到的用户权限比对；路由内部按需追加细粒度校验，未登记映射的接口拒绝放行。「仅超管」由接口层身份兜底：`ai-models:*` / `database:*` 对应导航项 `super_admin_only=1`，`withPermission` 除权限码外额外要求 `hp_users.is_admin`；前端路由守卫的权限/超管规则由 `hp_nav_items` 随 `/api/navigation` 下发，不再写在路由 `meta` 上
 - **Access Log**：所有 API 请求记录用户、方法、路径、状态码、响应体；可在仪表盘查看
@@ -183,7 +184,7 @@ web/
 |----------|------|-----------------|
 | `/api/auth/*` | 登录、登出、发送验证码、刷新 token | — |
 | `/api/system` | 系统状态（仪表盘） | `DASHBOARD_VIEW` |
-| `/api/config` | 读写 `.env`（`web/.env` 优先） | `CONFIG_VIEW` / `CONFIG_EDIT` |
+| `/api/config` | 读写 `hp_env_config` 运行时配置（读库失败才回退 `web/.env`） | `CONFIG_VIEW` / `CONFIG_EDIT` |
 | `/api/app-background` | 系统背景图读取 / 上传 / 设置 / 清除（GET 公开，写需 CONFIG_EDIT） | — / `CONFIG_EDIT` |
 | `/api/user-appearance` | 按用户读写背景图遮挡层不透明度（登录后即可，无需额外权限） | — |
 | `/api/navigation` | 侧边栏分组 / 页面注册表读取（GET 公开）；分组与页面的增删改 | — / `CONFIG_EDIT` |

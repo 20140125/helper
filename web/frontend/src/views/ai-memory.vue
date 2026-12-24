@@ -30,6 +30,7 @@
           v-if="canSwitchUser"
           v-model="selectedUser"
           :options="userOptions"
+          filterable
           :placeholder="t.aiMemory.userPlaceholder"
           style="width: 260px;"
           size="large"

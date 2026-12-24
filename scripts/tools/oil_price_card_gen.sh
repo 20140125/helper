@@ -8,12 +8,14 @@
 #   2. 与上次入库的价格对比，展示涨跌幅
 #   3. 抓取最新调价信息
 #   4. 生成卡片
+#   5. collect 模式：结构化写入 hp_external_*（source=oil_price），不改 hp_runtime_state
 #
 # 使用方式：
 #   bash scripts/tools/oil_price_card_gen.sh
+#   bash scripts/tools/oil_price_card_gen.sh collect
 #
 # 作者：智能提醒系统
-# 更新：2026-11-28
+# 更新：2026-12-24（新增 collect 模式）
 # ======================================
 
 set -euo pipefail
@@ -56,12 +58,14 @@ fetch_data() {
         lp95="${c95:-$lp95}"
         lp98="${c98:-$lp98}"
     fi
-    # 本次价格入库，供下次对比
-    jq -n --arg p92 "$p92" --arg p95 "$p95" --arg p98 "$p98" \
-        --argjson ts "$(( $(date +%s) * 1000 ))" \
-        '[{sql:"UPDATE hp_runtime_state SET oil_price_p92 = ?, oil_price_p95 = ?, oil_price_p98 = ?, oil_price_updated_at = ? WHERE id = 1",params:[$p92,$p95,$p98,$ts]}]' \
-        | db_exec >/dev/null 2>&1 \
-        || log_warning "上次油价入库失败，不影响本次卡片"
+    # 本次价格入库，供下次对比；collect 模式只采集不更新状态，避免卡片「对比上次」永远持平
+    if [ "${OIL_PRICE_SKIP_STATE:-0}" != "1" ]; then
+        jq -n --arg p92 "$p92" --arg p95 "$p95" --arg p98 "$p98" \
+            --argjson ts "$(( $(date +%s) * 1000 ))" \
+            '[{sql:"UPDATE hp_runtime_state SET oil_price_p92 = ?, oil_price_p95 = ?, oil_price_p98 = ?, oil_price_updated_at = ? WHERE id = 1",params:[$p92,$p95,$p98,$ts]}]' \
+            | db_exec >/dev/null 2>&1 \
+            || log_warning "上次油价入库失败，不影响本次卡片"
+    fi
 
     # 调价信息
     local home adjust_date adjust_change adjust_info
@@ -154,7 +158,80 @@ console.log('__H__' + h);
     render_card "$SVG_FILE" "$OUTPUT_FILE"
 }
 
+EXTERNAL_SOURCE="oil_price"
+
+# store.sh 自带 set -euo pipefail：放进子 shell 调用，避免影响卡片脚本的 shell 选项
+_external_data_call() {
+    local fn="$1"; shift
+    ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )
+}
+
+# collect 模式：抓油价 → 结构化写入 hp_external_*（不更新 hp_runtime_state、不渲染卡片）
+collect_to_db() {
+    local slot raw tmp_file count
+    slot="$(TZ=Asia/Shanghai date '+%Y-%m-%dT%H')"
+    if ! raw="$(OIL_PRICE_SKIP_STATE=1 fetch_data)" || [ -z "$raw" ]; then
+        log_error "油价 collect 抓取失败"
+        return 1
+    fi
+    if ! tmp_file="$(mktemp "${TMPDIR:-/tmp}/oil_price.XXXXXX.json")"; then
+        log_error "油价 collect 创建临时文件失败"
+        return 1
+    fi
+    if ! printf '%s' "$raw" | python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+if not isinstance(data, dict) or not data.get("p92"):
+    sys.exit(1)
+items = []
+for key, label in (("p92", "92#汽油"), ("p95", "95#汽油"), ("p98", "98#汽油")):
+    price = str(data.get(key) or "").strip()
+    try:
+        num = float(price) if price else None
+    except ValueError:
+        num = None
+    compact = {
+        "rank_no": len(items) + 1,
+        "title": label,
+        "value_text": price or None,
+        "value_num": num,
+        "item_type": "oil_price",
+        "extra": {},
+    }
+    item = dict(compact)
+    item["extra"] = {"__compact": compact, "raw": {"key": key, "price": price, "last_price": data.get("l" + key)}}
+    items.append(item)
+notice = str(data.get("adjust") or "").strip()
+compact = {"rank_no": len(items) + 1, "title": "最新调价信息", "subtitle": notice or None,
+           "item_type": "notice", "extra": {}}
+item = dict(compact)
+item["extra"] = {"__compact": compact, "raw": {"adjust": notice}}
+items.append(item)
+print(json.dumps(items, ensure_ascii=False))
+' > "$tmp_file"; then
+        rm -f "$tmp_file"
+        log_error "油价 collect 结构化失败"
+        return 1
+    fi
+    count="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$tmp_file")"
+    if ! _external_data_call external_data_ingest "$EXTERNAL_SOURCE" "" "$slot" "$tmp_file"; then
+        rm -f "$tmp_file"
+        log_error "油价 collect 入库失败"
+        return 1
+    fi
+    rm -f "$tmp_file"
+    printf 'source=%s slot=%s items=%s\n' "$EXTERNAL_SOURCE" "$slot" "$count"
+}
+
 main() {
+    if [ "${1:-}" = "collect" ]; then
+        collect_to_db || exit 1
+        exit 0
+    fi
+
     log_info "======================================"
     log_info "油价卡片生成启动（92/95/98）"
     log_info "当前时间: $(date '+%Y-%m-%d %H:%M:%S')"

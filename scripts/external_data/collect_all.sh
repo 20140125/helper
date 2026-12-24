@@ -15,9 +15,12 @@
 # 覆盖的 source：
 #   tencent_hot / weibo_hot / bilibili_hot / douyin_hot / iqiyi_hot / steam_hot
 #   crypto_price / earthquake / wallpaper / holidays / air_quality / ent_news / intl_news
-#   weather / history_today / almanac / horoscope / daily_word / finance
-#   exchange_rate / github_trending
-# 说明：history_today_card.sh / almanac_card.sh 与三个 fetch_real_almanac 子模块、
+#   weather / history_today / almanac / horoscope / daily_word
+#   exchange_rate / github_trending / toutiaohot / ai_news / oil_price
+# 说明：holidays 一年只抓一次，由 tools/holiday_nager.sh 的年度闸门判断（当年已有批次即跳过）；
+#       finance（腾讯行情）不走凌晨预取：由 A 股大盘推送（09:30 / 15:30）出卡片前
+#       调 collect_finance 入库，避免 01:00 的过期价格被推送读到。
+#       history_today_card.sh / almanac_card.sh 与三个 fetch_real_almanac 子模块、
 #       fetch_real_horoscope/fetcher.sh 也各自支持 collect，但读的是同一 source / channel，
 #       已由上面的 canonical collector 覆盖，故不重复排进定时任务，避免重复请求接口。
 #
@@ -25,7 +28,7 @@
 #   bash scripts/external_data/collect_all.sh
 #
 # 作者：智能提醒系统
-# 更新：2026-11-28
+# 更新：2026-12-24（finance 改由推送时抓取，不再凌晨预取）
 # ======================================
 
 set -euo pipefail
@@ -62,7 +65,12 @@ COLLECTORS=(
     "history_today|history_today.sh"
     "almanac|fetch_real_almanac.sh"
     "horoscope|fetch_real_horoscope.sh"
-    "finance|tools/card_utils/quote.sh"
+    # 今日头条热榜（脚本与本入口同目录，不属卡片脚本）
+    "toutiaohot|external_data/toutiao_hot.sh"
+    # 卡片脚本自带 collect 模式：只写结构化表，不渲染卡片
+    "ai_news|tools/ai_news_card_gen.sh"
+    "oil_price|tools/oil_price_card_gen.sh"
+    # finance（腾讯行情）已移到 A 股大盘推送时抓取，见 tools/stock_market.sh
 )
 
 # -----------------------------------------

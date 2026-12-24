@@ -41,6 +41,15 @@ export {
   type WelcomeRelativeTimeLabels,
 } from './welcome-time';
 
+// 快捷示例按当前页面上下文排序
+export { rankAiChatExamples } from './context-examples';
+
+// 输入草稿本地持久化
+export { readAiChatDraft, writeAiChatDraft } from './draft';
+
+// 工具说明 → 能力摘要
+export { formatToolLabel } from './tool-label';
+
 // 站内路由链接（裸路由补链接）
 export { linkifyInternalPaths, internalLinkAttrs } from './internal-link';
 

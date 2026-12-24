@@ -1,0 +1,84 @@
+.auth-code-mail-preview {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+
+.auth-code-mail-preview__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.auth-code-mail-preview__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.auth-code-mail-preview__subject {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.auth-code-mail-preview__label {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+/* 以下尺寸与后端 buildAuthCodeMailHtml 的内联样式保持一致，保证预览即实发效果 */
+.auth-code-mail-preview__mail {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  background: #f8f9fa;
+  border-radius: 12px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: #1a1a1a;
+}
+
+.auth-code-mail-preview__brand {
+  margin: 0 0 8px;
+  font-size: 20px;
+  color: #1a1a1a;
+}
+
+.auth-code-mail-preview__subtitle {
+  margin: 0 0 24px;
+  font-size: 14px;
+  color: #666;
+}
+
+.auth-code-mail-preview__card {
+  padding: 24px;
+  text-align: center;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.auth-code-mail-preview__code-label {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: #666;
+}
+
+.auth-code-mail-preview__code {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: 8px;
+  font-family: monospace;
+}
+
+.auth-code-mail-preview__expiry {
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: #999;
+}
