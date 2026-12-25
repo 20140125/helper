@@ -84,6 +84,8 @@ export interface ExternalDataBatchQuery {
   source?: string;
   /** 抓取渠道 */
   channel?: string;
+  /** 时间槽日期（YYYY-MM-DD，匹配当日全部小时槽） */
+  slotDate?: string;
   /** 关键字 */
   keyword?: string;
   /** 每页条数 */
@@ -150,6 +152,10 @@ export interface ExternalDataMessages {
   totalLabel: string;
   /** 来源筛选标签 */
   filterSource: string;
+  /** 时间槽筛选标签 */
+  filterSlot: string;
+  /** 时间槽日期选择占位符 */
+  filterSlotPlaceholder: string;
   /** 关键字筛选标签 */
   filterKeyword: string;
   /** 关键字输入占位符 */

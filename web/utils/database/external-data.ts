@@ -13,6 +13,7 @@ import {
   EXTERNAL_DATA_SOURCE_MAX_LENGTH,
   EXTERNAL_DATA_CHANNEL_MAX_LENGTH,
   EXTERNAL_DATA_SLOT_MAX_LENGTH,
+  EXTERNAL_DATA_SLOT_DATE_LENGTH,
   EXTERNAL_DATA_KEYWORD_MAX_LENGTH,
 } from '@/types/external-data';
 import type {
@@ -101,6 +102,33 @@ const normalizeFilter = (value: string | undefined, maxLength: number, label: st
 };
 
 /**
+ * 校验时间槽日期筛选参数
+ * @param {string | undefined} value - 日期组件产出的 YYYY-MM-DD
+ * @returns {string | null} 错误说明，合法或空值时返回 null
+ * @description 只允许固定 YYYY-MM-DD 格式，避免通配符进入 LIKE 语义
+ */
+export const validateExternalSlotDate = (value?: string): string | null => {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const trimmed = value.trim();
+  if (trimmed.length > EXTERNAL_DATA_SLOT_DATE_LENGTH) {
+    return `时间槽日期超长（最多 ${EXTERNAL_DATA_SLOT_DATE_LENGTH} 字符）`;
+  }
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? null : '时间槽日期格式须为 YYYY-MM-DD';
+};
+
+/**
+ * 规整时间槽日期筛选值
+ * @param {string | undefined} value - 日期组件产出的 YYYY-MM-DD
+ * @returns {string} 合法日期串，空串表示不过滤
+ * @description 路由层已先校验，这里再次兜底；值仍走参数化占位符
+ */
+const normalizeSlotDate = (value: string | undefined): string => {
+  const validationError = validateExternalSlotDate(value);
+  if (validationError) throw new Error(validationError);
+  return normalizeFilter(value, EXTERNAL_DATA_SLOT_DATE_LENGTH, '时间槽日期');
+};
+
+/**
  * 规整分页参数
  * @param {number | undefined} limit - 每页条数
  * @param {number | undefined} offset - 偏移量
@@ -180,14 +208,16 @@ export const validateExternalBatchKey = (
 
 /**
  * 分页检索抓取批次
- * @param {ExternalBatchQuery} query - source / channel / keyword 与分页参数
+ * @param {ExternalBatchQuery} query - source / channel / slotDate / keyword 与分页参数
  * @returns {Promise<ExternalBatchList>} 当前页批次、总数与去重下拉选项
  * @description 按 fetched_at 倒序（同秒按 id 倒序稳定排序）；筛选条件全部参数化，
- *   keyword 模糊匹配 source / channel / slot；sources / channels 取全表去重值
+ *   slotDate 前缀匹配 YYYY-MM-DD 与 YYYY-MM-DDTHH 两种槽位；keyword 模糊匹配
+ *   source / channel / slot；sources / channels 取全表去重值
  */
 export const listExternalBatches = async (query: ExternalBatchQuery): Promise<ExternalBatchList> => {
   const source = normalizeFilter(query.source, EXTERNAL_DATA_SOURCE_MAX_LENGTH, 'source');
   const channel = normalizeFilter(query.channel, EXTERNAL_DATA_CHANNEL_MAX_LENGTH, 'channel');
+  const slotDate = normalizeSlotDate(query.slotDate);
   const keyword = normalizeFilter(query.keyword, EXTERNAL_DATA_KEYWORD_MAX_LENGTH, '关键字');
   const where: string[] = [];
   const params: Array<string | number> = [];
@@ -198,6 +228,10 @@ export const listExternalBatches = async (query: ExternalBatchQuery): Promise<Ex
   if (channel) {
     where.push(`${FILTER_COLUMNS.channel} = ?`);
     params.push(channel);
+  }
+  if (slotDate) {
+    where.push(`${FILTER_COLUMNS.slot} LIKE ?`);
+    params.push(`${slotDate}%`);
   }
   if (keyword) {
     where.push(`(${FILTER_COLUMNS.source} LIKE ? OR ${FILTER_COLUMNS.channel} LIKE ? OR ${FILTER_COLUMNS.slot} LIKE ?)`);

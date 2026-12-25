@@ -53,7 +53,7 @@ export interface Announcement {
 }
 
 /** 推送频道（announcement 仅用于公告投递，不开放用户关闭） */
-export type PushChannel = 'announcement' | 'rule' | 'chat';
+export type PushChannel = 'announcement' | 'rule' | 'chat' | 'wecom';
 
 /** 用户可调整的推送频道 */
 export type MutablePushChannel = Exclude<PushChannel, 'announcement'>;

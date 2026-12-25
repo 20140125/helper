@@ -10,6 +10,7 @@
 #   3. 配置企业微信 Webhook 地址
 #   4. 配置聚合数据 API 密钥
 #   5. 配置天气城市、星座等个性化参数
+#   6. 通用企微推送同步留档到长链接分发队列（wecom 频道，进「我的消息」）
 #
 # 配置来源：
 #   - .env 文件（包含 API密钥等敏感信息）
@@ -228,12 +229,38 @@ _log_wecom_message_body() {
 export -f _log_wecom_message_body
 
 # ======================================
-# 标准化消息推送函数（带日志输出）
+# 标准化消息推送函数（带日志输出 + 收件箱留档）
 # ======================================
 # 发送消息到企业微信
 # 参数：$1 - 消息内容（Markdown格式）
 send_wecom_message() {
     local message="$1"
+
+    # 通用群发推送同步留档：交给 Web 端轮询分发到「我的消息」（wecom 频道，可单独关闭）。
+    # 只镜像无受众区分的这些通用提醒；指定 webhookIds 的规则由 custom_rules/sender.sh 留档，
+    # Web 侧权限审批 / 巡检简报等权限区分内容不经此函数，不会扩散到全体用户。
+    if declare -F db_exec >/dev/null 2>&1; then
+        local push_log
+        push_log=$(CONTENT="$message" python3 -c '
+import json, os
+content = os.environ.get("CONTENT", "")
+first = next((line.strip() for line in content.splitlines() if line.strip()), "")
+title = first.lstrip("#").strip()[:100] or "企微推送"
+print(json.dumps([{
+    "sql": "INSERT INTO hp_rule_push_logs (rule_name, content, channel, broadcasted) VALUES (?, ?, ?, 0)",
+    "params": [title, content, "wecom"]
+}], ensure_ascii=False))
+' 2>/dev/null)
+        if [ -n "$push_log" ]; then
+            if ! printf '%s' "$push_log" | db_exec >/dev/null 2>&1; then
+                if command -v log_error >/dev/null 2>&1; then
+                    log_error "[长链接推送] 企微推送内容入库失败"
+                else
+                    echo "[$(date '+%Y-%m-%d %H:%M:%S')] ❌ [长链接推送] 企微推送内容入库失败" >&2
+                fi
+            fi
+        fi
+    fi
 
     # 推送前：把完整消息体逐行写入 hp_run_logs
     _log_wecom_message_body "$message"

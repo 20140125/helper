@@ -103,20 +103,7 @@
                   </t-button>
                 </div>
                 <div v-if="messages.length" class="message-list flex-col flex">
-                  <article
-                    v-for="item in messages"
-                    :key="item.id"
-                    class="message-card"
-                    :class="{ 'message-card--unread': !item.is_read }"
-                  >
-                    <div class="message-card__head">
-                      <t-tag size="small" variant="light" :theme="MESSAGE_TYPE_THEME[item.type] ?? 'primary'">{{ item.type }}</t-tag>
-                      <strong class="message-card__title">{{ item.title }}</strong>
-                      <span class="message-card__time">{{ item.created_at }}</span>
-                    </div>
-                    <!-- eslint-disable-next-line vue/no-v-html -- 站内消息正文经 marked + DOMPurify 净化 -->
-                    <div class="message-card__body markdown-body" v-html="renderMarkdownSafe(item.content)"></div>
-                  </article>
+                  <message-card v-for="item in messages" :key="item.id" :item="item" :t="t" />
                 </div>
                 <div v-else class="empty-state empty-tip">
                   <t-icon name="mail" size="28px" />
@@ -470,8 +457,9 @@ import FormDrawer from '@/components/common/form-drawer.vue';
 import AutoForm from '@/components/auto-form/index.vue';
 import ChatBubble from '@/components/common/chat-bubble.vue';
 import ChatComposer from '@/components/common/chat-composer.vue';
+import MessageCard from '@/components/messages/message-card.vue';
 import { renderMarkdownSafe, renderChatContentHtml } from '@/utils/markdown';
-import { MUTABLE_PUSH_CHANNELS, MESSAGE_TYPE_THEME } from '@/constants/messages';
+import { MUTABLE_PUSH_CHANNELS } from '@/constants/messages';
 import { formatServerTime } from '@/utils/format';
 import type { MutablePushChannel, UiChatMessage } from '@/types/messages';
 
@@ -663,8 +651,9 @@ const openRecentChat = (): void => {
   if (recent) void openChat(recent.peer);
 };
 
+/** 接收偏好行文案：企微推送是同步到「我的消息」的独立开关 */
 const preferenceLabel = (channel: MutablePushChannel): string =>
-  channel === 'rule' ? t.value.messages.prefRule : t.value.messages.prefChat;
+  channel === 'rule' ? t.value.messages.prefRule : t.value.messages.prefWecom;
 
 /**
  * 跨 5 分钟才插入一条居中时间分隔，而不是每条消息都带时间戳

@@ -19,6 +19,9 @@ export const EXTERNAL_DATA_CHANNEL_MAX_LENGTH = 64;
 /** slot 最大长度（与 DDL VARCHAR(32) 一致） */
 export const EXTERNAL_DATA_SLOT_MAX_LENGTH = 32;
 
+/** 时间槽日期筛选长度（YYYY-MM-DD） */
+export const EXTERNAL_DATA_SLOT_DATE_LENGTH = 10;
+
 /** 关键字最大长度 */
 export const EXTERNAL_DATA_KEYWORD_MAX_LENGTH = 128;
 
@@ -28,6 +31,8 @@ export interface ExternalBatchQuery {
   source?: string;
   /** 榜单 / 子分类精确筛选，空表示全部 */
   channel?: string;
+  /** 时间槽日期（YYYY-MM-DD），前缀匹配该日全部小时槽，空表示全部 */
+  slotDate?: string;
   /** 模糊匹配 source / channel / slot */
   keyword?: string;
   /** 每页条数 */

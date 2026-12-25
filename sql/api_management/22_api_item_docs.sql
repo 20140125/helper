@@ -4064,7 +4064,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 外部数据批次列表
 
 ## 用途
 
-按数据源 / 榜单 / 关键字分页检索抓取批次，返回来源与榜单下拉选项
+按数据源 / 榜单 / 时间槽日期 / 关键字分页检索抓取批次，返回来源与榜单下拉选项
 
 ## 鉴权与权限
 
@@ -4083,6 +4083,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 外部数据批次列表
 | --- | --- | --- | --- |
 | `source` | `string` | 否 | 数据源精确筛选，空表示全部 |
 | `channel` | `string` | 否 | 榜单 / 子分类精确筛选，空表示全部 |
+| `slotDate` | `string` | 否 | 时间槽日期（YYYY-MM-DD），前缀匹配当日 YYYY-MM-DD 与 YYYY-MM-DDTHH 小时槽 |
 | `keyword` | `string` | 否 | 模糊匹配 source / channel / slot |
 | `limit` | `number` | 否 | 每页条数，Number(limit) \\\\|\\\\| undefined |
 | `offset` | `number` | 否 | 偏移量，Number(offset) \\\\|\\\\| undefined |
@@ -4104,7 +4105,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 外部数据批次列表
 ## 调用示例
 
 ```bash
-curl -X GET \'http://localhost:9527/api/external-data/batches?source=<source>&channel=<channel>&keyword=<keyword>\' \\
+curl -X GET \'http://localhost:9527/api/external-data/batches?source=<source>&channel=<channel>&slotDate=2026-12-25&keyword=<keyword>\' \\
   -H \'Authorization: Bearer <JWT>\'
 ```
 

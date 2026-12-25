@@ -19,7 +19,7 @@ import type {
 export class ExternalDataService extends BaseService {
   /**
    * 分页检索抓取批次
-   * @param {ExternalDataBatchQuery} query - 来源、渠道、关键字与分页参数
+   * @param {ExternalDataBatchQuery} query - 来源、渠道、时间槽日期、关键字与分页参数
    * @returns {Promise<ExternalDataBatchesResponse>} 当前页批次、总数与可选来源 / 渠道
    * @description 列表接口一并返回筛选下拉所需的来源与渠道清单
    */

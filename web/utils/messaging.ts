@@ -4,15 +4,18 @@ import { pushToUser } from './realtime';
 
 /**
  * 实时消息中心存储层
- * @description 公告、站内消息、规则推送留档、免打扰偏好、单聊消息；长连接分发由轮询器驱动，
- *   shell 侧只负责把规则推送正文写进 hp_rule_push_logs，避免守护进程反向调用 Web。
+ * @description 公告、站内消息、规则/企微推送留档、免打扰偏好、单聊消息；长连接分发由轮询器驱动，
+ *   shell 侧只负责把推送正文写进 hp_rule_push_logs，避免守护进程反向调用 Web。
  */
 
 /** 消息频道（announcement 仅用于公告投递，不开放用户关闭） */
-export type PushChannel = 'announcement' | 'rule' | 'chat';
+export type PushChannel = 'announcement' | 'rule' | 'chat' | 'wecom';
 
 /** 用户可调整的推送频道 */
 export type MutablePushChannel = Exclude<PushChannel, 'announcement'>;
+
+/** 用户可调整的推送频道清单：接收偏好页与 /preferences 校验共用；chat 固定在「用户沟通」tab */
+export const MUTABLE_PUSH_CHANNELS: MutablePushChannel[] = ['rule', 'wecom'];
 
 /** 全局开关配置键 */
 const REALTIME_PUSH_KEY = 'REALTIME_PUSH_ENABLED';
@@ -63,6 +66,7 @@ export const listUserEmails = async (): Promise<string[]> => {
 
 /**
  * 读取某用户各频道接收偏好（未设置默认接收，公告恒为 true）
+ * @description wecom 为企微推送同步到「我的消息」的独立开关，不影响企微群本身
  * @param {string} email - 用户邮箱
  * @returns {Promise<Record<PushChannel, boolean>>} 频道开关
  */
@@ -70,7 +74,7 @@ export const listPushPreferences = async (email: string): Promise<Record<PushCha
   const [rows] = await getPool().query<RowDataPacket[]>(
     'SELECT channel, enabled FROM hp_user_push_preferences WHERE user_email = ?', [email],
   );
-  const result: Record<PushChannel, boolean> = { announcement: true, rule: true, chat: true };
+  const result: Record<PushChannel, boolean> = { announcement: true, rule: true, chat: true, wecom: true };
   rows.forEach((row) => {
     const channel = String(row.channel) as PushChannel;
     if (channel === 'announcement') return;
@@ -111,7 +115,7 @@ const filterRecipients = async (emails: string[], channel: PushChannel): Promise
 /**
  * 按用户投递个人站内消息并实时推送
  * @description 公告已改由 /announcements 通过独立 SSE 事件广播，不再走本函数写个人副本；
- *   rule / chat 频道按用户免打扰开关过滤
+ *   rule / wecom 频道按用户免打扰开关过滤；chat 频道无开关，只用于未读角标留档
  * @param {string[]} emails - 目标用户
  * @param {PushChannel} channel - 免打扰频道
  * @param {string} type - 消息类型
@@ -147,7 +151,7 @@ export const deliverMessage = async (
  * @param {string} email - 用户邮箱
  * @param {number} [limit] - 条数上限
  * @returns {Promise<UserMessage[]>} 消息列表（最新在前）
- * @description 只返回未读的个人通知（规则提醒）；公告由「系统公告」tab 独立呈现，
+ * @description 只返回未读的个人通知（规则提醒 + 企微推送镜像）；公告由「系统公告」tab 独立呈现，
  *   用户消息（chat 及历史值 user）归「用户沟通」，避免同一条内容在两个 tab 重复出现
  */
 export const listUserMessages = async (email: string, limit: number = 100): Promise<UserMessage[]> => {
@@ -224,13 +228,13 @@ export const listAnnouncements = async (limit: number = 50): Promise<RowDataPack
 };
 
 /**
- * 读取待分发的规则推送记录
+ * 读取待分发的规则 / 企微推送记录
  * @param {number} [limit] - 单轮条数上限
- * @returns {Promise<RowDataPacket[]>} 待分发记录
+ * @returns {Promise<RowDataPacket[]>} 待分发记录（channel 缺省 rule 兼容旧行）
  */
 export const listPendingRulePushes = async (limit: number = 20): Promise<RowDataPacket[]> => {
   const [rows] = await getPool().query<RowDataPacket[]>(
-    'SELECT id, rule_name, content FROM hp_rule_push_logs WHERE broadcasted = 0 ORDER BY id ASC LIMIT ?', [limit],
+    'SELECT id, rule_name, content, channel FROM hp_rule_push_logs WHERE broadcasted = 0 ORDER BY id ASC LIMIT ?', [limit],
   );
   return rows;
 };
@@ -245,9 +249,11 @@ export const markRulePushBroadcasted = async (id: number): Promise<void> => {
 };
 
 /**
- * 把待分发的规则提醒投递到长连接
+ * 把待分发的规则 / 企微推送投递到长连接
  * @returns {Promise<void>}
- * @description 总开关关闭时仍把记录标记为已分发，避免队列堆积；正文已入库留档
+ * @description 总开关关闭时仍把记录标记为已分发，避免队列堆积；正文已入库留档。
+ *   wecom 频道是企微群推送在「我的消息」的镜像，按 wecom 免打扰开关单独过滤；
+ *   权限区分的 Web 侧企微通知（巡检简报 / 权限审批）不写入队列表，不进入收件箱
  */
 const dispatchPendingRulePushes = async (): Promise<void> => {
   const rows = await listPendingRulePushes();
@@ -256,9 +262,11 @@ const dispatchPendingRulePushes = async (): Promise<void> => {
   const emails = enabled ? await listUserEmails() : [];
   for (const row of rows) {
     if (enabled) {
+      const channel: PushChannel = row.channel === 'wecom' ? 'wecom' : 'rule';
       await deliverMessage(
-        emails, 'rule', 'rule',
-        String(row.rule_name || '自定义规则提醒'), String(row.content), String(row.id),
+        emails, channel, channel,
+        String(row.rule_name || (channel === 'wecom' ? '企微推送' : '自定义规则提醒')),
+        String(row.content), String(row.id),
       );
     }
     await markRulePushBroadcasted(Number(row.id));

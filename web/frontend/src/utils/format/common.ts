@@ -16,6 +16,24 @@ export const formatServerTime = (timestamp: number): string => new Date(timestam
 });
 
 /**
+ * 把 UTC 时间戳格式化为服务器时区（Asia/Hong_Kong，UTC+8）的日期
+ * @param {number} timestamp - UTC 时间戳（毫秒）
+ * @returns {string} 形如 2026-12-25 的日期
+ * @description 与电脑本地时区无关，用 formatToParts 逐段拼接避免区域格式差异
+ */
+export const formatServerDate = (timestamp: number): string => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Hong_Kong',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(timestamp));
+  const get = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((part) => part.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+};
+
+/**
  * 格式化聊天消息时间戳为紧凑格式
  * 与电脑本地时区无关，始终使用服务器时区（Asia/Hong_Kong，UTC+8）
  * @param {number} timestamp - UTC 时间戳（毫秒）

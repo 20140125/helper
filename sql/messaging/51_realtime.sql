@@ -5,9 +5,11 @@
 -- 避免全库重建时丢消息、聊天记录与用户免打扰偏好。
 -- 权限 / 接口 / 导航 / 语言包用 INSERT IGNORE 幂等补充（本脚本在 03/07/35/41/50 号之后执行）。
 
--- 全局开关：自定义规则提醒是否走长链接实时推送（系统公告为管理员主动发布，不受此开关影响）
+-- 全局开关：规则 / 企微推送是否走长链接实时分发（系统公告为管理员主动发布，不受此开关影响）
 INSERT IGNORE INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
-VALUES ('REALTIME_PUSH_ENABLED', 'true', '消息中心', '是否启用自定义规则提醒的长链接推送；关闭后仍入库但不推送', 0, 94);
+VALUES ('REALTIME_PUSH_ENABLED', 'true', '消息中心', '是否启用规则与企微推送的长链接分发；关闭后仍入库但不推送', 0, 94);
+UPDATE `hp_env_config` SET `description` = '是否启用规则与企微推送的长链接分发；关闭后仍入库但不推送'
+WHERE `env_key` = 'REALTIME_PUSH_ENABLED';
 
 -- 系统公告：固定面向全体用户，不保存收件人名单
 CREATE TABLE IF NOT EXISTS `hp_announcements` (
@@ -31,7 +33,7 @@ DEALLOCATE PREPARE stmt_migrate_announcement_targets;
 CREATE TABLE IF NOT EXISTS `hp_user_messages` (
   `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_email` VARCHAR(255) NOT NULL,
-  `type`       VARCHAR(16)  NOT NULL COMMENT 'announcement / rule / chat',
+  `type`       VARCHAR(16)  NOT NULL COMMENT 'announcement / rule / chat / wecom',
   `title`      VARCHAR(255) NOT NULL DEFAULT '',
   `content`    TEXT NOT NULL,
   `ref_id`     VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '公告 ID / 规则推送 ID / 会话 ID',
@@ -49,23 +51,30 @@ CREATE TABLE IF NOT EXISTS `hp_rule_push_logs` (
   `rule_name`   VARCHAR(255)  NOT NULL DEFAULT '',
   `content`     MEDIUMTEXT NOT NULL,
   `webhook_ids` VARCHAR(512)  NOT NULL DEFAULT '',
+  `channel`     VARCHAR(16)   NOT NULL DEFAULT 'rule' COMMENT 'rule=自定义规则提醒 / wecom=企微推送镜像',
   `broadcasted` TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '0=待分发 1=已分发或已按开关跳过',
   `created_at`  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_broadcasted` (`broadcasted`, `id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='自定义规则提醒推送正文（长链接分发队列）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='规则与企微推送正文（长链接分发队列）';
 
--- 用户免打扰：仅规则提醒与用户消息可关闭；系统公告固定全体接收
+-- 兼容旧库：补上频道列，历史行仍按 rule 频道分发（可重复执行）
+SET @migrate_push_channel = (SELECT IF(COUNT(*) > 0, 'DO 0', 'ALTER TABLE `hp_rule_push_logs` ADD COLUMN `channel` VARCHAR(16) NOT NULL DEFAULT ''rule'' COMMENT ''rule=自定义规则提醒 / wecom=企微推送镜像''') FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'hp_rule_push_logs' AND COLUMN_NAME = 'channel');
+PREPARE stmt_migrate_push_channel FROM @migrate_push_channel;
+EXECUTE stmt_migrate_push_channel;
+DEALLOCATE PREPARE stmt_migrate_push_channel;
+
+-- 用户免打扰：规则提醒与企微推送可关闭；公告固定全体接收，一对一聊天固定在「用户沟通」tab
 CREATE TABLE IF NOT EXISTS `hp_user_push_preferences` (
   `user_email` VARCHAR(255) NOT NULL,
-  `channel`    VARCHAR(24)  NOT NULL COMMENT 'rule / chat',
+  `channel`    VARCHAR(24)  NOT NULL COMMENT 'rule / wecom',
   `enabled`    TINYINT(1)   NOT NULL DEFAULT 1,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`user_email`, `channel`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户消息接收偏好';
 
--- 清理历史公告免打扰行：公告不再允许按用户关闭
-DELETE FROM `hp_user_push_preferences` WHERE `channel` = 'announcement';
+-- 清理历史免打扰行：公告不再允许按用户关闭，聊天固定在「用户沟通」tab 不再有开关
+DELETE FROM `hp_user_push_preferences` WHERE `channel` IN ('announcement', 'chat');
 
 -- 单聊会话：user_a / user_b 按邮箱字典序存放，保证唯一
 CREATE TABLE IF NOT EXISTS `hp_chat_conversations` (
@@ -156,8 +165,8 @@ INSERT IGNORE INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_js
   ('en', 'messages.markAllRead', 'messages', '["messages","markAllRead"]', 'Mark all read', 'text', 6282),
   ('zh', 'messages.unread', 'messages', '["messages","unread"]', '未读', 'text', 6283),
   ('en', 'messages.unread', 'messages', '["messages","unread"]', 'Unread', 'text', 6283),
-  ('zh', 'messages.preferences', 'messages', '["messages","preferences"]', '接收偏好（系统公告固定全体接收，仅规则提醒与用户消息可关闭）', 'text', 6284),
-  ('en', 'messages.preferences', 'messages', '["messages","preferences"]', 'Notification preferences (announcements are mandatory for all users; only rule reminders and chats can be turned off)', 'text', 6284),
+  ('zh', 'messages.preferences', 'messages', '["messages","preferences"]', '接收偏好（系统公告与用户沟通固定接收，规则提醒与企微推送可分别关闭）', 'text', 6284),
+  ('en', 'messages.preferences', 'messages', '["messages","preferences"]', 'Notification preferences (announcements and chat are always on; rule reminders and WeCom pushes can be turned off separately)', 'text', 6284),
   ('zh', 'messages.prefRule', 'messages', '["messages","prefRule"]', '规则提醒', 'text', 6286),
   ('en', 'messages.prefRule', 'messages', '["messages","prefRule"]', 'Rule reminders', 'text', 6286),
   ('zh', 'messages.prefChat', 'messages', '["messages","prefChat"]', '用户消息', 'text', 6287),
@@ -180,9 +189,9 @@ INSERT IGNORE INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_js
   ('en', 'messages.announcementMarkdownHint', 'messages', '["messages","announcementMarkdownHint"]', 'Markdown supported; switch between Edit and Preview to see the rendered result', 'text', 6295);
 
 -- 公告固定全体接收 + Markdown 正文：收紧文案并清理已下线的指定收件人/公告免打扰文案
-UPDATE `hp_i18n_messages` SET `value` = '接收偏好（系统公告固定全体接收，仅规则提醒与用户消息可关闭）'
+UPDATE `hp_i18n_messages` SET `value` = '接收偏好（系统公告与用户沟通固定接收，规则提醒与企微推送可分别关闭）'
 WHERE `lang` = 'zh' AND `key_path` = 'messages.preferences';
-UPDATE `hp_i18n_messages` SET `value` = 'Notification preferences (announcements are mandatory for all users; only rule reminders and chats can be turned off)'
+UPDATE `hp_i18n_messages` SET `value` = 'Notification preferences (announcements and chat are always on; rule reminders and WeCom pushes can be turned off separately)'
 WHERE `lang` = 'en' AND `key_path` = 'messages.preferences';
 UPDATE `hp_i18n_messages` SET `value` = '公告正文（Markdown）'
 WHERE `lang` = 'zh' AND `key_path` = 'messages.announcementContent';
@@ -293,7 +302,13 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'messages.supportResume', 'messages', '["messages","supportResume"]', '继续回复', 'text', 6316),
   ('en', 'messages.supportResume', 'messages', '["messages","supportResume"]', 'Resume chat', 'text', 6316),
   ('zh', 'messages.supportResumed', 'messages', '["messages","supportResumed"]', '已进入客服会话，可直接回复', 'text', 6317),
-  ('en', 'messages.supportResumed', 'messages', '["messages","supportResumed"]', 'Entered the support chat, you can reply now', 'text', 6317)
+  ('en', 'messages.supportResumed', 'messages', '["messages","supportResumed"]', 'Entered the support chat, you can reply now', 'text', 6317),
+  ('zh', 'messages.expand', 'messages', '["messages","expand"]', '展开', 'text', 6318),
+  ('en', 'messages.expand', 'messages', '["messages","expand"]', 'Expand', 'text', 6318),
+  ('zh', 'messages.collapse', 'messages', '["messages","collapse"]', '收起', 'text', 6319),
+  ('en', 'messages.collapse', 'messages', '["messages","collapse"]', 'Collapse', 'text', 6319),
+  ('zh', 'messages.prefWecom', 'messages', '["messages","prefWecom"]', '企微推送', 'text', 6320),
+  ('en', 'messages.prefWecom', 'messages', '["messages","prefWecom"]', 'WeCom push', 'text', 6320)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`),
     `value` = VALUES(`value`), `value_type` = VALUES(`value_type`), `sort_order` = VALUES(`sort_order`);
 

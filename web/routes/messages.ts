@@ -19,6 +19,7 @@ import {
   insertChatMessage,
   markChatMessagesRead,
   markMessagesReadByRef,
+  MUTABLE_PUSH_CHANNELS,
   type MutablePushChannel,
 } from '@/utils/messaging';
 import {
@@ -44,8 +45,8 @@ import {
 
 const router = Router();
 
-/** 用户可调整的消息频道：公告固定全体接收，不开放关闭 */
-const MUTABLE_CHANNELS: MutablePushChannel[] = ['rule', 'chat'];
+/** 用户可调整的消息频道：与接收偏好页共用同一份清单，公告固定全体接收 */
+const MUTABLE_CHANNELS = MUTABLE_PUSH_CHANNELS;
 
 /**
  * 取当前登录用户，未登录直接返回 401
@@ -314,18 +315,11 @@ router.post('/chat/send', async (req: Request, res: Response) => {
   try {
     const conversationId = await getOrCreateConversation(email, target);
     const id = await insertChatMessage(conversationId, email, text);
-    // 聊天正文同步写入统一站内收件箱：与公告、规则提醒一样留档并可标已读，
-    // deliverMessage 内部会按对方 chat 频道免打扰设置过滤
+    // 聊天正文同步写入统一站内收件箱：只用于未读角标与「用户沟通」直达，正文仍在聊天 tab 看
     await deliverMessage([target], 'chat', 'chat', `来自 ${email}`, text, String(conversationId));
     const payload = { id, conversationId, sender_email: email, content: text };
-    const preferences = await listPushPreferences(target);
-    if (preferences.chat) {
-      pushToUser(target, 'chat', payload);
-      pushToUser(target, 'unread', {
-        unread: await unreadCount(target),
-        chatUnread: await chatUnreadCount(target),
-      });
-    }
+    pushToUser(target, 'chat', payload);
+    await pushUnread(target);
     // 发言人自己的其它在线标签页同步消息：带上 clientId，发起页据此就地落定乐观气泡
     pushToUser(email, 'chat', { ...payload, clientId: clientKey || undefined });
     returnResponse(res, ErrorCode.SUCCESS, payload, '已发送');

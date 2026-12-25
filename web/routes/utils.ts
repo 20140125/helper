@@ -364,6 +364,7 @@ export {
   listExternalItems,
   deleteExternalBatch,
   validateExternalBatchKey,
+  validateExternalSlotDate,
 } from '@/utils/database';
 export type {
   ExternalBatchQuery,

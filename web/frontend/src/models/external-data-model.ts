@@ -3,7 +3,7 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { ExternalDataService } from '@/services/external-data-service';
 import { EXTERNAL_DATA_ITEM_PAGE_SIZE, EXTERNAL_DATA_PAGE_SIZE } from '@/constants/external-data';
-import { formatExternalSlot } from '@/utils/format';
+import { formatExternalSlot, formatServerDate } from '@/utils/format';
 import type { Locale } from '@/types/locale';
 import type {
   ExternalDataBatch,
@@ -69,6 +69,13 @@ export class ExternalDataModel extends BaseModel {
    * @description 空串表示不过滤来源
    */
   source: Ref<string> = ref('');
+
+  /**
+   * 当前筛选时间槽日期
+   * @type {Ref<string>}
+   * @description 默认取服务器时区当天 YYYY-MM-DD，由后端前缀匹配该日全部小时槽；清空表示不过滤
+   */
+  slotDate: Ref<string> = ref(formatServerDate(Date.now()));
 
   /**
    * 当前页码
@@ -187,6 +194,7 @@ export class ExternalDataModel extends BaseModel {
     try {
       const res = await this.service.fetchBatches({
         source: this.source.value || undefined,
+        slotDate: this.slotDate.value || undefined,
         limit: this.pageSize,
         offset: (this.page.value - 1) * this.pageSize,
       });
@@ -210,7 +218,7 @@ export class ExternalDataModel extends BaseModel {
 
   /**
    * 提交筛选条件，重置到第一页
-   * @description 数据源下拉变化即触发，不再需要关键字与搜索按钮
+   * @description 数据源下拉或时间槽日期变化即触发，不再需要关键字与搜索按钮
    */
   handleSearch = (): void => {
     this.page.value = 1;
@@ -219,10 +227,11 @@ export class ExternalDataModel extends BaseModel {
 
   /**
    * 重置全部筛选条件并重新查询
-   * @description 清空来源后回到第一页
+   * @description 清空来源、时间槽日期恢复为服务器时区当天后回到第一页
    */
   resetFilters = (): void => {
     this.source.value = '';
+    this.slotDate.value = formatServerDate(Date.now());
     this.page.value = 1;
     void this.loadBatches();
   };

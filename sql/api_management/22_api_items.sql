@@ -312,7 +312,7 @@ FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_chat';
 -- ── 外部数据管理页（替代已下线的缓存数据管理页）──────────────────────
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
 SELECT 'api_external_data_batches', c.id, '外部数据批次列表', 'GET', '/api/external-data/batches',
-       '按数据源 / 榜单 / 关键字分页检索抓取批次，返回来源与榜单下拉选项', 1, '2026-11-28 23:40:00', '2026-11-28 23:40:00'
+       '按数据源 / 榜单 / 时间槽日期 / 关键字分页检索抓取批次，返回来源与榜单下拉选项', 1, '2026-11-28 23:40:00', '2026-11-28 23:40:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_external_data';
 
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)

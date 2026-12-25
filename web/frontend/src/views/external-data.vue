@@ -28,6 +28,22 @@
           />
         </div>
 
+        <div class="external-data-filter-field u-form-field">
+          <span class="external-data-filter-label u-field-label">{{ t.externalData.filterSlot }}</span>
+          <t-date-picker
+            v-model="slotDate"
+            mode="date"
+            format="YYYY-MM-DD"
+            value-type="YYYY-MM-DD"
+            clearable
+            allow-input
+            :placeholder="t.externalData.filterSlotPlaceholder"
+            :popup-props="{ zIndex: 9527 }"
+            class="external-data-filter-date"
+            @change="handleSearch"
+          />
+        </div>
+
         <div class="external-data-filter-actions">
           <t-button variant="outline" @click="resetFilters">
             <template #icon><t-icon name="rollback" /></template>
@@ -78,7 +94,7 @@ import ExternalDataDetailDrawer from '@/components/external-data/external-data-d
 import { useExternalDataModel } from '@/models/external-data-model';
 
 const {
-  t, pageLoading, batches, total, source,
+  t, pageLoading, batches, total, source, slotDate,
   sourceOptions, batchColumns, itemColumns, page, pageSize,
   items, currentBatch, itemsLoading, drawerVisible, canEdit, refresh,
   handleSearch, resetFilters, onPageChange, viewItems, deleteBatch, closeDrawer,

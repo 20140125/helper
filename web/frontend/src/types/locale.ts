@@ -1565,6 +1565,7 @@ export interface Locale {
     listTitle: string;
     totalLabel: string;
     filterSource: string;
+    filterSlot: string;
     filterKeyword: string;
     keywordPlaceholder: string;
     searchBtn: string;
@@ -1594,6 +1595,7 @@ export interface Locale {
     tabMarkdown: string;
     previewNotJson: string;
     truncatedHint: string;
+    filterSlotPlaceholder: string;
   };
   aiSkillDocs: {
     pageTitle: string;
@@ -1716,6 +1718,9 @@ export interface Locale {
     inboxEmptyHint: string;
     supportResume: string;
     supportResumed: string;
+    expand: string;
+    collapse: string;
+    prefWecom: string;
   };
   brand: {
     wordmark: string;

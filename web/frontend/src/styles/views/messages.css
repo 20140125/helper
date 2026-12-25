@@ -203,61 +203,13 @@
   color: var(--text-muted);
 }
 
-.message-card {
-  padding: 16px 2px;
-  border: 0;
-  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
-  background: transparent;
+/* 消息卡片独立成块，彼此留出间隔；卡片自身样式见 components/messages/message-card.css */
+.message-list {
+  gap: 12px;
 }
 
-.message-card:last-child {
-  border-bottom: none;
-}
-
-.message-card--unread {
-  padding-left: 12px;
-  box-shadow: inset 3px 0 0 var(--accent-primary, #6366f1);
-}
-
-.message-card__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.message-card__title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  color: var(--text-primary);
-}
-
-.message-card__time {
-  flex-shrink: 0;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.message-card__body {
-  margin: 10px 0 0;
-  font-size: 13px;
-  line-height: 1.7;
-  overflow-wrap: break-word;
-  color: var(--text-secondary, var(--text-primary));
-}
-
-.feed-item__body :deep(p:first-child),
-.message-card__body :deep(p:first-child) {
+.feed-item__body :deep(p:first-child) {
   margin-top: 0;
-}
-
-.message-card__foot {
-  margin-top: 8px;
-  font-size: 11px;
-  color: var(--text-muted);
 }
 
 .empty-state {

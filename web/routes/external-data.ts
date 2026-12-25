@@ -12,6 +12,7 @@ import {
   listExternalItems,
   deleteExternalBatch,
   validateExternalBatchKey,
+  validateExternalSlotDate,
 } from './utils';
 
 const router = Router();
@@ -20,13 +21,18 @@ const router = Router();
 const handleError = (res: Response, err: unknown) =>
   returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, (err as Error).message);
 
-/** @route GET /batches 按 source / channel / keyword 分页检索抓取批次 */
+/** @route GET /batches 按 source / channel / slotDate / keyword 分页检索抓取批次 */
 router.get('/batches', async (req, res) => {
-  const { source, channel, keyword, limit, offset } = req.query;
+  const { source, channel, slotDate, keyword, limit, offset } = req.query;
+  const slotDateError = validateExternalSlotDate(typeof slotDate === 'string' ? slotDate : undefined);
+  if (slotDateError) {
+    return returnResponse(res, ErrorCode.BAD_REQUEST, {}, slotDateError);
+  }
   try {
     const data = await listExternalBatches({
       source: typeof source === 'string' ? source : undefined,
       channel: typeof channel === 'string' ? channel : undefined,
+      slotDate: typeof slotDate === 'string' ? slotDate : undefined,
       keyword: typeof keyword === 'string' ? keyword : undefined,
       limit: Number(limit) || undefined,
       offset: Number(offset) || undefined,

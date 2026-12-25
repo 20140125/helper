@@ -1,0 +1,77 @@
+@import "@/styles/common.css";
+
+/* ===== 我的消息卡片：单条独立成卡，默认只显示标题行，展开后才渲染 Markdown 正文 ===== */
+/* 背景图模式下不叠底色，靠边框、卡片间隔与左侧未读条区分消息 */
+.message-card {
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  border-radius: 10px;
+  background: transparent;
+}
+
+.message-card--unread {
+  box-shadow: inset 3px 0 0 var(--accent-primary, #6366f1);
+}
+
+/* 折叠头与正文由 collapsible-section 渲染，需 :deep 穿透子组件作用域 */
+:deep(.message-card__head) {
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+/* 类型图标替代 pill 标签，按消息类型沿用原有主题色 */
+:deep(.message-card__type-icon) {
+  flex-shrink: 0;
+  font-size: 16px;
+}
+
+:deep(.message-card__type-icon--warning) {
+  color: var(--accent-amber, #e37318);
+}
+
+:deep(.message-card__type-icon--success) {
+  color: var(--accent-green, #2ba471);
+}
+
+:deep(.message-card__type-icon--primary) {
+  color: var(--accent-primary, #6366f1);
+}
+
+:deep(.message-card__title) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+:deep(.message-card__time) {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+:deep(.message-card__toggle) {
+  color: var(--text-muted);
+}
+
+:deep(.message-card__body) {
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+  color: var(--text-secondary, var(--text-primary));
+}
+
+@media (max-width: 768px) {
+  :deep(.message-card__head) {
+    padding: 10px 12px;
+  }
+
+  :deep(.message-card__body) {
+    padding: 10px 12px 12px;
+  }
+}

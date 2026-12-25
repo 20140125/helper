@@ -3276,6 +3276,8 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'externalData.totalLabel', 'externalData', '["externalData","totalLabel"]', '共', 'text', 6104),
   ('en', 'externalData.filterSource', 'externalData', '["externalData","filterSource"]', 'Source', 'text', 6105),
   ('zh', 'externalData.filterSource', 'externalData', '["externalData","filterSource"]', '数据源', 'text', 6105),
+  ('en', 'externalData.filterSlot', 'externalData', '["externalData","filterSlot"]', 'Slot', 'text', 6106),
+  ('zh', 'externalData.filterSlot', 'externalData', '["externalData","filterSlot"]', '时间槽', 'text', 6106),
   ('en', 'externalData.filterKeyword', 'externalData', '["externalData","filterKeyword"]', 'Keyword', 'text', 6107),
   ('zh', 'externalData.filterKeyword', 'externalData', '["externalData","filterKeyword"]', '关键字', 'text', 6107),
   ('en', 'externalData.keywordPlaceholder', 'externalData', '["externalData","keywordPlaceholder"]', 'Search source, channel or slot', 'text', 6108),
@@ -3333,7 +3335,9 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'externalData.previewNotJson', 'externalData', '["externalData","previewNotJson"]', 'Raw fields are not valid JSON; shown as plain text', 'text', 6182),
   ('zh', 'externalData.previewNotJson', 'externalData', '["externalData","previewNotJson"]', '原生字段不是合法 JSON，已按纯文本展示', 'text', 6182),
   ('en', 'externalData.truncatedHint', 'externalData', '["externalData","truncatedHint"]', 'Content truncated', 'text', 6183),
-  ('zh', 'externalData.truncatedHint', 'externalData', '["externalData","truncatedHint"]', '内容过长，仅展示部分', 'text', 6183)
+  ('zh', 'externalData.truncatedHint', 'externalData', '["externalData","truncatedHint"]', '内容过长，仅展示部分', 'text', 6183),
+  ('en', 'externalData.filterSlotPlaceholder', 'externalData', '["externalData","filterSlotPlaceholder"]', 'Select date', 'text', 6184),
+  ('zh', 'externalData.filterSlotPlaceholder', 'externalData', '["externalData","filterSlotPlaceholder"]', '选择日期', 'text', 6184)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
 -- ── 接口管理：Markdown 使用说明文档 ──
