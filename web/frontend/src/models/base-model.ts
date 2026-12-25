@@ -1,7 +1,7 @@
-import { ref, computed, type Ref, type ComputedRef } from 'vue';
+import { ref, computed, toRef, type Ref, type ComputedRef } from 'vue';
 import { useRouter } from 'vue-router';
 import { usePermissionStore } from '@/stores/permission';
-import { MOBILE_BREAKPOINT } from '@/constants/layout';
+import { useViewportStore } from '@/stores/viewport';
 import { useLocaleStore } from '@/stores/locale';
 import { useAuthStore } from '@/stores/auth';
 import { useNavigationStore } from '@/stores/navigation';
@@ -12,11 +12,12 @@ import type { Permission } from '@/types/permission';
  * @description 封装所有 Model 共享的通用状态和生命周期逻辑，子类通过继承复用
  *
  * 提供的通用能力：
- * - `isMobile`：响应式移动端检测（窗口宽度 <= 768px）
+ * - `isMobile`：响应式移动端检测（<= 768px，取自全局 viewport store）
  * - `pageLoading`：页面加载状态（默认 `ref(false)`，子类可用 getter 覆盖为 computed 语义）
  * - `permissionStore`：权限 Store 实例（所有 Model 共享，无需子类重复导入）
  * - `canEdit`：基于 hp_nav_items 下发的路由规则自动解析的编辑权限判断（自动匹配对应的 EDIT 权限码）
- * - `startResizeListener` / `stopResizeListener`：管理 resize 事件监听
+ * - `startResizeListener` / `stopResizeListener`：管理供子类扩展的 resize 事件监听
+ *   （断点状态本身由 stores/viewport.ts 在 main.ts 中统一注册一次监听，不依赖各 Model 各自注册）
  * - `onResize`：窗口尺寸变化回调（子类可 override 扩展行为）
  *
  * 子类使用方式：
@@ -37,7 +38,7 @@ import type { Permission } from '@/types/permission';
  * 如需扩展 resize 行为（如 HomeModel 额外处理侧边栏折叠），子类可 override `onResize`：
  * ```typescript
  * protected override onResize = (): void => {
- *   this.isMobile.value = window.innerWidth <= 768;
+ *   this.viewportStore.sync();
  *   this.collapsed.value = this.isMobile.value;
  * };
  * ```
@@ -52,6 +53,13 @@ export class BaseModel {
   // ==============================
   // 通用依赖
   // ==============================
+
+  /**
+   * 视口状态存储实例
+   * @type {ReturnType<typeof useViewportStore>}
+   * @description 全站唯一的断点判定真源，由 main.ts 注册一次 resize/orientationchange 监听
+   */
+  viewportStore: ReturnType<typeof useViewportStore> = useViewportStore();
 
   /**
    * 权限存储实例
@@ -90,9 +98,9 @@ export class BaseModel {
   /**
    * 移动端检测状态
    * @type {Ref<boolean>}
-   * @description 根据窗口宽度判断是否为移动端布局（<= 768px）
+   * @description 由全局 viewport store 映射而来（<= 768px），所有 Model 与组件共享同一份响应式状态
    */
-  isMobile: Ref<boolean> = ref(window.innerWidth <= MOBILE_BREAKPOINT);
+  isMobile: Ref<boolean> = toRef(this.viewportStore, 'isMobile');
 
   /**
    * 页面加载状态
@@ -166,10 +174,10 @@ export class BaseModel {
 
   /**
    * 窗口尺寸变化回调
-   * @description 默认仅更新 isMobile。子类需要扩展 resize 行为时，可直接 override 此属性
+   * @description 默认同步全局视口状态；子类需要扩展 resize 行为时，可直接 override 此属性
    */
   protected onResize = (): void => {
-    this.isMobile.value = window.innerWidth <= MOBILE_BREAKPOINT;
+    this.viewportStore.sync();
   };
 
   /**

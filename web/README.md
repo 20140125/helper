@@ -103,14 +103,14 @@ web/
         ├── main.ts            # 入口
         ├── views/             # 页面组件（模板）
         ├── models/            # 页面逻辑层（BaseModel 继承体系）
-        ├── stores/            # Pinia 全局状态（auth/permission/status/tab-bar/theme/…）
+        ├── stores/            # Pinia 全局状态（auth/permission/status/tab-bar/theme/viewport/…）
         ├── services/          # HTTP 请求封装（BaseService 继承体系）
         ├── components/        # 公共组件 + 按业务分组（common/layout/rbac/…）
         ├── router/            # 路由配置（带权限元数据）
         ├── types/             # 前端类型定义（locale.ts 由数据库导出）
         ├── constants/         # 常量（access-log/auth/rules/…）
         ├── data/              # 静态数据（city-data.ts 等）
-        ├── styles/            # 公共样式（common / panel-layout / scrollbar / style.css / app-background.css）
+        ├── styles/            # 公共样式（common / panel-layout / scrollbar / style.css / app-background.css / responsive.css 全局移动端适配层）
         └── utils/             # 工具函数（format/ · handler-registry/ · rbac/ · greetings/ · …）
 ```
 

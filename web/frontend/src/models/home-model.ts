@@ -1,9 +1,9 @@
 import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import enConfig from 'tdesign-vue-next/es/locale/en_US';
-import { MOBILE_BREAKPOINT } from '@/constants/layout';
 import router from '@/router';
 import { useStatusStore } from '@/stores/status';
+import { useViewportStore } from '@/stores/viewport';
 import { useThemeStore } from '@/stores/theme';
 import { THEME_STYLES } from '@/constants/theme';
 import { BaseModel } from '@/models/base-model';
@@ -73,7 +73,7 @@ export class HomeModel extends BaseModel {
    * @type {Ref<boolean>}
    * @description 移动端默认折叠
    */
-  collapsed: Ref<boolean> = ref(window.innerWidth <= MOBILE_BREAKPOINT);
+  collapsed: Ref<boolean> = ref(useViewportStore().isMobile);
 
   /**
    * 移动端抽屉侧边栏开关
@@ -291,9 +291,8 @@ export class HomeModel extends BaseModel {
    * @description 响应窗口尺寸变化，同时更新移动端状态与侧边栏折叠状态
    */
   protected override onResize = (): void => {
-    const mobile = window.innerWidth <= MOBILE_BREAKPOINT;
-    this.isMobile.value = mobile;
-    if (mobile) {
+    this.viewportStore.sync();
+    if (this.isMobile.value) {
       this.collapsed.value = true;
       this.sidebarOpen.value = false;
     }

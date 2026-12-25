@@ -38,8 +38,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import { ref, toRef, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import type { Locale } from '@/types/locale';
+import { useViewportStore } from '@/stores/viewport';
 
 interface AnchorItem {
   /** 锚点目标 DOM 节点 */
@@ -80,7 +81,8 @@ const props = withDefaults(defineProps<{
 const expanded = ref(false);
 const anchors = ref<AnchorItem[]>([]);
 const activeIndex = ref(0);
-const isMobile = ref(false);
+/** 复用全局视口状态：移动端不响应 hover、点击后自动收起锚点列表 */
+const isMobile = toRef(useViewportStore(), 'isMobile');
 
 let scrollContainer: HTMLElement | null = null;
 let rootEl: HTMLElement | null = null;
@@ -182,15 +184,9 @@ const handleScroll = (): void => {
   });
 };
 
-const handleResize = (): void => {
-  isMobile.value = window.innerWidth <= 768;
-};
-
 onMounted(async () => {
   rootEl = document.querySelector<HTMLElement>(props.containerSelector);
   scrollContainer = rootEl;
-  handleResize();
-  window.addEventListener('resize', handleResize);
 
   if (!scrollContainer || !rootEl) {
     return;
@@ -212,7 +208,6 @@ onBeforeUnmount(() => {
   if (scrollContainer) {
     scrollContainer.removeEventListener('scroll', handleScroll);
   }
-  window.removeEventListener('resize', handleResize);
   if (observer) {
     observer.disconnect();
     observer = null;

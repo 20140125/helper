@@ -12,13 +12,18 @@ import './styles/t-button-overrides.css';
 import './styles/ai-chat-skin.css';
 import './styles/chat-ui.css';
 import './styles/app-background.css';
+/* 全局移动端适配层：必须最后引入，统一覆盖外壳与 TDesign 浮层的响应式表现 */
+import './styles/responsive.css';
 import { useLocaleStore } from './stores/locale';
 import { useAppBackgroundStore } from './stores/app-background';
+import { useViewportStore } from './stores/viewport';
 
 const app = createApp(App);
 
 const pinia = createPinia();
 app.use(pinia);
+// 全站唯一的视口断点监听：Model / 抽屉 / 表单 / 锚点均读同一份状态
+useViewportStore(pinia).start();
 // 启动时拉取数据库语言包；失败或库不可用时降级到 localStorage 缓存
 void useLocaleStore(pinia).loadFromDatabase();
 // 启动时读取系统背景图（公开接口，失败时静默使用默认主题）

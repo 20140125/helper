@@ -777,14 +777,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, toRef } from 'vue';
 import AutoUpload from './auto-upload.vue';
 import AutoMapPicker from './auto-map-picker.vue';
 import MarkdownEditor from '@/components/common/markdown-editor.vue';
 import { useLocaleStore } from '@/stores/locale';
 import { resolveI18nString, deepResolveI18n } from '@/utils/field-enhancer';
 import type { AutoFormField, AutoFormFieldType, AutoFormGroupChild, AutoFormOption, AutoFormRule, AutoFormTreeNode, AutoFormUploadFile } from '@/types/auto-form';
-import { MOBILE_BREAKPOINT } from '@/constants/layout';
+import { useViewportStore } from '@/stores/viewport';
 
 // ==============================
 // i18n
@@ -846,26 +846,8 @@ const emit = defineEmits<{
 
 const formRef = ref<{ validate: () => Promise<boolean | Record<string, unknown>> } | null>(null);
 
-/** 是否为移动端（宽度 ≤ MOBILE_BREAKPOINT），内部自动检测，无需外部传入 */
-const isMobile = ref(typeof window !== 'undefined' && window.innerWidth <= MOBILE_BREAKPOINT);
-
-// ==============================
-// 移动端检测
-// ==============================
-
-const handleResize = (): void => {
-  isMobile.value = window.innerWidth <= MOBILE_BREAKPOINT;
-};
-
-onMounted(() => {
-  window.addEventListener('resize', handleResize);
-
-
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', handleResize);
-});
+/** 是否为移动端：复用全局视口状态，组件内不再单独监听 resize */
+const isMobile = toRef(useViewportStore(), 'isMobile');
 
 // ==============================
 // 计算属性

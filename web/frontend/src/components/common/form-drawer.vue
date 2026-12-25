@@ -21,8 +21,9 @@
   </t-drawer>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import { DRAWER_SIZE, FormMode } from '@/constants/form';
+import { useViewportStore } from '@/stores/viewport';
 import type { Locale } from '@/types/locale';
 
 const props = withDefaults(defineProps<{
@@ -78,26 +79,11 @@ defineEmits<{
 /** 抽屉显示状态（v-model，Vue 3.4+ defineModel 语法糖） */
 const modelValue = defineModel<boolean>({ required: true });
 
-/** 768px 断点自动检测：所有抽屉共用同一移动端判定，调用方无需重复传参 */
-const autoIsMobile = ref(false);
-let mediaQuery: MediaQueryList | null = null;
-const handleBreakpointChange = (event: MediaQueryListEvent | MediaQueryList): void => {
-  autoIsMobile.value = event.matches;
-};
-
-onMounted(() => {
-  mediaQuery = window.matchMedia('(max-width: 768px)');
-  handleBreakpointChange(mediaQuery);
-  mediaQuery.addEventListener('change', handleBreakpointChange);
-});
-
-onBeforeUnmount(() => {
-  mediaQuery?.removeEventListener('change', handleBreakpointChange);
-  mediaQuery = null;
-});
+/** 断点判定统一读全局视口状态；调用方显式传 isMobile 时仍优先用传入值 */
+const viewport = useViewportStore();
 
 const drawerSize = computed(() =>
-  (props.isMobile ?? autoIsMobile.value) ? props.mobileSize : props.desktopSize);
+  (props.isMobile ?? viewport.isMobile) ? props.mobileSize : props.desktopSize);
 
 /** 按优先级决定确认按钮文案：显式 confirmText > mode 自动映射 > 兜底 saveBtn */
 const resolvedConfirmText = computed(() => {
