@@ -157,59 +157,9 @@
   color: var(--text-muted);
 }
 
-.feed-item {
-  padding: 16px 2px;
-  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
-}
-
-.feed-item:last-child {
-  border-bottom: none;
-}
-
-.feed-item__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.feed-item__title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.feed-item__time {
-  flex-shrink: 0;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.feed-item__body {
-  margin: 10px 0 0;
-  font-size: 13px;
-  line-height: 1.7;
-  overflow-wrap: break-word;
-  color: var(--text-secondary, var(--text-primary));
-}
-
-.feed-item__foot {
-  margin-top: 10px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-/* 消息卡片独立成块，彼此留出间隔；卡片自身样式见 components/messages/message-card.css */
+/* 公告卡片与消息卡片各自独立成组件，样式见 components/messages/ 下同名 CSS */
 .message-list {
   gap: 12px;
-}
-
-.feed-item__body :deep(p:first-child) {
-  margin-top: 0;
 }
 
 .empty-state {

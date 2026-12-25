@@ -1,0 +1,62 @@
+@import "@/styles/common.css";
+
+/* ===== 系统公告卡片：默认收起只显示标题行，展开后才渲染 Markdown 正文 ===== */
+.announcement-card {
+  padding: 16px 2px;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+}
+
+.announcement-card:last-child {
+  border-bottom: none;
+}
+
+/* 折叠头与正文由 collapsible-section 渲染，需 :deep 穿透子组件作用域 */
+:deep(.announcement-card__head) {
+  gap: 10px;
+  padding: 0 2px;
+}
+
+:deep(.announcement-card__title) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+:deep(.announcement-card__time) {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+:deep(.announcement-card__toggle) {
+  color: var(--text-muted);
+}
+
+:deep(.announcement-card__body) {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+  color: var(--text-secondary, var(--text-primary));
+}
+
+:deep(.announcement-card__body .markdown-body p:first-child) {
+  margin-top: 0;
+}
+
+.announcement-card__foot {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+  .announcement-card {
+    padding: 12px 2px;
+  }
+}

@@ -56,15 +56,7 @@
               </div>
 
               <div v-if="overview?.announcements?.length" class="feed-list flex-col flex">
-                <article v-for="item in overview.announcements" :key="item.id" class="feed-item">
-                  <div class="feed-item__head">
-                    <strong class="feed-item__title">{{ item.title }}</strong>
-                    <time class="feed-item__time">{{ item.created_at }}</time>
-                  </div>
-                  <!-- eslint-disable-next-line vue/no-v-html -- 公告正文经 marked + DOMPurify 净化 -->
-                  <div class="feed-item__body markdown-body" v-html="renderMarkdownSafe(item.content)"></div>
-                  <div class="feed-item__foot">{{ item.created_by }}</div>
-                </article>
+                <announcement-card v-for="item in overview.announcements" :key="item.id" :item="item" :t="t" />
               </div>
               <div v-else class="empty-state empty-tip">
                 <t-icon name="notification" size="28px" />
@@ -458,7 +450,8 @@ import AutoForm from '@/components/auto-form/index.vue';
 import ChatBubble from '@/components/common/chat-bubble.vue';
 import ChatComposer from '@/components/common/chat-composer.vue';
 import MessageCard from '@/components/messages/message-card.vue';
-import { renderMarkdownSafe, renderChatContentHtml } from '@/utils/markdown';
+import AnnouncementCard from '@/components/messages/announcement-card.vue';
+import { renderChatContentHtml } from '@/utils/markdown';
 import { MUTABLE_PUSH_CHANNELS } from '@/constants/messages';
 import { formatServerTime } from '@/utils/format';
 import type { MutablePushChannel, UiChatMessage } from '@/types/messages';
