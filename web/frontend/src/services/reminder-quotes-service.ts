@@ -2,8 +2,6 @@ import { BaseService } from './base-service';
 import type {
   ReminderQuotesListResponse,
   ReminderQuoteResponse,
-  CreateReminderQuotePayload,
-  UpdateReminderQuotePayload,
 } from '@/types/reminder-quotes';
 
 // ==============================
@@ -12,7 +10,7 @@ import type {
 
 /**
  * 提醒寄语服务管理类
- * @description 封装寄语库相关的 API 接口，提供寄语条目的增删改查能力
+ * @description 封装寄语库相关的 API 接口，提供列表读取与条目删除能力
  */
 export class ReminderQuotesService extends BaseService {
   /**
@@ -26,35 +24,6 @@ export class ReminderQuotesService extends BaseService {
    */
   fetchReminderQuotes = async (): Promise<ReminderQuotesListResponse> => {
     return this.get<ReminderQuotesListResponse>('/reminder-quotes');
-  };
-
-  /**
-   * 创建寄语条目
-   * @param {CreateReminderQuotePayload} payload - 寄语创建参数
-   * @returns {Promise<ReminderQuoteResponse>} 创建后的寄语响应
-   * @description 向服务端提交新的寄语数据并落库
-   * @example
-   * const service = new ReminderQuotesService();
-   * const result = await service.createReminderQuote({ scene: 'morning', content: '...' });
-   * console.log('创建的寄语:', result.quote);
-   */
-  createReminderQuote = async (payload: CreateReminderQuotePayload): Promise<ReminderQuoteResponse> => {
-    return this.post<ReminderQuoteResponse>('/reminder-quotes', payload);
-  };
-
-  /**
-   * 更新寄语条目
-   * @param {string} id - 寄语唯一标识
-   * @param {UpdateReminderQuotePayload} payload - 寄语更新参数
-   * @returns {Promise<ReminderQuoteResponse>} 更新后的寄语响应
-   * @description 根据 ID 更新指定寄语的数据
-   * @example
-   * const service = new ReminderQuotesService();
-   * const result = await service.updateReminderQuote('abc123', { content: '新内容' });
-   * console.log('更新后的寄语:', result.quote);
-   */
-  updateReminderQuote = async (id: string, payload: UpdateReminderQuotePayload): Promise<ReminderQuoteResponse> => {
-    return this.put<ReminderQuoteResponse>(`/reminder-quotes/${encodeURIComponent(id)}`, payload);
   };
 
   /**

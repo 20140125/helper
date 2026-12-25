@@ -47,7 +47,7 @@ get_morning_data() {
         if [ -f "${PROJECT_DIR}/fetch_real_almanac.sh" ]; then
             MORNING_ALMANAC_INFO=$(bash "${PROJECT_DIR}/fetch_real_almanac.sh" message 2>/dev/null)
         else
-            MORNING_ALMANAC_INFO="### 📅 今日黄历\n━━━━━━━━━━━━━━━━━━━━━━\n**数据获取失败**"
+            MORNING_ALMANAC_INFO=""
         fi
     fi
     
@@ -66,7 +66,7 @@ get_morning_data() {
         elif [ -z "$zodiac" ]; then
             MORNING_HOROSCOPE_INFO=""
         else
-            MORNING_HOROSCOPE_INFO="### ✨ 今日星座运势\n━━━━━━━━━━━━━━━━━━━━━━\n**数据获取失败**"
+            MORNING_HOROSCOPE_INFO=""
         fi
     fi
     
@@ -78,9 +78,9 @@ get_morning_data() {
         fi
     fi
     
-    # 如果励志语为空，使用默认值
-    if [ -z "$MORNING_INSPIRATIONAL_QUOTE" ]; then
-        MORNING_INSPIRATIONAL_QUOTE="成功不是终点，失败也不是末日，唯有勇气才能永续。"
+    # 励志语只从 hp_daily_data / hp_reminder_quotes 读取，取不到就留空，不写死替代文案
+    if [[ "$MORNING_INSPIRATIONAL_QUOTE" =~ ^(CACHE_NOT_FOUND|CACHE_EXPIRED|CACHE_EMPTY)$ ]]; then
+        MORNING_INSPIRATIONAL_QUOTE=""
     fi
 }
 

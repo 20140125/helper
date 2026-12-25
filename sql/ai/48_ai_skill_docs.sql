@@ -79,7 +79,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 ## 用法
 `keywords` 传名称（简称查不到换全称）或 `adcode`。返回 `data.keyword` / `data.districts`：每条含 `name` / `adcode` / `level` / `center`，`subdistrict` 非 `0` 且有下级时多一层 `children`（元素仍是四字段）。`summary` 只描述首条（下辖前 8 个名字），多条命中要读 `districts` 原文。
 `subdistrict` 只接受数值 `0` / `1` / `2`，其它值、字符串、缺省回退 `0`。`1` 与 `2` 返回结构完全一样：只把首层 `districts` 映射成 `children`，不递归展开孙级，传 `2` 拿不到下两级，需要孙级只能对子项再查一次。
-失败都是 `ok:false`：未配 `AMAP_KEY` 报「请在 web/.env 中设置 AMAP_KEY」；`status` 不为 `1` 报「行政区划查询失败：{info}」；空结果提示换全称。照原文告知，不要补造 `adcode`。
+失败都是 `ok:false`：未配 `AMAP_KEY` 报「未配置高德 Key：请在 Web 系统配置页的高德地图分区设置 AMAP_KEY（Web 服务 API 类型）」；`status` 不为 `1` 报「行政区划查询失败：{info}」；空结果提示换全称。照原文告知，不要补造 `adcode`。
 
 ## 参数说明
 
@@ -834,7 +834,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 ## 何时不用
 
 - 只读清单（名称、风格、脱敏 `url`、创建时间）→ `query_webhooks`；发消息到群 → `send_wecom_message`（需 `user_consent_phrase`），本工具只改配置不推送。
-- 改 `web/.env` 键值 → `update_config`；建定时提醒 → `create_rule`。
+- 改运行时配置键（`hp_env_config`）→ `update_config`；建定时提醒 → `create_rule`。
 
 ## 用法
 
@@ -1316,7 +1316,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 ## 何时不用
 - 查节日/节气祝福语用 `query_greetings`；查三餐贴士、周末问候等寄语用 `query_reminder_quotes`，数据不在这三张表里。
 - 新增/改/删模板：本工具只读，需到 Web「消息模板」页，入口用 `query_pages` 查。
-- 推送到企微群用 `send_wecom_message`（需 `user_consent_phrase`），定时推送用 `create_rule`；查 `.env` 用 `query_config`。
+- 推送到企微群用 `send_wecom_message`（需 `user_consent_phrase`），定时推送用 `create_rule`；查运行时配置用 `query_config`。
 
 ## 用法
 参数组合决定三级返回粒度：
@@ -1431,7 +1431,7 @@ Web 页面入口导航：读 `hp_nav_items` 里全部启用的注册项，给出
 ## 何时不用
 - 读某个文件正文（带行号）：先本工具定位再用 `read_project_file`，本工具不返回文件内容。
 - 查项目用法、脚本说明、配置项含义用 `query_knowledge`；列文档清单/读正文用 `query_knowledge_docs`。
-- 执行脚本用 `list_scripts` / `trigger_script`；查页面入口用 `query_pages`；查 `.env` 或运行状态用 `query_config` / `query_system_status`。
+- 执行脚本用 `list_scripts` / `trigger_script`；查页面入口用 `query_pages`；查运行时配置或运行状态用 `query_config` / `query_system_status`。
 
 ## 用法
 - 都不传：顶层概览，只返回第一层条目（`scripts`、`web`、`sql` 及根目录散文件），目录项带 `file_count`、`dir_count`，此时 `truncated=false`。
@@ -1582,7 +1582,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 ## 何时不用
 - 查主机名、CPU/内存/磁盘、运行时长、提醒守护进程 `reminder_daemon` / `annual_scheduler` 用 `query_system_status`。
 - 启停/重启 Web 服务或守护进程用 `manage_service`（`action=status` 只读，`start`/`stop`/`restart` 需 `user_consent_phrase`）；本工具不改进程状态。
-- 查日志用 `query_logs`；查 `.env` 用 `query_config`；查规则/页面/角色用对应 `query_*` 工具。
+- 查日志用 `query_logs`；查运行时配置用 `query_config`；查规则/页面/角色用对应 `query_*` 工具。
 
 ## 用法
 - 无参数直接调用；返回 `web_service` 与 `launcher` 两段，各含 `running`、`pid`，及写死的 `port` 标签 9527 / 3001。
@@ -1619,7 +1619,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 ## 何时不用
 - 只关心 9527 主服务 / 3001 launcher 是否存活用 `query_service_status`。
 - 启停/重启 Web 服务或守护进程用 `manage_service`（`action=status` 只读，`start`/`stop`/`restart` 需 `user_consent_phrase`）；本工具不改进程状态。
-- 查日志排障用 `query_logs`；查 `.env` 用 `query_config`；查配置数据用对应 `query_*` 工具。
+- 查日志排障用 `query_logs`；查运行时配置用 `query_config`；查配置数据用对应 `query_*` 工具。
 
 ## 用法
 - 无参数直接调用；返回 `host`、`os`、`kernel`、`cpu_cores`、`node_version`、`memory`、`disk`、`system_uptime`、`daemons` 九组字段。
@@ -1697,7 +1697,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 
 ## 何时不用
 - 想看节假日表本身或调休规则源文件，用 `read_project_file` 读 `scripts/holiday_config.sh`（在白名单内）；
-- 查系统里配了哪些提醒规则/定时推送用 `query_rules`，查 `.env` 配置用 `query_config`；
+- 查系统里配了哪些提醒规则/定时推送用 `query_rules`，查运行时配置用 `query_config`；
 - 查某天日志、服务状态分别用 `query_logs`、`query_system_status`；
 - 不要用 `trigger_script` 重复跑 `workday_query.sh`，本工具内部已封装该脚本。
 
@@ -1734,7 +1734,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 ## 何时不用
 - 想知道有哪些目录/文件、某功能在哪个文件，用 `query_project_map`；
 - 检索 `docs/` 文档内容用 `query_knowledge`/`query_knowledge_docs`：白名单不含 `docs/`，本工具读它会被拒；
-- 读 `.env` 配置用 `query_config`（本工具禁读 `.env`），查日志用 `query_logs`；
+- 读运行时配置用 `query_config`（本工具禁读 `.env` 文件），查日志用 `query_logs`；
 - 本工具只读，改配置用 `update_config`，改规则用 `manage_rule`。
 
 ## 用法

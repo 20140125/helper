@@ -186,8 +186,17 @@ PYEOF
 )
         log_success "每日一言获取成功（iciba 失效时自动降级复用历史沉淀）"
     else
-        log_warning "每日一言获取失败，使用默认语录"
-        inspirational_quote="> 成功不是终点，失败也不是末日，唯有勇气才能永续。\n> —— 丘吉尔"
+        # 取数失败时改读励志语录库（hp_reminder_quotes），不写死替代文案
+        local db_quote=""
+        if [ -f "${PROJECT_DIR}/inspirational_quotes.sh" ]; then
+            db_quote=$(bash "${PROJECT_DIR}/inspirational_quotes.sh" daily quotes.quotes 2>/dev/null)
+        fi
+        if [ -n "${db_quote}" ]; then
+            inspirational_quote="> ${db_quote}"
+            log_warning "每日一言获取失败，改用励志语录库（hp_reminder_quotes）"
+        else
+            log_warning "每日一言与励志语录库均无数据，本次不写励志语"
+        fi
     fi
 
     # 6. 保存到 hp_daily_data（Python 直接产出 JSON，由 db_exec 入库）

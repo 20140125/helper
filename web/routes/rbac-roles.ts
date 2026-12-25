@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { readRbacConfig, writeRbacConfig, readUsers, isAdminEmail, readPermissionMetas, readAllPermissionCodes, formatDate, Permission, returnResponse, ErrorCode } from './utils';
+import { readRbacConfig, writeRbacConfig, getRbacRolesView, formatDate, Permission, returnResponse, ErrorCode } from './utils';
 import type { RoleConfig } from './utils';
 
 const router = Router();
@@ -11,30 +11,7 @@ const router = Router();
  */
 router.get('/', async (_req, res) => {
   try {
-    const [config, usersStore, permissionMetas, allPermissions] = await Promise.all([
-      readRbacConfig(),
-      readUsers(),
-      readPermissionMetas(),
-      readAllPermissionCodes(),
-    ]);
-
-    // 标记哪些用户是超级管理员
-    const users = usersStore.users.map((u) => ({
-      ...u,
-      isSuperAdmin: isAdminEmail(u.email),
-      roleId: (() => {
-        if (isAdminEmail(u.email)) return 'super_admin';
-        const userRole = config.userRoles.find((ur) => ur.email === u.email);
-        return userRole?.roleId ?? 'viewer';
-      })(),
-    }));
-
-    return returnResponse(res, ErrorCode.SUCCESS, {
-      roles: config.roles,
-      users,
-      permissionMetas,
-      allPermissions,
-    }, 'success');
+    return returnResponse(res, ErrorCode.SUCCESS, { ...(await getRbacRolesView()) }, 'success');
   } catch (err) {
     return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, (err as Error).message);
   }

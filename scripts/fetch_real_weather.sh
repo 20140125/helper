@@ -74,6 +74,18 @@ _weather_channel() {
     normalize_city_slug "$1"
 }
 
+# 从五级定位代码提取 6 位区县 adcode（高德天气 city 参数支持）
+# 参数：无（读运行时配置 WEATHER_CITY_AREA_CODE）
+# 返回：成功 0 且 stdout 输出 adcode；未定位到区县时返回 1
+_weather_adcode() {
+    local area_code="${WEATHER_CITY_AREA_CODE:-}"
+    if [ "${#area_code}" -ge 6 ]; then
+        printf '%s' "${area_code:0:6}"
+        return 0
+    fi
+    return 1
+}
+
 # -----------------------------------------
 # 直接抓接口（collect 与 show / message 回退共用）
 # 不再调用 cached_curl / read_cached_api_response / archive_api_response
@@ -352,8 +364,17 @@ get_amap_weather() {
         return 1
     fi
 
-    # 高德的 city 参数接受中文城市名或 adcode；去掉「市」后缀提高命中率
-    local amap_city="${city%市}"
+    # 已按五级地区定位时优先用区县 adcode（数据源最细到区县）；否则去掉「市」后缀提高命中率
+    local adcode amap_city
+    if adcode="$(_weather_adcode)"; then
+        amap_city="$adcode"
+    else
+        amap_city="${city%市}"
+    fi
+    local source_hint="天气数据来自高德地图（聚合数据不可用时的备份源）"
+    if [ -n "$adcode" ]; then
+        source_hint="天气数据来自高德地图（按区县 adcode ${adcode} 定位）"
+    fi
     log_info "🌐 调用高德天气备份源（city=${amap_city}）"
 
     # 注意：高德的两个 extensions 互斥——
@@ -422,7 +443,7 @@ get_amap_weather() {
 📅 **${day2_date}**：${day2_weather}，${day2_temp}${day2_direct:+，${day2_direct}}
 📅 **${day3_date}**：${day3_weather}，${day3_temp}${day3_direct:+，${day3_direct}}
 
-💡 天气数据来自高德地图（聚合数据不可用时的备份源）
+💡 ${source_hint}
 WEATHER
 
     log_success "高德天气备份源获取成功（${city}）"
@@ -454,6 +475,16 @@ main() {
             exit 1
             ;;
         show|message)
+            # 已按区县 adcode 定位且配置了 AMAP_KEY 时，优先用高德天气按区县抓取
+            if [ -z "${2:-}" ] && [ -n "${AMAP_KEY:-}" ] && _weather_adcode >/dev/null; then
+                log_info "🎯 已启用区县 adcode 天气定位"
+                if get_amap_weather "$city_arg"; then
+                    log_success "脚本执行完成（高德区县天气）"
+                    log_info "======================================"
+                    exit 0
+                fi
+                log_warning "高德区县天气获取失败，回退聚合数据城市天气"
+            fi
             if get_real_weather "$city_arg"; then
                 log_success "脚本执行完成"
                 log_info "======================================"

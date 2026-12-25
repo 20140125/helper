@@ -67,8 +67,8 @@ _check_and_send_solar_term() {
         local greeting_msg=$(get_solar_term_greeting "$term_name")
         
         if [ -z "$greeting_msg" ]; then
-            log_warning "未找到 $term_name 的祝福语，使用兜底消息"
-            greeting_msg="**${term_name}**节气到了，祝大家身体健康，万事如意！"
+            log_error "未找到 $term_name 的祝福语（祝福语库无数据），跳过发送"
+            return 1
         fi
         
         local message

@@ -26,8 +26,9 @@ app.use(pinia);
 useViewportStore(pinia).start();
 // 启动时拉取数据库语言包；失败或库不可用时降级到 localStorage 缓存
 void useLocaleStore(pinia).loadFromDatabase();
-// 启动时读取系统背景图（公开接口，失败时静默使用默认主题）
-void useAppBackgroundStore(pinia).load();
+// 提前实例化背景 Store 以注册登录态监听：背景按用户隔离，由 auth 校验完成后统一拉取，
+// 避免启动时（未登录）与登录态置位后各发一次 /api/app-background
+useAppBackgroundStore(pinia);
 // 侧边栏菜单与路由访问控制规则由 router 守卫在首次导航前 await 加载，
 // 避免守卫读到空规则时降级放行
 app.use(router);

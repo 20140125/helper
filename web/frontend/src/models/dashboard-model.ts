@@ -210,7 +210,7 @@ export class DashboardModel extends BaseModel {
       { label: t.menu.config, icon: 'setting', route: 'config', permission: 'config:view' },
       { label: t.menu.rules, icon: 'filter', route: 'rules', permission: 'rules:view' },
       { label: t.menu.externalData, icon: 'data', route: 'external-data', permission: 'cache:view' },
-      { label: t.menu.aiChatAdmin, icon: 'chart-bubble', route: 'ai-chat-admin', permission: 'ai-chat:view' },
+      { label: t.menu.aiChatAdmin, icon: 'chat-message', route: 'ai-chat-admin', permission: 'ai-chat:view' },
       { label: t.menu.approvals, icon: 'check-circle', route: 'approvals', permission: 'ai-approvals:view' },
       { label: t.menu.database, icon: 'server', route: 'database', permission: 'database:view' },
     ];

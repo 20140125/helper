@@ -91,3 +91,12 @@ export const REMINDER_QUOTES_SCENE_LOCALE_KEYS: Record<ReminderQuotesScene, stri
   lunch: 'sceneLunch',
   dinner: 'sceneDinner',
 };
+
+/**
+ * 场景 key → 分组卡片图标名（TDesign icon）
+ * @description 只登记需要专属图标的场景，其余场景沿用默认 'chat'。
+ */
+export const REMINDER_QUOTES_SCENE_ICONS: Partial<Record<ReminderQuotesScene, string>> = {
+  weekend: 'sunny',
+  workday_adjust: 'alarm',
+};

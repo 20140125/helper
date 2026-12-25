@@ -30,6 +30,20 @@ export class BootstrapService extends BaseService {
   fetchStatusSnapshot = async (): Promise<BootstrapResponse> => {
     return this.get<BootstrapResponse>('/bootstrap', { params: { only: 'system,webService' } });
   };
+
+  /**
+   * 按数据块白名单获取页面首屏聚合数据
+   * @param {string} only - 逗号分隔的数据块白名单，取自 constants/bootstrap.ts
+   * @returns {Promise<BootstrapResponse>} 仅含指定数据块的聚合响应
+   * @description 一次请求替代多个只读接口；后端按各块原有权限码裁剪，单块失败只省略该块
+   * @example
+   * const service = new BootstrapService();
+   * const { data } = await service.fetchPage('config,amapConfig');
+   * if (data.config) configModel.fillForms(data.config.config);
+   */
+  fetchPage = async (only: string): Promise<BootstrapResponse> => {
+    return this.get<BootstrapResponse>('/bootstrap', { params: { only } });
+  };
 }
 
 /**

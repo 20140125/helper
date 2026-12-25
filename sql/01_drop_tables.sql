@@ -108,5 +108,7 @@ DROP TABLE IF EXISTS `hp_app_background`;
 
 -- 例外：hp_api_permissions 是接口地址与所需权限码的维护真源（管理页可改），同样不删除表；
 --       07 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失项，见 sql/rbac/07_api_permissions.sql
+-- 例外：hp_city_areas 是五级行政区划数据真源（约 66 万行，由导入脚本播种），同样不删除表；
+--       52 号脚本用 CREATE TABLE IF NOT EXISTS，见 sql/config/52_city_areas.sql
 -- 例外：hp_database_backup_scripts 是备份脚本正文真源（库内正文可由超管维护），同样不删除表；
 --       50 号脚本用 CREATE TABLE IF NOT EXISTS + ON DUPLICATE KEY UPDATE 只补缺失项，见 sql/database/50_database_backup_scripts.sql

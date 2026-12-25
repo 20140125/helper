@@ -1,7 +1,5 @@
 import { PermissionType, type IPermissionFormData, type IRoleFormData, type IUserRoleFormData } from "@/types/rbac";
 import type { IApiItemFormData, IApiCategoryFormData } from "@/types/api-management";
-import type { IGreetingFormData } from "@/types/greetings";
-import type { IReminderQuoteFormData } from "@/types/reminder-quotes";
 import type { IWebhookInlineFormData } from "@/types/config";
 
 /**
@@ -63,26 +61,6 @@ export const ApiCategoryFormData: IApiCategoryFormData = {
   name: '',
   category_key: '',
   description: '',
-};
-
-/**
- * 节日祝福语表单数据
- * @type {IGreetingFormData}
- * @description 默认分组取 solar_terms（节气），与原 openCreate 行为一致
- */
-export const GreetingFormData: IGreetingFormData = {
-  group: 'solar_terms',
-  name: '',
-  content: '',
-};
-
-/**
- * 提醒寄语表单数据
- * @type {IReminderQuoteFormData}
- * @description bucket 由调用方根据当前筛选/默认 bucket 动态注入，此处仅给出 content 默认空值
- */
-export const ReminderQuoteFormData: IReminderQuoteFormData = {
-  content: '',
 };
 
 /**

@@ -12,38 +12,6 @@ export interface GreetingItem {
   /** 祝福语内容（Markdown） */
   content: string;
 }
-/** 创建祝福语请求体 */
-export interface CreateGreetingPayload {
-  /** 所属分组 */
-  group: GreetingsGroup;
-  /** 条目名称（可选） */
-  name?: string;
-  /** 祝福语内容 */
-  content: string;
-}
-
-/** 更新祝福语请求体 */
-export interface UpdateGreetingPayload {
-  /** 所属分组 */
-  group?: GreetingsGroup;
-  /** 条目名称 */
-  name?: string;
-  /** 祝福语内容 */
-  content?: string;
-}
-
-/** AI 编写祝福语请求体 */
-export interface AiWriteGreetingPayload {
-  /** 所属分组 */
-  group: GreetingsGroup;
-  /** 节日 / 场景名称 */
-  name?: string;
-  /** 现有祝福语正文 */
-  content?: string;
-  /** 用户补充要求 */
-  instruction?: string;
-}
-
 // ── 响应类型 ──
 
 /** 获取祝福语列表响应 */
@@ -56,7 +24,7 @@ export interface GreetingsListResponse {
   message: string;
 }
 
-/** 单个祝福语响应（创建 / 更新） */
+/** 单个祝福语响应（删除） */
 export interface GreetingResponse {
   /** 业务状态码 */
   code: number;
@@ -66,18 +34,3 @@ export interface GreetingResponse {
   message: string;
 }
 
-/** AI 编写祝福语响应（只返回草稿，不写库） */
-export interface AiWriteGreetingResponse {
-  /** 业务状态码 */
-  code: number;
-  /** 响应负载 */
-  data: { draft: { content: string } };
-  /** 响应描述 */
-  message: string;
-}
-
-/**
- * 祝福语表单数据类型
- * @description 用于祝福语管理抽屉（新增/编辑）的 v-model 绑定值
- */
-export type IGreetingFormData = Partial<GreetingItem>;

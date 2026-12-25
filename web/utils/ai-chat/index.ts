@@ -109,6 +109,7 @@ export {
   findApproval,
   updateApproval,
   executeApproval,
+  deleteFailedApproval,
   createApproval,
   notifyApprovalResult,
   cancelPendingApprovals,

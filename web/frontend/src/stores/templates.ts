@@ -157,6 +157,17 @@ export class TemplatesStore {
   }
 
   /**
+   * 写入聚合接口返回的模板配置
+   * @param {TemplateConfig} config - 完整模板配置
+   * @returns {void}
+   * @description 供 /api/bootstrap 的 templates 数据块复用；写入后 fetchConfig 默认命中缓存，不再重复请求
+   */
+  hydrateConfig = (config: TemplateConfig): void => {
+    this.config.value = config;
+    this.loaded = true;
+  };
+
+  /**
    * 创建消息模板 handler 注册表
    * @description 基于当前缓存的配置数据构建 handler，供 field-enhancer 解析 $handler:messageTemplates.* 标记
    * @param options - 可选的变更回调

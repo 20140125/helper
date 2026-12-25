@@ -19,7 +19,7 @@
 #   lunch.tips               - 午餐提醒语
 #   lunch.nutrition_advice.friday     - 周五午餐营养建议
 #   dinner.tips              - 晚餐提醒语
-#   dinner.nutrition_advice.weekend   - 调休日晚餐营养建议
+#   dinner.nutrition_advice.weekend   - 周末晚餐营养建议
 #
 # 公开函数：
 #   get_quote_random  <json_path>          - 随机获取一条
@@ -39,7 +39,7 @@
 #   ./inspirational_quotes.sh count   dinner.tips
 #
 # 作者：智能提醒系统
-# 更新：2026-11-28
+# 更新：2026-12-25
 # ======================================
 
 # ======================================
@@ -96,9 +96,6 @@ print(json.dumps(doc, ensure_ascii=False))
 quotes_table_has_rows() {
     [ "$(db_query "SELECT id FROM hp_reminder_quotes LIMIT 1")" != "[]" ]
 }
-
-# 默认兜底语录
-_QUOTES_FALLBACK="成功不是终点，失败也不是末日，唯有勇气才能永续。"
 
 # ======================================
 # 内部工具函数
@@ -167,7 +164,7 @@ get_quote_random() {
     local json_path="${1:-quotes.quotes}"
 
     if ! quotes_table_has_rows; then
-        echo "$_QUOTES_FALLBACK"
+        echo "错误：语录表 hp_reminder_quotes 无数据" >&2
         return 1
     fi
 
@@ -192,13 +189,13 @@ try:
         result = result[key]
 
     if not isinstance(result, list) or not result:
-        print("成功不是终点，失败也不是末日，唯有勇气才能永续。")
+        print(f"错误：路径 {py_access} 无寄语数据", file=sys.stderr)
         sys.exit(1)
 
     print(random.choice(result))
 
 except Exception as e:
-    print("成功不是终点，失败也不是末日，唯有勇气才能永续。")
+    print(f"错误：读取路径 {py_access} 失败：{e}", file=sys.stderr)
     sys.exit(1)
 PYEOF
 }
@@ -210,7 +207,7 @@ get_quote_daily() {
     local json_path="${1:-quotes.quotes}"
 
     if ! quotes_table_has_rows; then
-        echo "$_QUOTES_FALLBACK"
+        echo "错误：语录表 hp_reminder_quotes 无数据" >&2
         return 1
     fi
 
@@ -235,7 +232,7 @@ try:
         result = result[key]
 
     if not isinstance(result, list) or not result:
-        print("成功不是终点，失败也不是末日，唯有勇气才能永续。")
+        print(f"错误：路径 {py_access} 无寄语数据", file=sys.stderr)
         sys.exit(1)
 
     # 根据一年中的第几天选择（确保同一天返回同一条）
@@ -244,7 +241,7 @@ try:
     print(result[index])
 
 except Exception as e:
-    print("成功不是终点，失败也不是末日，唯有勇气才能永续。")
+    print(f"错误：读取路径 {py_access} 失败：{e}", file=sys.stderr)
     sys.exit(1)
 PYEOF
 }
@@ -322,7 +319,7 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
             echo "  lunch.tips                         午餐提醒语"
             echo "  lunch.nutrition_advice.friday      周五午餐营养建议"
             echo "  dinner.tips                        晚餐提醒语"
-            echo "  dinner.nutrition_advice.weekend    调休日晚餐营养建议"
+            echo "  dinner.nutrition_advice.weekend    周末晚餐营养建议"
             ;;
     esac
 fi

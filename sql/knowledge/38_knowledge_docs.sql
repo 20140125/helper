@@ -104,7 +104,7 @@ mindmap
 |------|------|---------------|---------|
 | 一 | [01 环境准备](01-环境准备.md) | 装齐依赖、拉起项目 | 依赖就绪、`scripts/` 可执行 |
 | 一 | [02 系统概述与项目结构](02-系统概述与项目结构.md) | 系统是什么、由哪几块拼起来 | 脑中有地图 |
-| 一 | [03 配置初始化](03-配置初始化.md) | 配好 `web/.env` 与机器人 | 配置可用 |
+| 一 | [03 配置初始化](03-配置初始化.md) | 配好 `web/.env` 的 DB_* 引导连接、系统配置与机器人 | 配置可用 |
 | 二 | [04 跑通第一个提醒](04-跑通第一个提醒.md) | 手动发出第一条企微消息 | 端到端闭环 |
 | 二 | [05 提醒脚本体系](05-提醒脚本体系.md) | 明白谁在什么时候被调起 | 能改时间表 |
 | 三 | [06 Web 管理界面](06-Web管理界面.md) | 启动、登录、用各页面 | 日常操作走页面 |
@@ -149,8 +149,8 @@ mindmap
 | 让提醒开始/停止推送 | `daemon.sh start` / `stop` | [05](05-提醒脚本体系.md) |
 | 看提醒是不是在跑 | `daemon.sh status`（输出进日志）或「仪表盘」 | [13](13-部署与运维.md) |
 | 立刻发一次提醒 | `bash scripts/xxx.sh` 或让贾维斯执行 | [05](05-提醒脚本体系.md)、[14](14-贾维斯使用说明.md) |
-| 改天气 Key、生日列表 | 编辑 `web/.env`（**不用**重启脚本） | [03](03-配置初始化.md) |
-| 改 SMTP / JWT / LLM | 编辑 `web/.env` → **重启 Web** | [03](03-配置初始化.md) |
+| 改天气 Key、生日列表 | Web「系统配置」改对应项（保存立即生效，无需重启） | [03](03-配置初始化.md) |
+| 改 SMTP / JWT / LLM | SMTP / JWT 在 Web「系统配置」，LLM 在「AI 模型与记忆」的模型配置，均保存立即生效 | [03](03-配置初始化.md) |
 | 加企业微信机器人 | Web「系统配置」→「企业微信机器人」 | [03](03-配置初始化.md) |
 | Web 打不开 | `start_web.sh restart` → `view_logs.sh view web_server` | [11](11-日志与排障.md) |
 | 看提醒为什么没发 | `view_logs.sh error` | [11](11-日志与排障.md) |
@@ -184,7 +184,7 @@ mindmap
 ---
 
 **返回**: [主文档](../README.md)  [下一篇：环境准备](01-环境准备.md)
-', '71cfe3c0cb6ee4ed4cc50b93eb4bec9ae07336deb929559305cdb17d213c03d8', 7852, '2026-11-28 17:18:03')
+', '5f2ee2fe899104e3a2a03380aea544e209f92e8033ca98343267c1a3e8d3633f', 7988, '2026-11-28 17:18:03')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 01-环境准备.md
@@ -340,13 +340,13 @@ graph TB
     end
     T1 --> S["各提醒脚本<br/>workday/festival/birthday/rules..."]
     T2 --> U["annual_update.sh<br/>节假日数据更新"]
-    S --> C["读配置与业务数据<br/>web/.env + MySQL"]
+    S --> C["读配置与业务数据<br/>hp_env_config + MySQL"]
     C --> R["渲染消息<br/>template_utils.sh"]
     R --> W["企业微信群<br/>Webhook 列表"]
     W -.-> M["Web 管理界面<br/>配置/规则/日志/权限"]
 ```
 
-三者关系：**脚本读配置与业务数据 → 渲染消息 → 调 Webhook 推送**；**Web 写业务表与配置 → 反过来影响脚本行为**。两边通过 MySQL 结构化业务表与 `web/.env` 共享数据，运行时不再读写 `.cache/` 文件。
+三者关系：**脚本读配置与业务数据 → 渲染消息 → 调 Webhook 推送**；**Web 写业务表与配置 → 反过来影响脚本行为**。两边通过 MySQL 结构化业务表与 `hp_env_config` 共享数据，运行时不再读写 `.cache/` 文件。
 
 ---
 
@@ -386,10 +386,10 @@ helper/
 | 文件 | 作用 | 什么时候会碰它 |
 |------|------|---------------|
 | `scripts/project_config.sh` | 推导 `PROJECT_DIR` / `ROOT_DIR` / `ENV_FILE` | 写新脚本第一行就 source 它 |
-| `scripts/weather_config.sh` | 加载 `.env`、时区、Webhook 与 `send_wecom_message` | 需要发消息或读配置时 |
+| `scripts/weather_config.sh` | 加载 `web/.env` 引导连接与 `hp_env_config` 运行时配置、时区、Webhook 与 `send_wecom_message` | 需要发消息或读配置时 |
 | `scripts/log_utils.sh` | 统一日志（`log_info` 等，stderr + 写入 `hp_run_logs`） | 写脚本要打日志时 |
 | `scripts/holiday_config.sh` | 节假日/调休判断（`is_holiday` 等） | 需要判断工作日时 |
-| `web/server.ts` | 后端入口：加载 `.env` → 注册路由 → 监听 9527 | 加新 API 时 |
+| `web/server.ts` | 后端入口：加载 `web/.env` 引导连接与 `hp_env_config` → 注册路由 → 监听 9527 | 加新 API 时 |
 | `web/routes/utils.ts` | 后端 barrel，统一对外导出 | 加新 utils 后要在这里导出 |
 | `web/frontend/src/router/index.ts` | 前端路由与菜单 | 加新页面时 |
 
@@ -413,7 +413,7 @@ helper/
 ```mermaid
 graph LR
     T["时间触发<br/>reminder_daemon"] --> S["提醒脚本<br/>如 workday_manager.sh"]
-    S --> C["读业务数据/配置<br/>MySQL 业务表 + web/.env"]
+    S --> C["读业务数据/配置<br/>MySQL 业务表 + hp_env_config"]
     C --> R["渲染消息<br/>template_utils.sh"]
     R --> W["Webhook 列表<br/>数据库 hp_webhooks 表"]
     W --> M["企业微信群"]
@@ -446,13 +446,13 @@ graph LR
 ## 9. 检查清单
 
 - [ ] 能说出 `scripts/`、`web/`、MySQL 数据层各自职责
-- [ ] 知道改配置去 `web/.env`、改推送群去 Web「系统配置」
+- [ ] 知道改运行时配置去 Web「系统配置」、改推送群去同页「企业微信机器人」
 - [ ] 知道提醒由 `reminder_daemon.sh` 按时间调起
 
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：环境准备](01-环境准备.md) | [下一篇：配置初始化](03-配置初始化.md)
-', '15f0cb8e5bae0f7f95c92fa10984bd74cadfa1767828afd46fa4129285860546', 7721, '2026-11-28 17:54:14')
+', '176303789dcbfaee8735197d1fec4e4045643dee41273104a00f2f38fdfdd9f8', 7855, '2026-11-28 17:54:14')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 03-配置初始化.md
@@ -678,8 +678,8 @@ bash scripts/view_logs.sh view workday
 ## 5. 小实验：改配置立刻看到效果
 
 ```bash
-# 1. 在 web/.env 里把城市改成北京
-sed -i ''s/^WEATHER_CITY_NAME=.*/WEATHER_CITY_NAME=北京/'' web/.env
+# 1. 在 Web「系统配置 → 天气服务」把城市改成北京（保存立即生效）
+#    运行时配置存 hp_env_config，不用改 web/.env
 
 # 2. 重新拉数据（不需要重启任何东西）
 bash scripts/daily_data_manager.sh prefetch
@@ -725,7 +725,7 @@ bash scripts/view_logs.sh view workday   # 指定模块
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：配置初始化](03-配置初始化.md) | [下一篇：提醒脚本体系](05-提醒脚本体系.md)
-', 'c24da038e70f809556d970d140e80cc761526501cea932ca3c7994371bc12f44', 3579, '2026-11-28 17:18:03')
+', '90d46742f26463e9d599d293b5e48f6871fc55fa648c16e54850977b1d0ce476', 3620, '2026-11-28 17:18:03')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 05-提醒脚本体系.md
@@ -909,7 +909,7 @@ cd web && npx ts-node web-launcher.ts # 3001（可选，用于页面内重启主
 
 ## 2. 登录
 
-- 方式：**邮箱验证码**（SMTP 配置来自 `web/.env` 的 `MAIL_*`）
+- 方式：**邮箱验证码**（SMTP 配置来自 Web「系统配置 → 邮件配置」的 `MAIL_*`）
 - 超级管理员由 `hp_users.is_admin = 1` 判定；启动时按 `MAIL_USERNAME` 对齐该字段（拥有全部权限）
 - 其他邮箱登录后按 RBAC 角色获得权限，见 [08](08-权限与用户.md)
 
@@ -1001,7 +1001,7 @@ cd web/frontend && npm run build
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：提醒脚本体系](05-提醒脚本体系.md) | [下一篇：数据与规则](07-数据与规则.md)
-', '379503b6d57a07caac403b63015dd3f22d8272b1449856699cccd2b1296086ff', 6133, '2026-11-28 20:01:52')
+', '331827a8b2e75e42550f96fde5a93ce4f3ca46e315562282396712922fa7c50e', 6160, '2026-11-28 20:01:52')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 07-数据与规则.md
@@ -2165,7 +2165,7 @@ export const checkConsent = (phrase: string, _kind: ConsentKind) => {
 | `query_system_status` | 主机/内存/磁盘/守护进程 | 无 | `dashboard:view`、`daemon:view` |
 | `query_service_status` | 9527 / 3001 进程存活与 PID | 无 | `web-service:view` |
 | `list_scripts` | 可触发的脚本清单 | `keyword` | `trigger:view` |
-| `query_config` | 读 `.env`（敏感键脱敏） | `keyword` | `config:view` |
+| `query_config` | 读 `hp_env_config` 运行时配置（敏感键脱敏） | `keyword` | `config:view` |
 | `query_webhooks` | 机器人列表（URL 脱敏） | 无 | `webhook:view` |
 | `query_rules` | 自定义规则 | `enabled_only` | `rules:view` |
 | `query_cache` | 按目标类型查询数据库业务数据（权限 / 模板 / 祝福语 / 每日数据 / 用户 等） | `target`、`date`、`keyword`、`limit` | `cache:view` |
@@ -2250,7 +2250,7 @@ export const checkConsent = (phrase: string, _kind: ConsentKind) => {
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：LLM 客户端与流式](09-2-LLM客户端与流式.md) | [下一篇：循环、规划与反思](09-4-Agent循环与反思.md)
-', '283929e724ca3c2c65291faf17c50070b023c2a6318afee37890ed834aa33863', 15311, '2026-11-27 22:36:39')
+', 'eb4b22165808b18fa007c8173c83fd7d294e91bb540c482024593f4c95c82d74', 15336, '2026-11-27 22:36:39')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-4-Agent循环与反思.md
@@ -2540,7 +2540,7 @@ POST http://127.0.0.1:3001/api/launcher/restart  { delay_ms: 8000 }
 
 | 现象 | 排查 |
 |------|------|
-| 提示未配置 Key | `web/.env` 的 `LLM_API_KEY`，改完**重启 Web** |
+| 提示未配置 Key | Web「系统配置 → AI 模型与记忆」补模型 API Key，保存后立即生效 |
 | 一直转圈无输出 | `view_logs.sh view web_server` 查库；看有没有 `notice` 重试事件；确认能访问 `LLM_BASE_URL` |
 | 工具调用失败 | 脚本缺失？权限不足？看 `tool_result` 事件的 `error` |
 | 说"无权限 xxx" | 给角色补权限码，见 [08 权限与用户](08-权限与用户.md) |
@@ -2583,7 +2583,7 @@ POST http://127.0.0.1:3001/api/launcher/restart  { delay_ms: 8000 }
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：循环、规划与反思](09-4-Agent循环与反思.md) | [下一篇：提示词工程](09-6-提示词工程.md)
-', '076707136b491983bb21b8687cef8daad9ff5578e034118d756b39ebef90b857', 7073, '2026-11-28 01:53:58')
+', 'c0056dbe3a30bf2bbfcd76fe2bde82e8931be04d12ad41fe92197dd3f6fc9b3a', 7107, '2026-11-28 01:53:58')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-6-提示词工程.md
@@ -3297,7 +3297,7 @@ bash scripts/tools/oil_price_card_gen.sh
 | `CARD_CURL_TIMEOUT` | 10 | 取数超时（秒） |
 | `CARD_FONT` | Noto Sans CJK SC | 字体 |
 
-在 `web/.env` 里配，或 Web「系统配置 → 卡片全局配置」修改。卡片脚本由 cron/Web 拉起时会自动加载（见 `card_utils.sh` 顶部）。
+在 Web「系统配置 → 卡片全局配置」修改（存 `hp_env_config`）。卡片脚本由 cron/Web 拉起时会自动加载（见 `card_utils.sh` 顶部）。
 
 ---
 
@@ -3323,7 +3323,7 @@ bash scripts/tools/oil_price_card_gen.sh
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：会话、护栏与工程化](09-5-会话护栏与工程化.md) | [下一篇：日志与排障](11-日志与排障.md)
-', '09e1158241714cce77ba2381c6a3578643aea446839802bc3d618214496c53ee', 3133, '2026-11-28 01:53:58')
+', 'd27984a580eec9ea642f4154db6318edb65b1b8a090955333274340c7721e0a8', 3134, '2026-11-28 01:53:58')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 11-日志与排障.md
@@ -3465,7 +3465,7 @@ bash scripts/start_web.sh restart              # Web 侧改动需重启进程才
 bash scripts/daily_data_manager.sh prefetch      # 手动重试
 bash scripts/view_logs.sh view daily_data_manager
 ping www.baidu.com                                # 网络
-grep JUHE web/.env                                # Key 是否配置
+# JUHE_* Key 在 Web「系统配置」的天气 / 星座 / 老黄历分区查看
 ```
 
 **农历生日不对**
@@ -3486,7 +3486,7 @@ bash scripts/daemon.sh restart                              # 多实例时重启
 
 ## 5. 常见问题 FAQ
 
-**Q1 如何添加生日？** 编辑 `web/.env` 的 `BIRTHDAY_LIST`（格式见 [配置初始化](03-配置初始化.md)），改完无需重启。
+**Q1 如何添加生日？** 在 Web「系统配置 → 生日提醒」改 `BIRTHDAY_LIST`（格式见 [配置初始化](03-配置初始化.md)），保存后立即生效。
 
 **Q2 如何修改祝福语？** 在 Web「节日祝福语」页维护（数据库 `hp_greetings` 表，按节气/节假日/农历/特殊节日/生日模板分组）。
 
@@ -3494,7 +3494,7 @@ bash scripts/daemon.sh restart                              # 多实例时重启
 
 **Q4 如何修改/禁用某个提醒？** 编辑 `scripts/reminder_daemon.sh` 的时间条件或注释脚本调用行，改完 `daemon.sh restart`。
 
-**Q5 数据预获取失败？** 查网络 `ping www.baidu.com` → 查 Key `grep JUHE web/.env` → 看日志 → 手动重试。01:00 失败后 07:55 会自动重试。
+**Q5 数据预获取失败？** 查网络 `ping www.baidu.com` → 查 Key 去 Web「系统配置」的 `JUHE_*` 项 → 看日志 → 手动重试。01:00 失败后 07:55 会自动重试。
 
 **Q6 农历生日怎么配？** `lunar:MM-DD` 格式；验证：`python3 scripts/date_utils.py birthday 08 15`。
 
@@ -3526,7 +3526,7 @@ bash scripts/daemon.sh restart                              # 多实例时重启
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：信息卡片](10-信息卡片.md) | [下一篇：扩展开发](12-扩展开发.md)
-', '07c6b9ce2333e5ed32f87c580c2a03f6eeb7a411c68ce6868a190ab2d07fc56d', 9560, '2026-11-28 20:01:52')
+', 'c8706cdb63759b8e8aa6f046097177365309ff4c1d6733c2d4c517f176a47677', 9620, '2026-11-28 20:01:52')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 12-扩展开发.md
@@ -3718,7 +3718,7 @@ cd web && npm install && cd frontend && npm install && cd ../..
 
 # 2) 配置
 cp web/.env.example web/.env
-vim web/.env                # 至少填 MAIL_*、JWT_SECRET、API Keys
+vim web/.env                # 只填 DB_* 引导连接；MAIL_*、JWT_SECRET、API Keys 在 Web「系统配置」维护
 
 # 3) 启动
 bash scripts/daemon.sh start       # 提醒守护进程 + 年度调度器
@@ -3881,7 +3881,7 @@ cd web && npx ts-node web-launcher.ts  # 3001（可选）
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：扩展开发](12-扩展开发.md) | [延伸：贾维斯使用说明](14-贾维斯使用说明.md)
-', '6e8e6989209e45f2a0da75972baba80a3a480b951cb3d3d98ff20be16d0dacca', 6756, '2026-11-28 20:00:55')
+', 'e5f97563dbe5dec7496bdf7fd35ea56d94c4f38d447372c0abbd94271d2f9ba4', 6805, '2026-11-28 20:00:55')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 14-贾维斯使用说明.md
@@ -3995,7 +3995,7 @@ CI 评测（见 [09-10 评测与测试](09-10-评测与测试.md)）的凭证走
 
 | 现象 | 处理 |
 |------|------|
-| 提示未配置 Key | 配 `web/.env` 的 `LLM_API_KEY` 并**重启 Web** |
+| 提示未配置 Key | Web「系统配置 → AI 模型与记忆」补模型 API Key，保存后立即生效 |
 | 一直转圈无输出 | `view_logs.sh view web_server` 查库；确认能访问 `LLM_BASE_URL` |
 | 说「无权限 xxx」 | 找管理员给你的角色补权限码，见 [08 权限与用户](08-权限与用户.md) |
 | 图片没被理解 | 当前不是视觉模型，换 `glm-4.6v-flash` |
@@ -4011,7 +4011,7 @@ CI 评测（见 [09-10 评测与测试](09-10-评测与测试.md)）的凭证走
 
 每次对话结束，运行数据（轮次、token、耗时、工具调用与失败次数、模型）会写入 `hp_ai_run_traces` 表。侧边栏 **AI 成本看板**（`/ai-cost`）按天 / 按模型 / 按工具三个维度聚合，支持 7 / 30 / 90 天窗口，管理员可切「看全量」。
 
-- 单价：免费模型按 0 计；按量计费模型在 `web/.env` 配 `AI_COST_PRICING_JSON`（元/百万 token）
+- 单价：免费模型按 0 计；按量计费模型在 Web「系统配置 → AI 模型与记忆」的「模型单价表」配 `AI_COST_PRICING_JSON`（元/百万 token）
 - 超过 6 个月的 trace 文件在 Web 启动时自动清理
 
 ### 9.2 定时巡检（主动式 Agent）
@@ -4019,7 +4019,7 @@ CI 评测（见 [09-10 评测与测试](09-10-评测与测试.md)）的凭证走
 不用等提问：到点自己巡检一次系统并把简报推到企微群。
 
 ```bash
-# web/.env
+# 系统配置（hp_env_config）
 AI_INSPECTOR_ENABLED=true
 AI_INSPECTOR_TIME=09:30            # 每天 09:30
 # AI_INSPECTOR_SCHEDULE=30 9 * * 1 # 或按 cron（每周一 09:30），配了它 TIME 就失效
@@ -4073,7 +4073,7 @@ AI_INSPECTOR_MAX_FAILS=3           # 当日连续失败上限，达到后当天�
 #### 严格模式（默认开启）
 
 ```bash
-# web/.env
+# 系统配置（hp_env_config）
 AI_STRICT_SIDE_EFFECTS=true   # 默认 true：增删改不当场执行，先建审批单
 ```
 
@@ -4200,7 +4200,7 @@ tools:
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：部署与运维](13-部署与运维.md) | [开发篇：Agent 心智模型](09-1-Agent心智模型.md)
-', '47ad472ed144dd69d6cf4f3349b1ca665729fc89b7f6b3f0640c6887caeef656', 19120, '2026-11-28 17:54:47')
+', 'c5dfaaa02af4ffb875b9641a0be08ab942f2bd0ebacad43e9afcf93b94581bd9', 19258, '2026-11-28 17:54:47')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- scripts开发规范摘要.md

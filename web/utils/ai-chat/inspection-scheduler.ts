@@ -545,7 +545,7 @@ const tick = async (): Promise<void> => {
   if (!config.enabled) {
     if (!disabledLogged) {
       disabledLogged = true;
-      console.log('[ai-inspect] 定时巡检未启用（AI_INSPECTOR_ENABLED=true 开启，改 .env 后无需重启）');
+      console.log('[ai-inspect] 定时巡检未启用（AI_INSPECTOR_ENABLED=true 开启，改系统配置后无需重启）');
     }
     lastEnabled = false;
     return;

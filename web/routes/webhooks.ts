@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Response } from 'express';
-import { readWebhooks, writeWebhooks, formatDate, returnResponse, ErrorCode } from './utils';
+import { readWebhooks, readMaskedWebhooks, writeWebhooks, formatDate, returnResponse, ErrorCode } from './utils';
 import { Webhook, WebhookBody } from '@/types/webhook';
 
 const router = Router();
@@ -16,20 +16,7 @@ const dbErrorResponse = (res: Response, error: unknown, fallback: string) =>
  */
 router.get('/', async (_req, res) => {
   try {
-    const webhooks = await readWebhooks();
-    // 脱敏：url 中的 key 只显示后8位；只输出规范字段，剔除历史残留
-    const masked = webhooks.map((w) => ({
-      id: w.id,
-      name: w.name,
-      url: w.url.replace(
-        /(key=)([^&]+)/,
-        (_match: string, prefix: string, key: string) =>
-          `${prefix}${'*'.repeat(Math.max(0, key.length - 8))}${key.slice(-8)}`,
-      ),
-      style: w.style,
-      created_at: w.created_at,
-      updated_at: w.updated_at,
-    }));
+    const masked = await readMaskedWebhooks();
     return returnResponse(res, ErrorCode.SUCCESS, { webhooks: masked }, 'success');
   } catch (error) {
     return dbErrorResponse(res, error, '读取 Webhook 失败');

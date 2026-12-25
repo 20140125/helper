@@ -1,17 +1,5 @@
 <template>
   <page-layout :page-loading="pageLoading" :title="t.reminderQuotes.pageTitle" :subtitle="t.reminderQuotes.subtitle">
-    <template #actions>
-      <t-button
-      v-if="canEdit()"
-        theme="primary"
-        size="large"
-        @click="openCreate"
-      >
-        <template #icon><t-icon name="add" /></template>
-        {{ t.reminderQuotes.createBtn }}
-      </t-button>
-    </template>
-
     <div class="filter-bar">
       <t-select
         :value="filterScene"
@@ -58,7 +46,6 @@
       :view-permission="'reminder-quotes:view'"
       :get-bucket-label="getBucketLabel"
       :get-row-preview="getRowPreview"
-      @edit="openEdit"
       @delete="removeItem"
     />
 
@@ -71,22 +58,6 @@
     >
       <empty-state icon="chat" :text="t.reminderQuotes.noItems" />
     </card-panel>
-
-    <form-drawer
-      v-model="quoteDrawerVisible"
-      :header="editingQuote ? t.reminderQuotes.editHeader : t.reminderQuotes.createHeader"
-      :mode="quoteFormMode"
-      :t="t"
-      :is-mobile="isMobile"
-      :readonly="!canEdit()"
-      @confirm="submitForm(quoteFormData)"
-      @close="closeDrawer"
-    >
-      <auto-form
-        v-model="quoteFormData"
-        :fields="quoteFormFields"
-      />
-    </form-drawer>
   </page-layout>
 </template>
 
@@ -95,15 +66,12 @@ import { useReminderQuotesModel } from '@/models/reminder-quotes-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 import EmptyState from '@/components/common/empty-state.vue';
-import FormDrawer from '@/components/common/form-drawer.vue';
-import AutoForm from '@/components/auto-form/index.vue';
 import ReminderQuotesListPanel from '@/components/reminder-quotes/reminder-quotes-list-panel.vue';
 import '@/styles/common.css';
 
 const {
   t,
   pageLoading,
-  isMobile,
   canEdit,
 
   filterScene,
@@ -113,19 +81,9 @@ const {
   sceneOptions,
   bucketOptions,
   columns,
-  quoteFormFields,
-
-  quoteDrawerVisible,
-  editingQuote,
-  quoteFormMode,
-  quoteFormData,
 
   loadItems,
   onSceneChange,
-  openCreate,
-  openEdit,
-  closeDrawer,
-  submitForm,
   removeItem,
   getBucketLabel,
   getRowPreview,

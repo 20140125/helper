@@ -73,6 +73,7 @@ import skillStoreRouter from '@/routes/skill-store';
 import databaseRouter from '@/routes/database';
 import amapRouter from '@/routes/amap';
 import i18nRouter from '@/routes/i18n';
+import cityAreasRouter from '@/routes/city-areas';
 import {
   TOOLS_IMAGES_DIR,
   TOOLS_IMAGES_URL_PREFIX,
@@ -131,6 +132,18 @@ app.use(TOOLS_IMAGES_URL_PREFIX, express.static(TOOLS_IMAGES_DIR, {
 }));
 
 if (!DEV_MODE) {
+  // 构建产物文件名带内容 hash，内容不变则 URL 不变，可长缓存；
+  // index.html 走下面的 no-store，保证每次发布都能拿到最新的资源引用
+  app.use(
+    '/assets',
+    express.static(path.join(__dirname, 'public/assets'), {
+      etag: false,
+      lastModified: false,
+      setHeaders(res) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      },
+    }),
+  );
   app.use(
     express.static(path.join(__dirname, 'public'), {
       etag: false,
@@ -352,6 +365,9 @@ app.use('/api/i18n', i18nRouter);
 
 // 高德静态地图代理（给贾维斯 / 前端出图；Key 只留在服务端）
 app.use('/api/amap-static-map', ...withPermission(amapRouter));
+
+// 五级行政区划：配置页天气城市联动的只读数据源
+app.use('/api/city-areas', ...withPermission(cityAreasRouter));
 
 // =================================================
 // 前端路由（SPA fallback / 开发模式代理）

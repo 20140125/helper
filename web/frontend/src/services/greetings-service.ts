@@ -2,10 +2,6 @@ import { BaseService } from './base-service';
 import type {
   GreetingsListResponse,
   GreetingResponse,
-  CreateGreetingPayload,
-  UpdateGreetingPayload,
-  AiWriteGreetingPayload,
-  AiWriteGreetingResponse,
 } from '@/types/greetings';
 
 // ==============================
@@ -14,7 +10,7 @@ import type {
 
 /**
  * 节日祝福语服务管理类
- * @description 封装祝福语相关的 API 接口，提供祝福语条目的增删改查能力
+ * @description 封装祝福语相关的 API 接口，提供列表读取与条目删除能力
  */
 export class GreetingsService extends BaseService {
   /**
@@ -31,35 +27,6 @@ export class GreetingsService extends BaseService {
   };
 
   /**
-   * 创建祝福语条目
-   * @param {CreateGreetingPayload} payload - 祝福语创建参数
-   * @returns {Promise<GreetingResponse>} 创建后的祝福语响应
-   * @description 向服务端提交新的祝福语数据并落库
-   * @example
-   * const service = new GreetingsService();
-   * const result = await service.createGreeting({ festival: '春节', content: '...' });
-   * console.log('创建的祝福语:', result.greeting);
-   */
-  createGreeting = async (payload: CreateGreetingPayload): Promise<GreetingResponse> => {
-    return this.post<GreetingResponse>('/greetings', payload);
-  };
-
-  /**
-   * 更新祝福语条目
-   * @param {string} id - 祝福语唯一标识
-   * @param {UpdateGreetingPayload} payload - 祝福语更新参数
-   * @returns {Promise<GreetingResponse>} 更新后的祝福语响应
-   * @description 根据 ID 更新指定祝福语的数据
-   * @example
-   * const service = new GreetingsService();
-   * const result = await service.updateGreeting('abc123', { content: '新内容' });
-   * console.log('更新后的祝福语:', result.greeting);
-   */
-  updateGreeting = async (id: string, payload: UpdateGreetingPayload): Promise<GreetingResponse> => {
-    return this.put<GreetingResponse>(`/greetings/${encodeURIComponent(id)}`, payload);
-  };
-
-  /**
    * 删除祝福语条目
    * @param {string} id - 祝福语唯一标识
    * @returns {Promise<GreetingResponse>} 删除操作响应
@@ -73,16 +40,6 @@ export class GreetingsService extends BaseService {
    */
   deleteGreeting = async (id: string): Promise<GreetingResponse> => {
     return this.del<GreetingResponse>(`/greetings/${encodeURIComponent(id)}`);
-  };
-
-  /**
-   * AI 编写祝福语草稿
-   * @param {AiWriteGreetingPayload} payload - 分组、名称、现有正文与补充要求
-   * @returns {Promise<AiWriteGreetingResponse>} AI 生成的 Markdown 草稿
-   * @description 只返回草稿、不写库，用户在编辑抽屉确认后再调用创建/更新接口保存
-   */
-  aiWrite = async (payload: AiWriteGreetingPayload): Promise<AiWriteGreetingResponse> => {
-    return this.post<AiWriteGreetingResponse>('/greetings/ai-draft', payload, { timeout: 120000 });
   };
 }
 

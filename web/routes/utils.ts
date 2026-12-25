@@ -19,7 +19,7 @@ export { readEnvFile, writeEnvFile, formatEnvValue } from '@/utils/env';
 export { ScriptResult, formatDate, runScript } from '@/utils/script';
 export type { LauncherStatus } from '@/types/launcher';
 export { readRules, writeRules } from '@/utils/storage';
-export { readWebhooks, writeWebhooks } from '@/utils/storage';
+export { readWebhooks, readMaskedWebhooks, writeWebhooks } from '@/utils/storage';
 export type {
   AiModelGroup,
   AiModelEntry,
@@ -68,6 +68,7 @@ export {
   AI_PERSONA_KEY,
   ensureEnvConfigSeed,
   readEnvConfigMap,
+  readPublicEnvConfig,
   upsertEnvConfig,
   getDefaultAuthCode,
 } from '@/utils/env-config';
@@ -162,9 +163,10 @@ export {
   createPermissionMeta,
   updatePermissionMeta,
   readAllPermissionCodes,
+  getRbacRolesView,
   validatePermissionFields,
 } from '@/utils/rbac';
-export type { RbacConfig, RoleConfig, UserRole, PermissionMeta, PermissionBody } from '@/types/rbac';
+export type { RbacConfig, RoleConfig, UserRole, PermissionMeta, PermissionBody, RbacRolesView } from '@/types/rbac';
 export {
   readPermissionRequests,
     writePermissionRequests,
@@ -295,6 +297,7 @@ export {
   listApprovals,
   updateApproval,
   executeApproval,
+  deleteFailedApproval,
   notifyApprovalResult,
   listSkillMetas,
   findSkillDoc,
@@ -462,6 +465,10 @@ export {
   listTriggerScripts,
   getTriggerScriptByKey,
 } from '@/utils/trigger';
+
+// 五级行政区划（数据库唯一真源）
+export { listCityAreas, searchCityAreas } from '@/utils/city-area';
+export type { CityArea, CityAreaQuery, CityAreaSearchItem } from '@/types/city-area';
 
 // 技能卡片图片（数据库唯一真源）
 export {

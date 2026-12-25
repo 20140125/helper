@@ -1,6 +1,7 @@
 import { readDailyData } from '@/utils/database/calendar-cache';
 import { readGreetingsFile } from '@/utils/greetings';
 import { readReminderQuotesFile } from '@/utils/reminder-quotes';
+import { readRules } from '@/utils/storage';
 import {
   getDayOfYear,
   pickByDaySeed,
@@ -11,14 +12,17 @@ import {
 import { parseHolidayConfig } from './holiday-parser';
 
 /**
- * 从 hp_daily_data + hp_reminder_quotes + greetings.json
+ * 从 hp_daily_data + hp_reminder_quotes + hp_greetings + hp_custom_rules
  * 动态读取当天真实数据，构建全量占位符映射。
  *
  * 所有占位符值的来源与脚本推送时完全一致：
  * - 时间类：实时计算
  * - 天气/黄历/星座/历史/语录：从 daily_data 缓存读取
  * - 餐食 greeting/suggestion/tips：从 hp_reminder_quotes 动态随机读取
- * - 节气/节日/生日/特殊日等问候语：从 greetings.json 动态读取
+ * - 节气/节日/生日/特殊日等问候语：从 hp_greetings 动态读取
+ * - 自定义规则示例：取 hp_custom_rules 的一条真实规则
+ *
+ * 数据库取不到数据时对应占位符留空，代码内不提供任何硬编码文案兜底
  *
  * @returns {Promise<Record<string, string>>} 占位符键值映射
  */
@@ -58,14 +62,22 @@ export const loadDailyPlaceholders = async (type?: string): Promise<Record<strin
   // ══════════════════════════════════════
   // 并行读取所有缓存条目（真源为 已有业务表，不再触碰磁盘）
   // ══════════════════════════════════════
-  const [dailyData, quotesData, greetingsData, holidayConfig] = await Promise.all([
+  const [dailyData, quotesData, greetingsData, holidayConfig, rules] = await Promise.all([
     readDailyData(today),
     readReminderQuotesFile(),
     readGreetingsFile(),
     parseHolidayConfig(),
+    readRules(),
   ]);
   const holidayList = holidayConfig.holidays;
   const adjustDaysList = holidayConfig.adjustDays;
+  // 自定义规则占位符用一条真实规则做预览，优先挑有提醒正文的
+  const sampleRule = rules.find(rule => rule.message) ?? rules[0];
+  // 与 scripts/custom_rules/utils.sh 的 get_type_label 保持一致
+  const ruleTypeLabels: Record<string, string> = {
+    date: '公历日期', weekday: '每周', lunar_date: '农历日期', monthly: '每月定时',
+    daily: '每日定时', workday: '工作日', countdown: '倒计时',
+  };
 
   // ══════════════════════════════════════
   // 从 daily_data 缓存提取（天气/黄历/星座/历史/语录）
@@ -84,7 +96,7 @@ export const loadDailyPlaceholders = async (type?: string): Promise<Record<strin
   const allQuotes = quotesData?.quotes?.quotes ?? [];
   const dynamicQuote = allQuotes.length > 0 ? pickByDaySeed(allQuotes, dayOfYear) : '';
   // 优先使用缓存中的语录，没有再用语录库
-  const finalQuote = quoteFromCache || dynamicQuote || '成功不是终点，失败也不是末日，唯有勇气才能永续。';
+  const finalQuote = quoteFromCache || dynamicQuote;
 
   // 早餐：tips 随机 + nutrition_advice 按星期选取
   const breakfastTips = quotesData?.breakfast?.tips ?? [];
@@ -144,17 +156,16 @@ export const loadDailyPlaceholders = async (type?: string): Promise<Record<strin
 
   // 农历节日：按当前月份选取合适的节日预览
   const lunarFestivalNames = Object.keys(greetingsData?.lunar_festivals ?? {});
-  const dynamicFestivalName = lunarFestivalNames.length > 0 ? pickByDaySeed(lunarFestivalNames, now.getMonth()) : '元宵节';
+  const dynamicFestivalName = lunarFestivalNames.length > 0 ? pickByDaySeed(lunarFestivalNames, now.getMonth()) : '';
   const lunarFestivalGreeting = greetingsData?.lunar_festivals?.[dynamicFestivalName] ?? '';
 
-  // 节假日：按当前月份选取合适的节日预览（作为 fallback）
+  // 节假日：按当前月份选取合适的节日预览
   const monthToHoliday: Record<number, string> = {
     1: '元旦', 2: '春节', 3: '清明节', 4: '清明节', 5: '劳动节',
     6: '端午节', 7: '端午节', 8: '中秋节', 9: '中秋节', 10: '国庆节', 11: '国庆节', 12: '元旦',
   };
-  const nearestHolidayName = monthToHoliday[now.getMonth() + 1] ?? '春节';
+  const nearestHolidayName = monthToHoliday[now.getMonth() + 1] ?? holidayList[0]?.name ?? '';
   let holidayGreeting = '';
-  const holidayTipsContent = '✅ 享受假期，放松身心\n✅ 注意出行安全\n✅ 合理安排假期时间';
 
   // 特殊日期：找到距今最近的特殊日期
   const specialDayDates: Record<string, string> = {
@@ -166,14 +177,14 @@ export const loadDailyPlaceholders = async (type?: string): Promise<Record<strin
     '12-25': '圣诞节',
   };
   const todayMMDD = `${currentMonth}-${String(now.getDate()).padStart(2, '0')}`;
-  let dynamicDayName = '程序员节';
+  let dynamicDayName = '';
   {
     const sortedDates = Object.keys(specialDayDates).sort();
     let found = sortedDates.find(d => d >= todayMMDD);
     if (!found) {
       found = sortedDates[0];
     }
-    dynamicDayName = specialDayDates[found];
+    dynamicDayName = specialDayDates[found] ?? Object.keys(greetingsData?.special_days ?? {}).sort()[0] ?? '';
   }
   const specialDayGreeting = greetingsData?.special_days?.[dynamicDayName] ?? '';
 
@@ -276,31 +287,31 @@ export const loadDailyPlaceholders = async (type?: string): Promise<Record<strin
   let dynamicGreeting: string;
   switch (type) {
     case 'breakfast':
-      dynamicGreeting = dynamicBreakfastGreeting || '☀️ 早上好！新的一天从一顿营养早餐开始';
+      dynamicGreeting = dynamicBreakfastGreeting;
       break;
     case 'lunch':
-      dynamicGreeting = dynamicLunchGreeting || '🍜 中午了，记得吃午餐哦！工作再忙也要好好吃饭';
+      dynamicGreeting = dynamicLunchGreeting;
       break;
     case 'dinner':
-      dynamicGreeting = dynamicDinnerGreeting || '🌙 下班时间到，记得吃晚餐哦！别让胃空着回家';
+      dynamicGreeting = dynamicDinnerGreeting;
       break;
     case 'weekend':
-      dynamicGreeting = dynamicWeekendGreeting || '一周辛苦了！周末好好休息，给自己充充电 🔋';
+      dynamicGreeting = dynamicWeekendGreeting;
       break;
     case 'holiday':
-      dynamicGreeting = holidayGreeting || '🎉 节日快乐，愿您度过美好的假期！';
+      dynamicGreeting = holidayGreeting;
       break;
     case 'solar_term':
-      dynamicGreeting = termGreeting || '🌸 节气到，注意养生！';
+      dynamicGreeting = termGreeting;
       break;
     case 'lunar_festival':
-      dynamicGreeting = lunarFestivalGreeting || '🎉 传统佳节，祝您快乐！';
+      dynamicGreeting = lunarFestivalGreeting;
       break;
     case 'special_day':
-      dynamicGreeting = specialDayGreeting || '🎉 特殊的日子，祝您快乐！';
+      dynamicGreeting = specialDayGreeting;
       break;
     default:
-      dynamicGreeting = dynamicWeekendGreeting || dynamicLunchGreeting || '🍜 忙碌的日子也要好好吃饭，你值得被好好对待！';
+      dynamicGreeting = dynamicWeekendGreeting || dynamicLunchGreeting || '';
       break;
   }
 
@@ -316,62 +327,60 @@ export const loadDailyPlaceholders = async (type?: string): Promise<Record<strin
     week_start: fmtDate(monday), week_end: fmtDate(sunday),
     current_year: currentYear, current_month: currentMonth, year: currentYear,
 
-    // ── 天气/黄历/星座/历史/语录（来自 daily_data 缓存）──
-    weather: weatherContent || '## 🌤️ 天气预报\n\n**当前温度**：25℃\n**天气状况**：多云\n**湿度**：65%\n\n💡 天气数据暂未获取',
-    history: historyContent || '## 📜 历史上的今天\n\n暂无数据',
-    history_content: historyContent || '## 📜 历史上的今天\n\n暂无数据',
-    almanac: almanacContent || '## 📅 今日黄历\n\n暂无数据',
-    almanac_content: almanacContent || '## 📅 今日黄历\n\n暂无数据',
+    // ── 天气/黄历/星座/历史/语录（来自 daily_data 缓存，无数据即留空）──
+    weather: weatherContent,
+    history: historyContent,
+    history_content: historyContent,
+    almanac: almanacContent,
+    almanac_content: almanacContent,
     almanac_title: '',
-    horoscope: horoscopeContent || '## ✨ 今日星座运势\n\n暂无数据',
-    horoscope_content: horoscopeContent || '## ✨ 今日星座运势\n\n暂无数据',
+    horoscope: horoscopeContent,
+    horoscope_content: horoscopeContent,
     horoscope_title: '',
     inspirational_quote: finalQuote,
     quote: finalQuote,
 
-    // ── 餐食提醒（动态从 hp_reminder_quotes 读取）──
+    // ── 餐食提醒（动态从 hp_reminder_quotes 读取，无数据即留空）──
     greeting: dynamicGreeting,
-    breakfast_suggestion: dynamicBreakfastSuggestion || '🥚 蛋白质 + 🍞 碳水 + 🥗 果蔬，营养均衡的早餐最重要',
-    lunch_suggestion: dynamicLunchSuggestion || '🥗 荤素搭配，少油少盐，午餐吃到七八分饱最健康',
-    dinner_suggestion: dynamicDinnerSuggestion || '🍵 晚餐宜清淡，少油少盐，搭配蔬菜和优质蛋白更健康',
+    breakfast_suggestion: dynamicBreakfastSuggestion,
+    lunch_suggestion: dynamicLunchSuggestion,
+    dinner_suggestion: dynamicDinnerSuggestion,
     tips: (() => {
       const tipsSeed = dayOfYear + 7;
       switch (type) {
         case 'breakfast':
-          return breakfastTips.length > 0 ? pickByDaySeed(breakfastTips, tipsSeed) : '7:00-9:00 是最佳早餐时间，别错过';
+          return breakfastTips.length > 0 ? pickByDaySeed(breakfastTips, tipsSeed) : '';
         case 'lunch':
-          return lunchTips.length > 0 ? pickByDaySeed(lunchTips, tipsSeed) : '细嚼慢咽，不要吃太饱（7-8分饱最佳）';
+          return lunchTips.length > 0 ? pickByDaySeed(lunchTips, tipsSeed) : '';
         case 'dinner':
-          return dinnerTips.length > 0 ? pickByDaySeed(dinnerTips, tipsSeed) : '晚餐别太晚，睡前2小时吃完最健康';
+          return dinnerTips.length > 0 ? pickByDaySeed(dinnerTips, tipsSeed) : '';
         case 'adjustment':
-          return dynamicAdjustTips || (todayReminders.length > 0 ? pickByDaySeed(todayReminders, dayOfYear) : '虽然是周末，但明天需要上班哦！记得调闹钟，今晚早点休息 💤');
+          return dynamicAdjustTips || (todayReminders.length > 0 ? pickByDaySeed(todayReminders, dayOfYear) : '');
         default:
-          return dynamicAdjustTips || '细嚼慢咽，不要吃太饱（7-8分饱最佳）';
+          return dynamicAdjustTips;
       }
     })(),
 
-    // ── 晚间问候 ──
-    wish: '辛苦了一天，该下班啦！',
+    // ── 晚间问候（寄语库无对应桶，留空）──
+    wish: '',
     tomorrow_tips: '',
 
-    // ── 生日（动态从 greetings.json 读取模板）──
+    // ── 生日（动态从 hp_greetings 读取模板）──
     name: previewName,
-    birthday_wish: dynamicBirthdayWish || '🎁 愿你的每一天都充满欢笑与惊喜！\n\n🌟 在这个特别的日子里，祝你生日快乐，心想事成！\n\n🎈 新的一岁，新的开始，愿所有美好如期而至！',
+    birthday_wish: dynamicBirthdayWish,
     days: dynamicCountdownDays !== '0' ? dynamicCountdownDays : String(Math.max(1, 30 - now.getDate())),
     birthday_date: `${currentYear}-${currentMonth}-${String(Math.min(28, now.getDate() + 15)).padStart(2, '0')}`,
 
-    // ── 节假日（动态从 greetings.json + holiday_config.sh 读取）──
+    // ── 节假日（动态从 hp_greetings + 节假日配置读取）──
     holiday_name: isSolemnHoliday
       ? `${dynamicHolidayName}安康`
       : `${dynamicHolidayName}快乐`,
-    holiday_tips: isSolemnHoliday
-      ? '✅ 文明祭扫，注意防火\n✅ 缅怀先人，珍惜当下\n✅ 踏青养生，注意安全'
-      : holidayTipsContent,
+    holiday_tips: '',
 
-    // ── 周末/周报（动态读取）──
-    week_summary: `> 📍 **本周工作日**: **5天**\n> 🎯 **周末休息**: **2天**\n> 📊 **工作强度**: ${(5 / 7 * 100).toFixed(1)}%`,
-    next_monday_reminder: `下周一（${fmtDate(new Date(sunday.getTime() + 86400000))}）早上8:00，我们继续！\n🎉 *祝您周末愉快！下周见！*`,
-    next_week_preview: '下周正常工作，继续加油！',
+    // ── 周末/周报（由 weekly_data.sh 计算，预览侧无数据即留空）──
+    week_summary: '',
+    next_monday_reminder: '',
+    next_week_preview: '',
 
     // ── 调休提醒（从 holiday_config.sh 动态读取最近调休日）──
     adjustment_date: dynamicAdjustDate,
@@ -398,22 +407,22 @@ export const loadDailyPlaceholders = async (type?: string): Promise<Record<strin
     days_passed: dynamicDaysPassed,
     days_left: dynamicDaysLeft,
 
-    // ── 自定义规则 ──
-    rule_name: '每日站会提醒',
-    condition_text: '每周一至周五',
-    type_label: '工作日',
-    rule_time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
-    message: '📋 今日站会即将开始，请准备好昨日工作总结和今日计划。',
+    // ── 自定义规则（取 hp_custom_rules 的一条真实规则）──
+    rule_name: sampleRule?.name ?? '',
+    condition_text: sampleRule?.condition ?? '',
+    type_label: sampleRule?.type ? (ruleTypeLabels[sampleRule.type] ?? sampleRule.type) : '',
+    rule_time: sampleRule?.time || `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+    message: sampleRule?.message ?? '',
 
-    // ── 特殊日期（动态从 greetings.json 读取）──
+    // ── 特殊日期（动态从 hp_greetings 读取）──
     day_name: dynamicDayName,
 
-    // ── 年度更新报告 ──
-    holiday_status: '✅ 成功生成',
-    special_holiday_detail: '   - 日期：待国务院发布通知',
-    month_status: '✅ 成功更新',
-    solar_terms_status: `✅ 成功计算24个节气`,
-    lunar_festivals_status: `✅ 成功转换${lunarFestivalNames.length || 8}个农历节日`,
+    // ── 年度更新报告（由更新脚本产出，预览侧无数据即留空）──
+    holiday_status: '',
+    special_holiday_detail: '',
+    month_status: '',
+    solar_terms_status: '',
+    lunar_festivals_status: '',
   };
 
   return placeholders;

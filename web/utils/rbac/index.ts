@@ -21,6 +21,8 @@ export {
 
 export { validatePermissionFields } from './validation';
 
+export { getRbacRolesView } from './roles-view';
+
 export {
   loadApiPermissionRules,
   isApiPermissionRulesLoaded,

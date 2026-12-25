@@ -2,6 +2,9 @@ import type { RowDataPacket } from 'mysql2';
 import { cachedQuery, invalidateQueryCache } from '@/utils/query-cache';
 import { getPool } from '@/utils/database/connection';
 import { formatDate } from '@/utils/script';
+import { readEnvFile } from '@/utils/env';
+import { PROJECT_DIR } from '@/utils/paths';
+import { LEGACY_LLM_KEY_PREFIX } from '@/types/config';
 
 /**
  * 由数据库管理的配置项键名：超级管理员默认验证码
@@ -125,6 +128,27 @@ const loadEnvConfigMapFromDb = async (): Promise<Record<string, string>> => {
  */
 export const readEnvConfigMap = async (): Promise<Record<string, string>> =>
   cachedQuery('env:config', loadEnvConfigMapFromDb, { staleOnError: false, cloneOnRead: true });
+
+/**
+ * 读取下发给前端的运行时配置
+ * @returns {Promise<Record<string, string>>} 剔除 LLM_* 旧键并附加 PROJECT_DIR 的配置映射
+ * @description 供 GET /api/config 与 /api/bootstrap 的 config 数据块复用，保证两处口径一致；
+ *   数据库不可用时回退读 web/.env，让配置页仍有内容
+ */
+export const readPublicEnvConfig = async (): Promise<Record<string, string>> => {
+  let config: Record<string, string>;
+  try {
+    config = await readEnvConfigMap();
+  } catch (err) {
+    console.warn('[config] 读取 hp_env_config 失败，回退 web/.env：', (err as Error).message);
+    config = readEnvFile();
+  }
+  Object.keys(config).forEach((key) => {
+    if (key.startsWith(LEGACY_LLM_KEY_PREFIX)) delete config[key];
+  });
+  config.PROJECT_DIR = PROJECT_DIR;
+  return config;
+};
 
 /** 引导连接键与进程级变量：由 web/.env / 启动环境提供，不由数据库覆盖 */
 const BOOTSTRAP_ENV_KEYS = new Set([

@@ -66,9 +66,8 @@ _check_special_day() {
         )
 
         if [ $? -ne 0 ] || [ -z "$advance_message" ]; then
-            log_warning "模板渲染失败，使用兜底消息"
-            advance_message=$(printf '## 📅 节日提前提醒\n\n> **当前时间**: %s\n> **明天是**: %s\n\n🎉 提前祝大家 %s 快乐！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n💡 *此消息由智能提醒系统发送*' \
-                "$(date '+%Y年%m月%d日 %H:%M')" "$day_name" "$day_name")
+            log_error "节日提前提醒模板渲染失败，跳过发送"
+            return 1
         fi
 
         send_wecom_message "$advance_message"

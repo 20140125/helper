@@ -65,3 +65,7 @@ INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, 
 -- ── 节日祝福语 AI 编写接口（独立权限，最长前缀优先于 /api/greetings）──
 INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES
   ('/api/greetings/ai-draft', 'greetings:ai-write', 'greetings:ai-write', NULL, 1);
+
+-- ── 五级行政区划只读接口（配置页天气城市联动，复用 config:view）──
+INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES
+  ('/api/city-areas', 'config:view', NULL, NULL, 1);

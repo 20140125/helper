@@ -2,6 +2,7 @@ import type { RowDataPacket } from 'mysql2';
 import { getPool } from '@/utils/database/connection';
 import { syncSupportSeatsByRole } from '@/utils/support-seats';
 import { formatDate } from '@/utils/script';
+import { normalizeDbDateTime } from '@/utils/database/datetime';
 import type { Permission } from '@/types/permission';
 import type { PermissionMeta, PermissionType, RbacConfig, RoleConfig, UserRole } from '@/types/rbac';
 import type { UserRecord, UsersStore } from '@/types/auth';
@@ -157,7 +158,9 @@ export const writeRbacConfigToDb = async (config: RbacConfig): Promise<void> => 
          VALUES (?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description),
            builtin = VALUES(builtin), updated_at = VALUES(updated_at)`,
-        [role.id, role.name, role.description, role.builtin ? 1 : 0, role.created_at, role.updated_at],
+        [role.id, role.name, role.description, role.builtin ? 1 : 0,
+          normalizeDbDateTime(role.created_at) ?? formatDate(),
+          normalizeDbDateTime(role.updated_at) ?? formatDate()],
       );
       const [roleRows] = await conn.query<RowDataPacket[]>('SELECT id FROM hp_roles WHERE role_key = ?', [role.id]);
       const roleId = Number(roleRows[0].id);
@@ -196,7 +199,7 @@ export const writeRbacConfigToDb = async (config: RbacConfig): Promise<void> => 
       if (userRows.length > 0 && roleRows.length > 0) {
         await conn.execute(
           'INSERT IGNORE INTO hp_user_roles (user_id, role_id, assigned_at) VALUES (?, ?, ?)',
-          [Number(userRows[0].id), Number(roleRows[0].id), binding.assignedAt || formatDate()],
+          [Number(userRows[0].id), Number(roleRows[0].id), normalizeDbDateTime(binding.assignedAt) ?? formatDate()],
         );
       }
     }

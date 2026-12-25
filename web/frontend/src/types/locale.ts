@@ -221,6 +221,12 @@ export interface Locale {
     authCodeMailPreview: string;
     authCodeMailPreviewHint: string;
     authCodeMailPreviewSubject: string;
+    citySearchLabel: string;
+    citySearchPlaceholder: string;
+    citySearchEmpty: string;
+    citySearchLoading: string;
+    citySearchTip: string;
+    citySearchCurrent: string;
   };
   aiModels: {
     pageTitle: string;
@@ -940,8 +946,6 @@ export interface Locale {
       schedBackupTimeHelp: string;
       schedBackupTimePattern: string;
       apiDocMarkdownRequired: string;
-      calendarApiKeyLabel: string;
-      calendarApiKeyPlaceholder: string;
       authCodeMailTplLabel: string;
       authCodeMailSubjectLabel: string;
       authCodeMailSubjectPlaceholder: string;
@@ -960,6 +964,9 @@ export interface Locale {
       authCodeMailTtlMinutesLabel: string;
       authCodeMailTtlMinutesHelp: string;
       authCodeMailTtlMinutesPattern: string;
+      weatherAreaPlaceholder: string;
+      weatherStreetPlaceholder: string;
+      weatherVillagePlaceholder: string;
     };
   };
   home: {
@@ -1279,6 +1286,14 @@ export interface Locale {
     noReason: string;
     decidedBy: (arg0: unknown) => string;
     adminOnly: string;
+    viewDetail: string;
+    detailTitle: string;
+    fieldConversation: string;
+    fieldDecidedAt: string;
+    fieldDecidedBy: string;
+    noResult: string;
+    deleteConfirmTitle: string;
+    deleteConfirmBody: string;
   };
   aiChat: {
     title: string;

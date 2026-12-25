@@ -121,6 +121,9 @@ SOURCE sql/database/50_database_backup_scripts.sql;
 -- ──────────────── 实时消息中心（SSE 长连接 / 公告 / 规则推送 / 用户沟通） ────────────────
 SOURCE sql/messaging/51_realtime.sql;
 
+-- ──────────────── 五级行政区划表（只建表，全量数据由 web/scripts/import-city-areas.ts 导入） ────────────────
+SOURCE sql/config/52_city_areas.sql;
+
 -- ──────────────── 业务表数据（高德地理编码 / 每日一词沉淀库，非响应缓存） ────────────────
 SOURCE sql/cache_data.sql;
 

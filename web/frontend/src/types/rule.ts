@@ -42,7 +42,8 @@ export interface Rule {
   created_at: string;
   updated_at: string;
   /** 最后触发时间（YYYY-MM-DDTHH:mm:ss，由执行脚本写入） */
-  lastTriggeredAt: string;
+  /** 最近触发时间，未触发过为 null */
+  lastTriggeredAt: string | null;
 }
 
 /** 创建/更新规则的请求体 */

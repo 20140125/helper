@@ -2,32 +2,25 @@ import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef }
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { ReminderQuotesService } from '@/services/reminder-quotes-service';
-import { usePlaygroundStore } from '@/stores/playground';
-import { ReminderQuoteFormData } from '@/data/initiate-data';
-import { enhanceFields } from '@/utils/field-enhancer';
-import { createReminderQuotesHandlers } from '@/utils/handler-registry';
 import { buildContentPreview } from '@/utils/greetings';
 import {
   REMINDER_QUOTES_BUCKETS,
   REMINDER_QUOTES_BUCKET_GROUPS,
   REMINDER_QUOTES_SCENES,
   REMINDER_QUOTES_SCENE_LOCALE_KEYS,
+  REMINDER_QUOTES_SCENE_ICONS,
   type ReminderQuotesScene,
 } from '@/constants/reminder-quotes';
-import { FormMode } from '@/constants/form';
 import type { TableColumn } from '@/types/table';
 import type {
   ReminderQuoteItem,
   ReminderQuotesBucket,
-  CreateReminderQuotePayload,
-  UpdateReminderQuotePayload,
-  IReminderQuoteFormData,
+  ReminderQuotesGroupBucket,
 } from '@/types/reminder-quotes';
-import type { AutoFormField } from '@/types/auto-form';
 
 /**
  * 提醒寄语库管理页面数据模型类
- * @description 管理 reminder-quotes.json 的扁平化条目增删改查，支持按场景/桶筛选与关键词模糊匹配
+ * @description 展示与删除提醒寄语条目，支持按场景/桶筛选与关键词模糊匹配；新增与编辑由数据库/AI 工具维护
  */
 export class ReminderQuotesModel extends BaseModel {
   // ==============================
@@ -37,7 +30,7 @@ export class ReminderQuotesModel extends BaseModel {
   /**
    * 提醒寄语服务实例
    * @type {ReminderQuotesService}
-   * @description 用于寄语条目的增删改查接口调用
+   * @description 用于寄语条目的读取与删除接口调用
    */
   service: ReminderQuotesService = new ReminderQuotesService();
 
@@ -73,38 +66,9 @@ export class ReminderQuotesModel extends BaseModel {
    */
   keyword: Ref<string> = ref('');
 
-  /**
-   * 寄语抽屉显隐状态
-   * @type {Ref<boolean>}
-   * @description 控制新建/编辑寄语抽屉的展开
-   */
-  quoteDrawerVisible: Ref<boolean> = ref(false);
-
-  /**
-   * 当前正在编辑的条目
-   * @type {Ref<ReminderQuoteItem | null>}
-   * @description 为 null 时表示新建态，非 null 时表示编辑态
-   */
-  editingQuote: Ref<ReminderQuoteItem | null> = ref(null);
-
-  /**
-   * 抽屉表单数据
-   * @type {Ref<IReminderQuoteFormData>}
-   * @description 抽屉内 AutoForm 的 v-model 绑定值；初始值来自 initiate-data 中的 ReminderQuoteFormData
-   */
-  quoteFormData: Ref<IReminderQuoteFormData> = ref({ ...ReminderQuoteFormData });
-
   // ==============================
   // 计算属性
   // ==============================
-
-  /**
-   * 抽屉当前模式
-   * @type {ComputedRef<FormMode>}
-   */
-  quoteFormMode: ComputedRef<FormMode> = computed(
-    () => (this.editingQuote.value ? FormMode.Edit : FormMode.Create),
-  );
 
   /**
    * 一级场景选项
@@ -155,9 +119,9 @@ export class ReminderQuotesModel extends BaseModel {
 
   /**
    * 按场景聚合筛选后的条目。按 REMINDER_QUOTES_SCENES 顺序输出，跳过空场景。
-   * @type {ComputedRef<Array<{ scene: string; label: string; items: ReminderQuoteItem[] }>>}
+   * @type {ComputedRef<ReminderQuotesGroupBucket[]>}
    */
-  filteredGroups: ComputedRef<Array<{ scene: string; label: string; items: ReminderQuoteItem[] }>> = computed(() => {
+  filteredGroups: ComputedRef<ReminderQuotesGroupBucket[]> = computed(() => {
     const list = this.filteredItems.value;
     const buckets = new Map<ReminderQuotesScene, ReminderQuoteItem[]>();
     for (const scene of REMINDER_QUOTES_SCENES) buckets.set(scene, []);
@@ -165,11 +129,16 @@ export class ReminderQuotesModel extends BaseModel {
       const scene = it.bucket.split('.')[0] as ReminderQuotesScene;
       if (buckets.has(scene)) buckets.get(scene)!.push(it);
     }
-    const result: Array<{ scene: string; label: string; items: ReminderQuoteItem[] }> = [];
+    const result: ReminderQuotesGroupBucket[] = [];
     for (const scene of REMINDER_QUOTES_SCENES) {
       const items = buckets.get(scene) ?? [];
       if (items.length === 0) continue;
-      result.push({ scene, label: this.getSceneLabel(scene), items });
+      result.push({
+        scene,
+        label: this.getSceneLabel(scene),
+        icon: REMINDER_QUOTES_SCENE_ICONS[scene] ?? 'chat',
+        items,
+      });
     }
     return result;
   });
@@ -185,15 +154,6 @@ export class ReminderQuotesModel extends BaseModel {
       { colKey: 'preview', title: t.reminderQuotes.colPreview, ellipsis: true },
       { colKey: 'actions', title: t.reminderQuotes.colActions, width: 120, fixed: 'right' },
     ];
-  });
-
-  /**
-   * 表单字段配置
-   * @type {ComputedRef<AutoFormField[]>}
-   */
-  quoteFormFields: ComputedRef<AutoFormField[]> = computed(() => {
-    const rawFields = usePlaygroundStore().getFieldsById('reminder-quote-form');
-    return enhanceFields(rawFields, createReminderQuotesHandlers()) as AutoFormField[];
   });
 
   // ==============================
@@ -264,80 +224,6 @@ export class ReminderQuotesModel extends BaseModel {
   };
 
   /**
-   * 打开新建抽屉
-   * @returns {void}
-   * @description 默认取当前筛选的 bucket 或第一个 bucket 作为默认值
-   */
-  openCreate = (): void => {
-    this.editingQuote.value = null;
-    // 默认取当前筛选的 bucket 或第一个
-    const defaultBucket = (this.filterBucket.value || REMINDER_QUOTES_BUCKETS[0]) as ReminderQuotesBucket;
-    this.quoteFormData.value = { ...ReminderQuoteFormData, bucket: defaultBucket };
-    this.quoteDrawerVisible.value = true;
-  };
-
-  /**
-   * 打开编辑抽屉
-   * @param {ReminderQuoteItem} item - 要编辑的条目
-   * @returns {void}
-   * @description 将条目数据回填到表单
-   */
-  openEdit = (item: ReminderQuoteItem): void => {
-    this.editingQuote.value = item;
-    this.quoteFormData.value = { bucket: item.bucket, content: item.content };
-    this.quoteDrawerVisible.value = true;
-  };
-
-  /**
-   * 关闭抽屉
-   * @returns {void}
-   * @description 收起抽屉并清空表单状态
-   */
-  closeDrawer = (): void => {
-    this.quoteDrawerVisible.value = false;
-    this.editingQuote.value = null;
-    this.quoteFormData.value = { ...ReminderQuoteFormData };
-  };
-
-  /**
-   * 提交表单
-   * @param {Partial<ReminderQuoteItem>} form - 表单数据
-   * @returns {Promise<void>}
-   * @description 校验通过后调用新增/更新接口，并刷新列表
-   */
-  submitForm = async (form: Partial<ReminderQuoteItem>): Promise<void> => {
-    const { t } = this.localeStore;
-    const bucket = form.bucket as ReminderQuotesBucket | undefined;
-    const content = (form.content ?? '').trim();
-    if (!bucket) {
-      MessagePlugin.warning(t.reminderQuotes.validateBucketRequired);
-      return;
-    }
-    if (!content) {
-      MessagePlugin.warning(t.reminderQuotes.validateContentRequired);
-      return;
-    }
-    this.pageLoading.value = true;
-    try {
-      if (this.editingQuote.value) {
-        const payload: UpdateReminderQuotePayload = { bucket, content };
-        await this.service.updateReminderQuote(this.editingQuote.value.id, payload);
-        MessagePlugin.success(t.common.updateSuccess);
-      } else {
-        const payload: CreateReminderQuotePayload = { bucket, content };
-        await this.service.createReminderQuote(payload);
-        MessagePlugin.success(t.common.createSuccess);
-      }
-      this.closeDrawer();
-      await this.loadItems(true);
-    } catch {
-      MessagePlugin.error(t.common.operationFailedRetry);
-    } finally {
-      this.pageLoading.value = false;
-    }
-  };
-
-  /**
    * 删除条目
    * @param {string} id - 条目 ID
    * @returns {Promise<void>}
@@ -360,11 +246,10 @@ export class ReminderQuotesModel extends BaseModel {
 
   /**
    * 组件挂载时调用的生命周期方法
-   * @description 启动窗口 resize 监听，并加载模板与提醒语列表
+   * @description 启动窗口 resize 监听，并加载提醒语列表
    */
   mounted = (): void => {
     this.startResizeListener();
-    void usePlaygroundStore().fetchTemplates();
     void this.loadItems();
   };
 

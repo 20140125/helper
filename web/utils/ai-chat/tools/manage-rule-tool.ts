@@ -5,6 +5,9 @@ import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 /** 可修改的字段白名单（id / 时间戳类字段不允许改） */
 const UPDATABLE_FIELDS = ['name', 'type', 'condition', 'time', 'message', 'template_id', 'output_mode'] as const;
 
+/** 可变字段的 DB 列宽（hp_custom_rules.name / condition_value / template_id） */
+const UPDATABLE_MAX_LENGTH = { name: 200, condition: 200, template_id: 64 } as const;
+
 /**
  * 生成「YYYY-MM-DD HH:mm:ss」时间戳
  * @returns {string} 本地时间字符串
@@ -126,6 +129,12 @@ const buildPatch = (args: Record<string, unknown>): Partial<Rule> => {
 const validatePatch = (patch: Partial<Rule>): ToolResult | null => {
   if (Object.keys(patch).length === 0) {
     return { ok: false, data: 'update 至少要传一个要改的字段（name / time / condition / message / template_id / output_mode / enabled）' };
+  }
+  for (const [field, max] of Object.entries(UPDATABLE_MAX_LENGTH)) {
+    const value = (patch as Record<string, unknown>)[field];
+    if (typeof value === 'string' && value.length > max) {
+      return { ok: false, data: `${field} 超长（最多 ${max} 字符）` };
+    }
   }
   if (patch.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(patch.time)) {
     return { ok: false, data: 'time 必须是 HH:mm 24 小时制（如 09:30）' };

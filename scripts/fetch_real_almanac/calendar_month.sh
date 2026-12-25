@@ -30,7 +30,7 @@ _calendar_month_fetch_direct() {
 collect_calendar_month() {
     local year_month slot raw
     if [ -z "${JUHE_CALENDAR_API_KEY:-}" ]; then
-        log_error "未配置 JUHE_CALENDAR_KEY / JUHE_ALMANAC_KEY，跳过 calendar_month collect"
+        log_error "未配置 JUHE_ALMANAC_KEY，跳过 calendar_month collect"
         return 1
     fi
     year_month="$(TZ=Asia/Shanghai date +%Y-%-m)"
@@ -162,7 +162,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "collect" ]; then
     source "${PROJECT_DIR}/log_utils.sh"
     source "${PROJECT_DIR}/env_config.sh"
     load_db_env_config
-    JUHE_CALENDAR_API_KEY="${JUHE_CALENDAR_KEY:-${JUHE_ALMANAC_KEY:-}}"
+    JUHE_CALENDAR_API_KEY="${JUHE_ALMANAC_KEY:-}"
     collect_calendar_month
     exit $?
 fi

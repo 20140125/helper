@@ -210,9 +210,19 @@ const HANDLERS: Record<string, (call: RbacCall) => Promise<ToolResult>> = {
  *   - "建一个只读角色"                → { action: 'create_role', role_name: '只读', permissions: ['dashboard:view'] }
  *   - "给运营角色加上规则编辑权限"    → { action: 'update_role_permissions', role_id: 'role_ops', permissions: [...] }
  */
+/** 校验字符串入参长度与 hp_users / hp_roles 列宽对齐，避免 Data too long */
+const validateParamLengths = (params: RbacParams): string | null => {
+  if (params.email.length > 255) return 'email 超长（最多 255 字符）';
+  if (params.roleName.length > 100) return 'role_name 超长（最多 100 字符）';
+  if (params.description.length > 500) return 'description 超长（最多 500 字符）';
+  return null;
+};
+
 export const manageRbacTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {
     const params = parseParams(args);
+    const lengthError = validateParamLengths(params);
+    if (lengthError) return { ok: false, data: lengthError };
     const config = await readRbacConfig();
     const handler = HANDLERS[params.action];
     if (!handler) return unknownAction(params);

@@ -46,6 +46,16 @@ export class WebhooksStore {
   }
 
   /**
+   * 写入聚合接口返回的 Webhook 列表
+   * @param {Webhook[]} webhooks - 后端已脱敏的 Webhook 列表
+   * @returns {void}
+   * @description 供 /api/bootstrap 的 webhooks 数据块复用；写入后 fetchWebhooks 默认命中缓存，不再重复请求
+   */
+  hydrateWebhooks = (webhooks: Webhook[]): void => {
+    this.webhooks.value = webhooks;
+  };
+
+  /**
    * 添加Webhook
    * @param {WebhookPayload} payload - Webhook创建参数
    * @returns {Promise<Webhook>}

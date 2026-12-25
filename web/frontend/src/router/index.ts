@@ -137,7 +137,7 @@ const router = createRouter({
       component: AiChatAdmin,
       meta: {
         label: 'menu.aiChatAdmin',
-        icon: 'chart-bubble',
+        icon: 'chat-message',
         inMenu: true,
         menuGroup: 'operations',
       } satisfies RouteMeta,
@@ -318,16 +318,12 @@ router.beforeEach(async (to, _from, next) => {
       const authStore = useAuthStore();
       await authStore.init();
 
-      // 认证通过后先加载菜单与访问控制规则，保证守卫判定时规则已就绪；
-      // load() 内部吞掉失败并置 loaded=false，守卫据此降级为后端接口校验
+      // 认证通过后并发加载菜单/访问控制规则与首屏聚合数据；
+      // 聚合结果会分发到 status/rules/playground/templates/webhooks 等 Store，
+      // 必须在页面挂载前完成，否则各页 mounted 里的 fetch* 会在聚合返回前重复请求同一批数据。
+      // load() 内部吞掉失败并降级，不会因聚合接口异常卡住导航
       if (authStore.isLoggedIn) {
-        await useNavigationStore().load();
-      }
-
-      // 触发一次首屏聚合请求，由聚合 Store 分发数据并启动状态轮询；
-      // 不 await，避免阻塞导航；仪表盘 init 会复用同一个在途 Promise
-      if (authStore.isLoggedIn) {
-        void useBootstrapStore().load();
+        await Promise.all([useNavigationStore().load(), useBootstrapStore().load()]);
       }
     })();
   }

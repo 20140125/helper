@@ -1,0 +1,17 @@
+/* 天气城市搜索下拉：完整展示匹配节点名与五级路径，不做省略号截断 */
+.city-area-search__popup .t-select-option {
+  height: auto;
+  min-height: var(--td-comp-size-s);
+  align-items: flex-start;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  line-height: 1.6;
+}
+
+.city-area-search__popup .t-select-option > span {
+  white-space: normal;
+  word-break: break-word;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.6;
+}

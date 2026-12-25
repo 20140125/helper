@@ -65,6 +65,9 @@ const parseFields = (args: Record<string, unknown>): RawRuleFields => ({
 /** 校验解析后的字段，返回首个错误描述；全部通过返回空串 */
 const validateFields = (raw: RawRuleFields): string => {
   if (!raw.name) return 'name 不能为空';
+  if (raw.name.length > 200) return 'name 超长（最多 200 字符）';
+  if (raw.condition.length > 200) return 'condition 超长（最多 200 字符）';
+  if (raw.templateId.length > 64) return 'template_id 超长（最多 64 字符）';
   if (!VALID_TYPES.includes(raw.type as typeof VALID_TYPES[number])) {
     return `type 必须是以下之一：${VALID_TYPES.join(' / ')}`;
   }
@@ -81,8 +84,14 @@ const validateFields = (raw: RawRuleFields): string => {
   return '';
 };
 
+/** 解析 enabled：schema 声明 boolean，非法类型直接拒绝，避免 Boolean('false') 误启用 */
+const enabledValue = (value: unknown): boolean | null => {
+  if (value === undefined) return true;
+  return typeof value === 'boolean' ? value : null;
+};
+
 /** 组装预览 / 写入共用的规则字段（属性顺序固定，供 JSON 一致性比较） */
-const buildFields = (raw: RawRuleFields, args: Record<string, unknown>): RuleFields => ({
+const buildFields = (raw: RawRuleFields, enabled: boolean): RuleFields => ({
   name: raw.name,
   type: raw.type,
   condition: raw.condition,
@@ -90,7 +99,7 @@ const buildFields = (raw: RawRuleFields, args: Record<string, unknown>): RuleFie
   message: raw.message,
   template_id: raw.templateId || undefined,
   output_mode: raw.outputMode,
-  enabled: args.enabled === undefined ? true : Boolean(args.enabled),
+  enabled,
 });
 
 /**
@@ -102,7 +111,9 @@ const normalizeRuleFields = (args: Record<string, unknown>): NormalizeResult => 
   const raw = parseFields(args);
   const reason = validateFields(raw);
   if (reason) return { ok: false, reason };
-  return { ok: true, fields: buildFields(raw, args) };
+  const enabled = enabledValue(args.enabled);
+  if (enabled === null) return { ok: false, reason: 'enabled 必须是布尔值 true / false' };
+  return { ok: true, fields: buildFields(raw, enabled) };
 };
 
 /**
@@ -209,7 +220,7 @@ const writeRule = async (fields: RuleFields): Promise<ToolResult> => {
     updated_at: stamp,
     custom_content: Boolean(fields.message),
     output_mode: fields.output_mode,
-    lastTriggeredAt: '',
+    lastTriggeredAt: null,
   };
   rules.push(rule);
   await writeRules(rules);

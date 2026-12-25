@@ -152,6 +152,18 @@ export const buildRouteRules = (
 };
 
 /**
+ * 把排序值夹紧到 MySQL INT 有符号范围
+ * @param {unknown} value - 请求体里的排序值
+ * @returns {number} 合法整数，非法输入回退 0
+ * @description Number.isFinite 挡不住 1e30 这类超大有限数，写库会报 Incorrect integer value
+ */
+const normalizeSortOrder = (value: unknown): number => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.min(2147483647, Math.max(-2147483648, Math.trunc(num)));
+};
+
+/**
  * 校验并规范化分组写入参数
  * @param {unknown} raw - 请求体
  * @returns {NavGroup | null} 合法时返回分组，否则 null
@@ -166,7 +178,7 @@ export const normalizeNavGroup = (raw: unknown): NavGroup | null => {
     groupKey,
     labelKey,
     icon: String(body.icon ?? '').trim().slice(0, 32),
-    sortOrder: Number.isFinite(Number(body.sortOrder)) ? Math.trunc(Number(body.sortOrder)) : 0,
+    sortOrder: normalizeSortOrder(body.sortOrder),
     enabled: body.enabled !== false,
   };
 };
@@ -194,7 +206,7 @@ export const normalizeNavItem = (raw: unknown): NavItem | null => {
     icon: String(body.icon ?? '').trim().slice(0, 32),
     groupKey: String(body.groupKey ?? '').trim().slice(0, 32),
     inMenu: body.inMenu === true,
-    sortOrder: Number.isFinite(Number(body.sortOrder)) ? Math.trunc(Number(body.sortOrder)) : 0,
+    sortOrder: normalizeSortOrder(body.sortOrder),
     permissionCode: String(body.permissionCode ?? '').trim().slice(0, 64),
     superAdminOnly: body.superAdminOnly === true,
     description: String(body.description ?? '').trim().slice(0, 255),

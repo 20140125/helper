@@ -6,14 +6,14 @@ const router = Router();
 /**
  * GET /bootstrap
  * @route GET /bootstrap
- * @description 一次性返回首页首屏所需的系统状态、Web 服务状态、规则与日志列表；
- *   only 参数可指定只返回部分数据块，供状态轮询轻量复用
+ * @description 一次性返回首屏状态、规则、日志与跨页共享的表单字典/Webhook 数据；
+ *   only 参数可指定只返回部分数据块，供状态轮询与各页面首屏按需复用
  * @returns {object} 按当前用户权限裁剪后的聚合数据
  */
 router.get('/', async (req, res) => {
   const only = parseBootstrapOnly(req.query.only);
   if (only === null) {
-    return returnResponse(res, ErrorCode.BAD_REQUEST, {}, 'only 参数仅支持 system、webService、rules、logs');
+    return returnResponse(res, ErrorCode.BAD_REQUEST, {}, 'only 参数仅支持 system、webService、rules、logs、config、webhooks、templates、playground、amapConfig、rbacRoles、apiCategories、apiItems');
   }
   try {
     const data = await buildBootstrapData(req.userPermissions ?? [], only);

@@ -98,9 +98,8 @@ send_advance_reminder() {
     )
 
     if [ $? -ne 0 ] || [ -z "$message" ]; then
-        log_warning "模板渲染失败，使用兜底消息"
-        message=$(printf '## 🎂 生日倒计时\n\n🎉 %s 的生日还有 **%s** 天！（%s）\n\n🎁 记得提前准备祝福哦！\n\n💡 *此消息由智能提醒系统发送*' \
-            "$name" "$days" "$birthday_date")
+        log_error "生日倒计时模板渲染失败，跳过发送"
+        return 1
     fi
 
     # 发送企业微信消息（统一走 do_send_message）

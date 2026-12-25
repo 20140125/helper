@@ -81,6 +81,20 @@ const validatePermission = (ctx: ToolContext): ToolResult | null => {
 };
 
 /**
+ * 校验路径长度与 hp_knowledge_docs 列宽对齐
+ * @param {string} docPath - 规范化后的相对路径
+ * @returns {PathVerdict} 超长时返回错误结果，否则返回路径
+ */
+const checkedPath = (docPath: string): PathVerdict => {
+  const name = docPath.split('/').pop() ?? '';
+  const dir = docPath.slice(0, docPath.length - name.length).replace(/\/$/, '');
+  if (name.length > 191 || dir.length > 64) {
+    return { ok: false, error: { ok: false, data: '文档路径超长（文件名最多 191、目录最多 64 字符）' } };
+  }
+  return { ok: true, path: docPath };
+};
+
+/**
  * 解析并校验文档路径
  * @param {Record<string, unknown>} args - 工具入参
  * @returns {PathVerdict} 校验结果
@@ -93,13 +107,13 @@ const resolvePath = (args: Record<string, unknown>): PathVerdict => {
     if (!docPath) {
       return { ok: false, error: { ok: false, data: `非法文档路径：${rawName}` } };
     }
-    return { ok: true, path: docPath };
+    return checkedPath(docPath);
   }
   const name = normalizeDocName(rawName);
   if (!name) {
     return { ok: false, error: { ok: false, data: `非法文档名：${rawName || '(空)'}；不能含路径分隔符、.. 或控制字符` } };
   }
-  return { ok: true, path: `${KNOWLEDGE_USER_DIR}/${name}.md` };
+  return checkedPath(`${KNOWLEDGE_USER_DIR}/${name}.md`);
 };
 
 /**

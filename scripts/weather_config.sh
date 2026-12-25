@@ -25,8 +25,7 @@
 #   WECOM_WEBHOOKS      - 企业微信机器人 Webhook 地址（多个，换行分隔）
 #   MESSAGE_STYLE       - 消息模板风格（来自 webhooks.json 的 style 字段）
 #   JUHE_WEATHER_KEY    - 聚合数据天气 API 密钥
-#   JUHE_ALMANAC_KEY    - 聚合数据老黄历 API 密钥
-#   JUHE_CALENDAR_KEY   - 聚合数据万年历 API 密钥（选填，留空回退 JUHE_ALMANAC_KEY）
+#   JUHE_ALMANAC_KEY    - 聚合数据老黄历 / 万年历 API 密钥
 #   JUHE_HOROSCOPE_KEY  - 聚合数据星座运势 API 密钥
 #   WEATHER_CITY_NAME   - 天气查询城市名称
 #   ZODIAC_SIGN         - 星座名称
@@ -117,7 +116,6 @@ export MESSAGE_STYLE
 export WEATHER_CITY_NAME
 export JUHE_HOROSCOPE_KEY
 export JUHE_ALMANAC_KEY
-export JUHE_CALENDAR_KEY
 export JUHE_WEATHER_KEY
 # 高德地图 Web 服务 Key：通勤路况 / 路线规划 / POI 搜索，以及天气的备份数据源
 export AMAP_KEY

@@ -34,7 +34,9 @@ export const readRules = async (): Promise<Rule[]> => {
  * @returns {Promise<void>}
  * @description 不在快照里的规则会被删除（hp_rule_webhooks 由外键级联清理）；
  *   webhookIds 按 webhook_key 解析成数字外键重建 hp_rule_webhooks；
- *   last_triggered_at 只由守护进程的单条 UPDATE 维护，整份覆盖不回写，避免防重失效。
+ *   last_triggered_at 只由守护进程的单条 UPDATE 维护，整份覆盖不回写，避免防重失效；
+ *   created_at / updated_at / last_triggered_at 经 normalizeDbDateTime 归一，空串与非法文本写 NULL，
+ *   避免 MySQL 严格模式报 Incorrect datetime value。
  *   调用方若传入局部数组会删掉其它规则，请勿传增量。
  */
 export const writeRules = async (rules: Rule[]): Promise<void> => {
@@ -56,9 +58,9 @@ export const writeRules = async (rules: Rule[]): Promise<void> => {
         [String(rule.id), String(rule.name ?? ''), String(rule.type ?? 'daily'),
           String(rule.condition ?? ''), String(rule.time ?? '09:00'), String(rule.message ?? ''),
           rule.template_id ?? null, rule.enabled === false ? 0 : 1,
-          String(rule.created_at ?? new Date().toISOString().slice(0, 19).replace('T', ' ')),
-          String(rule.updated_at ?? new Date().toISOString().slice(0, 19).replace('T', ' ')),
-          rule.lastTriggeredAt ?? null],
+          normalizeDbDateTime(rule.created_at) ?? formatDate(),
+          normalizeDbDateTime(rule.updated_at) ?? formatDate(),
+          normalizeDbDateTime(rule.lastTriggeredAt)],
       );
     }
 
@@ -157,6 +159,28 @@ const writeWebhooksToDb = async (webhooks: Webhook[]): Promise<void> => {
  * @description 直接查库；数据库异常由路由层捕获并转成 500
  */
 export const readWebhooks = async (): Promise<Webhook[]> => readWebhooksFromDb();
+
+/**
+ * 读取下发给前端的脱敏 Webhook 列表
+ * @returns {Promise<Webhook[]>} url 中 key 只保留后 8 位的列表
+ * @description 供 GET /api/webhooks 与 /api/bootstrap 的 webhooks 数据块复用，
+ *   聚合接口同样不能把机器人 key 明文下发；只输出规范字段，剔除历史残留
+ */
+export const readMaskedWebhooks = async (): Promise<Webhook[]> => {
+  const webhooks = await readWebhooks();
+  return webhooks.map((w) => ({
+    id: w.id,
+    name: w.name,
+    url: w.url.replace(
+      /(key=)([^&]+)/,
+      (_match: string, prefix: string, key: string) =>
+        `${prefix}${'*'.repeat(Math.max(0, key.length - 8))}${key.slice(-8)}`,
+    ),
+    style: w.style,
+    created_at: w.created_at,
+    updated_at: w.updated_at,
+  }));
+};
 
 /**
  * 写入 Webhook 列表

@@ -38,8 +38,8 @@ FROM (
   SELECT 'api_auth_login' AS item_key, 'cat_auth' AS cat_key, '邮箱验证码登录' AS name, 'POST' AS method, '/api/auth/verify-code' AS path, '校验 hp_verification_codes 中的验证码（或系统默认验证码），通过后签发 JWT 并把用户写入 hp_users' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_auth_verify_token' AS item_key, 'cat_auth' AS cat_key, '验证 Token' AS name, 'POST' AS method, '/api/auth/verify-token' AS path, '验证客户端携带的 JWT Token 是否有效，用于页面初始化时恢复登录状态' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_auth_admin_contact' AS item_key, 'cat_auth' AS cat_key, '获取管理员联系邮箱' AS name, 'GET' AS method, '/api/auth/admin-contact' AS path, '返回超级管理员邮箱（开发模式附带默认验证码），供无权限页面展示联系方式（公开接口，无需鉴权）' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
-  SELECT 'api_config_get' AS item_key, 'cat_config' AS cat_key, '获取配置' AS name, 'GET' AS method, '/api/config' AS path, '读取 web/.env 与 hp_env_config 合并后的配置项，并附加 PROJECT_DIR' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
-  SELECT 'api_config_update' AS item_key, 'cat_config' AS cat_key, '更新配置' AS name, 'POST' AS method, '/api/config' AS path, '更新配置：hp_env_config 登记项写库立即生效，其余写 web/.env，禁止修改系统环境变量' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
+  SELECT 'api_config_get' AS item_key, 'cat_config' AS cat_key, '获取配置' AS name, 'GET' AS method, '/api/config' AS path, '读取 hp_env_config 运行时配置项，并附加 PROJECT_DIR' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
+  SELECT 'api_config_update' AS item_key, 'cat_config' AS cat_key, '更新配置' AS name, 'POST' AS method, '/api/config' AS path, '更新 hp_env_config 运行时配置项（保存后立即生效），禁止修改系统环境变量' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_rules_list' AS item_key, 'cat_rules' AS cat_key, '获取规则列表' AS name, 'GET' AS method, '/api/rules' AS path, '获取所有自定义提醒规则列表' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_rules_create' AS item_key, 'cat_rules' AS cat_key, '创建规则' AS name, 'POST' AS method, '/api/rules' AS path, '创建新的自定义提醒规则' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_rules_update' AS item_key, 'cat_rules' AS cat_key, '更新规则' AS name, 'PUT' AS method, '/api/rules/:item_key' AS path, '更新指定 item_key 的自定义规则' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
@@ -412,3 +412,21 @@ INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, 
 SELECT 'api_greetings_ai_draft', c.id, 'AI 编写节日祝福语', 'POST', '/api/greetings/ai-draft',
        '依据分组、名称、现有正文与补充要求由 LLM 生成 Markdown 草稿，只返回不写库；需 greetings:ai-write 权限', 1, '2026-12-02 00:00:00', '2026-12-02 00:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_greetings';
+
+-- ── 五级行政区划只读接口（幂等补充，复用 cat_config 分类）──
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_city_areas_list', c.id, '查询五级行政区划', 'GET', '/api/city-areas',
+       '按 parent 返回直接子级，或按 maxLevel 返回前三级全量，供配置页天气城市五级联动使用', 1, '2026-12-25 00:00:00', '2026-12-25 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_config';
+
+-- ── 五级行政区划地名搜索（幂等补充，复用 cat_config 分类）──
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_city_areas_search', c.id, '搜索五级行政区划', 'GET', '/api/city-areas/search',
+       '按地名关键字模糊匹配五级节点，返回匹配项及省级到自身的完整链路，供配置页快速定位', 1, '2026-12-25 00:00:00', '2026-12-25 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_config';
+
+-- ── 删除执行失败的审批单（幂等补充，复用 cat_ai_chat 分类）──
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_ai_chat_approval_delete', c.id, '删除执行失败的审批单', 'DELETE', '/api/ai-chat/approvals/:id',
+       '删除一张执行失败的副作用操作审批单（仅超级管理员，其他状态不可删除）', 1, '2026-12-25 00:00:00', '2026-12-25 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_chat';

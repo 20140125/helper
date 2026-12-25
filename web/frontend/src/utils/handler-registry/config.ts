@@ -1,12 +1,5 @@
-import PROVINCE_CITY_DATA from '@/data/city-data';
 import { getLocaleText, isEditing, type FormData } from './shared';
 import type { HandlerRegistry } from '@/types/handler-registry';
-
-/** 根据选中省份返回对应城市列表 */
-const buildCityOptions = (data: FormData) => {
-  const province = PROVINCE_CITY_DATA.find((p) => p.value === data._selectedProvince);
-  return province ? province.cities : [];
-};
 
 /** Webhook URL 校验规则 */
 const buildWebhookUrlRules = (editingWebhookId: string | null | undefined) => {
@@ -44,21 +37,7 @@ export const createConfigHandlers = (options?: {
   // ── 密码切换（编辑时显示明文，非编辑时显示密码） ──
   'config.passwordToggle': (data: FormData) => isEditing(data) ? 'text' : 'password',
 
-  // ── 省份下拉选项 ──
-  'config.provinceOptions': PROVINCE_CITY_DATA.map((p) => ({ value: p.value, label: p.label })),
-
-  // ── 切换省份时清空城市 ──
-  'config.onProvinceChange': (_val: unknown, data: FormData) => {
-    data.WEATHER_CITY_NAME = '';
-  },
-
-  // ── 城市是否禁用（未选省份时禁用） ──
-  'config.cityDisabled': (data: FormData) => !data._selectedProvince,
-
-  // ── 城市下拉选项（根据选中省份动态返回） ──
-  'config.cityOptions': buildCityOptions,
-
-  // ── 生日提前天数下拉选项（0~3 天） ──
+  // ── 生日提前天数下拉选项 ──
   'config.advanceDaysOptions': buildAdvanceDaysOptions,
 
   // ── 信息卡片时区下拉选项 ──

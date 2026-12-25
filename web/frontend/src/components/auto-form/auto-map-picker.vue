@@ -93,7 +93,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { useLocaleStore } from '@/stores/locale';
-import skillMapService from '@/services/skill-map-service';
+import { useSkillMapStore } from '@/stores/skill-map';
 import {
   loadAmapSdk,
   formatLocation,
@@ -118,6 +118,9 @@ defineProps<{
 
 /** 语言 store（保持响应式：切语言时文案跟着变） */
 const localeStore = useLocaleStore();
+
+/** 高德配置 store（多个选点组件共用同一份配置与在途请求） */
+const skillMapStore = useSkillMapStore();
 
 /** i18n 文案（响应式，整包：模板里用 t.skillMap.xxx / t.common.xxx） */
 const t = computed(() => localeStore.t);
@@ -176,13 +179,14 @@ const hintText = computed(() => {
 /**
  * 拉取高德前端配置
  * @returns {Promise<void>}
- * @description 只在组件挂载时拉一次；configured=false 时不加载 SDK，保持纯输入框可用
+ * @description 组件挂载时读取全局共享配置（多个实例只发一次请求）；configured=false 时不加载 SDK，保持纯输入框可用
  */
 const loadConfig = async (): Promise<void> => {
   try {
-    const res = await skillMapService.fetchAmapConfig();
-    if (res.code !== 0 || !res.data) return;
-    const { configured, jsKey: key, securityCode: code, city: c, recentPlaces: places } = res.data;
+    await skillMapStore.load();
+    const amapConfig = skillMapStore.config;
+    if (!amapConfig) return;
+    const { configured, jsKey: key, securityCode: code, city: c, recentPlaces: places } = amapConfig;
     city.value = c || '深圳';
     recentPlaces.value = places ?? [];
     if (!configured || !key) return;

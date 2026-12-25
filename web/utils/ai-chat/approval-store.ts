@@ -3,7 +3,7 @@ import {
   type ApprovalStatus,
   type ToolContext,
 } from '@/types/ai-chat';
-import type { RowDataPacket } from 'mysql2';
+import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { getPool } from '@/utils/database/connection';
 import { findTool } from './tools';
 import { appendMessage } from './conversation-store';
@@ -168,6 +168,23 @@ export const updateApproval = async (
     `UPDATE hp_ai_approvals SET ${sets} WHERE id = ?`, [...values, id],
   );
   return (await findApproval(id)) ?? null;
+};
+
+/**
+ * 删除执行失败的审批单
+ * @param {string} id - 审批单 ID
+ * @returns {Promise<'ok' | 'not_found' | 'not_failed'>} 删除结果
+ * @description 只允许删除 failed 终态单，避免误删 pending / executed 的记录；
+ *   DELETE 带 status 条件做二次校验，防止读完到删除之间状态被改
+ */
+export const deleteFailedApproval = async (id: string): Promise<'ok' | 'not_found' | 'not_failed'> => {
+  const existing = await findApproval(id);
+  if (!existing) return 'not_found';
+  if (existing.status !== 'failed') return 'not_failed';
+  const [result] = await getPool().execute<ResultSetHeader>(
+    'DELETE FROM hp_ai_approvals WHERE id = ? AND status = ?', [id, 'failed'],
+  );
+  return result.affectedRows > 0 ? 'ok' : 'not_found';
 };
 
 /**

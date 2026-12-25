@@ -23,7 +23,8 @@ export interface Rule {
   created_at: string;
   updated_at: string;
   custom_content: boolean;
-  lastTriggeredAt: string;
+  /** 最近触发时间，未触发过为 null（对应 hp_custom_rules.last_triggered_at DATETIME NULL） */
+  lastTriggeredAt: string | null;
   /** 卡片技能的输出形态：text=数据文本（默认）/ card=图片卡片 */
   output_mode?: typeof VALID_OUTPUT_MODES[number];
 }

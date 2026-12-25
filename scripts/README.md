@@ -97,7 +97,8 @@ scripts/
     ├── get_holidays.sh             # 获取国务院节假日原始数据
     ├── generate_holiday_config.sh  # 生成节假日配置（含公司特别假）
     ├── update_month_config.sh      # 更新月度配置
-    └── send_update_notification.sh # 发送更新完成通知
+    ├── send_update_notification.sh # 发送更新完成通知（annual_update.sh 调，需状态参数）
+    └── send_annual_report.sh       # 读库核对年度数据状态并推送（自定义规则触发，无参数）
 
 └── tools/                      # 信息卡片脚本（输出 PNG，走图片推送）
     ├── card.sh                     # 卡片统一路由入口
@@ -362,8 +363,7 @@ cp web/.env.example web/.env
 |------|------|------|
 | `WECOM_WEBHOOK` | — | 企业微信 Webhook（已迁移到 Web 管理界面 → 系统配置 → 企业微信机器人） |
 | `JUHE_WEATHER_KEY` | — | 聚合数据天气 API Key |
-| `JUHE_ALMANAC_KEY` | — | 聚合数据老黄历 API Key |
-| `JUHE_CALENDAR_KEY` | — | 聚合数据万年历 API Key；未配置时回退到 `JUHE_ALMANAC_KEY`（两个接口 Key 可能不同） |
+| `JUHE_ALMANAC_KEY` | — | 聚合数据老黄历 / 万年历 API Key |
 | `JUHE_HOROSCOPE_KEY` | — | 聚合数据星座 API Key |
 | `WEATHER_CITY_NAME` | — | 天气查询城市（默认：深圳） |
 | `HOLIDAY_API_URL` | — | 节假日 API 地址（默认 timor.tech） |

@@ -1,0 +1,79 @@
+.apr-detail-panel {
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.apr-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.apr-detail-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.apr-detail-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px 16px;
+}
+
+.apr-detail-label {
+  font-size: 12px;
+}
+
+.apr-detail-value {
+  word-break: break-all;
+}
+
+/* u-meta-stack 是 flex column（默认 stretch），需让状态标签按内容宽度收缩 */
+.apr-detail-status-tag {
+  align-self: flex-start;
+}
+
+.apr-detail-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.apr-detail-text {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.apr-detail-empty {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.apr-detail-pre {
+  margin: 0;
+  padding: 14px;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border-radius: 6px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+@media (max-width: 768px) {
+  .apr-detail-fields {
+    grid-template-columns: 1fr;
+  }
+}

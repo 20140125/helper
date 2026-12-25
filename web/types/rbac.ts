@@ -3,6 +3,7 @@
 // ==============================
 
 import type { Permission } from './permission';
+import type { UserRecord } from './auth';
 
 /**
  * 角色定义
@@ -75,6 +76,32 @@ export interface PermissionMeta {
   type: PermissionType;
   /** 对应的左侧导航栏路由地址（仅 type=view 时有值，如 'dashboard'、'config'） */
   route?: string;
+}
+
+/**
+ * 角色管理页展示用的用户信息
+ * @description 在 UserRecord 上补齐超管标记与实际角色 ID，供角色/用户列表渲染
+ */
+export interface RbacUserView extends UserRecord {
+  /** 是否为超级管理员 */
+  isSuperAdmin: boolean;
+  /** 实际生效的角色 ID */
+  roleId: string;
+}
+
+/**
+ * 角色管理页聚合数据
+ * @description GET /api/rbac/roles 与 /api/bootstrap 的 rbacRoles 数据块共用
+ */
+export interface RbacRolesView {
+  /** 角色列表 */
+  roles: RoleConfig[];
+  /** 用户列表（含超管标记与角色 ID） */
+  users: RbacUserView[];
+  /** 权限元信息 */
+  permissionMetas: PermissionMeta[];
+  /** 全量权限码 */
+  allPermissions: string[];
 }
 
 /**

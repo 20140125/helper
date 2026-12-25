@@ -10,6 +10,7 @@
 import { readEnvFile } from '@/routes/utils';
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from '@/utils/database/connection';
+import { AMAP_GEOCODE_ADDRESS_MAX_LENGTH } from '@/types/amap-geocode';
 
 /** 高德 Web 服务 API 基础地址 */
 export const AMAP_BASE = 'https://restapi.amap.com/v3';
@@ -23,7 +24,7 @@ let cachedKeyAt = 0;
 const KEY_TTL_MS = 5 * 60 * 1000;
 
 /** 未配置 Key 时的统一提示（各工具复用，避免文案不一致） */
-export const NO_AMAP_KEY_MSG = '未配置高德 Key：请在 web/.env 中设置 AMAP_KEY（Web 服务 API 类型）';
+export const NO_AMAP_KEY_MSG = '未配置高德 Key：请在 Web 系统配置页的高德地图分区设置 AMAP_KEY（Web 服务 API 类型）';
 
 /**
  * 读取高德 Web 服务 Key
@@ -137,6 +138,8 @@ export const readGeocodeCache = async (): Promise<Record<string, string>> => {
  *   写失败静默跳过（缓存只是省额度，不该影响主流程）
  */
 export const writeGeocodeCache = async (address: string, coord: string): Promise<void> => {
+  // section 是 VARCHAR(64)：超长地址不写缓存，避免 Data too long（与管理页校验口径一致）
+  if (!address || address.length > AMAP_GEOCODE_ADDRESS_MAX_LENGTH) return;
   try {
     const pool = getPool();
     await pool.execute(

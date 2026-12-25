@@ -3,6 +3,8 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { ApiManagementService } from '@/services/api-management-service';
 import { usePlaygroundStore } from '@/stores/playground';
+import { useBootstrapStore } from '@/stores/bootstrap';
+import { BOOTSTRAP_API_MANAGEMENT_PAGE_ONLY } from '@/constants/bootstrap';
 import { ApiItemFormData } from '@/data/initiate-data';
 import { enhanceFields } from '@/utils/field-enhancer';
 import { createApiManagementHandlers } from '@/utils/handler-registry';
@@ -36,6 +38,13 @@ export class ApiManagementModel extends BaseModel {
    * @description 用于 API 条目的增删改查及执行接口调用
    */
   service: ApiManagementService = new ApiManagementService();
+
+  /**
+   * 首屏聚合 Store
+   * @type {ReturnType<typeof useBootstrapStore>}
+   * @description 一次拉取接口分类与接口条目两个数据块
+   */
+  private bootstrapStore: ReturnType<typeof useBootstrapStore> = useBootstrapStore();
 
   // ==============================
   // 状态变量（ref）
@@ -709,14 +718,28 @@ export class ApiManagementModel extends BaseModel {
   // ==============================
 
   /**
+   * 加载首屏聚合数据并分发到分类与条目列表
+   * @returns {Promise<void>}
+   * @description 一次 /api/bootstrap?only=apiCategories,apiItems 替代两条列表请求；
+   *   缺块（无权限或聚合失败）时逐块降级到原接口；表单模板字典已由全站首屏 bootstrap 分发
+   */
+  loadPageData = async (): Promise<void> => {
+    const pageData = await this.bootstrapStore.loadPage(BOOTSTRAP_API_MANAGEMENT_PAGE_ONLY);
+    // 确保 playground store 已加载（为 itemFormFields 提供模板数据），首屏已分发时命中缓存不发请求
+    void usePlaygroundStore().fetchTemplates();
+    if (pageData.apiCategories) this.categories.value = pageData.apiCategories.categories;
+    else await this.loadCategories();
+    if (pageData.apiItems) this.items.value = pageData.apiItems.items.map((item) => ({ ...item }));
+    else await this.loadItems();
+  };
+
+  /**
    * 组件挂载时调用的生命周期方法
-   * @description 启动窗口 resize 监听，并并行加载模板、分类与接口列表
+   * @description 启动窗口 resize 监听，并通过一次聚合请求加载分类与接口列表
    */
   mounted = (): void => {
     this.startResizeListener();
-    // 确保 playground store 已加载（为 itemFormFields 提供模板数据）
-    void usePlaygroundStore().fetchTemplates();
-    void Promise.all([this.loadCategories(), this.loadItems()]);
+    void this.loadPageData();
   };
 
   /**

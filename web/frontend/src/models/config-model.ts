@@ -4,17 +4,21 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { ConfigService } from '@/services/config-service';
 import { READONLY_KEYS } from '@/constants/config';
 import { AUTH_CODE_MAIL_FORM_DEFAULTS } from '@/constants/auth-code-mail';
-import PROVINCE_CITY_DATA from '@/data/city-data';
+import { useCityAreasStore } from '@/stores/city-areas';
 import { useWebhooksStore } from '@/stores/webhooks';
 import { useTemplatesStore } from '@/stores/templates';
 import { useStatusStore } from '@/stores/status';
 import { usePlaygroundStore } from '@/stores/playground';
+import { useBootstrapStore } from '@/stores/bootstrap';
+import { useSkillMapStore } from '@/stores/skill-map';
 import { enhanceFields, type HandlerRegistry } from '@/utils/field-enhancer';
 import { createConfigHandlers, mergeHandlerRegistries } from '@/utils/handler-registry';
 import { readSectionColumns, writeSectionColumns } from '@/utils/config-section-order';
+import { normalizeWeatherCityName } from '@/utils/city-area';
 import { BaseModel } from '@/models/base-model';
 import { WebhookInlineFormData } from '@/data/initiate-data';
 import type { TemplateItem } from '@/types/playground';
+import type { CityAreaSearchItem } from '@/types/city-area';
 import type { AutoFormField } from '@/types/auto-form';
 import type { AutoFormRef, ConfigWebHook } from '@/types/config';
 import type { WebhookPayload } from '@/types/webhook';
@@ -82,6 +86,27 @@ export class ConfigModel extends BaseModel {
   private playgroundStore: ReturnType<typeof usePlaygroundStore> = usePlaygroundStore();
 
   /**
+   * 五级行政区划全局存储实例
+   * @type {ReturnType<typeof useCityAreasStore>}
+   * @description 缓存省 / 市 / 区县 / 乡镇街道 / 村居社区，供天气城市联动与配置回填
+   */
+  private cityAreasStore: ReturnType<typeof useCityAreasStore> = useCityAreasStore();
+
+  /**
+   * 高德地图选点配置全局存储实例
+   * @type {ReturnType<typeof useSkillMapStore>}
+   * @description 保存配置后清空缓存，保证后续挂载的选点组件读到最新 JS Key
+   */
+  private skillMapStore: ReturnType<typeof useSkillMapStore> = useSkillMapStore();
+
+  /**
+   * 首屏聚合 Store 实例
+   * @type {ReturnType<typeof useBootstrapStore>}
+   * @description 复用路由守卫已发起的 /api/bootstrap 结果，避免配置页再拉一次 /api/system
+   */
+  private bootstrapStore: ReturnType<typeof useBootstrapStore> = useBootstrapStore();
+
+  /**
    * 从 JSON 加载的原始字段模板缓存
    * @type {Ref<Record<string, unknown[]>>}
    * @description key 为模板 id，使用 ref 确保响应式更新
@@ -111,12 +136,13 @@ export class ConfigModel extends BaseModel {
   /**
    * 天气服务表单数据
    * @type {Ref<Record<string, unknown>>}
-   * @description 挶求天气接口 key 与选中的省/城市
+   * @description 天气接口 key、天气城市名与搜索选中的完整五级链路（名称路径 + 节点代码）
    */
   weatherForm: Ref<Record<string, unknown>> = ref({
     JUHE_WEATHER_KEY: '',
-    _selectedProvince: '',
     WEATHER_CITY_NAME: '',
+    WEATHER_CITY_AREA_PATH: '',
+    WEATHER_CITY_AREA_CODE: '',
   });
 
   /**
@@ -126,7 +152,6 @@ export class ConfigModel extends BaseModel {
    */
   almanacForm: Ref<Record<string, unknown>> = ref({
     JUHE_ALMANAC_KEY: '',
-    JUHE_CALENDAR_KEY: '',
   });
 
   /**
@@ -455,10 +480,13 @@ export class ConfigModel extends BaseModel {
 
   /**
    * 登录验证码邮件字段配置
-   * @returns {AutoFormField[]} 从 JSON 模板增强后的字段配置
+   * @returns {AutoFormField[]} 从 JSON 模板增强后的字段配置，颜色字段固定用颜色选择器
    */
   private get authCodeMailFields(): AutoFormField[] {
-    return this.getEnhancedFields('config-auth-code-mail');
+    const fields = this.getEnhancedFields('config-auth-code-mail');
+    // 存量库模板里颜色字段仍是 input，运行时统一覆盖，保证选色、预览和保存都用 #RRGGBB
+    return fields.map((field) =>
+      field.name === 'AUTH_CODE_MAIL_CODE_COLOR' ? { ...field, type: 'color-picker' } : field);
   }
 
   /**
@@ -643,37 +671,21 @@ export class ConfigModel extends BaseModel {
   // ==============================
 
   /**
-   * 根据城市名查找所属省份
-   * @param {string} cityName - 城市名称
-   * @returns {string} 省份 value，未找到时返回空字符串
-   */
-  private findProvinceByCity = (cityName: string): string => {
-    const province = PROVINCE_CITY_DATA.find((p) =>
-      p.cities.some((c) => c.value === cityName),
-    );
-    return province?.value ?? '';
-  };
-
-  /**
    * 将原始配置数据填充到各 section 表单
    * @param {Record<string, string>} config - 原始配置键值对
    * @param {string} projectDir - 项目目录（来自 status 接口）
    */
   private fillForms = (config: Record<string, string>, projectDir?: string): void => {
-    const selectedProvince = config.WEATHER_CITY_NAME
-      ? this.findProvinceByCity(config.WEATHER_CITY_NAME)
-      : '';
-
     this.weatherForm.value = {
       JUHE_WEATHER_KEY: config.JUHE_WEATHER_KEY ?? '',
-      _selectedProvince: selectedProvince,
       WEATHER_CITY_NAME: config.WEATHER_CITY_NAME ?? '',
+      WEATHER_CITY_AREA_PATH: config.WEATHER_CITY_AREA_PATH ?? '',
+      WEATHER_CITY_AREA_CODE: config.WEATHER_CITY_AREA_CODE ?? '',
       _isEditing: false,
     };
 
     this.almanacForm.value = {
       JUHE_ALMANAC_KEY: config.JUHE_ALMANAC_KEY ?? '',
-      JUHE_CALENDAR_KEY: config.JUHE_CALENDAR_KEY ?? '',
       _isEditing: false,
     };
 
@@ -790,8 +802,9 @@ export class ConfigModel extends BaseModel {
     const result: Record<string, string> = {
       JUHE_WEATHER_KEY: String(weather.JUHE_WEATHER_KEY ?? ''),
       WEATHER_CITY_NAME: String(weather.WEATHER_CITY_NAME ?? ''),
+      WEATHER_CITY_AREA_PATH: String(weather.WEATHER_CITY_AREA_PATH ?? ''),
+      WEATHER_CITY_AREA_CODE: String(weather.WEATHER_CITY_AREA_CODE ?? ''),
       JUHE_ALMANAC_KEY: String(almanac.JUHE_ALMANAC_KEY ?? ''),
-      JUHE_CALENDAR_KEY: String(almanac.JUHE_CALENDAR_KEY ?? ''),
       JUHE_HOROSCOPE_KEY: String(horoscope.JUHE_HOROSCOPE_KEY ?? ''),
       AMAP_KEY: String(amap.AMAP_KEY ?? ''),
       AMAP_HOME_ADDR: String(amap.AMAP_HOME_ADDR ?? ''),
@@ -903,18 +916,49 @@ export class ConfigModel extends BaseModel {
   };
 
   /**
-   * 加载配置数据（同时从 JSON 加载 fields 模板）
+   * 计算配置页仍需拉取的聚合数据块
+   * @returns {string} only 参数白名单
+   * @description 全站首屏 bootstrap 已分发 playground/templates/webhooks，
+   *   按各 Store 缓存状态只补缺失块，避免同一份字典重复传输
+   */
+  private get configPageOnly(): string {
+    return [
+      'config',
+      this.webhooksStore.webhooks.length === 0 ? 'webhooks' : '',
+      this.templatesStore.config ? '' : 'templates',
+      this.playgroundStore.templates.length === 0 ? 'playground' : '',
+      this.skillMapStore.config ? '' : 'amapConfig',
+    ].filter(Boolean).join(',');
+  }
+
+  /**
+   * 加载配置数据（一次聚合请求 + 按块降级，同时从 store 缓存加载 fields 模板）
    */
   loadConfig = async (): Promise<void> => {
     this.pageLoading.value = true;
     this.editingKey.value = null;
     try {
-      const [{ data: { config } }] = await Promise.all([
-        this.configService.fetchConfig(),
-        this.statusStore.fetchStatus(false, false),
-        this.webhooksStore.fetchWebhooks(),
-        this.templatesStore.fetchConfig(),
-        this.playgroundStore.fetchTemplates(),
+      // 一次 /api/bootstrap?only=... 取回配置页缺失的数据块；整请求失败或某块无权限时逐块降级到原单接口
+      const pageData = await this.bootstrapStore.loadPage(this.configPageOnly);
+      if (pageData.amapConfig) this.skillMapStore.hydrate(pageData.amapConfig);
+
+      const [config] = await Promise.all([
+        pageData.config
+          ? Promise.resolve(pageData.config.config)
+          : this.configService.fetchConfig().then(({ data }) => data.config),
+        // 系统状态优先复用路由守卫已发起的 /api/bootstrap（内含 system 快照），
+        // 聚合失败或无 dashboard:view 权限时再由 fetchStatus(false, false) 兜底单独拉取
+        this.bootstrapStore.load().then(() => this.statusStore.fetchStatus(false, false)),
+        pageData.webhooks
+          ? this.webhooksStore.hydrateWebhooks(pageData.webhooks.webhooks)
+          : this.webhooksStore.fetchWebhooks(),
+        pageData.templates
+          ? this.templatesStore.hydrateConfig(pageData.templates)
+          : this.templatesStore.fetchConfig(),
+        pageData.playground
+          ? this.playgroundStore.setTemplates(pageData.playground.data)
+          : this.playgroundStore.fetchTemplates(),
+        this.cityAreasStore.loadInitial(),
       ]);
 
       // 从全局 playground store 缓存中提取全部 config-* 模板 fields
@@ -960,6 +1004,8 @@ export class ConfigModel extends BaseModel {
       }
 
       await this.configService.saveConfig(updates);
+      // 高德 Key / 常用地点可能已变更，缓存失效后由下次挂载重新拉取
+      this.skillMapStore.reset();
       this.originalConfig.value = { ...this.originalConfig.value, ...updates };
       this.editingKey.value = null;
       this.syncEditingFlag(key, false);
@@ -977,6 +1023,11 @@ export class ConfigModel extends BaseModel {
    * @param {string} key - section key
    */
   handleSaveWithValidate = async (key: string): Promise<void> => {
+    // 天气城市由独立搜索组件维护，auto-form 不再渲染该字段，提交时补做必填校验
+    if (key === 'weather' && !String(this.weatherForm.value.WEATHER_CITY_NAME ?? '').trim()) {
+      MessagePlugin.warning(this.localeStore.t.playground.schema.weatherCityRequired);
+      return;
+    }
     const formRef = this.formRefs[key];
     const result = await (formRef ? formRef.validate() : Promise.resolve(true));
 
@@ -1150,6 +1201,29 @@ export class ConfigModel extends BaseModel {
     this.sortableInstances.forEach((instance) => instance?.destroy());
     this.sortableInstances = [];
     this.columnEls = [];
+  };
+
+  /**
+   * 应用地名搜索结果，保存选中节点的完整链路
+   * @param {CityAreaSearchItem} item - 搜索结果（含省级到目标节点的完整链路）
+   * @returns {void}
+   * @description 完整名称路径与节点代码写入 weatherForm 并落库；WEATHER_CITY_NAME 仍由二级城市名
+   *   规范化得到，供只支持市级 / 区县级天气的数据源使用
+   */
+  applyCityAreaSelection = (item: CityAreaSearchItem): void => {
+    const path = Array.isArray(item.path) ? item.path : [];
+    this.cityAreasStore.cachePath(path);
+    const province = path.find((area) => area.level === 1);
+    const city = path.find((area) => area.level === 2);
+
+    this.weatherForm.value = {
+      ...this.weatherForm.value,
+      WEATHER_CITY_NAME: city && province
+        ? normalizeWeatherCityName(city.name, province.name)
+        : '',
+      WEATHER_CITY_AREA_PATH: path.map((area) => area.name).join(' / '),
+      WEATHER_CITY_AREA_CODE: item.code,
+    };
   };
 
   // ==============================

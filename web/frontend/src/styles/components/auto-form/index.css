@@ -73,6 +73,19 @@
   min-height: 40px;
 }
 
+/* 颜色选择器：触发器是 Popup 的点击热区，撑满后与内部输入框（autoWidth: false）同宽，
+   避免触发器右侧留下一大片点击空白 */
+.auto-form-color-picker,
+:deep(.auto-form-item .t-color-picker__trigger),
+:deep(.auto-form-item .t-color-picker__trigger > .t-input__wrap) {
+  width: 100%;
+}
+
+/* 禁用态屏蔽触发器点击：TDesign 的 disabled 只清空浮层内容，Popup 仍会被点开一个空层 */
+.auto-form-color-picker--disabled {
+  pointer-events: none;
+}
+
 .auto-form-group {
   display: flex;
   align-items: center;

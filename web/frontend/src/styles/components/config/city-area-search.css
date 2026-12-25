@@ -1,0 +1,47 @@
+/* 天气城市快速定位：与 auto-form 的 label / 控件对齐方式一致 */
+.city-area-search {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.city-area-search__label {
+  flex: 0 0 200px;
+  height: 40px;
+  line-height: 40px;
+  font-size: 16px;
+  color: var(--text-secondary);
+}
+
+.city-area-search__required {
+  color: var(--accent-red);
+  margin-right: 4px;
+}
+
+.city-area-search__control {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 提示文案与 auto-form 表单标签同色（style.css 里 .t-form__label 用 --text-secondary） */
+.city-area-search__hint {
+  display: block;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 768px) {
+  .city-area-search {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .city-area-search__label {
+    flex: none;
+    height: auto;
+    line-height: 1.4;
+  }
+}

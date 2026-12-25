@@ -46,15 +46,15 @@ INSERT IGNORE INTO `hp_nav_items` (route_name, path, label_key, label_zh, icon, 
   ('dashboard', '/dashboard', 'menu.dashboard', '仪表盘', 'dashboard', 'overview', 1, 10, 'dashboard:view', 0, '守护进程 / Web 服务状态、服务器时间、规则与缓存概览，可启停守护进程', '[\"query_system_status\",\"query_service_status\",\"manage_service\"]', 1),
   ('rules', '/rules', 'menu.rules', '自定义规则', 'filter', 'features', 0, 20, 'rules:view', 0, '自定义提醒规则的增删改与测试触发', '[\"query_rules\",\"create_rule\",\"manage_rule\"]', 1),
   ('logs', '/logs', 'menu.logs', '运行日志', 'file-paste', 'operations', 0, 30, 'logs:view', 0, '运行日志记录表格：分页、筛选，点击单条查看日志详情', '[\"query_logs\",\"manage_logs\"]', 1),
-  ('config', '/config', 'menu.config', '系统配置', 'setting', 'features', 0, 40, 'config:view', 0, '编辑 .env 配置项、管理企业微信机器人', '[\"query_config\",\"update_config\",\"query_webhooks\",\"manage_webhook\"]', 1),
+  ('config', '/config', 'menu.config', '系统配置', 'setting', 'features', 0, 40, 'config:view', 0, '维护 hp_env_config 运行时配置、管理企业微信机器人与 AI 模型配置', '[\"query_config\",\"update_config\",\"query_webhooks\",\"manage_webhook\"]', 1),
   ('message-templates', '/message-templates', 'menu.messageTemplates', '消息模板', 'chat', 'features', 0, 50, 'templates:view', 0, '推送消息模板的增删改与预览', '[\"query_message_templates\"]', 1),
   ('api-management', '/interface-management', 'menu.apiManagement', 'API 管理', 'api', 'features', 0, 60, 'api-management:view', 0, '内部接口条目登记与调试执行', '[\"list_apis\"]', 1),
   ('api-categories', '/interface-categories', 'menu.apiCategories', '接口分类', 'folder', 'features', 0, 70, 'api-category:view', 0, '接口分类管理', '[\"query_api_categories\"]', 1),
   ('greetings', '/greetings', 'menu.greetings', '节日祝福语', 'gift', 'features', 0, 80, 'greetings:view', 0, '节日祝福语文案库维护', '[\"query_greetings\"]', 1),
   ('reminder-quotes', '/reminder-quotes', 'menu.reminderQuotes', '提醒寄语', 'chat', 'features', 0, 90, 'reminder-quotes:view', 0, '早安 / 午餐 / 下班等寄语库维护', '[\"query_reminder_quotes\"]', 1),
-  ('approvals', '/approvals', 'menu.approvals', 'AI 审批', 'check-circle', 'features', 1, 110, 'ai-approvals:view', 0, '贾维斯增删改审批单：通过并执行 / 驳回，仅超级管理员可决策', '[\"request_approval\"]', 1),
+  ('approvals', '/approvals', 'menu.approvals', 'AI 审批', 'check-circle', 'features', 1, 110, 'ai-approvals:view', 0, '贾维斯增删改审批单：通过并执行 / 驳回 / 删除失败单，仅超级管理员可决策', '[\"request_approval\"]', 1),
   ('ai-cost', '/ai-cost', 'menu.aiCost', 'AI 成本看板', 'chart-bubble', 'operations', 1, 120, 'ai-chat:view', 0, '按天 / 模型 / 工具三个维度聚合 LLM 调用成本与耗时', '[]', 1),
-  ('ai-chat-admin', '/ai-chat-admin', 'menu.aiChatAdmin', 'AI 回话分析', 'chart-bubble', 'operations', 1, 130, 'ai-chat:view', 0, '', '[]', 1),
+  ('ai-chat-admin', '/ai-chat-admin', 'menu.aiChatAdmin', 'AI 回话分析', 'chat-message', 'operations', 1, 130, 'ai-chat:view', 0, '', '[]', 1),
   ('ai-models', '/ai-models', 'menu.aiModels', 'AI 模型配置', 'robot', 'features', 1, 140, 'ai-models:view', 1, '', '[]', 1),
   ('knowledge', '/knowledge', 'menu.knowledgeBase', '知识库管理', 'book', 'features', 1, 150, 'knowledge-base:view', 0, '', '[]', 1),
   ('database', '/database', 'menu.database', '数据库管理', 'server', 'operations', 1, 160, 'database:view', 1, '查看 MySQL 连接状态、库表结构与数据预览，执行 SQL，并用 helper_database.sql 重建全库（仅超级管理员）', '[]', 1),
@@ -82,3 +82,7 @@ INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`
 -- ── 贾维斯人设修改页（幂等补充）──────────────────────────
 INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
   ('ai-persona', '/ai-persona', 'menu.aiPersona', '贾维斯人设', 'user-talk', 'features', 1, 156, 'config:view', 0, '编辑贾维斯完整 system prompt（人设 / 职责 / 风格 / 安全边界 / 工具规则），正文存 hp_env_config.AI_PERSONA，保存后下一次对话即时生效', '[]', 1);
+
+-- 「AI 回话分析」原图标与「AI 成本看板」重复，修正存量库（幂等，不覆盖管理页自定义图标）
+UPDATE `hp_nav_items` SET `icon` = 'chat-message'
+  WHERE `route_name` = 'ai-chat-admin' AND `icon` = 'chart-bubble';

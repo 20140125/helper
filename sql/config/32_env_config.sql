@@ -19,14 +19,15 @@ CREATE TABLE `hp_env_config` (
 INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
 VALUES ('DEFAULT_AUTH_CODE', '', '邮件/登录', '超级管理员默认验证码，留空即关闭', 0, 90);
 
+-- 天气城市五级定位：搜索选中结果后由系统配置页写入，留空表示尚未按五级地区定位
+INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
+VALUES ('WEATHER_CITY_AREA_PATH', '', '生日提醒配置', '天气城市搜索选中的五级地区名称路径', 0, 16);
+INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
+VALUES ('WEATHER_CITY_AREA_CODE', '', '生日提醒配置', '天气城市搜索选中的行政区划代码（2/4/6/9/12 位），前 6 位为区县 adcode', 0, 17);
+
 -- 服务器落盘备份开关：默认不设置（留空即不执行），用户在系统配置页填写时间点后才运行
 INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
 VALUES ('SCHED_BACKUP_TIME', '', '定时任务', 'MySQL 全库服务器落盘备份时间（HH:mm）；留空即不执行，默认留空', 0, 92);
-
--- 万年历 API Key（选填）：未配置时 fetch_real_almanac.sh 回退到 JUHE_ALMANAC_KEY，
--- 两个接口 Key 可能不同，回退失败会导致 calendar_day / calendar_month collect 失败。
-INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
-VALUES ('JUHE_CALENDAR_KEY', '', '聚合数据 API Keys', '万年历 API KEY；留空回退 JUHE_ALMANAC_KEY（两个接口 Key 可能不同）', 1, 10);
 
 -- 旧版系统背景图配置键：图片本体已统一存 hp_card_images，按用户配置存
 -- hp_user_appearance.background_url（40 号表），此行仅为空值占位以兼容老配置页，运行时不再读取。

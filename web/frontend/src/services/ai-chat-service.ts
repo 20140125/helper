@@ -275,6 +275,21 @@ export class AiChatService extends BaseService {
       `/ai-chat/approvals/${encodeURIComponent(id)}/reject`,
     );
   };
+
+  /**
+   * 删除执行失败的审批单
+   * @param {string} id - 审批单 ID
+   * @returns {Promise<{ code: number; message: string }>} 删除响应
+   * @description 仅 failed 状态可删除；后端还要求 ai-approvals:edit 权限与超级管理员身份
+   * @example
+   * const service = new AiChatService();
+   * await service.deleteApproval('apr_xxx');
+   */
+  deleteApproval = async (id: string): Promise<{ code: number; message: string }> => {
+    return this.del<{ code: number; message: string }>(
+      `/ai-chat/approvals/${encodeURIComponent(id)}`,
+    );
+  };
 }
 
 // ==============================

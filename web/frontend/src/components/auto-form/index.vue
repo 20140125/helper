@@ -120,7 +120,11 @@
   | tree-select       | t-tree-select     | 树形选择                      |
   | upload            | auto-upload       | 文件/图片上传                  |
   | markdown          | markdown-editor   | Markdown 源码编辑 + 渲染预览   |
+  | color-picker      | t-color-picker    | 单色 HEX 选择（#RRGGBB），可清空 |
   | group             | 横向分组          | 多个子字段排列在同一行        |
+
+  日期类控件刻意不传 `value-type`：TDesign 默认 `valueType = format`，
+  显式传 `'format'` 会被当成格式模板，选值后输出 `for0amt` 之类乱码、输入框不更新。
 
   ## 联动能力
 
@@ -278,7 +282,6 @@
               :size="size"
               mode="date"
               :format="child.dateFormat ?? 'YYYY-MM-DD'"
-              value-type="format"
               :placeholder="child.placeholder"
               :disabled="resolveDisabled(child)"
               :style="resolveChildStyle(child)"
@@ -293,7 +296,6 @@
               :size="size"
               mode="date"
               :format="child.dateFormat ?? 'YYYY-MM-DD'"
-              value-type="format"
               :placeholder="child.placeholder"
               :disabled="resolveDisabled(child)"
               :style="resolveChildStyle(child)"
@@ -308,7 +310,6 @@
               :size="size"
               mode="date"
               format="MM-DD"
-              value-type="format"
               :placeholder="child.placeholder"
               :year="false"
               :disabled="resolveDisabled(child)"
@@ -442,6 +443,29 @@
           @blur="(val: string) => handleChange(field, val)"
         />
 
+        <!-- color-picker：单色 HEX 颜色选择（可手动输入 / 清空）
+             外层容器在禁用态屏蔽点击，避免 TDesign 仍响应 Popup trigger 弹出空浮层 -->
+        <div
+          v-else-if="field.type === 'color-picker'"
+          class="auto-form-color-picker"
+          :class="{ 'auto-form-color-picker--disabled': resolveDisabled(field) }"
+        >
+          <t-color-picker
+            :value="getStringValue(field.name)"
+            :size="size"
+            format="HEX"
+            :color-modes="['monochrome']"
+            :enable-alpha="false"
+            :clearable="field.clearable !== false"
+            :disabled="resolveDisabled(field)"
+            :input-props="COLOR_PICKER_INPUT_PROPS"
+            :popup-props="COLOR_PICKER_POPUP_PROPS"
+            :style="resolveFieldStyle(field)"
+            @change="(val: string) => handleChange(field, val)"
+            @clear="() => handleChange(field, '')"
+          />
+        </div>
+
         <!-- textarea：多行文本 -->
         <t-textarea
           v-else-if="field.type === 'textarea'"
@@ -534,7 +558,6 @@
           :size="size"
           mode="date"
           :format="field.dateFormat ?? 'YYYY-MM-DD'"
-          value-type="format"
           :placeholder="field.placeholder"
           :disabled="resolveDisabled(field)"
           :disabled-date="field.disabledDate"
@@ -550,7 +573,6 @@
           :size="size"
           mode="date"
           :format="field.dateFormat ?? 'YYYY-MM-DD'"
-          value-type="format"
           :placeholder="field.placeholder"
           :disabled="resolveDisabled(field)"
           :disabled-date="field.disabledDate"
@@ -566,7 +588,6 @@
           :size="size"
           mode="date"
           format="MM-DD"
-          value-type="format"
           :placeholder="field.placeholder"
           :year="false"
           :disabled="resolveDisabled(field)"
@@ -793,6 +814,12 @@ import { useViewportStore } from '@/stores/viewport';
 const localeStore = useLocaleStore();
 /** 业务自定义 i18n 文案（TDesign 内置 placeholder 由 ConfigProvider 统一提供） */
 const t = computed(() => localeStore.t.autoForm);
+
+/** 颜色选择器输入框配置：关闭 autoWidth，让触发器输入框与其他控件同宽 */
+const COLOR_PICKER_INPUT_PROPS = { autoWidth: false };
+
+/** 颜色选择器浮层配置：内容为空时不显示浮层（禁用态、取消编辑时都不留可点击空层） */
+const COLOR_PICKER_POPUP_PROPS = { hideEmptyPopup: true };
 
 const props = withDefaults(defineProps<{
 

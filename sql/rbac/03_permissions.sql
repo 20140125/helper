@@ -85,7 +85,7 @@ INSERT INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `lab
   ('AI_CHAT_VIEW', 'ai-chat:view', 'ai-chat', 'AI 智能助手', '使用 AI 智能助手', '进入 AI 智能助手页面，与大模型对话；工具调用能力按用户其他权限自动启用', 'view', '/ai-cost'),
   ('AI_WEB_SEARCH_VIEW', 'ai-web-search:view', 'ai-chat', 'AI 智能助手', '使用 AI 智能助手 进行网页搜索', '进入 AI 智能助手页面，与大模型对话；工具调用能力按用户其他权限自动启用', 'view', NULL),
   ('AI_APPROVALS_VIEW', 'ai-approvals:view', 'ai-approvals', 'AI 审批', '查看 AI 审批单', '进入 AI 审批页面，查看贾维斯创建的副作用操作审批单及其执行结果', 'view', '/approvals'),
-  ('AI_APPROVALS_EDIT', 'ai-approvals:edit', 'ai-approvals', 'AI 审批', '审批 AI 操作', '通过或驳回审批单；通过会以审批人身份立即执行该操作，最终仍需超级管理员身份', 'edit', NULL),
+  ('AI_APPROVALS_EDIT', 'ai-approvals:edit', 'ai-approvals', 'AI 审批', '审批 AI 操作', '通过或驳回审批单，以及删除执行失败的审批单；通过会以审批人身份立即执行该操作，最终仍需超级管理员身份', 'edit', NULL),
   ('PROJECT_VIEW', 'project:view', 'project', '项目结构', '查看项目结构', '查看项目目录结构与源码文件内容（只读）', 'view', NULL),
   ('KNOWLEDGE_BASE_VIEW', 'knowledge-base:view', 'knowledge-base', '知识库管理', '查看知识库管理', '查看知识库管理页面与检索测试', 'view', '/knowledge'),
   ('KNOWLEDGE_BASE_EDIT', 'knowledge-base:edit', 'knowledge-base', '知识库管理', '维护知识库管理', '新增/编辑/删除知识文档，重建索引', 'edit', NULL),

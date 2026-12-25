@@ -2,17 +2,9 @@ import { ref, computed, onMounted, type Ref, type ComputedRef } from 'vue';
 import { DialogPlugin, MessagePlugin } from 'tdesign-vue-next';
 import { AiChatService } from '@/services/ai-chat-service';
 import { BaseModel } from '@/models/base-model';
+import { APPROVAL_STATUS_THEME } from '@/constants/approvals';
 import type { TableColumn } from '@/types/table';
 import type { ApprovalRequest, ApprovalStatus } from '@/types/ai-chat';
-
-/** 审批单状态 → TDesign tag theme */
-const STATUS_THEME: Record<string, string> = {
-  pending: 'warning',
-  approved: 'success',
-  executed: 'success',
-  rejected: 'default',
-  failed: 'danger',
-};
 
 /**
  * AI 审批单页数据模型
@@ -53,6 +45,13 @@ export class ApprovalsModel extends BaseModel {
    * @description 空串表示无进行中的操作，用于按钮 loading 态
    */
   actingId: Ref<string> = ref('');
+
+  /**
+   * 当前展开详情的审批单 ID
+   * @type {Ref<string>}
+   * @description 空串表示全部收起，同一时刻只展开一行
+   */
+  expandedRowId: Ref<string> = ref('');
 
   // ==============================
   // 计算属性
@@ -96,6 +95,15 @@ export class ApprovalsModel extends BaseModel {
   });
 
   /**
+   * 表格展开行 keys
+   * @type {ComputedRef<Array<string | number>>}
+   * @description 只展开当前点击的那一行，详情直接显示在该行下方
+   */
+  expandedRowKeys: ComputedRef<Array<string | number>> = computed(() =>
+    this.expandedRowId.value ? [this.expandedRowId.value] : [],
+  );
+
+  /**
    * 表格列定义
    * @type {ComputedRef<TableColumn[]>}
    * @description 标题取 i18n；args / reason / result 三列内容由视图层用插槽自定义渲染
@@ -106,18 +114,44 @@ export class ApprovalsModel extends BaseModel {
       return [
         { colKey: 'tool', title: t.colTool, width: 160 },
         { colKey: 'user', title: t.colUser, width: 180, ellipsis: true },
+        { colKey: 'decided_by', title: t.fieldDecidedBy, width: 180, ellipsis: true },
         { colKey: 'args', title: t.colArgs, ellipsis: true },
         { colKey: 'reason', title: t.colReason, ellipsis: true },
         { colKey: 'status', title: t.colStatus, width: 110 },
         { colKey: 'created_at', title: t.colCreated, width: 165 },
         { colKey: 'result', title: t.colResult, ellipsis: true },
-        { colKey: 'actions', title: t.colActions, width: 180 },
+        { colKey: 'actions', title: t.colActions, width: 240 },
       ];
     });
 
   // ==============================
   // 公共方法
   // ==============================
+
+  /**
+   * 表格行点击
+   * @param {{ row: ApprovalRequest }} context - TDesign 行点击事件上下文
+   * @description 点击任意一行展开该行详情，再次点击同一行收起
+   */
+  onRowClick = (context: { row: ApprovalRequest }): void => {
+    this.toggleRow(context.row.id);
+  };
+
+  /**
+   * 展开 / 收起指定审批单的详情
+   * @param {string} id - 审批单 ID
+   * @description 详情数据已随列表全量返回，展开不需要二次请求
+   */
+  toggleRow = (id: string): void => {
+    this.expandedRowId.value = this.expandedRowId.value === id ? '' : id;
+  };
+
+  /**
+   * 收起详情面板
+   */
+  closeDetail = (): void => {
+    this.expandedRowId.value = '';
+  };
 
   /**
    * 加载审批单列表
@@ -197,6 +231,37 @@ export class ApprovalsModel extends BaseModel {
   };
 
   /**
+   * 删除一张执行失败的审批单
+   * @param {ApprovalRequest} row - 目标审批单
+   * @description 删除不可恢复，执行前弹确认框；成功后本地移除并收起该行详情，再异步刷新全量
+   */
+  removeFailed = (row: ApprovalRequest): void => {
+    const t = this.localeStore.t.approvals;
+    const dialog = DialogPlugin.confirm({
+      header: t.deleteConfirmTitle,
+      body: `${t.deleteConfirmBody}：${row.tool}`,
+      confirmBtn: { theme: 'danger', content: this.localeStore.t.common.delete },
+      cancelBtn: this.localeStore.t.common.cancel,
+      onConfirm: async () => {
+        this.actingId.value = row.id;
+        try {
+          await this.service.deleteApproval(row.id);
+          this.approvals.value = this.approvals.value.filter((a) => a.id !== row.id);
+          if (this.expandedRowId.value === row.id) this.closeDetail();
+          MessagePlugin.success(this.localeStore.t.common.deleteSuccess);
+        } catch (err) {
+          MessagePlugin.error(err instanceof Error ? err.message : this.localeStore.t.common.deleteFailed);
+        } finally {
+          this.actingId.value = '';
+          dialog.destroy();
+          void this.load();
+        }
+      },
+      onClose: () => { dialog.destroy(); },
+    });
+  };
+
+  /**
    * 格式化时间戳为本地时间文本
    * @param {number} ts - 毫秒时间戳
    * @returns {string} 本地化时间文本；空值时返回占位符
@@ -219,7 +284,7 @@ export class ApprovalsModel extends BaseModel {
    * @param {ApprovalStatus} status - 状态
    * @returns {string} tag theme
    */
-  statusTheme = (status: ApprovalStatus): string => STATUS_THEME[status] ?? 'default';
+  statusTheme = (status: ApprovalStatus): string => APPROVAL_STATUS_THEME[status] ?? 'default';
 
   /**
    * 审批单状态 → 本地化文案

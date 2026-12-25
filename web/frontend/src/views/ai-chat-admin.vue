@@ -6,7 +6,7 @@
     :refresh-label="t.common.refresh"
     @refresh="load"
   >
-    <card-panel :title="t.aiChatAdmin.listTitle" icon="chart-bubble" icon-theme="primary">
+    <card-panel :title="t.aiChatAdmin.listTitle" icon="chat-message" icon-theme="primary">
       <template #title-extra>
         <span class="ai-admin-total">{{ t.aiChatAdmin.totalRuns(total) }}</span>
       </template>

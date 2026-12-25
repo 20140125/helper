@@ -72,7 +72,7 @@ router.post('/', async (req, res) => {
       webhookIds: webhookIds ?? [],
       created_at: formatDate(),
       updated_at: formatDate(),
-      lastTriggeredAt: '',
+      lastTriggeredAt: null,
       // 卡片技能默认发数据文本；非法值一律回落 text
       output_mode: VALID_OUTPUT_MODES.includes(output_mode as typeof VALID_OUTPUT_MODES[number])
         ? (output_mode as typeof VALID_OUTPUT_MODES[number])
@@ -135,6 +135,9 @@ router.put('/:id', async (req, res) => {
       return returnResponse(res, ErrorCode.NOT_FOUND, {}, '规则不存在');
     }
     const body = req.body as Partial<Rule>;
+    if (body.type !== undefined && !VALID_TYPES.includes(body.type as typeof VALID_TYPES[number])) {
+      return returnResponse(res, ErrorCode.BAD_REQUEST, {}, `type 必须是以下之一: ${VALID_TYPES.join(', ')}`);
+    }
     // 自定义内容模式与模板互斥：开启时清空 template_id，否则清空 message
     if (body.custom_content) {
       body.template_id = '';

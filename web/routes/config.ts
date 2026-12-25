@@ -1,8 +1,6 @@
 import { Router } from 'express';
 import {
-  PROJECT_DIR,
-  readEnvFile,
-  readEnvConfigMap,
+  readPublicEnvConfig,
   upsertEnvConfig,
   AI_PERSONA_KEY,
   refreshAiPrompt,
@@ -22,17 +20,7 @@ const router = Router();
  *   避免 API Key 明文出现在响应里；AI_PERSONA 直接返回库里的原值，不做任何内置回退
  */
 router.get('/', async (_req, res) => {
-  let config: Record<string, string>;
-  try {
-    config = await readEnvConfigMap();
-  } catch (err) {
-    console.warn('[config] 读取 hp_env_config 失败，回退 web/.env：', (err as Error).message);
-    config = readEnvFile();
-  }
-  Object.keys(config).forEach((key) => {
-    if (key.startsWith(LEGACY_LLM_KEY_PREFIX)) delete config[key];
-  });
-  config.PROJECT_DIR = PROJECT_DIR;
+  const config = await readPublicEnvConfig();
   return returnResponse(res, ErrorCode.SUCCESS, { config }, 'success');
 });
 

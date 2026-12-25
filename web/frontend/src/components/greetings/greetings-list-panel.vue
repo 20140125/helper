@@ -32,14 +32,6 @@
       <!-- eslint-enable vue/no-v-html -->
       <template #actions="{ row }">
         <div class="flex gap-2">
-          <t-button
-            v-if="canEdit(viewPermission)"
-            variant="text"
-            size="small"
-            @click="emit('edit', row)"
-          >
-            <template #icon><t-icon name="edit" /></template>
-          </t-button>
           <confirm-icon-button
             v-if="canEdit(viewPermission)"
             :content="t.greetings.deleteConfirm"
@@ -84,8 +76,6 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  /** 编辑条目 */
-  (e: 'edit', row: GreetingItem): void;
   /** 删除条目，参数为条目 ID */
   (e: 'delete', id: string): void;
 }>();

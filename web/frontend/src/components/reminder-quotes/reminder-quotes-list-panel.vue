@@ -1,14 +1,13 @@
 <template>
   <group-table-panel
     :title="group.label"
-    icon="chat"
+    :icon="group.icon"
     icon-theme="secondary"
     :count-text="t.reminderQuotes.totalCount(group.items.length)"
     :empty-text="t.reminderQuotes.noItems"
     :items="group.items"
     :columns="columns"
     row-key="id"
-    :bordered="true"
   >
       <template #bucket="{ row }">
         <t-tag theme="primary" variant="light-outline">{{ getBucketLabel(row.bucket) }}</t-tag>
@@ -18,14 +17,6 @@
       </template>
       <template #actions="{ row }">
         <div class="flex gap-2">
-          <t-button
-            v-if="canEdit(viewPermission)"
-            variant="text"
-            size="small"
-            @click="emit('edit', row)"
-          >
-            <template #icon><t-icon name="edit" /></template>
-          </t-button>
           <confirm-icon-button
             v-if="canEdit(viewPermission)"
             :content="t.reminderQuotes.deleteConfirm"
@@ -62,8 +53,6 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  /** 编辑条目 */
-  (e: 'edit', row: ReminderQuoteItem): void;
   /** 删除条目，参数为条目 ID */
   (e: 'delete', id: string): void;
 }>();

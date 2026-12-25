@@ -69,10 +69,10 @@ try:
         val = solar_terms[term_name]
         print(val if isinstance(val, str) else val.get('greeting', val))
     else:
-        print(f"## 🌿 {term_name}\\n\\n节气祝福（未找到对应祝福语）")
+        print(f"未找到 {term_name} 的节气祝福语", file=sys.stderr)
         sys.exit(1)
 except Exception as e:
-    print(f"## 🌿 {term_name}\\n\\n节气祝福（读取失败: {e}）")
+    print(f"读取节气祝福语失败: {e}", file=sys.stderr)
     sys.exit(1)
 PYEOF
 }
@@ -118,10 +118,10 @@ try:
         val = holidays[matched_name]
         print(val if isinstance(val, str) else val.get('greeting', val))
     else:
-        print(f"## 🎊 {holiday_name}快乐！\\n\\n节日祝福（未找到对应祝福语）")
+        print(f"未找到 {holiday_name} 的节日祝福语", file=sys.stderr)
         sys.exit(1)
 except Exception as e:
-    print(f"## 🎊 {holiday_name}快乐！\\n\\n节日祝福（读取失败: {e}）")
+    print(f"读取节日祝福语失败: {e}", file=sys.stderr)
     sys.exit(1)
 PYEOF
 }
@@ -148,10 +148,10 @@ try:
         val = lunar_festivals[festival_name]
         print(val if isinstance(val, str) else val.get('greeting', val))
     else:
-        print(f"## 🏮 {festival_name}快乐！\\n\\n农历节日祝福（未找到对应祝福语）")
+        print(f"未找到 {festival_name} 的农历节日祝福语", file=sys.stderr)
         sys.exit(1)
 except Exception as e:
-    print(f"## 🏮 {festival_name}快乐！\\n\\n农历节日祝福（读取失败: {e}）")
+    print(f"读取农历节日祝福语失败: {e}", file=sys.stderr)
     sys.exit(1)
 PYEOF
 }
@@ -181,7 +181,7 @@ try:
     templates = birthday_data.get('templates', [])
     
     if not templates:
-        print(f"🎂 生日快乐！{name}\\n\\n生日祝福（未找到模板）")
+        print("生日祝福库无可用模板", file=sys.stderr)
         sys.exit(1)
     
     # 选择模板
@@ -200,7 +200,7 @@ try:
     print(greeting)
     
 except Exception as e:
-    print(f"🎂 生日快乐！{name}\\n\\n生日祝福（读取失败: {e}）")
+    print(f"读取生日祝福语失败: {e}", file=sys.stderr)
     sys.exit(1)
 PYEOF
 }
@@ -226,10 +226,10 @@ try:
     if day_name in special_days:
         print(special_days[day_name])
     else:
-        print(f"## 🎉 {day_name}快乐！\\n\\n特殊节日祝福（未找到对应祝福语）")
+        print(f"未找到 {day_name} 的特殊节日祝福语", file=sys.stderr)
         sys.exit(1)
 except Exception as e:
-    print(f"## 🎉 {day_name}快乐！\\n\\n特殊节日祝福（读取失败: {e}）")
+    print(f"读取特殊节日祝福语失败: {e}", file=sys.stderr)
     sys.exit(1)
 PYEOF
 }

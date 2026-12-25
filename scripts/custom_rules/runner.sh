@@ -63,8 +63,8 @@ declare -A TEMPLATE_SCRIPT_MAP=(
     # monthly_reminder.sh（main 函数统一判断 monthly_start/monthly_end）
     ["monthly_start"]="monthly_reminder.sh:"
     ["monthly_end"]="monthly_reminder.sh:"
-    # update-tools/send_update_notification.sh
-    ["update_report"]="update-tools/send_update_notification.sh:"
+    # update-tools/send_annual_report.sh（自定义规则无参数触发，脚本自己读库核对数据状态）
+    ["update_report"]="update-tools/send_annual_report.sh:"
 
     # ── 卡片技能类（template_id = 技能 key，脚本位于 scripts/tools/ 下）──
     # 未纳入的：qrcode（content 必填）、diagram_card（spec 必填）——参数无法在规则里表达
@@ -182,13 +182,14 @@ run_rule() {
                     out=$(
                         export PUSH_CARD_IMAGE=1
                         export SKILL_CARD_SEND_ON_WECHAT=true
+                        export RULE_WEBHOOK_IDS="${webhook_ids:-}"
                         if [ "$template_id" = "weather_alert_card" ]; then
                             export CRON_MODE=1
                         fi
                         bash "$script_path" ${sub_cmd:+"$sub_cmd"}
                     ) || rc=$?
                 else
-                    out=$(bash "$script_path" ${sub_cmd:+"$sub_cmd"}) || rc=$?
+                    out=$(export RULE_WEBHOOK_IDS="${webhook_ids:-}"; bash "$script_path" ${sub_cmd:+"$sub_cmd"}) || rc=$?
                 fi
                 [ -n "$out" ] && log_info "  📄 脚本输出: ${out}"
                 if [ "$rc" -ne 0 ]; then

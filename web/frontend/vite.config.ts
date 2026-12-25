@@ -5,7 +5,6 @@ import { fileURLToPath } from 'url';
 import fs from 'fs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const timestamp = Date.now();
 
 /**
  * 自定义插件：构建前仅清理 public/assets 目录和 public/index.html。
@@ -84,34 +83,19 @@ export default defineConfig({
     outDir: '../public',
     // 关闭全量清空：由上面的 cleanAssetsOnly 插件精准清理，避免误删 skill-images / uploads
     emptyOutDir: false,
-    // 提高 chunk 告警阈值（TDesign 全量引入较大）
-    chunkSizeWarningLimit: 600,
+    // 单 bundle 产物：TDesign + mermaid 全量打入一个 js，告警阈值随之上调
+    chunkSizeWarningLimit: 7000,
+    // CSS 合并为单一入口样式表
+    cssCodeSplit: false,
     rollupOptions: {
       output: {
-        entryFileNames: `assets/index-${timestamp}.[hash].js`,
-        chunkFileNames: `assets/chunk-${timestamp}.[hash].js`,
-        assetFileNames: `assets/[name]-${timestamp}.[hash].[ext]`,
-        // 手动分包：将大依赖拆分成独立 chunk
-        manualChunks: {
-          // Vue 核心生态
-          'vue-vendor': ['vue', 'vue-router', 'pinia'],
-          // TDesign UI 组件库（最大头）
-          'tdesign': ['tdesign-vue-next'],
-          // CodeMirror 代码编辑器
-          'codemirror': [
-            'codemirror',
-            '@codemirror/autocomplete',
-            '@codemirror/commands',
-            '@codemirror/lang-json',
-            '@codemirror/lang-sql',
-            '@codemirror/language',
-            '@codemirror/state',
-            '@codemirror/theme-one-dark',
-            '@codemirror/view',
-          ],
-          // 工具库
-          'utils': ['axios', 'marked'],
-        },
+        // 只用内容 hash，不加构建时间戳：配置文件在一次构建中可能被加载多次，
+        // 顶层 Date.now() 会产出两批同名不同戳的产物，其中一批成为无人引用的孤儿文件
+        entryFileNames: 'assets/index.[hash].js',
+        assetFileNames: 'assets/[name].[hash].[ext]',
+        // 内联所有动态 import（页面路由、mermaid 图表），只产出一份 js
+        // 与 manualChunks 互斥，故不再手动分包
+        inlineDynamicImports: true,
       },
     },
   },

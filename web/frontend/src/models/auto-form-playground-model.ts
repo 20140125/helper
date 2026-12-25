@@ -5,6 +5,8 @@ import { RbacService } from '@/services/rbac-service';
 import { ApiManagementService } from '@/services/api-management-service';
 import { useTemplatesStore } from '@/stores/templates';
 import { usePlaygroundStore } from '@/stores/playground';
+import { useBootstrapStore } from '@/stores/bootstrap';
+import { BOOTSTRAP_AUTO_FORM_PAGE_ONLY } from '@/constants/bootstrap';
 import { enhanceFields } from '@/utils/field-enhancer';
 import { PermissionSelection } from '@/utils/rbac';
 import { writeClipboard } from '@/utils/clipboard';
@@ -18,7 +20,9 @@ import {
   mergeHandlerRegistries,
 } from '@/utils/handler-registry';
 import { BaseModel } from '@/models/base-model';
-import type { TemplateItem } from '@/types/playground';
+import type { TemplateItem, PlaygroundTemplatesResponse } from '@/types/playground';
+import type { RbacRolesResponse } from '@/types/rbac';
+import type { ApiCategoryListResponse } from '@/types/api-management';
 import type { AutoFormField } from '@/types/auto-form';
 import type { PermissionMeta, RoleConfig } from '@/types/rbac';
 import type { ApiCategory } from '@/types/api-management';
@@ -180,6 +184,13 @@ export class AutoFormPlaygroundModel extends BaseModel {
    * @description 增删改后同步缓存，供其他页面共享
    */
   private templatesStore: ReturnType<typeof useTemplatesStore> = useTemplatesStore();
+
+  /**
+   * 首屏聚合 Store
+   * @type {ReturnType<typeof useBootstrapStore>}
+   * @description 一次拉取表单预览所需的 RBAC 与接口分类数据块
+   */
+  private bootstrapStore: ReturnType<typeof useBootstrapStore> = useBootstrapStore();
 
   /**
    * RBAC 权限元信息缓存（供 rbac.permissionOptions handler 读取）
@@ -553,12 +564,21 @@ export class AutoFormPlaygroundModel extends BaseModel {
   mounted = async (): Promise<void> => {
     this.pageLoading.value = true;
     try {
-      // 并行加载：playground 模板列表 + 消息模板配置 + RBAC 角色与权限数据 + API 分类列表
+      // 一次聚合请求取 RBAC 与接口分类；表单模板/消息模板字典已由全站首屏 bootstrap 分发到 Store，
+      // 缺块或聚合失败时按块降级到原单接口
+      const pageData = await this.bootstrapStore.loadPage(BOOTSTRAP_AUTO_FORM_PAGE_ONLY);
+      const cachedTemplates = this.playgroundStore.templates;
       const [result, , rbacData, apiCategoriesRes] = await Promise.all([
-        this.playgroundService.getTemplates(),
+        cachedTemplates.length > 0
+          ? Promise.resolve({ code: 0, data: { data: cachedTemplates }, message: '' } as PlaygroundTemplatesResponse)
+          : this.playgroundService.getTemplates(),
         this.templatesStore.fetchConfig(),
-        this.rbacService.fetchRoles().catch(() => null),
-        this.apiManagementService.fetchCategories().catch(() => null),
+        pageData.rbacRoles
+          ? Promise.resolve({ code: 0, data: pageData.rbacRoles, message: '' } as RbacRolesResponse)
+          : this.rbacService.fetchRoles().catch(() => null),
+        pageData.apiCategories
+          ? Promise.resolve({ code: 0, data: pageData.apiCategories, message: '' } as ApiCategoryListResponse)
+          : this.apiManagementService.fetchCategories().catch(() => null),
       ]);
 
       // 缓存 RBAC 数据供 allHandlers 使用

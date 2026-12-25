@@ -21,8 +21,7 @@
 _get_advance_reminder_message() {
     source "${SCRIPT_DIR}/inspirational_quotes.sh" 2>/dev/null
     local result
-    result=$(get_quote_daily "workday_adjust.advance_reminders")
-    echo "${result:-虽然是周末，但明天需要上班哦！记得调闹钟，今晚早点休息 💤}"
+    get_quote_daily "workday_adjust.advance_reminders"
 }
 
 # 检查"明天是否调休上班"并发送提前一天预告

@@ -81,6 +81,15 @@
               :disabled="editingKey !== section.key"
               @update:model-value="(val) => (section.form!.value = val)"
             />
+            <!-- 天气城市：按地名搜索直接切换，回显当前配置值 -->
+            <city-area-search
+              v-if="section.key === 'weather'"
+              :t="t"
+              :value="String(weatherForm.WEATHER_CITY_NAME ?? '')"
+              :path="String(weatherForm.WEATHER_CITY_AREA_PATH ?? '')"
+              :disabled="editingKey !== section.key"
+              @select="applyCityAreaSelection"
+            />
           </template>
 
           <!-- 登录验证码邮件：编辑中的表单值实时驱动邮件预览 -->
@@ -104,16 +113,19 @@ import AutoForm from '@/components/auto-form/index.vue';
 import WebhookSection from '@/components/config/webhook-section.vue';
 import BackgroundSection from '@/components/config/background-section.vue';
 import AuthCodeMailPreview from '@/components/config/auth-code-mail-preview.vue';
+import CityAreaSearch from '@/components/config/city-area-search.vue';
 
 const {
   t,
   pageLoading,
   authCodeMailForm,
+  weatherForm,
   editingKey,
   sectionColumns,
   getColumnRef,
   canEdit,
   setSectionFormRef,
+  applyCityAreaSelection,
   handleSaveWithValidate,
   toggleEdit,
   cancelEdit,

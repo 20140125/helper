@@ -2346,7 +2346,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 获取配置
 
 ## 用途
 
-读取 scripts/.env 文件中的所有配置项，并附加 PROJECT_DIR
+读取 `hp_env_config` 运行时配置项，并附加 PROJECT_DIR
 
 ## 鉴权与权限
 
@@ -7084,7 +7084,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 获取首页首屏聚合数据
 
 ## 用途
 
-合并系统状态、Web 服务状态、规则列表与日志来源列表的首屏数据，按权限逐块裁剪
+合并首屏状态、规则、日志来源与跨页共享的表单字典数据，并支持按 only 拉取页面专属数据块，按权限逐块裁剪
 
 ## 鉴权与权限
 
@@ -7101,7 +7101,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 获取首页首屏聚合数据
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `only` | `string` | 否 | 逗号分隔的数据块白名单，仅支持 system、webService、rules、logs；按逗号切分、trim、去重，含非法值或全空返回 400「only 参数仅支持 system、webService、rules、logs」 |
+| `only` | `string` | 否 | 逗号分隔的数据块白名单，仅支持 system、webService、rules、logs、config、webhooks、templates、playground、amapConfig、rbacRoles、apiCategories、apiItems；按逗号切分、trim、去重，含非法值或全空返回 400。缺省时下发首页 4 块 + 跨页共享的 playground/templates/webhooks 3 块 |
 
 ### 请求体（application/json）
 
@@ -7115,7 +7115,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 获取首页首屏聚合数据
 { "code": 0, "data": { ... }, "message": "" }
 ```
 
-- `data`：按当前用户权限裁剪的聚合数据 { system?, webService?, rules?, logs? }（分别需 dashboard:view、web-service:view、rules:view、logs:view），未授权的数据块不出现在响应中
+- `data`：按当前用户权限裁剪的聚合数据，未授权的数据块不出现在响应中。各块沿用原接口权限码：system=dashboard:view、webService=web-service:view、rules=rules:view、logs=logs:view、config/webhooks=config:view、templates=templates:view、playground=playground:view、amapConfig=skill-map:view、rbacRoles=rbac:roles:view、apiCategories=api-category:view、apiItems=api-management:view
 
 ## 调用示例
 
@@ -7126,7 +7126,7 @@ curl -X GET \'http://localhost:9527/api/bootstrap?only=<only>\' \\
 
 ## 备注
 
-- 首页首屏聚合；全局 JWT 中间件保证登录态，但不设整路由权限基线，各数据块按原接口权限码在 utils 内裁剪；only 用于状态轮询轻量复用
+- 首页首屏聚合；全局 JWT 中间件保证登录态，但不设整路由权限基线，各数据块按原接口权限码在 utils 内裁剪；only 用于状态轮询轻量复用与配置页 / 表单预览 / 接口管理等页面的按需首屏数据；单块读取失败只省略该块，由前端降级到原单接口
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_bootstrap_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
@@ -8460,3 +8460,66 @@ curl -X POST \'http://localhost:9527/api/greetings/ai-draft\' \\
 <!-- api-doc:auto-generated -->
 '
 WHERE `item_key` = 'api_greetings_ai_draft' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 删除执行失败的审批单
+
+`DELETE /api/ai-chat/approvals/:id`
+
+- 接口标识：`api_ai_chat_approval_delete`
+- 分类：`cat_ai_chat`
+
+## 用途
+
+删除一张执行失败的副作用操作审批单（仅超级管理员，其他状态不可删除）
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 前缀 `/api/ai-chat` → `ai-chat:view`（写方法取 write_permission_code）；由 `withPermission` 中间件按 `hp_api_permissions` 校验。
+- 路由内另需 `ai-approvals:edit` 权限且 `isAdminEmail` 为真，否则 403。
+
+## 路径参数
+
+| 占位符 | 说明 |
+| --- | --- |
+| `:id` | 审批单 ID |
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+无
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：空对象；`message` 为「已删除」
+
+## 错误码
+
+- 403：无 `ai-approvals:edit` 权限或非超级管理员
+- 404：审批单不存在
+- 400：审批单不是 `failed` 状态（仅执行失败的审批单可删除）
+
+## 调用示例
+
+```bash
+curl -X DELETE \'http://localhost:9527/api/ai-chat/approvals/<id>\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- DELETE 带 `status = failed` 条件做二次校验，防止读到删除之间状态被改；删除不回写发起人会话
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_ai_chat_approval_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');

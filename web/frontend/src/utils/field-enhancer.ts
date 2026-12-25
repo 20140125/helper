@@ -178,7 +178,7 @@ const enhanceField = (field: Record<string, unknown>, registry: HandlerRegistry)
  * ```ts
  * const registry: HandlerRegistry = {
  *   'config.passwordToggle': (data) => data._isEditing ? 'text' : 'password',
- *   'config.provinceOptions': PROVINCE_CITY_DATA.map(p => ({ value: p.value, label: p.label })),
+ *   'config.advanceDaysOptions': (data) => [{ value: '0', label: '当天' }],
  * };
  * const fields = enhanceFields(rawFields, registry);
  * ```

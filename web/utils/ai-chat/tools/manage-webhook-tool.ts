@@ -20,6 +20,13 @@ const maskUrl = (url: string): string => {
 /** 支持的 action 白名单 */
 const VALID_ACTIONS = ['create', 'update', 'delete'];
 
+/** Webhook 消息风格白名单（与 hp_webhooks.style 约定一致） */
+const VALID_STYLES = ['default', 'brief', 'formal'];
+
+/** name / url 的 DB 列宽（VARCHAR(200) / VARCHAR(1000)） */
+const NAME_MAX_LENGTH = 200;
+const URL_MAX_LENGTH = 1000;
+
 /** 各 action 处理函数共享的写操作上下文 */
 type WebhookMutation = {
   args: Record<string, unknown>;
@@ -45,14 +52,20 @@ const paramTextOr = (value: unknown, fallback: string): string =>
  */
 const paramText = (value: unknown): string => paramTextOr(value, '');
 
-/**
- * 读取原始字符串参数：非字符串返回兜底值，字符串保留原值（不 trim）
- * @param {unknown} value - 原始参数
- * @param {string} fallback - 兜底值
- * @returns {string} 原始字符串或兜底值
- */
-const paramRaw = (value: unknown, fallback: string): string =>
-  (typeof value === 'string' ? value : fallback);
+/** 读取 style：非法值一律回退兜底值，避免任意字符串写入风格列 */
+const styleValue = (value: unknown, fallback: string): string => {
+  const raw = paramTextOr(value, fallback);
+  return VALID_STYLES.includes(raw) ? raw : fallback;
+};
+
+/** 校验 name / url 非空且不超列宽 */
+const validateWebhookText = (name: string, url: string): string | null => {
+  if (!name || !url) return 'name 与 url 不能为空';
+  if (name.length > NAME_MAX_LENGTH || url.length > URL_MAX_LENGTH) {
+    return `name 最多 ${NAME_MAX_LENGTH} 字符、url 最多 ${URL_MAX_LENGTH} 字符`;
+  }
+  return null;
+};
 
 /**
  * 校验 action 是否受支持
@@ -111,6 +124,8 @@ const createWebhook = async (m: WebhookMutation): Promise<ToolResult> => {
   if (!name || !url) {
     return { ok: false, data: '缺少必填字段：name 与 url' };
   }
+  const textError = validateWebhookText(name, url);
+  if (textError) return { ok: false, data: textError };
   if (url.includes('*')) {
     return { ok: false, data: 'url 不能是脱敏串（含 *），请提供完整地址' };
   }
@@ -118,7 +133,7 @@ const createWebhook = async (m: WebhookMutation): Promise<ToolResult> => {
     id: newId(),
     name,
     url,
-    style: paramRaw(m.args.style, ''),
+    style: styleValue(m.args.style, 'default'),
     created_at: formatDate(),
     updated_at: formatDate(),
   };
@@ -142,11 +157,15 @@ const updateWebhook = async (m: WebhookMutation): Promise<ToolResult> => {
   if (typeof m.args.url === 'string' && m.args.url.includes('*')) {
     return { ok: false, data: 'url 不能是脱敏串（含 *），请提供完整地址' };
   }
+  const name = paramTextOr(m.args.name, existing.name);
+  const url = paramTextOr(m.args.url, existing.url);
+  const textError = validateWebhookText(name, url);
+  if (textError) return { ok: false, data: textError };
   const updated: Webhook = {
     id,
-    name: paramTextOr(m.args.name, existing.name),
-    url: paramTextOr(m.args.url, existing.url),
-    style: paramRaw(m.args.style, existing.style),
+    name,
+    url,
+    style: styleValue(m.args.style, VALID_STYLES.includes(existing.style) ? existing.style : 'default'),
     created_at: existing.created_at,
     updated_at: formatDate(),
   };

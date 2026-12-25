@@ -39,6 +39,7 @@ import {
   listApprovals,
   updateApproval,
   executeApproval,
+  deleteFailedApproval,
   notifyApprovalResult,
   isAdminEmail,
   listSkillMetas,
@@ -529,6 +530,32 @@ router.post('/approvals/:id/reject', async (req: Request, res: Response) => {
   // 回写到发起人的会话：驳回也是结论，不告诉发起人他同样会一直重试
   await notifyApprovalResult(updated, 'rejected', email, '审批未通过');
   return returnResponse(res, ErrorCode.SUCCESS, { approval: updated } as Record<string, unknown>, '已驳回');
+});
+
+/**
+ * 删除执行失败的审批单
+ * @route DELETE /approvals/:id
+ * @description 只允许删除 failed 终态单；权限口径与通过 / 驳回一致（ai-approvals:edit + 超管）
+ */
+router.delete('/approvals/:id', async (req: Request, res: Response) => {
+  const { email, permissions } = getUser(req);
+  if (!email) {
+    return returnResponse(res, ErrorCode.UNAUTHORIZED, {}, '未识别到用户身份');
+  }
+  if (!permissions.includes('ai-approvals:edit')) {
+    return returnResponse(res, ErrorCode.FORBIDDEN, {}, '权限不足：删除审批单需要 ai-approvals:edit 权限');
+  }
+  if (!isAdminEmail(email)) {
+    return returnResponse(res, ErrorCode.FORBIDDEN, {}, '仅超级管理员可删除审批单');
+  }
+  const result = await deleteFailedApproval(req.params.id);
+  if (result === 'not_found') {
+    return returnResponse(res, ErrorCode.NOT_FOUND, {}, '审批单不存在');
+  }
+  if (result === 'not_failed') {
+    return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '仅执行失败的审批单可删除');
+  }
+  return returnResponse(res, ErrorCode.SUCCESS, {} as Record<string, unknown>, '已删除');
 });
 
 /**

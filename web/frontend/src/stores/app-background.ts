@@ -107,7 +107,7 @@ export const useAppBackgroundStore = defineStore('app-background', () => {
     }
   };
 
-  /** 登录/登出后重新拉取本人背景（登录后不刷新页面，只重挂路由） */
+  /** 登录/登出后重新拉取本人背景（登录后不刷新页面，只重挂路由）；启动时不再单独 load，避免重复请求 */
   watch(() => authStore.isLoggedIn, () => {
     void load();
   });

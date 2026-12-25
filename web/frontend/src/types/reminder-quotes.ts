@@ -33,16 +33,6 @@ export interface ReminderQuoteItem {
   content: string;
 }
 
-export interface CreateReminderQuotePayload {
-  bucket: ReminderQuotesBucket;
-  content: string;
-}
-
-export interface UpdateReminderQuotePayload {
-  bucket?: ReminderQuotesBucket;
-  content?: string;
-}
-
 // ── 响应类型 ──
 
 export interface ReminderQuotesListResponse {
@@ -60,11 +50,7 @@ export interface ReminderQuoteResponse {
 export interface ReminderQuotesGroupBucket {
   scene: string;
   label: string;
+  /** 分组卡片图标名（TDesign icon） */
+  icon: string;
   items: ReminderQuoteItem[];
 }
-
-/**
- * 提醒寄语表单数据类型
- * @description 用于提醒寄语管理抽屉（新增/编辑）的 v-model 绑定值
- */
-export type IReminderQuoteFormData = Partial<ReminderQuoteItem>;

@@ -21,6 +21,7 @@
 #   历史库只解决「留档」，取数后还要让句子真正被用起来：
 #   每日一词的中文名言（quote）会追加进 hp_reminder_quotes 语录库
 #   （get_quote_* 系列与 Web 管理端共用），
+#   按 quotes 桶口径补 💪 图标后入库，与库内既有语录保持一致，
 #   之后早安播报 / 工作日提醒等场景就能随机取到这些句子。
 #   英文部分只进历史库，不混进中文励志库。
 #
@@ -30,7 +31,7 @@
 #      例外：已存在的条目若有空字段（如 iciba 失效期写入的残缺数据），
 #      允许用后续完整数据补全，避免坏数据被「保留首次」永久固化
 #   2. 历史库不设条数上限：一条约 100 字节，一年 365 条也只有几十 KB
-#   3. 追加励志库按「句子」去重（忽略标点空白），命中则跳过
+#   3. 追加励志库按「句子」去重（忽略图标前缀、标点空白），命中则跳过
 #   4. 追加前做轻量体检：长度 8~80 字、不含明显消极词（可用环境变量
 #      DAILYWORD_QUOTE_BLOCKLIST 追加自定义词，逗号分隔）
 #   5. 沉淀 / 追加失败只打日志，不影响卡片 / 早安播报出结果
@@ -195,12 +196,15 @@ PYEOF
 # -----------------------------------------
 # 追加写入器（Python 源码，供 append_dailyword_quote 用 python3 -c 调用）
 # -----------------------------------------
-# 把每日一词的中文名言以单条 INSERT 追加进 hp_reminder_quotes 的 quotes 桶
+# 把每日一词的中文名言补 quotes 桶图标后，以单条 INSERT 追加进 hp_reminder_quotes
 # 响应体走 stdin、quotes 桶平表行走 fd 3，db_exec payload 走 stdout（不落任何文件）
 # 退出码：0 输出 payload 或无需变更（空输出）；2 内容不合规范（调用方静默跳过）；1 解析异常
 # -----------------------------------------
 _DAILYWORD_QUOTES_PY="$(cat <<'PYEOF'
-import json, os, sys
+import json, os, re, sys
+
+# quotes 桶统一图标：存量语录已带，新追加的句子也要带，否则页面缺图标
+QUOTE_ICON = '💪'
 
 body = sys.stdin.read()
 with os.fdopen(3, 'r', encoding='utf-8') as f:
@@ -215,6 +219,10 @@ if extra.strip():
 def normalize(s):
     return ''.join(ch for ch in s if not ch.isspace() and ch not in '，。！？、；：「」『』（）()《》“”‘’—-～~.,!?;:')
 
+def strip_icon(s):
+    """剥离开头的图标前缀，避免带图标的存量语录与纯文本新句重复入库"""
+    return re.sub(r'^[^\w\s\u4e00-\u9fff]+\s*', '', s)
+
 try:
     item = json.loads(body)
 except Exception:
@@ -222,7 +230,7 @@ except Exception:
 if not isinstance(item, dict):
     sys.exit(1)
 
-quote = ' '.join(str(item.get('quote', '') or '').split())
+quote = strip_icon(' '.join(str(item.get('quote', '') or '').split()))
 if not (8 <= len(quote) <= 80):
     sys.exit(2)
 if any(word in quote for word in NEGATIVE):
@@ -238,13 +246,13 @@ if not isinstance(rows, list) or not rows:
 
 target = normalize(quote)
 for r in rows:
-    if isinstance(r, dict) and isinstance(r.get('content'), str) and normalize(r['content']) == target:
+    if isinstance(r, dict) and isinstance(r.get('content'), str) and normalize(strip_icon(r['content'])) == target:
         sys.exit(0)
 
 # 单条 INSERT：自增 id 保证追加后排在既有 quotes 行之后
 print(json.dumps([{
     "sql": "INSERT INTO hp_reminder_quotes (category, weekday, content) VALUES (?, ?, ?)",
-    "params": ["quotes", "", quote]
+    "params": ["quotes", "", QUOTE_ICON + ' ' + quote]
 }], ensure_ascii=False))
 PYEOF
 )"
@@ -322,7 +330,7 @@ persist_dailyword() {
 # 背景：open.iciba.com/dsapi/ 自 2026-10-28 起不可用，卡片与预取都不能
 # 因为拿不到英文就整体失败。历史库已沉淀 180+ 条真实句子，按当天日期取模
 # 选一条即可：同一天预取 / 出卡片结果一致，也不会天天重复同一句。
-# 库不可用或内容异常时退到内置兜底句。
+# 库不可用或内容异常时返回空值，由调用方决定后续降级，不再写死替代句子。
 # -----------------------------------------
 _DAILYWORD_FALLBACK_PY="$(cat <<'PYEOF'
 import json, sys
@@ -346,9 +354,7 @@ if pool:
     picked = pool[int(today.replace('-', '')) % len(pool)]
     result = {'english': picked[0], 'chinese': picked[1], 'english_source': 'library'}
 else:
-    result = {'english': 'Life is beautiful.',
-              'chinese': '生活是美好的。',
-              'english_source': 'static'}
+    result = {'english': '', 'chinese': '', 'english_source': 'empty'}
 print(json.dumps(result, ensure_ascii=False))
 PYEOF
 )"

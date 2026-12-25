@@ -5,7 +5,7 @@
 #
 # 功能说明：
 #   1. 获取金山词霸每日英语（失效时降级复用历史沉淀句子）
-#   2. 获取一言API的随机名言（失效时用内置兜底语录）
+#   2. 获取一言API的随机名言（失效时读 hp_reminder_quotes 励志语录库）
 #   3. 生成每日一言卡片
 #   4. collect 模式：直接抓接口 → 最终结果写入 hp_external_*（不写 api_responses 归档）
 #      card / data 优先读 hp_external_item，读不到才直接 curl -f 回退
@@ -72,17 +72,20 @@ _fetch_direct_data() {
     fi
 
     if [ -z "${quote}" ]; then
-        log_warning "⚠️  一言 API 不可用，使用内置兜底语录"
-        quote="做你想做的事。"
+        log_warning "⚠️  一言 API 不可用，改读励志语录库（hp_reminder_quotes）"
+        if [ -f "${PROJECT_DIR}/inspirational_quotes.sh" ]; then
+            quote=$(bash "${PROJECT_DIR}/inspirational_quotes.sh" daily quotes.quotes 2>/dev/null || true)
+        fi
+        [ -n "${quote}" ] || log_warning "⚠️  励志语录库也无数据，本次正文字段留空"
     fi
     [ -n "${from}" ] || from="佚名"
-    # 最后一道兜底：历史库也不可用时，保证三个正文字段都不为空
+    # 历史库也不可用时留空，由调用方按「取数失败」处理，不写死替代句子
     if [ -z "${eng}" ] || [ -z "${chn}" ]; then
-        eng="Life is beautiful."
-        chn="生活是美好的。"
-        english_source="static"
+        eng=""
+        chn=""
+        english_source="empty"
     fi
-    [ -n "${english_source}" ] || english_source="static"
+    [ -n "${english_source}" ] || english_source="empty"
 
     jq -n \
         --arg eng "${eng}" --arg chn "${chn}" \

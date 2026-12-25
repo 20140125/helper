@@ -109,7 +109,7 @@ web/
         ├── router/            # 路由配置（带权限元数据）
         ├── types/             # 前端类型定义（locale.ts 由数据库导出）
         ├── constants/         # 常量（access-log/auth/rules/…）
-        ├── data/              # 静态数据（city-data.ts 等）
+        ├── data/              # 静态初始数据（initiate-data.ts；行政区划数据已入库 hp_city_areas）
         ├── styles/            # 公共样式（common / panel-layout / scrollbar / style.css / app-background.css / responsive.css 全局移动端适配层）
         └── utils/             # 工具函数（format/ · handler-registry/ · rbac/ · greetings/ · …）
 ```
@@ -133,9 +133,9 @@ web/
 | `/message-templates` | 消息模板 | 模板 CRUD + 实时预览 |
 | `/interface-management` | 接口管理 | API 条目 CRUD、执行调试 |
 | `/interface-categories` | 接口分类 | 分类管理 |
-| `/greetings` | 祝福语管理 | 节日祝福语分组、Markdown 编辑；AI 编写草稿按钮需 `GREETINGS_AI_WRITE` 权限，生成结果只回填表单、确认后保存 |
-| `/reminder-quotes` | 提醒寄语 | 早安/午餐/下班等寄语库 |
-| `/approvals` | AI 审批 | 贾维斯增删改审批单：通过执行 / 驳回（仅超级管理员可决策） |
+| `/greetings` | 祝福语管理 | 节日祝福语分组展示、Markdown 预览与删除；新增/编辑由数据库与 AI 工具维护，页面不提供表单入口 |
+| `/reminder-quotes` | 提醒寄语 | 早安/午餐/下班等寄语库的展示、筛选与删除；新增/编辑由数据库与 AI 工具维护 |
+| `/approvals` | AI 审批 | 贾维斯增删改审批单：通过执行 / 驳回 / 删除失败单（仅超级管理员可决策） |
 | `/skill-store` | 技能库 | 唯一技能入口（`hp_ai_skill_docs`）：卡片式展示每个技能，安装 = 启用、卸载 = 停用（不删数据），可编辑说明书正文、AI 帮写草稿、查看详情与刷新快照，保存后即时生效 |
 | `/ai-persona` | 贾维斯人设 | Markdown 编辑贾维斯完整 system prompt（人设 / 职责 / 风格 / 安全边界 / 工具规则），正文唯一真源是 `hp_env_config.AI_PERSONA`（代码里无内置默认），保存后下一次对话生效 |
 
@@ -245,6 +245,7 @@ Type (types/*.ts)               TypeScript 类型定义（interface 归此处）
 - **i18n**：文案统一维护在 MySQL `hp_i18n_messages`（管理页 `/i18n-messages`）；日常修改在管理页按 key 中英对照编辑，一次保存写 zh / en 两条，不要只改一种语言；新增 key 先写 zh / en 两条、手工补 `sql/i18n/35_i18n_messages.sql` 种子，再 `cd web && npm run i18n:types` 生成 `types/locale.ts`（生成文件，勿手改）；前端启动读库并用 localStorage 缓存兜底；后端运行时语言包由 `utils/query-cache` 缓存 5 分钟，管理页保存文案后失效 `i18n:` 前缀立即生效
 - **权限码与接口鉴权**：`hp_permissions` 是权限码真源，`hp_api_permissions` 是「接口地址 → 所需权限码」映射真源。`withPermission(router)` 不再接收读写配置，按 `req.baseUrl` + HTTP 方法查映射得到所需权限码，再与查库得到的 `req.userPermissions` 比对；未登记映射或映射加载失败一律拒绝放行（fail-closed），避免漏配越权。新增接口只需在 `hp_api_permissions` 登记一条映射，无需改代码。建表与初始播种只由 `sql/rbac/07_api_permissions.sql` 负责（全库初始化由 `helper_database.sql` SOURCE，存量库升级手工 SOURCE 一次），运行时代码不建表、不写种子，只加载内存快照。映射按最长路径前缀匹配，快照 60 秒自动刷新，种子 / 管理页改完无需重启。前后端 `types/permission.ts` 只导出 `Permission = string`；导航管理页权限码下拉读 `GET /api/navigation/permission-codes`（登录即可，直接查库）
 - **脚本执行**：可触发脚本清单与可执行路径白名单在 `hp_trigger_scripts`（种子 `sql/trigger/43_trigger_scripts.sql`），所有脚本执行（含卡片技能 / 技能地图 / 规则测试 / 服务管理 / AI 工具）的完整 stdout/stderr 写 `hp_trigger_runs`（`sql/trigger/44_trigger_runs.sql`），触发来源分 `manual / ai / system`；贾维斯 `list_scripts` / `annual_update` 工具直接查库
+- **五级行政区划**：省 / 市 / 区县 / 乡镇街道 / 村居社区以 `hp_city_areas`（`code` + `level` + `parent_code`）为唯一真源，建表见 `sql/config/52_city_areas.sql`（全库初始化自动 SOURCE，不 DROP 本表）。全量约 66 万行不进仓库，由 `cd web && npx ts-node -r tsconfig-paths/register scripts/import-city-areas.ts` 从公开行政区划数据源导入，重复执行只补缺失行；`GET /api/city-areas` 按 `parent` 懒加载子级或按 `maxLevel` 一次返回前三级；服务端走 `cachedQuery('city-areas:...')` 的 60 秒 TTL 进程内缓存（外部直连改库由 TTL 兜底，也可用 `invalidateQueryCache('city-areas:')` 主动失效），前端把前三级存 `localStorage` 的 `helper-city-areas-initial-v1`（6 小时，过期后台静默刷新），四五级只在内存按父级懒加载；`GET /api/city-areas/search?keyword=xxx` 按地名模糊匹配并返回省级到自身的完整链路，供天气服务的「天气城市」搜索框直接定位：输入任意级地名后选中即写 `WEATHER_CITY_AREA_PATH`（完整五级名称路径）与 `WEATHER_CITY_AREA_CODE`（选中节点代码），`WEATHER_CITY_NAME` 仍存规范化二级城市名供聚合天气使用；`scripts/fetch_real_weather.sh` 在有 `AMAP_KEY` 且代码含区县位时，用前 6 位 adcode 优先抓高德区县天气（天气数据源最细到区县），配置页不再渲染五级下拉
 - **卡片图片**：`trigger_script` 是唯一脚本执行 / 出图工具，按用户提示词执行 `scripts/` / `scripts/tools/` 下的工具脚本 → PNG 落盘（`web/public/skill-images/` 临时目录）后由后端转存 `hp_card_images`（`LONGBLOB` + MD5 + 按文件头探测的 MIME）并删除本地文件（项目目录不留存）、返回 `image_url` → 对外地址 `/card-images/<文件名>?v=<md5>`，旧 `/skill-images` 链接兼容；启动时把遗留本地图片一次性迁移入库。shell 脚本的 `CARD_OUTPUT_DIR` 契约不变
   - 有上游地址的脚本（如必应壁纸）同时把 `source_url / copyright / source_date` 作为元数据入库：脚本 stdout 输出 `SOURCE_URL=` 等三行，末行仍保持图片路径；这些字段只作留档，页面展示用同源 `/card-images`，不依赖外链有效期与可达性
 - **AI 聊天皮肤背景**：`hp_ai_chat_skins.background_url` 只存 `/card-images/<asset>?v=<md5>` 短地址，图片本体同样在 `hp_card_images`；上传接口用 `memoryStorage` 拿到 buffer 后直接写库并返回短地址，启动时把历史 base64 data URL 自动迁移，前端同时保留历史值的兼容逻辑

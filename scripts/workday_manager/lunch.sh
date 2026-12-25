@@ -27,7 +27,6 @@ _get_lunch_messages() {
     # 获取随机午餐提示
     local tip
     tip=$(get_quote_random "lunch.tips")
-    tip="${tip:-🍜 中午了，记得吃午餐哦！工作再忙也要好好吃饭}"
 
     # 根据星期确定营养建议路径
     local day_map
@@ -42,7 +41,6 @@ _get_lunch_messages() {
 
     local advice
     advice=$(get_quote_random "lunch.nutrition_advice.${day_map}")
-    advice="${advice:-注意营养均衡，荤素搭配}"
 
     echo -e "${tip}\t${advice}"
 }
@@ -72,7 +70,6 @@ cmd_lunch() {
     # 随机获取固定小贴士
     local fixed_tips
     fixed_tips=$(get_quote_random "lunch.tips")
-    fixed_tips="${fixed_tips:-细嚼慢咽，不要吃太饱（7-8分饱最佳）}"
 
     MESSAGE=$(get_message "lunch" "${MESSAGE_STYLE:-default}" \
         "date_time=$(date '+%Y年%m月%d日 %H:%M')" \

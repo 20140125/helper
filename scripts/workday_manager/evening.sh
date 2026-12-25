@@ -40,11 +40,9 @@ cmd_evening() {
     log_info "🌆 开始准备下班提醒内容..."
 
     log_info "💪 正在获取励志语录..."
+    # 励志语录只从 hp_reminder_quotes 读取，取不到就留空，不写死替代文案
     EVENING_QUOTE=$(bash "${PROJECT_DIR}/inspirational_quotes.sh" random 2>/dev/null)
-    if [ -z "$EVENING_QUOTE" ]; then
-        EVENING_QUOTE="成功不是终点，失败也不是末日，唯有勇气才能永续。"
-    fi
-    [[ -n "$EVENING_QUOTE" ]] && log_info '励志语录获取成功' || log_info '励志语录获取失败'
+    [[ -n "$EVENING_QUOTE" ]] && log_info '励志语录获取成功' || log_warning '励志语录获取失败，本次不附加寄语'
 
     MESSAGE=$(get_message "evening" "${MESSAGE_STYLE:-default}" \
         "date_time=$(date '+%Y年%m月%d日 %H:%M')" \

@@ -149,7 +149,7 @@ withDefaults(defineProps<{
   /** 今日是否已执行（最后触发日期与今天相同） */
   executedToday?: boolean;
   /** 最后触发时间，用于状态标签的悬浮提示 */
-  lastTriggeredAt?: string;
+  lastTriggeredAt?: string | null;
   /** 测试中状态（点击"测试"后的加载指示） */
   testing?: boolean;
   /** 脚本执行结果（传入后在卡片底部展开） */
@@ -171,7 +171,7 @@ withDefaults(defineProps<{
   created_at: '',
   updated_at: '',
   executedToday: false,
-  lastTriggeredAt: '',
+  lastTriggeredAt: null,
   testing: false,
   result: null,
   showActions: true,

@@ -60,8 +60,11 @@
         row-key="id"
         size="medium"
         :empty="t.approvals.noRecords"
+        :expanded-row-keys="expandedRowKeys"
+        :expand-icon="false"
         hover
         stripe
+        @row-click="onRowClick"
       >
         <!-- 待执行工具 -->
         <template #tool="{ row }">
@@ -101,32 +104,54 @@
           <span v-else class="apr-time muted-caption">—</span>
         </template>
 
-        <!-- 操作：仅待审批单可决策 -->
+        <!-- 操作：仅待审批单可决策，详情按钮与整行点击共用同一展开状态 -->
         <template #actions="{ row }">
-          <div v-if="row.status === 'pending' && isAdmin" class="apr-actions gap-2 flex">
+          <div class="apr-actions flex flex-wrap items-center gap-2">
+            <template v-if="row.status === 'pending' && isAdmin">
+              <t-button
+                theme="success"
+                variant="outline"
+                size="small"
+                :loading="actingId === row.id"
+                @click.stop="approve(row)"
+              >
+                {{ t.approvals.btnApprove }}
+              </t-button>
+              <t-button
+                theme="danger"
+                variant="outline"
+                size="small"
+                :loading="actingId === row.id"
+                @click.stop="reject(row)"
+              >
+                {{ t.approvals.btnReject }}
+              </t-button>
+            </template>
+            <span v-else-if="row.status === 'pending'" class="apr-time muted-caption">
+              {{ t.approvals.adminOnly }}
+            </span>
+            <span v-else class="apr-time muted-caption">{{ formatTime(row.decided_at) }}</span>
             <t-button
-              theme="success"
-              variant="outline"
-              size="small"
-              :loading="actingId === row.id"
-              @click="approve(row)"
-            >
-              {{ t.approvals.btnApprove }}
-            </t-button>
-            <t-button
+              v-if="row.status === 'failed' && isAdmin"
               theme="danger"
-              variant="outline"
+              variant="text"
               size="small"
               :loading="actingId === row.id"
-              @click="reject(row)"
+              @click.stop="removeFailed(row)"
             >
-              {{ t.approvals.btnReject }}
+              {{ t.common.delete }}
+            </t-button>
+            <t-button variant="text" theme="primary" size="small" @click.stop="toggleRow(row.id)">
+              {{ expandedRowId === row.id ? t.common.close : t.approvals.viewDetail }}
             </t-button>
           </div>
-          <span v-else-if="row.status === 'pending'" class="apr-time muted-caption">
-            {{ t.approvals.adminOnly }}
-          </span>
-          <span v-else class="apr-time muted-caption">{{ formatTime(row.decided_at) }}</span>
+        </template>
+
+        <!-- 详情按行展开：点击哪行就显示在哪行下方 -->
+        <template #expandedRow="{ row }">
+          <div class="apr-expanded-row" @click.stop>
+            <approval-detail-panel :t="t" :row="row" @close="closeDetail" />
+          </div>
         </template>
       </t-table>
     </card-panel>
@@ -135,6 +160,7 @@
 
 <script setup lang="ts">
 import { useApprovalsModel } from '@/models/approvals-model';
+import ApprovalDetailPanel from '@/components/approvals/approval-detail-panel.vue';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 
@@ -146,10 +172,16 @@ const {
   counts,
   filteredApprovals,
   actingId,
+  expandedRowId,
+  expandedRowKeys,
   columns,
   load,
   approve,
   reject,
+  removeFailed,
+  onRowClick,
+  toggleRow,
+  closeDetail,
   formatTime,
   formatArgs,
   statusTheme,
