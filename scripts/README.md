@@ -87,7 +87,7 @@ scripts/
 ├── greetings_loader.sh         # 祝福语加载器
 ├── annual_update.sh            # 年度数据更新主脚本
 ├── date_utils.py               # Python 日期工具（农历/公历转换）
-├── get_zodiac_sign.sh          # 星座判断
+├── get_zodiac_sign.sh          # 按当前日期判断星座
 ├── view_logs.sh                # 日志查看入口
 ├── view_logs/                  # log_config / log_viewer / log_reporter / log_cleaner
 ├── start_web.sh                # Web 服务管理
@@ -389,7 +389,7 @@ cp web/.env.example web/.env
 | 00:01（1/15 号） | 日志清理（保留 15 天） | `annual_scheduler.sh` |
 | 用户设置的时间 | MySQL 全库服务器落盘备份（保留 7 天，默认不执行） | `backup_mysql.sh`（`annual_scheduler.sh` 按 `hp_env_config.SCHED_BACKUP_TIME` 触发） |
 | 00:05 | 清理旧标记文件 | `reminder_daemon.sh` |
-| 01:00 | 预获取当天数据（天气/黄历/星座/历史） | `daily_data_manager.sh prefetch` |
+| 01:00 | 预获取当天数据（天气/黄历/星座/历史，星座按周期闸门去重） | `daily_data_manager.sh prefetch` |
 | 07:55 | 备用数据预获取（保险机制） | `reminder_daemon.sh` |
 | 08:00 | 早安提醒（模板 `morning`） | `custom_rules.sh` |
 | 08:00 | 节假日祝福（模板 `holiday`） | `custom_rules.sh` |

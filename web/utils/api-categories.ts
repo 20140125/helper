@@ -1,4 +1,5 @@
 import type { RowDataPacket } from 'mysql2';
+import { cachedQuery, invalidateQueryCache } from '@/utils/query-cache';
 import { getPool } from '@/utils/database/connection';
 import { toDateText, normalizeDbDateTime } from '@/utils/database/datetime';
 import { formatDate } from './script';
@@ -59,18 +60,21 @@ const writeApiCategoriesToDb = async (categories: ApiCategory[]): Promise<void> 
 };
 
 /**
- * 读取接口分类列表
+ * 读取接口分类列表（缓存）
  * @returns {Promise<ApiCategory[]>} 分类列表
- * @description 直接查库；数据库异常向上抛出，由路由转成 500，不再降级读本地 JSON
+ * @description 分类读多写少，命中内存不查库；保存 / 删除后失效 `api-categories:`，
+ *   外部直连改库由 60 秒 TTL 兜底。返回副本，避免管理页读-改-写污染缓存
  */
-export const readApiCategories = async (): Promise<ApiCategory[]> => readApiCategoriesFromDb();
+export const readApiCategories = async (): Promise<ApiCategory[]> =>
+  cachedQuery('api-categories:all', readApiCategoriesFromDb, { cloneOnRead: true });
 
 /**
  * 写入接口分类列表
  * @param {ApiCategory[]} categories - 分类列表
  * @returns {Promise<void>}
- * @description 直接写库；数据库异常向上抛出，不再降级写本地 JSON
+ * @description 直接写库；成功后失效分类缓存，下一次读取立即拿到新分类
  */
 export const writeApiCategories = async (categories: ApiCategory[]): Promise<void> => {
   await writeApiCategoriesToDb(categories);
+  invalidateQueryCache('api-categories:');
 };

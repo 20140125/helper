@@ -5,20 +5,21 @@
 # ======================================
 #
 # 功能说明：
-#   1. 根据 .env 中配置的出生日期自动判断星座
-#   2. 支持12星座的月日范围判断
-#   3. 输出星座名称（如：水瓶座、双鱼座）
-#   4. 供 fetch_real_horoscope.sh 等脚本调用
+#   1. 根据当前日期自动判断所属星座（星座运势采集与展示的默认星座）
+#   2. 支持 12 星座的月日范围判断
+#   3. 输出星座名称（如：摩羯座、天秤座）
+#   4. 供 fetch_real_horoscope.sh / prefetch.sh 等脚本调用
 #
 # 使用方式：
-#   bash get_zodiac_sign.sh              # 输出星座名称
-#   ZODIAC=$(bash get_zodiac_sign.sh)    # 赋值给变量
+#   bash get_zodiac_sign.sh                 # 输出当天所属星座
+#   bash get_zodiac_sign.sh 2026-12-25     # 输出指定日期所属星座
+#   ZODIAC=$(bash get_zodiac_sign.sh)       # 赋值给变量
 #
 # 配置来源：
-#   - .env 文件中的 BIRTHDAY（格式：YYYY-MM-DD）
+#   - 无外部配置项；日期取当前系统时间（TZ 由 weather_config.sh 统一设置）
 #
 # 作者：智能提醒系统
-# 更新：2026-03-10
+# 更新：2026-12-25
 # ======================================
 
 # 获取脚本所在目录，加载项目路径配置

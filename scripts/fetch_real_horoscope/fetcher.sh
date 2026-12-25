@@ -4,13 +4,15 @@
 # ======================================
 # 由主脚本 fetch_real_horoscope.sh source 加载；也可独立执行 collect
 # 不设置 SCRIPT_DIR / LOG_FILE（由主脚本统一管理）
-# 依赖：log_utils / external_data/store.sh / JUHE_API_KEY / ZODIAC_SIGN / python3
-#       同目录的 renderer.sh 需在本模块之前或之后加载均可（主脚本统一 source）
+# 依赖：log_utils / external_data/store.sh / JUHE_API_KEY / python3
+#       同目录的 renderer.sh / period.sh 由主脚本统一 source（独立 collect 时自行加载）
 #
 # 数据源切换（替代原来的「每星座一条 KV + 5 周期数组」归档）：
 #   - collect_horoscope：直接 curl -f 抓接口 → 最终结果写 hp_external_*
-#     source=horoscope，channel=<星座>_<周期>，slot=YYYY-MM-DD
-#   - get_real_horoscope：优先 external_data_read 读新表，读不到才直接 curl -f 回退
+#     source=horoscope，channel=<星座>_<周期>，slot=实际抓取日 YYYY-MM-DD
+#     星座按当天日期判定，采集频率由 period.sh 的周期闸门控制：
+#     today/tomorrow 每天、week 每周、month 每月、year 每年
+#   - get_real_horoscope：优先 external_data_read 读本周期批次，读不到才直接 curl -f 回退
 #   - 不再走缓存键通道，也不写 api_responses 归档
 # ======================================
 
@@ -41,31 +43,14 @@ _horoscope_channel() {
 }
 
 # -----------------------------------------
-# 读新结构化表：把 extra_json 里的接口原生字段还原成响应 JSON 字符串
-# 参数：$1=星座 $2=周期；空表 / 结构异常返回非 0
+# 读新结构化表：把本周期批次的 extra_json 还原成响应 JSON 字符串
+# 参数：$1=星座 $2=周期；空表 / 本周期尚无批次 / 结构异常返回非 0
 # -----------------------------------------
 _horoscope_read_from_db() {
     local zodiac="$1" type="$2" channel rows
     channel="$(_horoscope_channel "$zodiac" "$type")"
     rows="$(_external_data_call external_data_read "$EXTERNAL_SOURCE" "$channel")" || return 1
-    printf '%s' "$rows" | python3 -c '
-import json, sys
-from datetime import datetime, timezone, timedelta
-try:
-    rows = json.load(sys.stdin)
-except Exception:
-    sys.exit(1)
-# 只认当天时间槽：collect 尚未跑 / 库里还是昨天批次时直接回退 curl -f
-today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
-for row in rows:
-    if str(row.get("slot") or "")[:10] != today:
-        continue
-    extra = row.get("extra")
-    if isinstance(extra, dict) and str(extra.get("error_code")) == "0":
-        print(json.dumps(extra, ensure_ascii=False))
-        sys.exit(0)
-sys.exit(1)
-'
+    printf '%s' "$rows" | _horoscope_period_response "$type"
 }
 
 # -----------------------------------------
@@ -83,10 +68,10 @@ _horoscope_fetch_direct() {
 
 # -----------------------------------------
 # collect 模式入口：直接抓接口 → 校验 → 最终结果写 hp_external_*
-# 参数：$1=星座中文名（默认 ZODIAC_SIGN） $2=周期（默认 today）
+# 参数：$1=星座中文名（默认按当天日期判定） $2=周期（默认 today）
 # -----------------------------------------
 collect_horoscope() {
-    local zodiac_cn="${1:-${ZODIAC_SIGN:-水瓶座}}"
+    local zodiac_cn="${1:-${ZODIAC_SIGN:-$(bash "${PROJECT_DIR}/get_zodiac_sign.sh" 2>/dev/null || printf '摩羯座')}}"
     local type="${2:-today}" channel slot raw tmp_file
     if [ -z "${JUHE_API_KEY:-}" ]; then
         log_error "未配置 JUHE_HOROSCOPE_KEY，跳过 horoscope collect"
@@ -202,13 +187,13 @@ get_horoscope_type_label() {
 
 # 获取真实星座运势
 # 参数：
-#   $1 - 星座中文名（可选，默认使用 ZODIAC_SIGN）
+#   $1 - 星座中文名（可选，默认 ZODIAC_SIGN 覆盖值，未设置则按当天日期判定）
 #   $2 - 运势周期 today|tomorrow|week|month|year（可选，默认 today）
 # 返回：
 #   成功：返回0，stdout 输出 Markdown 文本
 #   失败：返回1，stdout 输出错误标记
 get_real_horoscope() {
-    local zodiac_cn="${1:-$ZODIAC_SIGN}"
+    local zodiac_cn="${1:-${ZODIAC_SIGN:-$(bash "${PROJECT_DIR}/get_zodiac_sign.sh" 2>/dev/null || printf '摩羯座')}}"
     local type="${2:-today}"
     # 参数合法性校验
     case "$type" in
@@ -292,7 +277,14 @@ if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "collect" ]; then
     source "${PROJECT_DIR}/env_config.sh"
     load_db_env_config
     JUHE_API_KEY="${JUHE_HOROSCOPE_KEY:-}"
-    ZODIAC_SIGN="${ZODIAC_SIGN:-$(bash "${PROJECT_DIR}/get_zodiac_sign.sh" 2>/dev/null || printf '水瓶座')}"
+    source "${_HORO_DIR}/period.sh"
+    ZODIAC_SIGN="${ZODIAC_SIGN:-$(bash "${PROJECT_DIR}/get_zodiac_sign.sh" 2>/dev/null || printf '摩羯座')}"
+    # 与主脚本 collect 一致的周期闸门：本周期已采集则跳过，不重复请求接口
+    if _horoscope_collected_in_period "${2:-$ZODIAC_SIGN}" "${3:-today}"; then
+        printf 'source=%s channel=%s skip=本周期已采集\n' \
+            "$EXTERNAL_SOURCE" "$(_horoscope_channel "${2:-$ZODIAC_SIGN}" "${3:-today}")"
+        exit 0
+    fi
     # 独立 collect 入口：写库时开启全字段（标准列 + raw + __compact）
     FULL_FIELDS=1 collect_horoscope "${2:-$ZODIAC_SIGN}" "${3:-today}"
     exit $?

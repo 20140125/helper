@@ -1,3 +1,4 @@
+import { cachedQuery, invalidateQueryCache } from '@/utils/query-cache';
 import type { PermissionMeta } from '@/types/rbac';
 import { readPermissionMetasFromDb, writePermissionMetasToDb } from './db';
 
@@ -6,11 +7,13 @@ import { readPermissionMetasFromDb, writePermissionMetasToDb } from './db';
 // ==============================
 
 /**
- * 读取权限元信息列表
+ * 读取权限元信息列表（缓存）
  * @returns {Promise<PermissionMeta[]>} 权限元信息数组
- * @description 直接查库；数据库异常向上抛出，由路由转成 500，不再降级读本地 JSON
+ * @description 权限码清单读多写少，命中内存不查库；写权限 / 写 RBAC 配置后失效 `rbac:`，
+ *   外部直连改库由 60 秒 TTL 兜底。返回副本避免新增 / 更新时的读-改-写污染缓存
  */
-export const readPermissionMetas = async (): Promise<PermissionMeta[]> => readPermissionMetasFromDb();
+export const readPermissionMetas = async (): Promise<PermissionMeta[]> =>
+  cachedQuery('rbac:permission-metas', readPermissionMetasFromDb, { cloneOnRead: true });
 
 /**
  * 提取全部权限码
@@ -25,9 +28,11 @@ export const readAllPermissionCodes = async (): Promise<string[]> => {
  * 写入权限元信息列表
  * @param {PermissionMeta[]} metas - 权限元信息数组
  * @returns {Promise<void>}
+ * @description 成功后失效 `rbac:`，让权限码清单与 RBAC 配置同时刷新
  */
 export const writePermissionMetas = async (metas: PermissionMeta[]): Promise<void> => {
   await writePermissionMetasToDb(metas);
+  invalidateQueryCache('rbac:');
 };
 
 /**

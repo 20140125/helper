@@ -79,7 +79,7 @@ bash scripts/start_web.sh status    # 查看状态
 | `fetch_real_weather.sh` | 天气 API（聚合数据） |
 | `fetch_real_almanac.sh` | 黄历 API（聚合数据） |
 | `fetch_real_horoscope.sh` | 星座运势 API（聚合数据） |
-| `get_zodiac_sign.sh` | 根据出生日期判断星座 |
+| `get_zodiac_sign.sh` | 根据当前日期判断所属星座 |
 
 ### 公共工具
 
@@ -238,6 +238,6 @@ helper/
 └── sql/                       # 模块化建表 SQL（按业务模块分目录；知识库文档全文种子一个文档一条 INSERT）
 ```
 
-> 运行时业务数据全部以 MySQL 业务表为唯一真源，由各领域模块直连读写；`sql/` 下的建表与种子脚本用于全新安装初始化，项目不再有 `.cache/` 缓存文件。
+> 运行时业务数据全部以 MySQL 业务表为唯一真源，由各领域模块直连读写；`sql/` 下的建表与种子脚本用于全新安装初始化，项目不再有 `.cache/` 缓存文件。读多写少的配置（语言包 / 导航 / RBAC / 接口元数据 / 内容库 / 运行时配置 / 技能字典）由 `web/utils/query-cache` 的进程内 TTL 缓存承接，写操作成功后立即失效、外部改库由 TTL 兜底；消息会话、外部抓取结果等实时数据仍直连库。
 
 > **开发规范**：见 `.codebuddy/skills/` 下的 [Shell 脚本规范](/.codebuddy/skills/helper-scripts-spec/SKILL.md) 和 [全栈开发规范](/.codebuddy/skills/helper-web-spec/SKILL.md)。

@@ -4,9 +4,10 @@
 # ======================================
 #
 # 功能说明：
-#   1. 复用 fetch_real_horoscope.sh 的原始 API 数据（命中归档不重复请求）
-#   2. 生成 1080px 宽的深色风格星座运势 PNG 卡片
-#   3. 遵循 info-cards 规范：SVG 不含 emoji，stdout 仅输出 PNG 路径
+#   1. 优先读 hp_external_item（source=horoscope，channel=<星座>_<周期>）的本周期批次
+#   2. 读不到才直接 curl -f 抓接口，不再调用缓存函数 / 不写 api_responses 归档
+#   3. 生成 1080px 宽的深色风格星座运势 PNG 卡片
+#   4. 遵循 info-cards 规范：SVG 不含 emoji，stdout 仅输出 PNG 路径
 #
 # 使用方式：
 #   bash scripts/tools/horoscope_card.sh                       # 默认星座·今日
@@ -17,7 +18,7 @@
 #   bash scripts/tools/horoscope_card.sh 水瓶座 year            # 今年
 #
 # 作者：智能提醒系统
-# 更新：2026-05-08
+# 更新：2026-12-25
 # ======================================
 
 set -euo pipefail
@@ -27,8 +28,11 @@ source "${SCRIPT_DIR}/../project_config.sh"
 LOG_FILE="tools.log"
 source "${PROJECT_DIR}/log_utils.sh"
 source "${SCRIPT_DIR}/card_utils.sh"
-# 引入星座专属缓存读写函数（horoscope_read_cache / horoscope_write_cache / horoscope_cache_path）
+# 引入星座取数函数（结构化表读取 / 周期闸门 / 直接抓接口）
 source "${PROJECT_DIR}/fetch_real_horoscope/fetcher.sh"
+source "${PROJECT_DIR}/fetch_real_horoscope/period.sh"
+# fetcher.sh 的直接抓取函数读 JUHE_API_KEY；配置由 card_utils.sh 的 load_db_env_config 提供
+JUHE_API_KEY="${JUHE_HOROSCOPE_KEY:-}"
 
 OUTPUT_FILE="${CARD_OUTPUT_DIR}/horoscope_card.png"
 SVG_FILE="/tmp/horoscope_card.svg"
@@ -45,29 +49,33 @@ type_label() {
     esac
 }
 
-# 拿星座原始 JSON（仅走归档；若归档无则现调 API）
+# 拿星座原始 JSON：优先读本周期结构化表批次，读不到才直接抓接口
 fetch_raw() {
     local zodiac="$1" type="$2"
-
     local body=""
-    if body=$(horoscope_read_cache "${zodiac}" "${type}"); then
+
+    if body="$(_horoscope_read_from_db "$zodiac" "$type")"; then
         # 原始输出模式（data / json）：暂存星座接口原始返回，供最后统一输出
         emit_raw "$body"
         printf '%s' "$body"
         return 0
     fi
 
-    # 未命中 → 通过 fetch_real_horoscope.sh 触发请求并归档
-    bash "${PROJECT_DIR}/fetch_real_horoscope.sh" show "$zodiac" "$type" >/dev/null 2>&1 || true
-    # 请求完再读一次归档
-    if body=$(horoscope_read_cache "${zodiac}" "${type}"); then
-        # 原始输出模式（data / json）：暂存星座接口原始返回，供最后统一输出
-        emit_raw "$body"
-        printf '%s' "$body"
-        return 0
+    if [ -z "$JUHE_API_KEY" ]; then
+        log_error "未配置 JUHE_HOROSCOPE_KEY，无法抓取星座原始数据"
+        return 1
     fi
-
-    return 1
+    if ! body="$(_horoscope_fetch_direct "$zodiac" "$type")" || [ -z "$body" ]; then
+        log_error "星座 API 请求失败（${zodiac}/${type}）"
+        return 1
+    fi
+    if [ "$(json_get_number "$body" error_code)" != "0" ]; then
+        log_error "星座 API 返回错误（reason=$(json_get_string "$body" reason)）"
+        return 1
+    fi
+    emit_raw "$body"
+    printf '%s' "$body"
+    return 0
 }
 
 # 生成卡片（传入 zodiac / type / 原始 JSON）

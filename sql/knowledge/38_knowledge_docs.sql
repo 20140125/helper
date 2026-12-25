@@ -509,9 +509,9 @@ BIRTHDAY_LIST=张三|1990-05-20|@zhangsan
 2. 申请**天气预报、黄历、星座运势**三个 API
 3. 填入对应 Key（免费版有调用次数限制，凌晨预获取机制正是为了省调用次数）
 
-### 星座硬编码
+### 星座按日期判定
 
-`scripts/weather_config.sh` 中 `ZODIAC_SIGN="天秤座"`，直接改文件（不走 `.env`）。
+不再在 `scripts/weather_config.sh` 硬编码 `ZODIAC_SIGN`：默认星座由 `get_zodiac_sign.sh` 按当天日期判定，采集与展示侧一致；需要固定星座时由外部显式设置 `ZODIAC_SIGN` 覆盖。`fetch_real_horoscope.sh collect` 带周期闸门，today / tomorrow 每天、week 每周（ISO 周）、month 每月、year 每年各采一次，本周期已采集的 channel 直接跳过；读取侧同样按周期命中 `hp_external_item` 批次，避免非采集日回退调接口。`bash scripts/fetch_real_horoscope.sh prune` 可手工按 (channel, 周期) 去重、只保留最新批次（幂等），collect 结束后也会自动执行一次，保证年 / 月 / 周各一条、today / tomorrow 每天一条。
 
 ### holiday_config.sh（年度更新自动生成，一般别手改）
 
@@ -1014,7 +1014,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 
 ## 1. 数据都在数据库（结构化业务表）
 
-运行时数据全部以 MySQL 结构化业务表为唯一真源：Web 侧由领域模块直连读写，shell 侧走 `scripts/cache_db.sh` 的 `db_query`（只读 SELECT，输出平表行 JSON 数组）与 `db_exec`（事务内执行一组参数化写语句）。按缓存键整文件覆写的适配层、`.cache/` 目录与按资源类型分表的 `hp_cache_res_*` 分类表都已下线。下表列出常用业务表与维护入口：
+运行时数据全部以 MySQL 结构化业务表为唯一真源：Web 侧由领域模块直连读写，shell 侧走 `scripts/cache_db.sh` 的 `db_query`（只读 SELECT，输出平表行 JSON 数组）与 `db_exec`（事务内执行一组参数化写语句）。按缓存键整文件覆写的适配层、`.cache/` 目录与按资源类型分表的 `hp_cache_res_*` 分类表都已下线。读多写少的配置（运行时语言包、导航、RBAC 配置与权限码、接口分类与接口条目、祝福语 / 提醒寄语 / 消息模板、运行时配置、技能字典）由 `web/utils/query-cache` 的进程内 TTL 缓存承接：命中不查库，写操作成功后按命名空间失效，无 Node 写口或外部直连改库由 60 秒 TTL 兜底（运行时语言包 5 分钟）；这是内存快照，不是缓存键或 `.cache/` 文件通道。消息会话、外部抓取批次、地理编码结果与管理页实时查询不进缓存。下表列出常用业务表与维护入口：
 
 | 业务表 | 内容 | 谁在改 / 种子 |
 |------|------|---------------|

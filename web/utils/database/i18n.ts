@@ -1,4 +1,5 @@
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
+import { invalidateQueryCache } from '@/utils/query-cache';
 import { getPool } from './connection';
 import {
   I18N_LANGS,
@@ -87,11 +88,12 @@ interface I18nTranslationDbRow extends RowDataPacket {
 }
 
 /**
- * 一次读取全部语言的完整文案（前端运行时用）
+ * 一次读取全部语言的完整文案（缓存加载器，前端运行时用）
  * @returns {Promise<I18nTranslationsMap>} 按语言分组、按语言包顺序排列的扁平记录
- * @description 单条 SQL 取回 zh / en，避免前端分别请求两种语言；函数型条目保留 JS 源码
+ * @description 单条 SQL 取回 zh / en，避免前端分别请求两种语言；函数型条目保留 JS 源码。
+ *   对外读走 i18n-cache.ts 的缓存包装，本函数只在缓存未命中 / 失效后调用
  */
-export const readAllI18nTranslations = async (): Promise<I18nTranslationsMap> => {
+export const loadAllI18nTranslationsFromDb = async (): Promise<I18nTranslationsMap> => {
   const [rows] = await getPool().query<I18nTranslationDbRow[]>(
     'SELECT `lang`, `path_json`, `value`, `value_type` FROM `hp_i18n_messages` WHERE `lang` IN (?, ?) ORDER BY `sort_order`',
     [...I18N_LANGS],
@@ -123,12 +125,12 @@ const readI18nNamespaces = async (lang: I18nLang): Promise<string[]> => {
 };
 
 /**
- * 分页查询语言包条目
+ * 分页查询语言包条目（缓存加载器）
  * @param {I18nMessageQuery} query - 语言、命名空间、关键字与分页参数
  * @returns {Promise<I18nMessageList>} 当前页记录、总数与命名空间清单
  * @description 条件全部参数化；每页条数收敛到上限，关键字同时匹配键路径与文案
  */
-export const listI18nMessages = async (query: I18nMessageQuery): Promise<I18nMessageList> => {
+export const listI18nMessagesFromDb = async (query: I18nMessageQuery): Promise<I18nMessageList> => {
   const lang = isI18nLang(query.lang ?? '') ? (query.lang as I18nLang) : 'zh';
   const where: string[] = ['`lang` = ?'];
   const params: Array<string | number> = [lang];
@@ -179,7 +181,8 @@ export const listI18nMessages = async (query: I18nMessageQuery): Promise<I18nMes
  * @param {number} id - 自增主键
  * @param {string} value - 新文案
  * @returns {Promise<void>} 无返回值
- * @description 仅允许修改 text 条目；函数型文案仍由 TS 语言包源码维护，避免前端执行任意代码
+ * @description 仅允许修改 text 条目；函数型文案仍由 TS 语言包源码维护，避免前端执行任意代码；
+ *   写库成功后失效 i18n 缓存，管理员保存的下一次读取立即拿到新文案
  */
 export const updateI18nMessage = async (id: number, value: string): Promise<void> => {
   if (value.length > I18N_VALUE_MAX_LENGTH) throw new Error(`文案超长（最多 ${I18N_VALUE_MAX_LENGTH} 字符）`);
@@ -188,15 +191,16 @@ export const updateI18nMessage = async (id: number, value: string): Promise<void
     [value, id],
   );
   if (result.affectedRows === 0) throw new Error('文案不存在，或该条目为插值函数（请在语言包源码中维护）');
+  invalidateQueryCache('i18n:');
 };
 
 /**
- * 中英对照分页查询（按 key_path 把 zh / en 合并成一行）
+ * 中英对照分页查询（缓存加载器，按 key_path 把 zh / en 合并成一行）
  * @param {I18nPairQuery} query - 命名空间、关键字与分页参数
  * @returns {Promise<I18nPairList>} 配对后的当前页记录、总数与命名空间清单
  * @description 条件全部参数化；总数按 key 去重，函数型条目标记只读；两种语言缺一条时仍返回该 key，便于补齐
  */
-export const listI18nPairs = async (query: I18nPairQuery): Promise<I18nPairList> => {
+export const listI18nPairsFromDb = async (query: I18nPairQuery): Promise<I18nPairList> => {
   const where: string[] = ['`lang` IN (\'zh\', \'en\')'];
   const params: Array<string | number> = [];
   if (query.namespace) {
@@ -252,7 +256,8 @@ export const listI18nPairs = async (query: I18nPairQuery): Promise<I18nPairList>
  * @param {string} zh - 中文文案
  * @param {string} en - 英文文案
  * @returns {Promise<void>}
- * @description 两条都是 text 才允许改；某语言缺失时按同一 path_json / sort_order 补齐，避免只存在一种语言
+ * @description 两条都是 text 才允许改；某语言缺失时按同一 path_json / sort_order 补齐，避免只存在一种语言；
+ *   写库成功后失效 i18n 缓存，管理员保存的下一次读取立即拿到新文案
  */
 export const updateI18nPair = async (keyPath: string, zh: string, en: string): Promise<void> => {
   if (!keyPath || keyPath.length > 191) throw new Error('文案 key 不合法');
@@ -285,4 +290,5 @@ export const updateI18nPair = async (keyPath: string, zh: string, en: string): P
       );
     }
   }
+  invalidateQueryCache('i18n:');
 };

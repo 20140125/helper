@@ -4,6 +4,7 @@
 //   工具入参 Schema 与权限码并入 hp_ai_skill_docs（由 tool-schemas.ts 载入）。ALL_TOOLS 只在函数体内读取。
 // ==============================
 import type { RowDataPacket } from 'mysql2';
+import { cachedQuery } from '@/utils/query-cache';
 import { getPool } from './connection';
 import {
   AI_SKILL_DICT_EFFECT,
@@ -35,11 +36,11 @@ interface AiSkillDictRow extends RowDataPacket {
 
 
 /**
- * 读取指定类型的启用字典项
+ * 从数据库读取指定类型的启用字典项（缓存加载器）
  * @param {string} dictType - 字典类型
  * @returns {Promise<AiSkillDictItem[]>} 按 sort_order / item_key 排序的字典项
  */
-export const listAiSkillDictItems = async (dictType: string): Promise<AiSkillDictItem[]> => {
+const loadAiSkillDictItemsFromDb = async (dictType: string): Promise<AiSkillDictItem[]> => {
   const [rows] = await getPool().query<AiSkillDictRow[]>(
     `SELECT \`dict_type\`, \`item_key\`, \`label_zh\`, \`label_en\`, \`sort_order\`, \`enabled\`
      FROM \`${AI_SKILL_DICT_TABLE}\` WHERE \`dict_type\` = ? AND \`enabled\` = 1
@@ -55,6 +56,15 @@ export const listAiSkillDictItems = async (dictType: string): Promise<AiSkillDic
     enabled: Number(row.enabled) === 1,
   }));
 };
+
+/**
+ * 读取指定类型的启用字典项（缓存）
+ * @param {string} dictType - 字典类型
+ * @returns {Promise<AiSkillDictItem[]>} 按 sort_order / item_key 排序的字典项
+ * @description 字典项在库内维护、Node 侧无写口，命中内存不查库，外部改库由 60 秒 TTL 兜底
+ */
+export const listAiSkillDictItems = async (dictType: string): Promise<AiSkillDictItem[]> =>
+  cachedQuery(`skill-dict:items:${dictType}`, () => loadAiSkillDictItemsFromDb(dictType), { cloneOnRead: true });
 
 /**
  * 代码注册表里的工具选项
@@ -91,18 +101,20 @@ export const getAiSkillDocOptions = async (): Promise<AiSkillDocOptions> => {
 };
 
 /**
- * 读取写入校验所需的合法值集合
+ * 读取写入校验所需的合法值集合（缓存）
  * @returns {Promise<AiSkillValidationSets>} 等级 / 工具的集合
- * @description 等级查字典表，工具名取代码注册表；等级集合为空（表尚未初始化）时不做存在性拦截
+ * @description 等级查字典表，工具名取代码注册表；等级集合为空（表尚未初始化）时不做存在性拦截。
+ *   返回含 Set 的对象，调用方只读，不做 JSON 副本克隆
  */
-export const loadSkillValidationSets = async (): Promise<AiSkillValidationSets> => {
-  const [rows] = await getPool().query<RowDataPacket[]>(
-    `SELECT \`item_key\` FROM \`${AI_SKILL_DICT_TABLE}\`
-     WHERE \`dict_type\` = ? AND \`enabled\` = 1`,
-    [AI_SKILL_DICT_EFFECT],
-  );
-  return {
-    effects: new Set(rows.map((row) => String(row.item_key))),
-    tools: new Set(ALL_TOOLS.map((tool) => tool.name)),
-  };
-};
+export const loadSkillValidationSets = async (): Promise<AiSkillValidationSets> =>
+  cachedQuery('skill-dict:validation', async () => {
+    const [rows] = await getPool().query<RowDataPacket[]>(
+      `SELECT \`item_key\` FROM \`${AI_SKILL_DICT_TABLE}\`
+       WHERE \`dict_type\` = ? AND \`enabled\` = 1`,
+      [AI_SKILL_DICT_EFFECT],
+    );
+    return {
+      effects: new Set(rows.map((row) => String(row.item_key))),
+      tools: new Set(ALL_TOOLS.map((tool) => tool.name)),
+    };
+  });

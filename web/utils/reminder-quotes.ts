@@ -5,6 +5,7 @@ import type {
   ReminderQuotesFile,
 } from '@/types/reminder-quotes';
 import { REMINDER_QUOTES_BUCKETS } from '@/types/reminder-quotes';
+import { cachedQuery, invalidateQueryCache } from '@/utils/query-cache';
 import { getPool } from '@/utils/database/connection';
 
 const MEAL_KEYS: Array<'breakfast' | 'lunch' | 'dinner'> = ['breakfast', 'lunch', 'dinner'];
@@ -51,11 +52,11 @@ const bucketToDb = (bucket: string): { category: string; weekday: string } => {
 };
 
 /**
- * 读取寄语并还原嵌套结构（缺字段补默认值）
+ * 从数据库读取寄语并还原嵌套结构（缓存加载器，缺字段补默认值）
  * @returns {Promise<ReminderQuotesFile>} 完整结构
  * @description 真源为 hp_reminder_quotes，ORDER BY id 保证各桶内数组顺序稳定
  */
-export const readReminderQuotesFile = async (): Promise<ReminderQuotesFile> => {
+const loadReminderQuotesFileFromDb = async (): Promise<ReminderQuotesFile> => {
   const rows = (await getPool().query<RowDataPacket[]>(
     'SELECT category, weekday, content FROM hp_reminder_quotes ORDER BY id',
   ))[0];
@@ -68,6 +69,15 @@ export const readReminderQuotesFile = async (): Promise<ReminderQuotesFile> => {
   }
   return file;
 };
+
+/**
+ * 读取寄语（缓存）
+ * @returns {Promise<ReminderQuotesFile>} 完整结构
+ * @description 寄语读多写少，命中内存不查库；写回后失效 `content:`，外部改库由 60 秒 TTL 兜底。
+ *   返回副本，避免管理页读-改-写污染缓存
+ */
+export const readReminderQuotesFile = async (): Promise<ReminderQuotesFile> =>
+  cachedQuery('content:quotes', loadReminderQuotesFileFromDb, { cloneOnRead: true });
 
 /**
  * 写入寄语（事务内整表替换）
@@ -101,6 +111,7 @@ export const writeReminderQuotesFile = async (data: ReminderQuotesFile): Promise
   } finally {
     conn.release();
   }
+  invalidateQueryCache('content:');
 };
 
 /** 从指定 bucket 读出字符串数组 */

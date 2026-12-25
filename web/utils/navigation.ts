@@ -5,6 +5,7 @@
  */
 import type { Permission } from '@/types/permission';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
+import { cachedQuery, invalidateQueryCache } from '@/utils/query-cache';
 import { getPool } from '@/utils/database/connection';
 import {
   type NavData,
@@ -77,10 +78,10 @@ const toItem = (row: NavItemRow): NavItem => {
 };
 
 /**
- * 读取全部导航数据（含停用项，管理页需要；前端菜单自行过滤 enabled）
+ * 从数据库读取全部导航数据（缓存加载器）
  * @returns {Promise<NavData>} 分组与页面列表
  */
-export const listNavigation = async (): Promise<NavData> => {
+const loadNavigationFromDb = async (): Promise<NavData> => {
   const pool = getPool();
   const [groupRows] = await pool.query<NavGroupRow[]>(
     'SELECT group_key, label_key, icon, sort_order, enabled FROM hp_nav_groups ORDER BY sort_order, group_key',
@@ -92,6 +93,15 @@ export const listNavigation = async (): Promise<NavData> => {
   );
   return { groups: groupRows.map(toGroup), items: itemRows.map(toItem) };
 };
+
+/**
+ * 读取全部导航数据（缓存，含停用项，管理页需要；前端菜单自行过滤 enabled）
+ * @returns {Promise<NavData>} 分组与页面列表
+ * @description 菜单配置读多写少：命中内存不查库；保存 / 删除导航项后失效 `navigation:`，
+ *   外部直连改库由 60 秒 TTL 兜底。返回副本避免调用方裁剪时污染缓存
+ */
+export const listNavigation = async (): Promise<NavData> =>
+  cachedQuery('navigation:all', loadNavigationFromDb, { cloneOnRead: true });
 
 /**
  * 按当前用户权限裁剪导航数据
@@ -206,6 +216,7 @@ export const saveNavGroup = async (group: NavGroup): Promise<void> => {
        sort_order = VALUES(sort_order), enabled = VALUES(enabled)`,
     [group.groupKey, group.labelKey, group.icon, group.sortOrder, group.enabled ? 1 : 0],
   );
+  invalidateQueryCache('navigation:');
 };
 
 /**
@@ -232,6 +243,7 @@ export const saveNavItem = async (item: NavItem): Promise<void> => {
       JSON.stringify(item.coveredByTools), item.enabled ? 1 : 0,
     ],
   );
+  invalidateQueryCache('navigation:');
 };
 
 /**
@@ -243,6 +255,7 @@ export const deleteNavGroup = async (groupKey: string): Promise<boolean> => {
   const [result] = await getPool().execute<ResultSetHeader>(
     'DELETE FROM hp_nav_groups WHERE group_key = ?', [groupKey],
   );
+  if (result.affectedRows > 0) invalidateQueryCache('navigation:');
   return result.affectedRows > 0;
 };
 
@@ -255,5 +268,6 @@ export const deleteNavItem = async (routeName: string): Promise<boolean> => {
   const [result] = await getPool().execute<ResultSetHeader>(
     'DELETE FROM hp_nav_items WHERE route_name = ?', [routeName],
   );
+  if (result.affectedRows > 0) invalidateQueryCache('navigation:');
   return result.affectedRows > 0;
 };

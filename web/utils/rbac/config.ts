@@ -1,5 +1,6 @@
 import type { Permission } from '@/types/permission';
 import type { RbacConfig } from '@/types/rbac';
+import { cachedQuery, invalidateQueryCache } from '@/utils/query-cache';
 import { formatDate } from '@/utils/script';
 import { readAllPermissionCodes } from './permission-meta';
 import { readRbacConfigFromDb, writeRbacConfigToDb } from './db';
@@ -93,18 +94,22 @@ const ensureBuiltinRoleIds = async (config: RbacConfig): Promise<RbacConfig> => 
 // ==============================
 
 /**
- * 读取 RBAC 配置
+ * 读取 RBAC 配置（缓存）
  * @returns {Promise<RbacConfig>} RBAC 配置数据
- * @description 直接查库并校正内置角色；数据库异常向上抛出，由路由转成 500，不再降级读本地 JSON
+ * @description 角色 / 用户绑定读多写少，且每个请求的鉴权都要读；命中内存不查库，
+ *   写配置后失效 `rbac:`，外部直连改库由 60 秒 TTL 兜底。
+ *   返回副本，避免角色管理页读-改-写就地修改污染缓存
  */
 export const readRbacConfig = async (): Promise<RbacConfig> =>
-  ensureBuiltinRoleIds(await readRbacConfigFromDb());
+  cachedQuery('rbac:config', async () => ensureBuiltinRoleIds(await readRbacConfigFromDb()), { cloneOnRead: true });
 
 /**
  * 写入 RBAC 配置
  * @param {RbacConfig} config - RBAC 配置数据
  * @returns {Promise<void>}
+ * @description 成功后失效 `rbac:`，让鉴权与权限码清单立即拿到新配置
  */
 export const writeRbacConfig = async (config: RbacConfig): Promise<void> => {
   await writeRbacConfigToDb(config);
+  invalidateQueryCache('rbac:');
 };

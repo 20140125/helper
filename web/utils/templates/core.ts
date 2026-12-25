@@ -1,4 +1,5 @@
 import type { RowDataPacket } from 'mysql2';
+import { cachedQuery, invalidateQueryCache } from '@/utils/query-cache';
 import { getPool } from '@/utils/database/connection';
 
 /** /raw 全文由三张业务表合成，文档级说明固定由代码给出 */
@@ -105,18 +106,23 @@ const writeToTables = async (doc: Record<string, unknown>): Promise<void> => {
 };
 
 /**
- * 读取模板配置对象
+ * 读取模板配置对象（缓存）
  * @returns {Promise<Record<string, unknown>>} 三张业务表合成的完整配置
+ * @description 模板在每次消息渲染时都要读，命中内存不查库；写回后失效 `content:`，
+ *   外部改库由 60 秒 TTL 兜底。返回副本避免读-改-写污染缓存
  */
-export const readTemplates = async (): Promise<Record<string, unknown>> => readFromTables();
+export const readTemplates = async (): Promise<Record<string, unknown>> =>
+  cachedQuery('content:templates', readFromTables, { cloneOnRead: true });
 
 /**
  * 写入模板配置：展开到三张业务表
  * @param {Record<string, unknown>} templates - 模板配置对象
  * @returns {Promise<void>}
+ * @description 成功后失效内容缓存，下一次渲染立即拿到新模板
  */
 export const writeTemplates = async (templates: Record<string, unknown>): Promise<void> => {
   await writeToTables(templates);
+  invalidateQueryCache('content:');
 };
 
 /**
@@ -124,7 +130,7 @@ export const writeTemplates = async (templates: Record<string, unknown>): Promis
  * @returns {Promise<string>} 三张业务表合成的 JSON 全文
  */
 export const readRawTemplates = async (): Promise<string> =>
-  JSON.stringify(await readFromTables(), null, 2);
+  JSON.stringify(await readTemplates(), null, 2);
 
 /**
  * 写入 /raw 原始全文：解析后展开到三张业务表
@@ -133,7 +139,7 @@ export const readRawTemplates = async (): Promise<string> =>
  */
 export const writeRawTemplates = async (content: string): Promise<void> => {
   const doc = JSON.parse(content) as Record<string, unknown>;
-  await writeToTables(doc);
+  await writeTemplates(doc);
 };
 
 /**

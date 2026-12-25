@@ -1,5 +1,6 @@
 import type { RowDataPacket } from 'mysql2';
 import type { GreetingItem, GreetingsFile, GreetingsGroup } from '@/types/greetings';
+import { cachedQuery, invalidateQueryCache } from '@/utils/query-cache';
 import { getPool } from '@/utils/database/connection';
 
 /** 写入 hp_greetings 的命名型分组 */
@@ -8,11 +9,11 @@ const GREETING_GROUPS: Array<Exclude<GreetingsGroup, 'birthday'>> = [
 ];
 
 /**
- * 读取祝福语并还原为嵌套结构
+ * 从数据库读取祝福语并还原为嵌套结构（缓存加载器）
  * @returns {Promise<GreetingsFile>} 原始嵌套结构；表为空时返回默认结构
  * @description 真源为 hp_greetings，birthday 按 id 顺序收集模板，保持哈希取模结果稳定
  */
-export const readGreetingsFile = async (): Promise<GreetingsFile> => {
+const loadGreetingsFileFromDb = async (): Promise<GreetingsFile> => {
   const rows = (await getPool().query<RowDataPacket[]>(
     'SELECT category, name, content FROM hp_greetings ORDER BY id',
   ))[0];
@@ -31,6 +32,15 @@ export const readGreetingsFile = async (): Promise<GreetingsFile> => {
   }
   return file;
 };
+
+/**
+ * 读取祝福语（缓存）
+ * @returns {Promise<GreetingsFile>} 原始嵌套结构
+ * @description 祝福语读多写少，命中内存不查库；写回后失效 `content:`，外部改库由 60 秒 TTL 兜底。
+ *   返回副本，避免管理页读-改-写污染缓存
+ */
+export const readGreetingsFile = async (): Promise<GreetingsFile> =>
+  cachedQuery('content:greetings', loadGreetingsFileFromDb, { cloneOnRead: true });
 
 /**
  * 写入祝福语（事务内整表替换）
@@ -65,6 +75,7 @@ export const writeGreetingsFile = async (data: GreetingsFile): Promise<void> => 
   } finally {
     conn.release();
   }
+  invalidateQueryCache('content:');
 };
 
 /**

@@ -24,19 +24,15 @@ export {
   readBackupScript,
 } from './backup-scripts';
 export { streamDatabaseBackup } from './backup';
-export {
-  isI18nLang,
-  readAllI18nTranslations,
-  listI18nMessages,
-  updateI18nMessage,
-  listI18nPairs,
-  updateI18nPair,
-} from './i18n';
+// 语言包读走缓存层（TTL + 写后失效），写仍直接落库并在成功后失效缓存
+export { isI18nLang, updateI18nMessage, updateI18nPair } from './i18n';
+export { readAllI18nTranslations, listI18nMessages, listI18nPairs } from './i18n-cache';
 export {
   listExternalBatches,
   listExternalItems,
   deleteExternalBatch,
   validateExternalBatchKey,
+  validateExternalSlotDate,
 } from './external-data';
 export {
   listAmapGeocodeEntries,

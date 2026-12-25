@@ -1,4 +1,5 @@
 import type { RowDataPacket } from 'mysql2';
+import { cachedQuery, invalidateQueryCache } from '@/utils/query-cache';
 import { getPool } from '@/utils/database/connection';
 import { formatDate } from '@/utils/script';
 
@@ -100,13 +101,14 @@ export const ensureEnvConfigSeed = async (): Promise<void> => {
       [seed.key, seed.group, seed.description, seed.sortOrder, formatDate()],
     );
   }
+  invalidateQueryCache('env:');
 };
 
 /**
- * 读取数据库配置表为扁平对象
+ * 从数据库读取配置表为扁平对象（缓存加载器）
  * @returns {Promise<Record<string, string>>} 配置项键值对
  */
-export const readEnvConfigMap = async (): Promise<Record<string, string>> => {
+const loadEnvConfigMapFromDb = async (): Promise<Record<string, string>> => {
   const [rows] = await getPool().query<RowDataPacket[]>('SELECT env_key, env_value FROM hp_env_config');
   const result: Record<string, string> = {};
   for (const row of rows) {
@@ -114,6 +116,15 @@ export const readEnvConfigMap = async (): Promise<Record<string, string>> => {
   }
   return result;
 };
+
+/**
+ * 读取数据库配置表为扁平对象（缓存）
+ * @returns {Promise<Record<string, string>>} 配置项键值对
+ * @description 命中内存不查库；`upsertEnvConfig` 保存后立即失效 `env:`，配置页与 AI 工具即时看到新值。
+ *   刻意不回退旧值：数据库异常必须向上抛出，保持「默认验证码在库不可用时关闭」等安全语义
+ */
+export const readEnvConfigMap = async (): Promise<Record<string, string>> =>
+  cachedQuery('env:config', loadEnvConfigMapFromDb, { staleOnError: false, cloneOnRead: true });
 
 /** 引导连接键与进程级变量：由 web/.env / 启动环境提供，不由数据库覆盖 */
 const BOOTSTRAP_ENV_KEYS = new Set([
@@ -147,6 +158,7 @@ export const applyDbEnvConfig = async (): Promise<number> => {
  * 写入数据库配置表
  * @param {Record<string, string>} updates - 待写入的配置项
  * @returns {Promise<void>}
+ * @description 提交后失效 `env:`，下一次读取立即拿到新配置
  */
 export const upsertEnvConfig = async (updates: Record<string, string>): Promise<void> => {
   const conn = await getPool().getConnection();
@@ -166,6 +178,7 @@ export const upsertEnvConfig = async (updates: Record<string, string>): Promise<
   } finally {
     conn.release();
   }
+  invalidateQueryCache('env:');
 };
 
 /**

@@ -1,4 +1,5 @@
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
+import { cachedQuery, invalidateQueryCache } from '@/utils/query-cache';
 import { getPool } from '@/utils/database/connection';
 import { toDateText, normalizeDbDateTime } from '@/utils/database/datetime';
 import { formatDate } from '@/utils/script';
@@ -77,20 +78,23 @@ const writeApiItemsToDb = async (items: ApiItem[]): Promise<void> => {
 };
 
 /**
- * 读取 API 条目列表
+ * 读取 API 条目列表（缓存）
  * @returns {Promise<ApiItem[]>} API 条目列表
- * @description 直接查库；数据库异常向上抛出，由路由转成 500，不再降级读本地 JSON
+ * @description 接口条目读多写少，命中内存不查库；写回后失效 `api-items:`，外部改库由 60 秒 TTL 兜底。
+ *   返回副本，避免管理页读-改-写就地修改污染缓存
  */
-export const readApiItems = async (): Promise<ApiItem[]> => readApiItemsFromDb();
+export const readApiItems = async (): Promise<ApiItem[]> =>
+  cachedQuery('api-items:all', readApiItemsFromDb, { cloneOnRead: true });
 
 /**
  * 写入 API 条目列表
  * @param {ApiItem[]} items - API 条目列表
  * @returns {Promise<void>}
- * @description 直接写库；数据库异常向上抛出，不再降级写本地 JSON
+ * @description 直接写库；成功后失效接口条目缓存
  */
 export const writeApiItems = async (items: ApiItem[]): Promise<void> => {
   await writeApiItemsToDb(items);
+  invalidateQueryCache('api-items:');
 };
 
 /**
@@ -110,5 +114,6 @@ export const updateApiItemDoc = async (
     'UPDATE hp_api_items SET doc_markdown = ?, updated_at = ? WHERE item_key = ?',
     [doc, normalizeDbDateTime(syncedAt) ?? formatDate(), itemKey],
   );
+  if (result.affectedRows > 0) invalidateQueryCache('api-items:');
   return result.affectedRows > 0;
 };
