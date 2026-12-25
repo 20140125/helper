@@ -12,11 +12,11 @@
 #
 # 使用方式：
 #   bash scripts/update-tools/update_month_config.sh <年份> [数据表标识]
-#   bash scripts/update-tools/update_month_config.sh 2026
-#   bash scripts/update-tools/update_month_config.sh 2026 hp_month_config
+#   bash scripts/update-tools/update_month_config.sh <年份>
+#   bash scripts/update-tools/update_month_config.sh <年份> hp_month_config
 #
 # 作者：智能提醒系统
-# 更新：2026-11-28
+# 更新：2026-12-25
 # ======================================
 
 # 获取脚本所在目录的绝对路径
@@ -168,7 +168,11 @@ EOF
 import json, sys
 d = json.load(sys.stdin)
 cfg = d.get("config", {})
-year = int(cfg.get("current_year") or 2026)
+raw_year = cfg.get("current_year")
+if not raw_year:
+    print("错误：月份配置缺少 current_year", file=sys.stderr)
+    sys.exit(1)
+year = int(raw_year)
 leap = 1 if cfg.get("is_leap_year") else 0
 rows = []
 for m, v in d.get("months", {}).items():
@@ -205,13 +209,19 @@ print(json.dumps([
 main() {
     if [ $# -lt 1 ]; then
         log_error "用法: $0 <年份> [数据表标识]"
-        log_info "示例: $0 2026"
-        log_info "示例: $0 2026 hp_month_config"
+        log_info "示例: $0 <年份>"
+        log_info "示例: $0 <年份> hp_month_config"
         exit 1
     fi
 
     local year="$1"
     local data_label="${2:-hp_month_config}"
+
+    # 年份一律由调用方传入（annual_update.sh 传 NEXT_YEAR、触发脚本 autoArgs 传当前年），脚本内不写死默认年份
+    if [[ ! "$year" =~ ^[0-9]{4}$ ]]; then
+        log_error "年份参数无效：${year}（需为 4 位数字）"
+        exit 1
+    fi
 
     log_info "======================================"
     log_info "🚀 月份配置更新脚本启动"

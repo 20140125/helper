@@ -46,16 +46,6 @@ export class SkillStoreService extends BaseService {
   };
 
   /**
-   * 发布技能
-   * @param {string} name - 技能名
-   * @returns {Promise<SkillStoreMutationResponse>} 发布结果
-   * @description 把现有说明书登记为技能包；新增一份说明书就是一个技能
-   */
-  publish = async (name: string): Promise<SkillStoreMutationResponse> => {
-    return this.post<SkillStoreMutationResponse>('/skill-store/publish', { name });
-  };
-
-  /**
    * 编辑技能说明
    * @param {SkillStoreTextPayload} payload - 技能名、说明与正文
    * @returns {Promise<SkillStoreMutationResponse>} 更新结果

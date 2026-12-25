@@ -24,6 +24,8 @@
 check_today_birthday() {
     local today
     today=$(date '+%m-%d')
+    # 规则委托时由 runner.sh 指定本次只发的模板；手动触发为空，保持按当天状态判断
+    local only_template="${RULE_TEMPLATE_ID:-}"
 
     log_info "🔍 检查生日提醒（今天：$today，提前提醒：${ADVANCE_DAYS} 天）"
 
@@ -52,7 +54,8 @@ check_today_birthday() {
         fi
 
         # 检查是否是今天生日
-        if [ "$birth_md" = "$today" ] && [ "$SEND_ON_BIRTHDAY" = "true" ]; then
+        if [ "$birth_md" = "$today" ] && [ "$SEND_ON_BIRTHDAY" = "true" ] \
+            && { [ -z "$only_template" ] || [ "$only_template" = "birthday" ]; }; then
             send_birthday_greeting "$name" "$userid" "$birthday_str"
             birthday_found=true
         fi
@@ -60,7 +63,8 @@ check_today_birthday() {
         # 检查是否在提前提醒范围内（精确天数匹配）
         if [ "$days_remaining" -gt 0 ] 2>/dev/null && [ "$days_remaining" -le "$ADVANCE_DAYS" ] 2>/dev/null && [ "$ADVANCE_DAYS" -gt 0 ]; then
             # 只在恰好等于 ADVANCE_DAYS 时提醒，避免每天重复发送
-            if [ "$days_remaining" = "$ADVANCE_DAYS" ]; then
+            if [ "$days_remaining" = "$ADVANCE_DAYS" ] \
+                && { [ -z "$only_template" ] || [ "$only_template" = "birthday_countdown" ]; }; then
                 send_advance_reminder "$name" "$userid" "$birthday_display" "$days_remaining"
                 birthday_found=true
             fi

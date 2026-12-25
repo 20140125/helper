@@ -75,6 +75,7 @@
           :result="testResults[rule.id]"
           :show-actions="canEdit()"
           @toggle="(val: boolean) => toggleRule(rule.id, val)"
+          @detail="openDetail(rule)"
           @test="testRuleRun(rule.id)"
           @edit="openEdit(rule)"
           @delete="rulesStore.removeRule(rule.id)"
@@ -93,9 +94,63 @@
       :is-mobile="isMobile"
       :form-fields="ruleFormFields"
       :set-form-ref="setRuleFormRef"
+      :show-preview="showFormPreview"
+      :preview-content="formPreviewContent"
+      :preview-loading="formPreviewLoading"
       @confirm="submitForm"
       @close="closeDrawer"
     />
+
+    <!-- 规则详情抽屉：点击卡片空白处打开，卡片内按钮/开关不冒泡 -->
+    <form-drawer
+      v-model="detailDrawerVisible"
+      :t="t"
+      :header="detailRule?.name ?? ''"
+      :footer="false"
+      :close-on-overlay-click="true"
+      @close="closeDetail"
+    >
+      <div v-if="detailRule" class="rule-detail">
+        <div class="rule-detail__hero">
+          <div class="u-section-head">
+            <h2 class="rule-detail__title">{{ detailRule.name }}</h2>
+            <div class="rule-detail__tags">
+              <t-tag size="small" variant="light" shape="round" :theme="isExecutedToday(detailRule) ? 'success' : 'default'">
+                {{ isExecutedToday(detailRule) ? t.rules.executedToday : t.rules.notExecutedToday }}
+              </t-tag>
+              <t-tag size="small" variant="light" shape="round" :theme="typeTheme[detailRule.type]">
+                {{ typeLabel[detailRule.type] }}
+              </t-tag>
+            </div>
+          </div>
+          <div class="rule-detail__chips">
+            <span class="rule-detail__chip">{{ typeIcon[detailRule.type] }}</span>
+            <span class="rule-detail__chip">{{ formatCondition(detailRule.type, detailRule.condition) }}</span>
+            <span class="rule-detail__chip">{{ detailRule.time }}</span>
+          </div>
+        </div>
+
+        <div class="rule-detail__grid">
+          <div v-for="row in detailRows" :key="row.label" class="rule-detail__row min-w-0">
+            <span class="rule-detail__label">{{ row.label }}</span>
+            <span class="rule-detail__value">{{ row.value }}</span>
+          </div>
+        </div>
+
+        <!-- 执行内容：当天实际推送出去的正文 -->
+        <section class="rule-detail__section min-w-0">
+          <div class="rule-detail__content-head">
+            <div class="rule-detail__label">{{ t.playground.schema.ruleMessageLabel }}</div>
+            <span v-if="detailContentPushedAt" class="rule-detail__content-time">{{ detailContentPushedAt }}</span>
+          </div>
+          <div v-if="detailContentLoading" class="rule-detail__content rule-detail__content--hint">{{ t.common.loading }}</div>
+          <div v-else-if="detailContent" class="rule-detail__content rule-detail__content--md">
+            <markdown-preview :t="t" :content="detailContent" />
+          </div>
+          <div v-else class="rule-detail__content rule-detail__content--hint">{{ t.rules.noContentHint }}</div>
+        </section>
+      </div>
+    </form-drawer>
   </page-layout>
 </template>
 
@@ -104,6 +159,8 @@ import { useRulesModel } from '@/models/rules-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 import EmptyState from '@/components/common/empty-state.vue';
+import FormDrawer from '@/components/common/form-drawer.vue';
+import MarkdownPreview from '@/components/common/markdown-preview.vue';
 import RuleCard from '@/components/rules/rule-card.vue';
 import RuleFormDrawer from '@/components/rules/rule-form-drawer.vue';
 
@@ -116,6 +173,15 @@ const {
   ruleDrawerHeader,
   ruleFormMode,
   ruleFormFields,
+  showFormPreview,
+  formPreviewContent,
+  formPreviewLoading,
+  detailDrawerVisible,
+  detailRule,
+  detailRows,
+  detailContent,
+  detailContentPushedAt,
+  detailContentLoading,
   testingId,
   testResults,
   ruleTypes,
@@ -129,6 +195,8 @@ const {
   isMobile,
   openCreate,
   openEdit,
+  openDetail,
+  closeDetail,
   closeDrawer,
   submitForm,
   toggleRule,
@@ -138,5 +206,9 @@ const {
   setGridRef,
 } = useRulesModel();
 </script>
+
+<style scoped>
+@import "@/styles/views/rules.css";
+</style>
 
 

@@ -171,6 +171,9 @@ get_holidays() {
 
 # 主函数
 main() {
+    # 规则委托时由 runner.sh 指定本次只发的模板；手动触发为空，保持按当天状态判断
+    local only_template="${RULE_TEMPLATE_ID:-}"
+
     log_info "======================================"
     log_info "🚀 假期倒计时脚本启动"
     log_info "📅 当前日期: $(date '+%Y-%m-%d %H:%M:%S')"
@@ -190,8 +193,9 @@ main() {
         
         days=$(days_until "$holiday_start")
         
-        # 假期前3天倒计时
-        if [ "$days" -eq 3 ] || [ "$days" -eq 2 ] || [ "$days" -eq 1 ]; then
+        # 假期前3天倒计时（规则指定了别的模板时跳过本分支）
+        if { [ "$days" -eq 3 ] || [ "$days" -eq 2 ] || [ "$days" -eq 1 ]; } \
+            && { [ -z "$only_template" ] || [ "$only_template" = "holiday_countdown" ]; }; then
             log_info "⏰ ${holiday_name}倒计时${days}天（${holiday_start}至${holiday_end}，共${holiday_days}）"
             local date_time
             date_time=$(date '+%Y年%m月%d日 %H:%M')
@@ -210,7 +214,8 @@ main() {
         current_epoch=$(pc_date_to_epoch "$current_date")
         start_epoch=$(pc_date_to_epoch "$holiday_start")
         end_epoch=$(pc_date_to_epoch "$holiday_end")
-        if [ "$current_epoch" -gt "$start_epoch" ] && [ "$current_epoch" -lt "$end_epoch" ]; then
+        if [ "$current_epoch" -gt "$start_epoch" ] && [ "$current_epoch" -lt "$end_epoch" ] \
+            && { [ -z "$only_template" ] || [ "$only_template" = "holiday_progress" ]; }; then
             days_passed=$(( (current_epoch - start_epoch) / 86400 ))
             days_left=$(( (end_epoch - current_epoch) / 86400 ))
             log_info "🏖️ ${holiday_name}假期进行中（已过${days_passed}天，还剩${days_left}天）"
@@ -228,7 +233,8 @@ main() {
         fi
         
         # 假期最后一天提醒
-        if [ "$current_date" = "$holiday_end" ]; then
+        if [ "$current_date" = "$holiday_end" ] \
+            && { [ -z "$only_template" ] || [ "$only_template" = "holiday_end" ]; }; then
             log_warning "${holiday_name}最后一天（${holiday_start}至${holiday_end}，共${holiday_days}）"
             local date_time
             date_time=$(date '+%Y年%m月%d日 %H:%M')

@@ -107,7 +107,7 @@ run_all_enabled() {
                 log_info "  规则 [${RULE_NAME}] 本分钟已触发过，跳过"
             else
                 update_last_triggered_at "$rule_id"
-                run_rule "$RULE_NAME" "$RULE_MESSAGE" "$RULE_TYPE" "$RULE_CONDITION" "$RULE_TIME" "$RULE_WEBHOOK_IDS" "$RULE_TEMPLATE_ID" "$RULE_CUSTOM_CONTENT" "$RULE_OUTPUT_MODE"
+                run_rule "$RULE_NAME" "$RULE_MESSAGE" "$RULE_TYPE" "$RULE_CONDITION" "$RULE_TIME" "$RULE_WEBHOOK_IDS" "$RULE_TEMPLATE_ID" "$RULE_CUSTOM_CONTENT" "$RULE_OUTPUT_MODE" "$rule_id"
                 triggered=$((triggered + 1))
             fi
         else
@@ -155,7 +155,7 @@ run_test_rule() {
     log_info "======================================"
     log_info "⚡ 测试模式：忽略触发条件，直接发送消息"
 
-    run_rule "$RULE_NAME" "$RULE_MESSAGE" "$RULE_TYPE" "$RULE_CONDITION" "$RULE_TIME" "$RULE_WEBHOOK_IDS" "$RULE_TEMPLATE_ID" "$RULE_CUSTOM_CONTENT" "$RULE_OUTPUT_MODE"
+    run_rule "$RULE_NAME" "$RULE_MESSAGE" "$RULE_TYPE" "$RULE_CONDITION" "$RULE_TIME" "$RULE_WEBHOOK_IDS" "$RULE_TEMPLATE_ID" "$RULE_CUSTOM_CONTENT" "$RULE_OUTPUT_MODE" "$rule_id"
 
     log_info "======================================"
 }
@@ -201,7 +201,7 @@ case "$1" in
         log_info "🔍 检查规则 [${RULE_NAME}]（$(get_type_label "$RULE_TYPE")：${RULE_CONDITION}）"
         if should_trigger "$RULE_TYPE" "$RULE_CONDITION"; then
             # 防重由守护进程负责（已在调用前写入 lastTriggeredAt），此处直接执行
-            run_rule "$RULE_NAME" "$RULE_MESSAGE" "$RULE_TYPE" "$RULE_CONDITION" "$RULE_TIME" "$RULE_WEBHOOK_IDS" "$RULE_TEMPLATE_ID" "$RULE_CUSTOM_CONTENT" "$RULE_OUTPUT_MODE"
+            run_rule "$RULE_NAME" "$RULE_MESSAGE" "$RULE_TYPE" "$RULE_CONDITION" "$RULE_TIME" "$RULE_WEBHOOK_IDS" "$RULE_TEMPLATE_ID" "$RULE_CUSTOM_CONTENT" "$RULE_OUTPUT_MODE" "$rule_id"
         else
             log_warning " 未满足触发条件，跳过"
         fi

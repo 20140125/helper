@@ -1,5 +1,5 @@
 import { BaseService } from './base-service';
-import type { RulePayload, RulesResponse, RuleResponse, RuleResult, RuleTestResult } from '@/types/rule';
+import type { RulePayload, RulesResponse, RuleResponse, RuleResult, RuleTestResult, RuleTodayPushResponse } from '@/types/rule';
 
 // ==============================
 // Service 类
@@ -80,6 +80,20 @@ export class RuleService extends BaseService {
    */
   deleteRule = async (id: string): Promise<RuleResult> => {
     return this.del<RuleResult>(`/rules/${id}`);
+  };
+
+  /**
+   * 获取规则今日推送内容
+   * @param {string} id - 规则ID
+   * @returns {Promise<RuleTodayPushResponse>} 今日最近一次推送的正文与时间
+   * @description 读取服务端规则推送留档，无记录时 content / pushedAt 均为空串
+   * @example
+   * const service = new RuleService();
+   * const result = await service.fetchTodayPush('rule-id');
+   * console.log('今日推送正文:', result.data.content);
+   */
+  fetchTodayPush = async (id: string): Promise<RuleTodayPushResponse> => {
+    return this.get<RuleTodayPushResponse>(`/rules/${id}/push-content`);
   };
 
   /**

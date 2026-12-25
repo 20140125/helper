@@ -1,11 +1,8 @@
 import { BaseService } from './base-service';
 import type {
-  I18nMessageQuery,
-  I18nMessagesResponse,
   I18nPairQuery,
   I18nPairsResponse,
   I18nTranslationsResponse,
-  UpdateI18nMessageResponse,
   UpdateI18nPairResponse,
 } from '@/types/i18n';
 
@@ -33,7 +30,7 @@ const withTimeout = <T>(request: Promise<T>, ms: number): Promise<T> => {
 
 /**
  * i18n 语言包服务类
- * @description 封装运行时语言包读取、管理页列表查询与文案更新接口
+ * @description 封装运行时语言包读取、管理页中英对照查询与保存接口
  */
 export class I18nService extends BaseService {
   /**
@@ -43,27 +40,6 @@ export class I18nService extends BaseService {
    */
   fetchTranslations = (): Promise<I18nTranslationsResponse> =>
     withTimeout(this.get<I18nTranslationsResponse>('/i18n/translations', { timeout: 8000 }), 8000);
-
-  /**
-   * 分页查询语言包条目
-   * @param {I18nMessageQuery} query - 语言、命名空间、关键字与分页参数
-   * @returns {Promise<I18nMessagesResponse>} 当前页记录与总数
-   * @description 管理页调用，所有登录用户均可查看
-   */
-  fetchMessages = async (query: I18nMessageQuery): Promise<I18nMessagesResponse> => {
-    return this.get<I18nMessagesResponse>('/i18n/messages', { params: query });
-  };
-
-  /**
-   * 更新一条静态文案
-   * @param {number} id - 自增主键
-   * @param {string} value - 新文案
-   * @returns {Promise<UpdateI18nMessageResponse>} 保存结果
-   * @description 仅 text 类型可改；函数型条目请在语言包源码中维护
-   */
-  updateMessage = async (id: number, value: string): Promise<UpdateI18nMessageResponse> => {
-    return this.put<UpdateI18nMessageResponse>(`/i18n/messages/${id}`, { value });
-  };
 
   /**
    * 分页读取中英对照文案

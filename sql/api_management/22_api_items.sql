@@ -33,7 +33,6 @@ FROM (
   SELECT 'api_daemon_restart' AS item_key, 'cat_system' AS cat_key, '重启守护进程' AS name, 'POST' AS method, '/api/daemon/restart' AS path, '重启 reminder_daemon 守护进程' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_launcher_status' AS item_key, 'cat_system' AS cat_key, '获取 Launcher 状态' AS name, 'GET' AS method, '/api/launcher/status' AS path, '获取 Web 服务 Launcher 的运行状态及 Pitem_key' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_launcher_start' AS item_key, 'cat_system' AS cat_key, '启动 Launcher' AS name, 'POST' AS method, '/api/launcher/start' AS path, '启动 Web 服务 Launcher 进程' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
-  SELECT 'api_launcher_stop' AS item_key, 'cat_system' AS cat_key, '停止 Launcher' AS name, 'POST' AS method, '/api/launcher/stop' AS path, '停止 Web 服务 Launcher 进程' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_auth_send_code' AS item_key, 'cat_auth' AS cat_key, '发送验证码' AS name, 'POST' AS method, '/api/auth/send-code' AS path, '生成6位验证码写入 hp_verification_codes 并通过 SMTP 发送，5分钟内有效；配置默认验证码的超管跳过邮件' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_auth_login' AS item_key, 'cat_auth' AS cat_key, '邮箱验证码登录' AS name, 'POST' AS method, '/api/auth/verify-code' AS path, '校验 hp_verification_codes 中的验证码（或系统默认验证码），通过后签发 JWT 并把用户写入 hp_users' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_auth_verify_token' AS item_key, 'cat_auth' AS cat_key, '验证 Token' AS name, 'POST' AS method, '/api/auth/verify-token' AS path, '验证客户端携带的 JWT Token 是否有效，用于页面初始化时恢复登录状态' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
@@ -51,13 +50,11 @@ FROM (
   SELECT 'api_templates_get' AS item_key, 'cat_templates' AS cat_key, '获取模板配置' AS name, 'GET' AS method, '/api/templates' AS path, '获取所有消息模板配置对象' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_templates_raw_get' AS item_key, 'cat_templates' AS cat_key, '获取模板原始 JSON' AS name, 'GET' AS method, '/api/templates/raw' AS path, '读取 message_templates.json 文件的完整原始字符串，供前端 JSON 编辑器展示' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_templates_raw_put' AS item_key, 'cat_templates' AS cat_key, '保存模板原始 JSON' AS name, 'PUT' AS method, '/api/templates/raw' AS path, '将前端编辑器中的完整 JSON 字符串写回 message_templates.json 文件' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
-  SELECT 'api_templates_types' AS item_key, 'cat_templates' AS cat_key, '获取消息类型列表' AS name, 'GET' AS method, '/api/templates/types' AS path, '获取所有消息类型列表' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_templates_preview' AS item_key, 'cat_templates' AS cat_key, '预览模板渲染结果' AS name, 'POST' AS method, '/api/templates/preview' AS path, '渲染指定消息类型的模板，返回预览内容' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_playground_list' AS item_key, 'cat_playground' AS cat_key, '获取模板列表' AS name, 'GET' AS method, '/api/playground' AS path, '获取 hp_playground_templates 中的全部模板列表' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_playground_create' AS item_key, 'cat_playground' AS cat_key, '创建模板' AS name, 'POST' AS method, '/api/playground' AS path, '向模板列表末尾追加一个新模板' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_playground_update' AS item_key, 'cat_playground' AS cat_key, '更新模板' AS name, 'PUT' AS method, '/api/playground/:item_key' AS path, '更新指定 item_key 的模板' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_playground_delete' AS item_key, 'cat_playground' AS cat_key, '删除模板' AS name, 'DELETE' AS method, '/api/playground/:item_key' AS path, '删除指定 item_key 的模板' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
-  SELECT 'api_logs_get' AS item_key, 'cat_logs' AS cat_key, '获取 Access Log' AS name, 'GET' AS method, '/api/logs' AS path, '读取 Web 服务的 Access Log 内容' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_logs_rows' AS item_key, 'cat_logs' AS cat_key, '获取运行日志记录' AS name, 'GET' AS method, '/api/logs/rows' AS path, '运行日志表格分页查询：按来源/级别/关键词筛选，默认每页 15 条' AS description, 1 AS enabled, '2026-11-28 15:00:00' AS created_at, '2026-11-28 15:00:00' AS updated_at UNION ALL
   SELECT 'api_logs_row_detail' AS item_key, 'cat_logs' AS cat_key, '获取日志详情' AS name, 'GET' AS method, '/api/logs/rows/:id' AS path, '按 ID 读取单条运行日志详情（含上下文、链路 ID、关联用户）' AS description, 1 AS enabled, '2026-11-28 15:00:00' AS created_at, '2026-11-28 15:00:00' AS updated_at UNION ALL
   SELECT 'api_upload_file' AS item_key, 'cat_upload' AS cat_key, '上传文件' AS name, 'POST' AS method, '/api/upload/file' AS path, '上传单个文件，保存到 public/uploads 目录，返回可访问的文件 URL' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
@@ -75,7 +72,6 @@ FROM (
   SELECT 'api_rbac_permissions_update' AS item_key, 'cat_rbac' AS cat_key, '更新权限元信息' AS name, 'PUT' AS method, '/api/rbac/permissions/:code' AS path, '更新指定权限码的元信息' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_permission_apply' AS item_key, 'cat_rbac' AS cat_key, '申请权限' AS name, 'POST' AS method, '/api/permission-apply/apply' AS path, '用户提交权限申请，发送审批邮件给管理员' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_permission_approve_get' AS item_key, 'cat_rbac' AS cat_key, '获取审批信息' AS name, 'GET' AS method, '/api/permission-apply/approve' AS path, '通过 token 获取待审批的权限申请信息（无需登录）' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
-  SELECT 'api_permission_approve_post' AS item_key, 'cat_rbac' AS cat_key, '审批通过' AS name, 'POST' AS method, '/api/permission-apply/approve' AS path, '管理员审批通过权限申请' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_permission_reject' AS item_key, 'cat_rbac' AS cat_key, '拒绝申请' AS name, 'POST' AS method, '/api/permission-apply/reject' AS path, '管理员拒绝权限申请' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_permission_list' AS item_key, 'cat_rbac' AS cat_key, '获取申请列表' AS name, 'GET' AS method, '/api/permission-apply/list' AS path, '获取所有权限申请记录列表（需管理员权限）' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_api_categories_list' AS item_key, 'cat_api_management' AS cat_key, '获取接口分类列表' AS name, 'GET' AS method, '/api/api-management/categories' AS path, '获取所有接口分类' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
@@ -187,18 +183,6 @@ FROM `hp_api_categories` c WHERE c.category_key = 'cat_database';
 UPDATE `hp_api_items` SET `path` = '/api/i18n/translations',
        `description` = '一次读取全部语言（zh / en）的完整文案（公开接口，登录页与首屏使用）'
 WHERE `item_key` = 'api_i18n_translations_get';
-
-INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
-SELECT 'api_i18n_messages_list', c.id, '语言条目列表', 'GET', '/api/i18n/messages',
-       '按语言、命名空间、关键字分页查询语言包条目（登录用户均可查看）',
-       1, '2026-11-28 14:05:00', '2026-11-28 14:05:00'
-FROM `hp_api_categories` c WHERE c.category_key = 'cat_database';
-
-INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
-SELECT 'api_i18n_messages_update', c.id, '更新语言文案', 'PUT', '/api/i18n/messages/:id',
-       '更新单条静态文案；函数型条目只读，请在语言包源码中维护（database:edit）',
-       1, '2026-11-28 14:05:00', '2026-11-28 14:05:00'
-FROM `hp_api_categories` c WHERE c.category_key = 'cat_database';
 
 -- 缓存数据管理页已下线：原 /api/cache-admin/* 5 条接口登记移除，由 /api/external-data/* 替代
 
@@ -392,10 +376,6 @@ SELECT 'api_skill_store_uninstall', c.id, '卸载技能', 'POST', '/api/skill-st
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
 
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
-SELECT 'api_skill_store_publish', c.id, '发布技能', 'POST', '/api/skill-store/publish', '确认说明书已在技能库中（技能与说明书共用一张表，无需复制）', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
-FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
-
-INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
 SELECT 'api_skill_store_ai_draft', c.id, 'AI 帮写技能说明', 'POST', '/api/skill-store/ai-draft', '依据参数 Schema 生成说明与正文草稿，只返回不写库', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_skill_docs';
 
@@ -424,6 +404,12 @@ INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, 
 SELECT 'api_city_areas_search', c.id, '搜索五级行政区划', 'GET', '/api/city-areas/search',
        '按地名关键字模糊匹配五级节点，返回匹配项及省级到自身的完整链路，供配置页快速定位', 1, '2026-12-25 00:00:00', '2026-12-25 00:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_config';
+
+-- ── 规则今日推送正文（幂等补充，复用 cat_rules 分类）──
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_rules_today_push', c.id, '获取规则今日推送内容', 'GET', '/api/rules/:item_key/push-content',
+       '读取当天该规则最近一次实际推送的 Markdown 正文与时间，供规则详情页展示；今日无推送时返回空串', 1, '2026-12-25 00:00:00', '2026-12-25 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_rules';
 
 -- ── 删除执行失败的审批单（幂等补充，复用 cat_ai_chat 分类）──
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)

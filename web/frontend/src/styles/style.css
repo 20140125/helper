@@ -765,15 +765,17 @@ html.theme-transitioning * {
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent-green);
   border-radius: 12px;
   background: var(--bg-card);
   box-shadow: var(--shadow-card);
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
+/* 与技能库 / 规则卡片一致的 hover 反馈：主色描边 + 轻投影 */
 .entity-card:hover {
-  border-color: var(--border-hover);
-  box-shadow: var(--shadow-card-hover);
+  border-color: var(--accent-primary);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
 }
 
 .entity-card:focus-within {
@@ -783,12 +785,13 @@ html.theme-transitioning * {
 /* 锁定实体（系统超管账号 / super_admin 角色）用琥珀色强调 */
 .entity-card--locked {
   border-color: rgba(var(--accent-amber-rgb, 245, 158, 11), 0.35);
+  border-left-color: var(--accent-amber);
 }
 
 .entity-card--locked:hover,
 .entity-card--locked:focus-within {
   border-color: rgba(var(--accent-amber-rgb, 231, 185, 106), 0.35);
-  box-shadow: var(--shadow-card-hover);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
 }
 
 .entity-card__head {
@@ -1738,18 +1741,15 @@ html.theme-transitioning * {
   .card,
   .stat-card,
   .metric-card,
-  .rule-card,
-  .rule-type-card,
-  .entity-card {
+  .rule-type-card {
     box-shadow: var(--shadow-card) !important;
   }
 
+  /* rule-card / entity-card 的 hover 投影与技能库卡片一致，不在此覆盖 */
   .card:hover,
   .stat-card:hover,
   .metric-card:hover,
-  .rule-card:hover,
-  .rule-type-card:hover,
-  .entity-card:hover {
+  .rule-type-card:hover {
     box-shadow: var(--shadow-card-hover) !important;
   }
 

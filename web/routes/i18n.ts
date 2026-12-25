@@ -5,12 +5,10 @@ import {
   returnResponse,
   requirePermission,
   readAllI18nTranslations,
-  listI18nMessages,
-  updateI18nMessage,
   listI18nPairs,
   updateI18nPair,
 } from './utils';
-import type { UpdateI18nMessageBody, UpdateI18nPairBody } from '@/types/i18n';
+import type { UpdateI18nPairBody } from '@/types/i18n';
 
 const router = Router();
 
@@ -29,41 +27,6 @@ router.get('/translations', async (_req: Request, res: Response) => {
   try {
     const translations = await readAllI18nTranslations();
     return returnResponse(res, ErrorCode.SUCCESS, { translations } as Record<string, unknown>, '');
-  } catch (err) {
-    return handleError(res, err);
-  }
-});
-
-/** @route GET /messages - 语言管理页列表（公开给所有登录用户查看） */
-router.get('/messages', async (req: Request, res: Response) => {
-  try {
-    const { lang, namespace, keyword, limit, offset } = req.query as Record<string, string | undefined>;
-    const result = await listI18nMessages({
-      lang,
-      namespace,
-      keyword,
-      limit: Number(limit) || undefined,
-      offset: Number(offset) || undefined,
-    });
-    return returnResponse(res, ErrorCode.SUCCESS, { result } as Record<string, unknown>, '');
-  } catch (err) {
-    return handleError(res, err);
-  }
-});
-
-/** @route PUT /messages/:id - 更新一条静态文案（database:edit） */
-router.put('/messages/:id', requirePermission('database:edit'), async (req: Request, res: Response) => {
-  try {
-    const id = Number(req.params.id);
-    const { value } = (req.body ?? {}) as UpdateI18nMessageBody;
-    if (!Number.isInteger(id) || id <= 0) {
-      return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '条目 ID 不合法');
-    }
-    if (typeof value !== 'string') {
-      return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '文案必须是字符串');
-    }
-    await updateI18nMessage(id, value);
-    return returnResponse(res, ErrorCode.SUCCESS, { id, value } as Record<string, unknown>, '保存成功');
   } catch (err) {
     return handleError(res, err);
   }

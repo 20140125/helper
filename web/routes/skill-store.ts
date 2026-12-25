@@ -120,19 +120,6 @@ router.post('/uninstall', async (req: Request, res: Response) => {
   }
 });
 
-// 发布技能：说明书本身就是技能库条目，只做存在性确认，不再复制数据
-router.post('/publish', async (req: Request, res: Response) => {
-  const name = normalizeName(req.body?.name);
-  if (!name) return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '技能名不合法');
-  try {
-    const doc = await getAiSkillDocRow(name);
-    if (!doc) return returnResponse(res, ErrorCode.NOT_FOUND, {}, `未找到技能说明书「${name}」`);
-    return returnResponse(res, ErrorCode.SUCCESS, { name }, '技能已在技能库中（说明书即技能库条目）');
-  } catch (err) {
-    return handleError(res, err);
-  }
-});
-
 // AI 帮写：只生成 description / content 草稿返回给前端，不写库，人工确认后由 /update 保存
 router.post('/ai-draft', async (req: Request, res: Response) => {
   const name = normalizeName(req.body?.name);

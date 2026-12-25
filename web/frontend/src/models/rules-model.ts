@@ -1,4 +1,4 @@
-import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, type Ref, type ComputedRef, type WatchStopHandle } from 'vue';
 import Sortable from 'sortablejs';
 import { useRulesStore } from '@/stores/rules';
 import { useWebhooksStore } from '@/stores/webhooks';
@@ -22,6 +22,8 @@ import {
   type RuleFlatFormData,
 } from '@/utils/rules';
 import { BaseModel } from '@/models/base-model';
+import { RuleService } from '@/services/rule-service';
+import { TemplateService } from '@/services/template-service';
 import type { Rule, RuleFormData } from '@/types/rule';
 import type { AutoFormField } from '@/types/auto-form';
 
@@ -57,6 +59,20 @@ export class RulesModel extends BaseModel {
    */
   templatesStore: ReturnType<typeof useTemplatesStore> = useTemplatesStore();
 
+  /**
+   * 规则服务实例
+   * @type {RuleService}
+   * @description 供详情抽屉读取当日实际推送正文
+   */
+  private ruleService: RuleService = new RuleService();
+
+  /**
+   * 模板预览服务实例
+   * @type {TemplateService}
+   * @description 供表单与详情抽屉按模板类型渲染实际推送的 Markdown 正文
+   */
+  private templateService: TemplateService = new TemplateService();
+
   // ==============================
   // 状态变量（ref）
   // ==============================
@@ -76,11 +92,60 @@ export class RulesModel extends BaseModel {
   editingRule: Ref<Rule | null> = ref(null);
 
   /**
+   * 详情抽屉显隐状态
+   * @type {Ref<boolean>}
+   * @description 点击规则卡片时展开只读详情
+   */
+  detailDrawerVisible: Ref<boolean> = ref(false);
+
+  /**
+   * 当前查看的规则
+   * @type {Ref<Rule | null>}
+   * @description null 表示详情抽屉已关闭
+   */
+  detailRule: Ref<Rule | null> = ref(null);
+
+  /**
+   * 详情抽屉展示的执行内容
+   * @type {Ref<string>}
+   * @description 当天最近一次实际推送的 Markdown 正文，来自规则推送留档
+   */
+  detailContent: Ref<string> = ref('');
+
+  /**
+   * 详情内容对应的推送时间
+   * @type {Ref<string>}
+   * @description 空串表示今天还没有推送记录
+   */
+  detailContentPushedAt: Ref<string> = ref('');
+
+  /**
+   * 详情内容加载状态
+   * @type {Ref<boolean>}
+   * @description 今日推送内容查询请求中为 true
+   */
+  detailContentLoading: Ref<boolean> = ref(false);
+
+  /**
    * 规则表单数据
    * @type {Ref<Record<string, unknown>>}
    * @description 扭平化后的规则表单值，供 auto-form v-model 使用
    */
   ruleFormData: Ref<Record<string, unknown>> = ref(createEmptyRuleFormData());
+
+  /**
+   * 表单所选模板的推送内容预览
+   * @type {Ref<string>}
+   * @description 走 preview 接口用当日真实数据填充占位符后的 Markdown 正文
+   */
+  formPreviewContent: Ref<string> = ref('');
+
+  /**
+   * 表单模板预览加载状态
+   * @type {Ref<boolean>}
+   * @description 模板预览接口请求中为 true
+   */
+  formPreviewLoading: Ref<boolean> = ref(false);
 
   /**
    * auto-form 组件实例引用
@@ -212,6 +277,52 @@ export class RulesModel extends BaseModel {
     void this.templatesStore.config;
     return enhanceFields(this.rawRuleFields.value, this.ruleHandlers.value);
   });
+
+  /**
+   * 详情抽屉的只读字段列表
+   * @type {ComputedRef<Array<{ label: string; value: string }>>}
+   * @description 从当前查看的规则组装展示字段，标签文案复用规则表单与规则页 i18n key
+   */
+  detailRows: ComputedRef<Array<{ label: string; value: string }>> = computed(() => {
+    const rule = this.detailRule.value;
+    if (!rule) return [];
+    const t = this.localeStore.t;
+    const schema = t.playground.schema;
+    const webhookNames = (rule.webhookIds ?? [])
+      .map((id) => this.webhooksStore.webhooks.find((w) => w.id === id)?.name ?? id)
+      .join(', ');
+    return [
+      { label: schema.ruleNameLabel, value: rule.name },
+      { label: schema.ruleTypeLabel, value: this.typeLabel.value[rule.type] ?? rule.type },
+      { label: schema.ruleTriggerCondition, value: formatCondition(rule.type, rule.condition) },
+      { label: schema.ruleTimeLabel, value: rule.time || '09:00' },
+      { label: schema.ruleEnabledLabel, value: rule.enabled ? t.common.yes : t.common.no },
+      { label: rule.custom_content ? schema.ruleCustomContentLabel : schema.ruleTemplateIdLabel,
+        value: rule.custom_content
+          ? t.common.yes
+          : (this.templateNameMap.value[rule.template_id ?? ''] || rule.template_id || t.rules.noContentHint) },
+      { label: schema.ruleWebhooksLabel, value: webhookNames || schema.ruleWebhooksHelp },
+      { label: t.rules.lastTriggeredAt, value: rule.lastTriggeredAt || t.rules.neverExecuted },
+      { label: t.rules.createdAt, value: rule.created_at || t.common.noData },
+      { label: t.rules.updatedAt, value: rule.updated_at || t.common.noData },
+    ];
+  });
+
+  /**
+   * 表单当前选中的模板类型
+   * @type {ComputedRef<string>}
+   * @description 取自扁平化表单的 template_id，切换模板时驱动推送内容预览刷新
+   */
+  selectedTemplateId: ComputedRef<string> = computed(() =>
+    String(this.ruleFormData.value.template_id ?? ''),
+  );
+
+  /**
+   * 是否展示表单模板预览
+   * @type {ComputedRef<boolean>}
+   * @description 已选模板类型即展示，技能类无模板正文时由预览区给出说明
+   */
+  showFormPreview: ComputedRef<boolean> = computed(() => Boolean(this.selectedTemplateId.value));
   // ==============================
   // 公共方法
   // ==============================
@@ -242,6 +353,31 @@ export class RulesModel extends BaseModel {
     this.editingRule.value = rule;
     this.ruleFormData.value = parseRuleToFormData(rule as unknown as Record<string, unknown>);
     this.ruleDrawerVisible.value = true;
+  };
+
+  /**
+   * 打开规则详情抽屉
+   * @param {Rule} rule - 待查看的规则对象
+   * @returns {void}
+   * @description 点击卡片空白处时展示该规则的完整只读信息，不进入编辑模式
+   */
+  openDetail = (rule: Rule): void => {
+    this.detailRule.value = rule;
+    this.detailDrawerVisible.value = true;
+    this.loadDetailContent(rule);
+  };
+
+  /**
+   * 关闭规则详情抽屉
+   * @returns {void}
+   * @description 清空当前查看的规则与内容，避免下次打开时闪现旧数据
+   */
+  closeDetail = (): void => {
+    this.detailDrawerVisible.value = false;
+    this.detailRule.value = null;
+    this.detailContent.value = '';
+    this.detailContentPushedAt.value = '';
+    this.detailContentLoading.value = false;
   };
 
   /**
@@ -410,6 +546,70 @@ export class RulesModel extends BaseModel {
   };
 
   /**
+   * 加载详情抽屉的执行内容
+   * @param {Rule} rule - 当前查看的规则
+   * @returns {Promise<void>}
+   * @description 只取当天实际推送出去的正文；异步返回后校验规则 ID，避免切换规则时串数据
+   */
+  private loadDetailContent = async (rule: Rule): Promise<void> => {
+    this.detailContent.value = '';
+    this.detailContentPushedAt.value = '';
+    this.detailContentLoading.value = true;
+    try {
+      const { data: { content, pushedAt } } = await this.ruleService.fetchTodayPush(rule.id);
+      if (this.detailRule.value?.id !== rule.id) return;
+      this.detailContent.value = content;
+      this.detailContentPushedAt.value = pushedAt;
+    } catch {
+      // 今天没有推送记录或查询失败时保持空态
+    } finally {
+      if (this.detailRule.value?.id === rule.id) this.detailContentLoading.value = false;
+    }
+  };
+
+  /**
+   * 表单模板类型监听停止函数
+   * @type {WatchStopHandle | null}
+   * @description 组件卸载前停止，避免残留监听
+   */
+  private stopFormPreviewWatch: WatchStopHandle | null = null;
+
+  /**
+   * 监听表单模板类型变化
+   * @returns {void}
+   * @description 选择模板后立即刷新该模板实际推送的 Markdown 内容
+   */
+  private startFormPreviewWatch = (): void => {
+    this.stopFormPreviewWatch = watch(() => this.ruleFormData.value.template_id, (val) => {
+      void this.loadFormPreview(String(val ?? ''));
+    }, { immediate: true });
+  };
+
+  /**
+   * 加载表单所选模板的推送内容预览
+   * @param {string} templateId - 模板类型 key
+   * @returns {Promise<void>}
+   * @description 与规则推送一致按 default 风格走 preview 接口填充真实数据；
+   *              接口失败（如技能类无正文）时回退模板原文，异步返回后校验当前选中值避免串数据
+   */
+  private loadFormPreview = async (templateId: string): Promise<void> => {
+    this.formPreviewContent.value = '';
+    this.formPreviewLoading.value = false;
+    if (!templateId) return;
+
+    this.formPreviewLoading.value = true;
+    try {
+      const { data: { preview } } = await this.templateService.previewTemplate(templateId, 'default');
+      if (this.selectedTemplateId.value === templateId) this.formPreviewContent.value = preview;
+    } catch {
+      const body = this.templatesStore.config?.templates?.[templateId]?.default;
+      if (this.selectedTemplateId.value === templateId && body) this.formPreviewContent.value = body;
+    } finally {
+      if (this.selectedTemplateId.value === templateId) this.formPreviewLoading.value = false;
+    }
+  };
+
+  /**
    * 加载字段模板
    * @description 并行拉取 playground 模板与 templates 配置，填充 rawRuleFields
    */
@@ -451,6 +651,7 @@ export class RulesModel extends BaseModel {
     this.webhooksStore.fetchWebhooks();
     this.loadFieldsTemplate();
     this.startResizeListener();
+    this.startFormPreviewWatch();
   };
 
   /**
@@ -460,6 +661,7 @@ export class RulesModel extends BaseModel {
   beforeUnmount = (): void => {
     this.stopResizeListener();
     this.destroySortable();
+    this.stopFormPreviewWatch?.();
   };
 }
 

@@ -171,6 +171,9 @@ current_day=$(date +%d)
 
 # 主函数
 main() {
+    # 规则委托时由 runner.sh 指定本次只发的模板；手动触发为空，保持按当天状态判断
+    local only_template="${RULE_TEMPLATE_ID:-}"
+
     # 记录脚本启动日志
     log_info "======================================"
     log_info "🚀 月度提醒脚本启动"
@@ -182,8 +185,8 @@ main() {
 
     log_info "📅 当前日期: ${current_year}-${current_month}-${current_day}，本月共 ${last_day} 天"
 
-    # 月初提醒
-    if [ "$current_day" = "01" ]; then
+    # 月初提醒（规则指定了别的模板时跳过本分支）
+    if [ "$current_day" = "01" ] && { [ -z "$only_template" ] || [ "$only_template" = "monthly_start" ]; }; then
         log_info "📅 触发月初提醒"
 
         # 计算本月工作日天数
@@ -211,8 +214,8 @@ main() {
         fi
     fi
 
-    # 月底提醒
-    if [ "$current_day" = "$last_day" ]; then
+    # 月底提醒（规则指定了别的模板时跳过本分支）
+    if [ "$current_day" = "$last_day" ] && { [ -z "$only_template" ] || [ "$only_template" = "monthly_end" ]; }; then
         log_info "📅 触发月底提醒"
 
         # 动态计算下个月信息

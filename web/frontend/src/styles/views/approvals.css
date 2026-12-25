@@ -21,6 +21,28 @@
   word-break: break-word;
 }
 
+.apr-time {
+  white-space: nowrap;
+}
+
+/* 操作列保持单行：决策时间已在展开详情里展示，详情由整行点击展开 */
+.apr-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  white-space: nowrap;
+}
+
+.apr-actions .t-button {
+  flex-shrink: 0;
+}
+
+.apr-actions .muted-caption {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .apr-expanded-row {
   padding: 8px 0 12px;
 }

@@ -1,8 +1,5 @@
 import { BaseService } from './base-service';
 import type {
-  LogsResponse,
-  LogContentResponse,
-  LogResult,
   LogRowsParams,
   LogRowsResponse,
   LogDetailResponse,
@@ -10,18 +7,9 @@ import type {
 
 /**
  * 日志服务管理类
- * @description 封装日志相关的 API 接口，提供库来源列表、日志记录分页、单条详情与清空能力
+ * @description 封装日志相关的 API 接口，提供日志记录分页与单条详情读取能力
  */
 export class LogService extends BaseService {
-  /**
-   * 获取日志来源列表
-   * @returns {Promise<LogsResponse>} 日志来源列表响应
-   * @description 从 hp_run_logs 按 source 聚合出实际存在的来源及条数、正文体积、最近写入时间
-   */
-  fetchLogs = async (): Promise<LogsResponse> => {
-    return this.get<LogsResponse>('/logs');
-  };
-
   /**
    * 分页获取运行日志记录
    * @param {LogRowsParams} params - 分页与筛选参数
@@ -47,27 +35,6 @@ export class LogService extends BaseService {
    */
   fetchLogDetail = async (id: number): Promise<LogDetailResponse> => {
     return this.get<LogDetailResponse>(`/logs/rows/${id}`);
-  };
-
-  /**
-   * 获取指定来源的日志文本
-   * @param {string} source - hp_run_logs.source 原值
-   * @param {number} [lines=200] - 读取的最大条数
-   * @returns {Promise<LogContentResponse>} 渲染后的日志文本响应
-   * @description 供仪表盘日志概览按来源读取库里末尾 N 条记录
-   */
-  fetchLogContent = async (source: string, lines: number = 200): Promise<LogContentResponse> => {
-    return this.get<LogContentResponse>(`/logs/${source}`, { params: { lines } });
-  };
-
-  /**
-   * 清空指定来源的日志记录
-   * @param {string} source - hp_run_logs.source 原值
-   * @returns {Promise<LogResult>} 清空操作结果
-   * @description 删除该来源在 hp_run_logs 中的全部记录
-   */
-  removeLog = async (source: string): Promise<LogResult> => {
-    return this.del<LogResult>(`/logs/${source}`);
   };
 }
 

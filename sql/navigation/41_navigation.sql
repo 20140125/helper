@@ -44,7 +44,7 @@ INSERT IGNORE INTO `hp_nav_groups` (group_key, label_key, icon, sort_order, enab
 
 INSERT IGNORE INTO `hp_nav_items` (route_name, path, label_key, label_zh, icon, group_key, in_menu, sort_order, permission_code, super_admin_only, description, covered_by_tools, enabled) VALUES
   ('dashboard', '/dashboard', 'menu.dashboard', '仪表盘', 'dashboard', 'overview', 1, 10, 'dashboard:view', 0, '守护进程 / Web 服务状态、服务器时间、规则与缓存概览，可启停守护进程', '[\"query_system_status\",\"query_service_status\",\"manage_service\"]', 1),
-  ('rules', '/rules', 'menu.rules', '自定义规则', 'filter', 'features', 0, 20, 'rules:view', 0, '自定义提醒规则的增删改与测试触发', '[\"query_rules\",\"create_rule\",\"manage_rule\"]', 1),
+  ('rules', '/rules', 'menu.rules', '定时提醒', 'filter', 'features', 0, 20, 'rules:view', 0, '定时提醒规则的增删改与测试触发', '[\"query_rules\",\"create_rule\",\"manage_rule\"]', 1),
   ('logs', '/logs', 'menu.logs', '运行日志', 'file-paste', 'operations', 0, 30, 'logs:view', 0, '运行日志记录表格：分页、筛选，点击单条查看日志详情', '[\"query_logs\",\"manage_logs\"]', 1),
   ('config', '/config', 'menu.config', '系统配置', 'setting', 'features', 0, 40, 'config:view', 0, '维护 hp_env_config 运行时配置、管理企业微信机器人与 AI 模型配置', '[\"query_config\",\"update_config\",\"query_webhooks\",\"manage_webhook\"]', 1),
   ('message-templates', '/message-templates', 'menu.messageTemplates', '消息模板', 'chat', 'features', 0, 50, 'templates:view', 0, '推送消息模板的增删改与预览', '[\"query_message_templates\"]', 1),

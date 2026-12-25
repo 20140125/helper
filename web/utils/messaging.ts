@@ -1,6 +1,7 @@
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { getPool } from '@/utils/database/connection';
 import { pushToUser } from './realtime';
+import type { Rule } from '@/types/rule';
 
 /**
  * 实时消息中心存储层
@@ -237,6 +238,39 @@ export const listPendingRulePushes = async (limit: number = 20): Promise<RowData
     'SELECT id, rule_name, content, channel FROM hp_rule_push_logs WHERE broadcasted = 0 ORDER BY id ASC LIMIT ?', [limit],
   );
   return rows;
+};
+
+/** 规则当日推送正文 */
+export interface RuleTodayPush {
+  /** 推送的 Markdown 正文 */
+  content: string;
+  /** 推送时间（YYYY-MM-DD HH:mm:ss） */
+  pushedAt: string;
+}
+
+/**
+ * 读取指定规则今天最后一次推送的正文
+ * @param {Rule} rule - 规则完整信息
+ * @returns {Promise<RuleTodayPush | null>} 今天没有归属明确的推送记录时返回 null
+ * @description 留档来源有两种（custom_rules/sender.sh 的 rule 频道、推送脚本镜像的 wecom 频道），
+ *   早期记录未写 rule_id，且委托脚本推送时 rule_name 取正文首行标题（可能带 emoji 前缀），
+ *   故按「规则 ID → 规则名称完全相同 → 名称包含在标题中」优先匹配当天最近一条。
+ *   刻意不从 hp_run_logs 兜底还原：留档表是唯一数据源，避免已清理的历史正文重新出现
+ */
+export const readTodayRulePush = async (rule: Rule): Promise<RuleTodayPush | null> => {
+  const name = rule.name.trim() || '__empty_rule_name__';
+  const [rows] = await getPool().query<RowDataPacket[]>(
+    "SELECT content, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS pushed_at "
+    + 'FROM hp_rule_push_logs '
+    + 'WHERE created_at >= CURDATE() AND created_at < CURDATE() + INTERVAL 1 DAY '
+    + "AND (rule_id = ? OR rule_name = ? OR rule_name LIKE CONCAT('%', ?, '%')) "
+    + 'ORDER BY CASE WHEN rule_id = ? THEN 0 WHEN rule_name = ? THEN 1 ELSE 2 END, id DESC '
+    + 'LIMIT 1',
+    [rule.id, name, name, rule.id, name],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return { content: String(row.content), pushedAt: String(row.pushed_at) };
 };
 
 /**

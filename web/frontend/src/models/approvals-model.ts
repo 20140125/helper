@@ -104,6 +104,20 @@ export class ApprovalsModel extends BaseModel {
   );
 
   /**
+   * 操作列宽度
+   * @type {ComputedRef<number>}
+   * @description 按当前列表实际出现的操作自适应，返回 0 表示整列隐藏；详情走整行点击，避免操作列留白或出现重复的关闭按钮
+   */
+  actionsWidth: ComputedRef<number> = computed(() => {
+    const rows = this.filteredApprovals.value;
+    if (rows.some((a) => a.status === 'pending')) {
+      return this.isAdmin.value ? 200 : 180;
+    }
+    const canDelete = this.isAdmin.value && rows.some((a) => a.status === 'failed');
+    return canDelete ? 120 : 0;
+  });
+
+  /**
    * 表格列定义
    * @type {ComputedRef<TableColumn[]>}
    * @description 标题取 i18n；args / reason / result 三列内容由视图层用插槽自定义渲染
@@ -111,7 +125,7 @@ export class ApprovalsModel extends BaseModel {
   columns: ComputedRef<TableColumn[]> =
     computed(() => {
       const t = this.localeStore.t.approvals;
-      return [
+      const base: TableColumn[] = [
         { colKey: 'tool', title: t.colTool, width: 160 },
         { colKey: 'user', title: t.colUser, width: 180, ellipsis: true },
         { colKey: 'decided_by', title: t.fieldDecidedBy, width: 180, ellipsis: true },
@@ -120,8 +134,11 @@ export class ApprovalsModel extends BaseModel {
         { colKey: 'status', title: t.colStatus, width: 110 },
         { colKey: 'created_at', title: t.colCreated, width: 165 },
         { colKey: 'result', title: t.colResult, ellipsis: true },
-        { colKey: 'actions', title: t.colActions, width: 240 },
       ];
+      const width = this.actionsWidth.value;
+      return width > 0
+        ? [...base, { colKey: 'actions', title: t.colActions, width }]
+        : base;
     });
 
   // ==============================

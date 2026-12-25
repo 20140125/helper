@@ -104,9 +104,9 @@
           <span v-else class="apr-time muted-caption">—</span>
         </template>
 
-        <!-- 操作：仅待审批单可决策，详情按钮与整行点击共用同一展开状态 -->
+        <!-- 操作：仅待审批单可决策，点击整行展开详情 -->
         <template #actions="{ row }">
-          <div class="apr-actions flex flex-wrap items-center gap-2">
+          <div class="apr-actions">
             <template v-if="row.status === 'pending' && isAdmin">
               <t-button
                 theme="success"
@@ -130,7 +130,6 @@
             <span v-else-if="row.status === 'pending'" class="apr-time muted-caption">
               {{ t.approvals.adminOnly }}
             </span>
-            <span v-else class="apr-time muted-caption">{{ formatTime(row.decided_at) }}</span>
             <t-button
               v-if="row.status === 'failed' && isAdmin"
               theme="danger"
@@ -140,9 +139,6 @@
               @click.stop="removeFailed(row)"
             >
               {{ t.common.delete }}
-            </t-button>
-            <t-button variant="text" theme="primary" size="small" @click.stop="toggleRow(row.id)">
-              {{ expandedRowId === row.id ? t.common.close : t.approvals.viewDetail }}
             </t-button>
           </div>
         </template>
@@ -172,7 +168,6 @@ const {
   counts,
   filteredApprovals,
   actingId,
-  expandedRowId,
   expandedRowKeys,
   columns,
   load,
@@ -180,7 +175,6 @@ const {
   reject,
   removeFailed,
   onRowClick,
-  toggleRow,
   closeDetail,
   formatTime,
   formatArgs,

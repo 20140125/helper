@@ -120,11 +120,21 @@ html[data-app-bg='1'] .page-content::before {
 html[data-app-bg='1'] .card,
 html[data-app-bg='1'] .stat-card,
 html[data-app-bg='1'] .metric-card,
+html[data-app-bg='1'] .rule-card,
+html[data-app-bg='1'] .rule-type-card,
+html[data-app-bg='1'] .entity-card,
 html[data-app-bg='1'] .card:hover,
 html[data-app-bg='1'] .stat-card:hover,
-html[data-app-bg='1'] .metric-card:hover {
+html[data-app-bg='1'] .metric-card:hover,
+html[data-app-bg='1'] .rule-type-card:hover {
   backdrop-filter: none;
   box-shadow: none !important;
+}
+
+/* 背景图模式下状态卡片 hover 仍保留技能库卡片同款轻投影 */
+html[data-app-bg='1'] .rule-card:hover,
+html[data-app-bg='1'] .entity-card:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18) !important;
 }
 
 html[data-app-bg='1'] .topbar {
@@ -155,10 +165,15 @@ html[data-app-bg='1'] .page-content {
   background-color: var(--bg-card) !important;
 }
 
-/* 卡片不再重复铺底色，避免与主内容区叠加后又变成「多一层」的实色块 */
+/* 卡片不再重复铺底色，避免与主内容区叠加后又变成「多一层」的实色块；
+   规则卡片、实体卡片与巡查面板也保持透明，与技能库卡片一致让背景图透出来 */
 html[data-app-bg='1'] .card,
 html[data-app-bg='1'] .stat-card,
-html[data-app-bg='1'] .metric-card {
+html[data-app-bg='1'] .metric-card,
+html[data-app-bg='1'] .rule-card,
+html[data-app-bg='1'] .rule-type-card,
+html[data-app-bg='1'] .entity-card,
+html[data-app-bg='1'] .insp-panel {
   background-color: transparent !important;
 }
 

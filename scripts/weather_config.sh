@@ -237,24 +237,34 @@ send_wecom_message() {
     # 通用群发推送同步留档：交给 Web 端轮询分发到「我的消息」（wecom 频道，可单独关闭）。
     # 只镜像无受众区分的这些通用提醒；指定 webhookIds 的规则由 custom_rules/sender.sh 留档，
     # Web 侧权限审批 / 巡检简报等权限区分内容不经此函数，不会扩散到全体用户。
+    # RULE_LOG_ID 由自定义规则调度器透传：委托脚本推送也能归属到具体规则，供详情页查当天正文。
+    # 并发触发时写入偶发失败，重试 3 次仍失败则给出带原因的错误日志，不再静默丢记录。
     if declare -F db_exec >/dev/null 2>&1; then
         local push_log
-        push_log=$(CONTENT="$message" python3 -c '
+        push_log=$(CONTENT="$message" RULE_LOG_ID="${RULE_LOG_ID:-}" python3 -c '
 import json, os
 content = os.environ.get("CONTENT", "")
 first = next((line.strip() for line in content.splitlines() if line.strip()), "")
 title = first.lstrip("#").strip()[:100] or "企微推送"
 print(json.dumps([{
-    "sql": "INSERT INTO hp_rule_push_logs (rule_name, content, channel, broadcasted) VALUES (?, ?, ?, 0)",
-    "params": [title, content, "wecom"]
+    "sql": "INSERT INTO hp_rule_push_logs (rule_id, rule_name, content, channel, broadcasted) VALUES (?, ?, ?, ?, 0)",
+    "params": [os.environ.get("RULE_LOG_ID", ""), title, content, "wecom"]
 }], ensure_ascii=False))
 ' 2>/dev/null)
         if [ -n "$push_log" ]; then
-            if ! printf '%s' "$push_log" | db_exec >/dev/null 2>&1; then
+            local attempt ok=1 db_err=''
+            for attempt in 1 2 3; do
+                if db_err=$(printf '%s' "$push_log" | db_exec 2>&1 >/dev/null); then
+                    ok=0
+                    break
+                fi
+                [ "$attempt" -lt 3 ] && sleep 1
+            done
+            if [ "$ok" -ne 0 ]; then
                 if command -v log_error >/dev/null 2>&1; then
-                    log_error "[长链接推送] 企微推送内容入库失败"
+                    log_error "[长链接推送] 企微推送内容入库失败（重试 3 次）[${RULE_LOG_ID:-<unknown>}]: ${db_err}"
                 else
-                    echo "[$(date '+%Y-%m-%d %H:%M:%S')] ❌ [长链接推送] 企微推送内容入库失败" >&2
+                    echo "[$(date '+%Y-%m-%d %H:%M:%S')] ❌ [长链接推送] 企微推送内容入库失败（重试 3 次）: ${db_err}" >&2
                 fi
             fi
         fi

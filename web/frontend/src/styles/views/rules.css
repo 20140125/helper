@@ -1,0 +1,116 @@
+@import "@/styles/common.css";
+
+.rule-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 4px 4px 24px;
+}
+
+.rule-detail__hero {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+}
+
+.rule-detail__title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  word-break: break-all;
+  color: var(--text-primary);
+}
+
+.rule-detail__tags {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.rule-detail__chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.rule-detail__chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.rule-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px 20px;
+}
+
+.rule-detail__row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rule-detail__label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+}
+
+.rule-detail__value {
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+
+.rule-detail__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rule-detail__content {
+  max-height: 40vh;
+  overflow: auto;
+  padding: 16px 18px;
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+  border-radius: 12px;
+  background: var(--bg-secondary, rgba(0, 0, 0, 0.04));
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary, var(--text-muted));
+}
+
+.rule-detail__content-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rule-detail__content-time {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 执行内容按 Markdown 渲染，容器改用普通换行，避免把标签间换行显示成空行 */
+.rule-detail__content--md {
+  white-space: normal;
+}
+
+/* 加载中 / 无内容时用弱化文字，避免和内容正文一样抢眼 */
+.rule-detail__content--hint {
+  color: var(--text-muted);
+}

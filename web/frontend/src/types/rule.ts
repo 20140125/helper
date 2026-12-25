@@ -61,6 +61,9 @@ export type RuleResult = ApiResponse;
 /** 规则测试结果 */
 export type RuleTestResult = ApiResponse<{ stdout: string; stderr: string }>;
 
+/** 规则今日推送内容响应 */
+export type RuleTodayPushResponse = ApiResponse<{ content: string; pushedAt: string }>;
+
 /** 规则表单的扁平化数据结构 */
 export interface RuleFlatFormData {
   name: string;

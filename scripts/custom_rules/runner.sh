@@ -9,7 +9,10 @@
 #
 # 调度策略：
 #   1. 有 template_id 且在 TEMPLATE_SCRIPT_MAP 中
-#      → 委托给对应脚本执行
+#      → 委托给对应脚本执行，并用 RULE_TEMPLATE_ID 指定本次只发该模板；
+#        一个脚本映射多个模板时（月初/月底、假期倒计时/进行中/最后一天、生日/生日倒计时），
+#        脚本仍按当天状态判断，但只发规则指定的模板，避免多条规则重复推送。
+#        手动触发不带 RULE_TEMPLATE_ID，保持脚本按当天状态全量判断的原有行为。
 #   2. 有 template_id 但无独立脚本
 #      → 本地渲染模板消息（template_renderer.sh）
 #   3. 无 template_id
@@ -21,7 +24,7 @@
 #   template_renderer.sh - build_template_message_local
 #
 # 作者：智能提醒系统
-# 更新：2026-03-24
+# 更新：2026-12-25
 # ======================================
 
 # ======================================
@@ -43,7 +46,7 @@ declare -A TEMPLATE_SCRIPT_MAP=(
     ["lunch"]="workday_manager.sh:lunch"
     ["evening"]="workday_manager.sh:evening"
     ["adjustment"]="workday_manager.sh:adjust"
-    # birthday_reminder.sh（check 会自动判断发送 birthday / birthday_countdown）
+    # birthday_reminder.sh（规则用 RULE_TEMPLATE_ID 指定 birthday / birthday_countdown，手动触发时自动判断）
     ["birthday"]="birthday_reminder.sh:check"
     ["birthday_countdown"]="birthday_reminder.sh:check"
     # festival_greetings.sh（festival_all = 一次跑完节日/农历/节气/特殊节日，脚本内部判断当天有没有）
@@ -52,7 +55,7 @@ declare -A TEMPLATE_SCRIPT_MAP=(
     ["lunar_festival"]="festival_greetings.sh:lunar"
     ["solar_term"]="festival_greetings.sh:solar_term"
     ["special_day"]="festival_greetings.sh:special"
-    # holiday_countdown.sh（main 函数统一判断 countdown/progress/end）
+    # holiday_countdown.sh（main 按当天状态判断 countdown/progress/end，规则只发指定模板）
     ["holiday_countdown"]="holiday_countdown.sh:"
     ["holiday_progress"]="holiday_countdown.sh:"
     ["holiday_end"]="holiday_countdown.sh:"
@@ -60,7 +63,7 @@ declare -A TEMPLATE_SCRIPT_MAP=(
     ["weekend"]="weekly_summary.sh:"
     # tools/commute_card.sh：家↔公司驾车通勤卡片（方向按触发时间自动判断）
     ["commute"]="tools/commute_card.sh:"
-    # monthly_reminder.sh（main 函数统一判断 monthly_start/monthly_end）
+    # monthly_reminder.sh（main 按当天状态判断 monthly_start/monthly_end，规则只发指定模板）
     ["monthly_start"]="monthly_reminder.sh:"
     ["monthly_end"]="monthly_reminder.sh:"
     # update-tools/send_annual_report.sh（自定义规则无参数触发，脚本自己读库核对数据状态）
@@ -118,6 +121,7 @@ declare -A TEMPLATE_SCRIPT_MAP=(
 #   $7 - template_id（可选）
 #   $8 - custom_content（true 时直接用 message，false 时用模板）
 #   $9 - output_mode（text=数据文本【默认】/ card=图片卡片，仅对卡片技能生效）
+#   $10 - rule_id（规则 ID，写入推送留档用于详情页归属，可选）
 # 返回：
 #   成功：返回 0
 #   失败：返回 1
@@ -132,6 +136,7 @@ run_rule() {
     local template_id="${7:-}"
     local custom_content="${8:-false}"
     local output_mode="${9:-text}"
+    local rule_id="${10:-}"
 
     log_info "▶ 触发规则: ${name}"
 
@@ -166,7 +171,7 @@ run_rule() {
                     && skill_text_supported "$template_id"; then
                     content=$(render_skill_text "$template_id")
                     if [ -n "$content" ]; then
-                        send_wecom_message "$content" "$webhook_ids"
+                        send_wecom_message "$content" "$webhook_ids" "$name" "$rule_id"
                         return $?
                     fi
                     log_warning "  ⚠️ 文本渲染未产出内容，回退卡片模式"
@@ -183,13 +188,14 @@ run_rule() {
                         export PUSH_CARD_IMAGE=1
                         export SKILL_CARD_SEND_ON_WECHAT=true
                         export RULE_WEBHOOK_IDS="${webhook_ids:-}"
+                        export RULE_LOG_ID="$rule_id"
                         if [ "$template_id" = "weather_alert_card" ]; then
                             export CRON_MODE=1
                         fi
                         bash "$script_path" ${sub_cmd:+"$sub_cmd"}
                     ) || rc=$?
                 else
-                    out=$(export RULE_WEBHOOK_IDS="${webhook_ids:-}"; bash "$script_path" ${sub_cmd:+"$sub_cmd"}) || rc=$?
+                    out=$(export RULE_WEBHOOK_IDS="${webhook_ids:-}" RULE_TEMPLATE_ID="$template_id" RULE_LOG_ID="$rule_id"; bash "$script_path" ${sub_cmd:+"$sub_cmd"}) || rc=$?
                 fi
                 [ -n "$out" ] && log_info "  📄 脚本输出: ${out}"
                 if [ "$rc" -ne 0 ]; then
@@ -221,5 +227,5 @@ run_rule() {
         return 1
     fi
 
-    send_wecom_message "$content" "$webhook_ids" "$name"
+    send_wecom_message "$content" "$webhook_ids" "$name" "$rule_id"
 }

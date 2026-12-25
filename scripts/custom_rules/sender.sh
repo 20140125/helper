@@ -31,6 +31,7 @@ send_wecom_message() {
     local rule_id="${4:-}"
 
     # 推送内容入库：作为长链接分发队列，无论企微推送成败都留档
+    # 幂等失败重试 3 次：并发触发时 ts-node CLI 偶发启动/连接失败，静默丢记录会让详情页查不到当天正文
     if declare -F db_exec >/dev/null 2>&1; then
         local push_log
         push_log=$(CONTENT="$message" RULE_NAME="$rule_name" RULE_ID="$rule_id" WEBHOOK_IDS="$webhook_ids" python3 -c '
@@ -40,8 +41,15 @@ print(json.dumps([{
     "params": [os.environ.get("RULE_ID", ""), os.environ.get("RULE_NAME", ""), os.environ.get("CONTENT", ""), os.environ.get("WEBHOOK_IDS", "")]
 }], ensure_ascii=False))
 ' 2>/dev/null)
-        printf '%s' "$push_log" | db_exec >/dev/null 2>&1 \
-            || log_error "[长链接推送] 规则提醒内容入库失败"
+        local attempt ok=1 db_err=''
+        for attempt in 1 2 3; do
+            if db_err=$(printf '%s' "$push_log" | db_exec 2>&1 >/dev/null); then
+                ok=0
+                break
+            fi
+            [ "$attempt" -lt 3 ] && sleep 1
+        done
+        [ "$ok" -eq 0 ] || log_error "[长链接推送] 规则提醒内容入库失败（重试 3 次）[${rule_id:-<unknown>}]: ${db_err}"
     fi
 
     if [ -z "$WECOM_WEBHOOKS" ]; then

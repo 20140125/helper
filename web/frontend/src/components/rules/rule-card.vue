@@ -1,7 +1,8 @@
 <template>
   <div
     class="rule-card"
-    :class="{ 'rule-card--disabled': disabled, 'rule-card--testing': testing, 'rule-card--has-result': result }"
+    :class="{ 'rule-card--enabled': enabled && !disabled, 'rule-card--disabled': disabled, 'rule-card--testing': testing, 'rule-card--has-result': result }"
+    @click="$emit('detail')"
   >
     <!-- 顶部渐变装饰线（hover 时显示） -->
     <div class="rule-card__top-line" />
@@ -10,7 +11,7 @@
     <div class="flex items-start justify-between gap-2 mb-3">
       <div class="flex items-center gap-2 flex-1 min-w-0">
         <!-- 拖拽排序把手（仅有编辑权限时显示，作为 Sortable 的 handle） -->
-        <span v-if="showActions" class="rule-card__drag-handle u-drag-handle" :title="t.rules.dragSortHint">
+        <span v-if="showActions" class="rule-card__drag-handle u-drag-handle" :title="t.rules.dragSortHint" @click.stop>
           <t-icon name="drag-move" size="14px" />
         </span>
         <span class="rule-card__icon">{{ icon }}</span>
@@ -26,12 +27,13 @@
           {{ executedToday ? t.rules.executedToday : t.rules.notExecutedToday }}
         </t-tag>
         <t-tag :theme="tagTheme" variant="light" size="small">{{ tagLabel }}</t-tag>
-        <t-switch
-          v-if="showActions"
-          :value="enabled"
-          size="small"
-          @change="(val: boolean) => $emit('toggle', val)"
-        />
+        <span v-if="showActions" class="flex items-center" @click.stop>
+          <t-switch
+            :value="enabled"
+            size="small"
+            @change="(val: boolean) => $emit('toggle', val)"
+          />
+        </span>
       </div>
     </div>
 
@@ -64,14 +66,15 @@
 
     <!-- 脚本执行结果 -->
     <transition name="result">
-      <script-result
-        v-if="result"
-        :t="t"
-        :result="result"
-        :label="name"
-        :stdout="result.stdout"
-        @clear="$emit('clearResult')"
-      />
+      <div v-if="result" @click.stop>
+        <script-result
+          :t="t"
+          :result="result"
+          :label="name"
+          :stdout="result.stdout"
+          @clear="$emit('clearResult')"
+        />
+      </div>
     </transition>
 
     <!-- 底部：更新时间 + 操作按钮 -->
@@ -80,7 +83,7 @@
         <span v-if="created_at" :title="t.rules.createdAt + ': ' + created_at">🕐 {{ created_at }}</span>
         <span v-if="updated_at" :title="t.rules.updatedAt + ': ' + updated_at">✏️ {{ updated_at }}</span>
       </div>
-      <div v-if="showActions" class="flex items-center gap-1">
+      <div v-if="showActions" class="flex items-center gap-1" @click.stop>
         <t-tooltip :content="t.common.test">
           <t-button
             variant="text"
@@ -178,6 +181,8 @@ withDefaults(defineProps<{
 });
 
 defineEmits<{
+  /** 点击卡片空白处查看规则详情 */
+  (e: 'detail'): void;
   /** 切换启用状态，参数为新状态 */
   (e: 'toggle', val: boolean): void;
   /** 点击测试按钮 */

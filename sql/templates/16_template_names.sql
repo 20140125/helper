@@ -30,7 +30,6 @@ INSERT INTO `hp_template_names` (`template_key`, `display_name`) VALUES
   ('holiday_countdown', ' ⏰ 假期倒计时') ,
   ('holiday_progress', ' 🏖️ 假期进行中') ,
   ('holiday_end', ' ⚠️ 假期最后一天') ,
-  ('custom_rule', ' 📌 自定义规则') ,
   ('special_day', ' 🎉 特殊日期') ,
   ('update_report', ' 🎊 年度更新报告') ,
   ('weather_card_gen', ' 🌤️ 天气卡片') ,

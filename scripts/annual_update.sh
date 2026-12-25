@@ -8,7 +8,10 @@
 #   1. 获取国务院节假日数据并保存到 hp_holiday_data
 #   2. 生成公司定制版节假日配置文件（自动识别春节前调休日应用公司特别假政策）
 #   3. 更新月份配置数据（动态计算闰年2月天数）
-#   4. 发送企业微信更新通知
+#
+# 更新报告推送不在本脚本内：由自定义规则「年度更新数据推送」
+#   （date 01-01 07:55，template_id=update_report）经 custom_rules/runner.sh
+#   委托 update-tools/send_annual_report.sh 读库核对后推送。
 #
 # 已无需年度更新的模块（运行时动态计算）：
 #   - 24节气：使用 date_utils.py solar_term 天文算法
@@ -25,7 +28,7 @@
 #   - 如遇API失败，可手动补充JSON数据后重新运行
 # 
 # 作者：智能提醒系统
-# 更新：2026-11-28
+# 更新：2026-12-25
 # ======================================
 
 # 获取脚本所在目录，加载项目路径配置
@@ -35,7 +38,7 @@ source "${SCRIPT_DIR}/project_config.sh"
 # 业务表读写通道（放在 project_config.sh 之后）
 source "${PROJECT_DIR}/cache_db.sh"
 
-# 加载统一配置（包含 TZ 和 WECOM_WEBHOOK）
+# 加载统一配置（包含 TZ，日期计算需要项目时区）
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
 
 # 日志来源标识（仅用于推导 hp_run_logs 的 source，不创建文件）
@@ -152,26 +155,12 @@ log_success "月份配置更新完成（状态: $month_config_status）"
 
 
 # ======================================
-# 功能4: 发送更新通知
+# 更新报告推送改由自定义规则定义
 # ======================================
-# 说明：
-#   - 调用独立工具文件发送更新通知
-#   - 生成更新报告（Markdown格式）
-#   - 发送到企业微信群（如已配置Webhook）
-#   - 输出详细的更新摘要到日志
-# ======================================
-
-log_info "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-log_info "【4️⃣  发送更新通知】"
-log_info "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-
-# 调用独立工具文件发送更新通知
-log_info "🔧 调用独立工具发送更新通知..."
-if "${PROJECT_DIR}/update-tools/send_update_notification.sh" "$NEXT_YEAR" "$holiday_config_status" "" "$month_config_status" "$WECOM_WEBHOOK"; then
-    log_success "更新通知发送成功"
-else
-    log_warning "更新通知发送失败或未配置Webhook"
-fi
+# 本脚本只负责数据更新，不再直接发企业微信通知：
+#   「年度更新数据推送」规则（update_report 模板）委托 send_annual_report.sh
+#   自行读库核对状态后推送，避免年度调度器与规则各发一次。
+log_info "📋 更新报告由自定义规则「年度更新数据推送」推送，本脚本不发送消息"
 
 # ======================================
 # 脚本执行总结

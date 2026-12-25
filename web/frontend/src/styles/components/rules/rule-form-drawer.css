@@ -1,0 +1,35 @@
+@import "@/styles/common.css";
+
+.rule-form-preview {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+}
+
+.rule-form-preview__label {
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+}
+
+.rule-form-preview__body {
+  max-height: 40vh;
+  overflow: auto;
+  padding: 16px 18px;
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+  border-radius: 12px;
+  background: var(--bg-secondary, rgba(0, 0, 0, 0.04));
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-secondary, var(--text-muted));
+}
+
+.rule-form-preview__body--hint {
+  color: var(--text-muted);
+}
+
+.rule-form-preview__body :deep(.markdown-preview-wrap) {
+  height: auto;
+}

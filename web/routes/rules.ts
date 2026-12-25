@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { readRules, writeRules, runScript, formatDate, returnResponse, ErrorCode } from './utils';
+import { readTodayRulePush } from '@/utils/messaging';
 import { Rule, CreateRuleBody, VALID_TYPES, VALID_OUTPUT_MODES } from '@/types/rule';
 
 const router = Router();
@@ -176,6 +177,31 @@ router.delete('/:id', async (req, res) => {
     return returnResponse(res, ErrorCode.SUCCESS, {}, '规则已删除');
   } catch (error) {
     return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, error instanceof Error ? error.message : '删除规则失败');
+  }
+});
+
+/**
+ * 获取指定规则今日最近一次推送的正文
+ * @route GET /rules/:id/push-content
+ * @param {string} req.params.id - 规则 ID
+ * @returns {{ code: number; data: { content: string; pushedAt: string } }} 今日推送正文与时间，无记录时均为空串
+ * @description 从 hp_rule_push_logs 读当天留档；旧记录未写 rule_id 时按规则名称精确/包含匹配
+ */
+router.get('/:id/push-content', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const rules = await readRules();
+    const rule = rules.find((r) => r.id === id);
+    if (!rule) {
+      return returnResponse(res, ErrorCode.NOT_FOUND, {}, '规则不存在');
+    }
+    const pushed = await readTodayRulePush(rule);
+    return returnResponse(res, ErrorCode.SUCCESS, {
+      content: pushed?.content ?? '',
+      pushedAt: pushed?.pushedAt ?? '',
+    }, 'success');
+  } catch (error) {
+    return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, (error as Error).message);
   }
 });
 

@@ -1,6 +1,18 @@
 .rule-card {
   position: relative;
+  cursor: pointer;
   transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+/* 启用状态条跟随主题主色：切换亮暗 / 护眼 / 自定义主题时一起变色 */
+.rule-card--enabled {
+  border-left: 3px solid var(--accent-primary);
+}
+
+/* 与技能库卡片一致的 hover 反馈：主色描边 + 轻投影 */
+.rule-card:hover {
+  border-color: var(--accent-primary);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
 }
 
 .rule-card--testing {

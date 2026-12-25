@@ -97,7 +97,7 @@ scripts/
     ├── get_holidays.sh             # 获取国务院节假日原始数据
     ├── generate_holiday_config.sh  # 生成节假日配置（含公司特别假）
     ├── update_month_config.sh      # 更新月度配置
-    ├── send_update_notification.sh # 发送更新完成通知（annual_update.sh 调，需状态参数）
+    ├── send_update_notification.sh # 发送更新完成通知（手动触发工具，需状态参数）
     └── send_annual_report.sh       # 读库核对年度数据状态并推送（自定义规则触发，无参数）
 
 └── tools/                      # 信息卡片脚本（输出 PNG，走图片推送）
@@ -318,7 +318,7 @@ graph TB
     annual_update --> get_holidays["get_holidays.sh<br/>获取国务院节假日"]
     annual_update --> gen_holiday["generate_holiday_config.sh<br/>生成节假日配置"]
     annual_update --> upd_month["update_month_config.sh<br/>更新月份配置"]
-    annual_update --> send_notify["send_update_notification.sh<br/>发送更新通知"]
+    annual_rule["自定义规则「年度更新数据推送」"] --> annual_report["send_annual_report.sh<br/>读库核对并推送更新报告"]
 
     view_logs["view_logs.sh<br/>日志查看入口"]
     view_logs --> vl_config["log_config.sh"]
@@ -329,7 +329,7 @@ graph TB
     classDef update fill:#00b894,color:#fff,stroke:#00a381
     classDef tools fill:#b2bec3,color:#333,stroke:#636e72
 
-    class annual_update,get_holidays,gen_holiday,upd_month,send_notify update
+    class annual_update,get_holidays,gen_holiday,upd_month,annual_rule,annual_report update
     class view_logs,vl_config,vl_viewer,vl_reporter,vl_cleaner tools
 ```
 
@@ -391,18 +391,18 @@ cp web/.env.example web/.env
 | 00:05 | 清理旧标记文件 | `reminder_daemon.sh` |
 | 01:00 | 预获取当天数据（天气/黄历/星座/历史，星座按周期闸门去重） | `daily_data_manager.sh prefetch` |
 | 07:55 | 备用数据预获取（保险机制） | `reminder_daemon.sh` |
-| 08:00 | 早安提醒（模板 `morning`） | `custom_rules.sh` |
-| 08:00 | 节假日祝福（模板 `holiday`） | `custom_rules.sh` |
-| 08:00 | 农历节日提醒（模板 `lunar_festival`） | `custom_rules.sh` |
-| 08:00 | 特殊节日提醒（模板 `special_day`） | `custom_rules.sh` |
-| 08:00 | 二十四节气（模板 `solar_term`） | `custom_rules.sh` |
-| 08:00 | 月度提醒（月初/月底，模板 `monthly_start`） | `custom_rules.sh` |
+| 08:00 | 早安问候（模板 `morning`） | `custom_rules.sh` |
+| 08:00 | 节日祝福（模板 `holiday`） | `custom_rules.sh` |
+| 08:00 | 农历节日（模板 `lunar_festival`） | `custom_rules.sh` |
+| 08:00 | 特殊日期（模板 `special_day`） | `custom_rules.sh` |
+| 08:00 | 节气提醒（模板 `solar_term`） | `custom_rules.sh` |
+| 08:00 | 月初提醒（模板 `monthly_start`） | `custom_rules.sh` |
 | 08:00 | 假期倒计时（模板 `holiday_countdown`） | `custom_rules.sh` |
 | 09:00 | 生日祝福（模板 `birthday`） | `custom_rules.sh` |
 | 12:00 | 午餐提醒（模板 `lunch`） | `custom_rules.sh` |
-| 18:00 | 下班提醒（模板 `evening`） | `custom_rules.sh` |
-| 18:00 | 明日调休预告（仅明天补班时发，模板 `adjustment`） | `custom_rules.sh` |
-| 18:30 | 每周总结报告（最后工作日 + 放假周跳过，模板 `weekend`） | `custom_rules.sh` |
+| 18:00 | 晚间问候（模板 `evening`） | `custom_rules.sh` |
+| 18:00 | 调休提醒（仅明天补班时发，模板 `adjustment`） | `custom_rules.sh` |
+| 18:30 | 周末问候（最后工作日 + 放假周跳过，模板 `weekend`） | `custom_rules.sh` |
 | 定时 | 其它自定义规则 | `custom_rules.sh` |
 | 12-31 23:59 | 年度数据更新 | `annual_update.sh` |
 
@@ -494,6 +494,7 @@ bash scripts/tools/card.sh "github trending"
 约定与边界：
 
 - 卡片技能类的 template_id 与 `scripts/tools/` 下脚本文件名（去 .sh）一致，映射见 `scripts/custom_rules/runner.sh` 的 `TEMPLATE_SCRIPT_MAP`
+- 一个模板一条规则：runner 委托提醒类脚本时 export `RULE_TEMPLATE_ID`，脚本按当天状态判断但只发该模板（月初/月底、假期倒计时/进行中/最后一天、生日/生日倒计时各自独立），多条规则不会重复推送；手动触发脚本时无此变量，仍按当天状态全量判断
 - 卡片脚本由 runner 统一开 `PUSH_CARD_IMAGE=1` + `SKILL_CARD_SEND_ON_WECHAT=true` 闸门（脚本在子 shell 中执行，开关不外泄）；`weather_alert_card` 额外置 `CRON_MODE=1`，无异常天气时静默跳过
 - 卡片推送走 `msgtype=image`，发给**全部已配置 webhook**（规则上的 `webhookIds` 对卡片类不生效）
 - `qrcode`（content 必填）与 `diagram_card`（spec 必填）未纳入映射——参数无法在规则里表达
@@ -508,9 +509,8 @@ bash scripts/tools/card.sh "github trending"
 1. 获取国务院节假日数据 → `hp_holiday_data` 业务表
 2. 生成公司节假日配置 → `holiday_config.sh`（自动识别公司特别假）
 3. 更新月份配置 → `hp_month_config` 业务表
-4. 更新 24 节气数据（运行时动态计算）
-5. 更新农历节日数据（运行时动态计算）
-6. 发送企业微信更新通知
+
+24 节气与农历节日运行时动态计算，无需更新；企业微信更新报告不再由本流程发送，改由自定义规则「年度更新数据推送」（`update_report` 模板 → `send_annual_report.sh` 读库核对）在 1 月 1 日推送。
 
 ---
 
