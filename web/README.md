@@ -14,6 +14,8 @@
 
 ## 快速启动
 
+> macOS 开发机或需要对齐生产 Linux 时，用仓库根的 Docker 环境（见 [根 README](../README.md)「用 Docker 启动」），无需在本机安装下列依赖。
+
 ### 生产模式
 
 ```bash

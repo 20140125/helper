@@ -49,6 +49,8 @@
 | Node.js | ≥ 16 | Web 管理界面 |
 | curl | 任意 | API 请求 |
 
+> 以下初始化步骤适用于 Linux 生产机 / 宿主机开发；macOS 开发机改用 Docker 环境对齐生产 Linux，见 [README](README.md)「用 Docker 启动」。
+
 ### 初始化步骤
 
 ```bash

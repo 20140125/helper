@@ -8,6 +8,8 @@
 
 ## 快速开始
 
+> 以下命令在 Linux 生产机或容器内执行；macOS 开发机缺 `flock` 与 GNU 工具链，改用 [根 README](../README.md) 的 Docker 环境，在 `app` 容器内执行相同命令。
+
 ```bash
 # 守护进程管理（reminder_daemon + annual_scheduler 一起管理）
 bash scripts/daemon.sh start          # 启动

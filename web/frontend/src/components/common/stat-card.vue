@@ -4,43 +4,43 @@
     :class="[`stat-card--${theme}`, clickable ? 'cursor-pointer' : '']"
     v-bind="clickable ? { onClick: handleClick } : {}"
   >
-    <div class="flex items-start justify-between flex-1">
-      <div class="flex-1 min-w-0">
-        <!-- 标签 -->
-        <p class="stat-label">{{ label }}</p>
+    <div class="flex-1 min-w-0">
+      <!-- 标签 -->
+      <p class="stat-label">{{ label }}</p>
 
-        <!-- 主值区域 -->
-        <div class="flex items-center justify-between gap-2 mt-3 flex-wrap">
-          <!-- 主值 -->
-          <p
-            class="stat-value stat-number-glow flex-shrink-0"
-            :style="{ color: valueColorComputed }"
-          >
-            {{ value }}
-          </p>
+      <!-- 主值区域：主值在左、补充信息在右，始终保持左右布局并铺满整卡宽度 -->
+      <div class="flex items-center justify-between gap-2 mt-6">
+        <!-- 主值 -->
+        <p
+          class="stat-value stat-number-glow flex-shrink-0"
+          :style="{ color: valueColorComputed }"
+        >
+          {{ value }}
+        </p>
 
-          <!-- PID 列表 / 自定义右侧内容 -->
+        <!-- PID 列表 / 自定义右侧内容 -->
+        <div v-if="$slots['value-extra']" class="stat-value-extra">
           <slot name="value-extra" />
         </div>
-
-        <!-- 描述文字 -->
-        <p v-if="desc" class="stat-desc mt-1.5">{{ desc }}</p>
-
-        <!-- 额外内容插槽（标签、路径、按钮等） -->
-        <slot name="extra" />
       </div>
 
-      <!-- 右上角图标 -->
-      <div
-        class="stat-icon-wrap"
-        :style="iconWrapStyle"
-      >
-        <t-icon
-          :name="icon"
-          :style="iconStyleComputed"
-          size="22px"
-        />
-      </div>
+      <!-- 描述文字 -->
+      <p v-if="desc" class="stat-desc mt-1.5">{{ desc }}</p>
+
+      <!-- 额外内容插槽（标签、路径、按钮等） -->
+      <slot name="extra" />
+    </div>
+
+    <!-- 右上角图标：浮层不占内容列宽，图标下方的空间由内容区使用 -->
+    <div
+      class="stat-icon-wrap"
+      :style="iconWrapStyle"
+    >
+      <t-icon
+        :name="icon"
+        :style="iconStyleComputed"
+        size="22px"
+      />
     </div>
   </div>
 </template>

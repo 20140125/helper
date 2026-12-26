@@ -44,9 +44,11 @@ source "${PROJECT_DIR}/log_utils.sh"
 # 外部数据源切换：不再引入 api_archive.sh / cached_curl 归档链路。
 # 子模块自包含 json_get_* 轻量解析，读写统一走 external_data/store.sh。
 
-# 聚合数据API配置：老黄历与万年历接口统一使用 JUHE_ALMANAC_KEY
+# 老黄历用 JUHE_ALMANAC_KEY；万年历 calendar/day、calendar/month 是聚合数据的独立接口，
+# 需单独申请 KEY（用老黄历 KEY 会返回 error_code=10001「错误的请求KEY」）。
+# 在系统配置页配置 JUHE_CALENDAR_API_KEY 后，下面两个 channel 会自动纳入采集。
 JUHE_ALMANAC_API_KEY="${JUHE_ALMANAC_KEY:-}"
-JUHE_CALENDAR_API_KEY="${JUHE_ALMANAC_KEY:-}"
+JUHE_CALENDAR_API_KEY="${JUHE_CALENDAR_API_KEY:-}"
 
 # ======================================
 # 加载子模块（规范：主脚本+同名子目录）
@@ -70,10 +72,18 @@ main() {
         collect)
             # 定时抓取：3 个 almanac 子源逐个写库（source=almanac，channel 区分），
             # 单个失败不中断其余，最后统一汇报
-            local ok=0 fail=0 out
+            local ok=0 fail=0 skip=0 out
+            local subs=(collect_laohuangli)
+            # 未申请万年历接口 KEY 时跳过两个 channel，不把上游授权问题记成采集失败
+            if [ -n "$JUHE_CALENDAR_API_KEY" ]; then
+                subs+=(collect_calendar_day collect_calendar_month)
+            else
+                skip=2
+                log_info "未配置 JUHE_CALENDAR_API_KEY，跳过 calendar_day / calendar_month（万年历接口需单独申请 KEY）"
+            fi
             # collect 分支统一开启全字段写入；3 个子模块独立 collect 时也各自设置
             export FULL_FIELDS=1
-            for sub in collect_laohuangli collect_calendar_day collect_calendar_month; do
+            for sub in "${subs[@]}"; do
                 if out="$($sub)"; then
                     log_success "[${sub}] ${out:-成功}"
                     ok=$((ok + 1))
@@ -82,7 +92,7 @@ main() {
                     fail=$((fail + 1))
                 fi
             done
-            printf 'source=almanac channels_ok=%s channels_fail=%s\n' "$ok" "$fail"
+            printf 'source=almanac channels_ok=%s channels_fail=%s channels_skip=%s\n' "$ok" "$fail" "$skip"
             log_info "======================================"
             [ "$fail" -eq 0 ] && exit 0 || exit 1
             ;;

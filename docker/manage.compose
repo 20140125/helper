@@ -1,0 +1,39 @@
+# 中文 Docker 管理面板（Arcane），独立于项目主栈运行
+# 启动：从仓库根目录执行 docker compose -f docker/manage.compose up -d
+# 路径：默认取当前目录（PWD），可用 HELPER_REPO_DIR=<仓库绝对路径> 覆盖
+# 说明：用 .compose 扩展名，避免被面板自身扫描成「项目」而出现能停掉自己的入口
+# 访问：http://localhost:3552   账号密码见 docker/manage.env（已 gitignore）
+# 面板通过 docker.sock 拥有宿主机 Docker 控制权，因此只监听 127.0.0.1
+name: helper-panel
+
+services:
+  arcane:
+    image: ghcr.io/getarcaneapp/manager:latest
+    container_name: helper-panel
+    env_file:
+      - ./manage.env
+    environment:
+      ARCANE_APP_URL: http://localhost:3552
+      TZ: Asia/Shanghai
+      PUID: "1000"
+      PGID: "1000"
+      # 额外扫描本仓库目录作为 Compose 项目（路径与宿主机一致，compose 相对路径才可解析）
+      ARCANE_PROJECTS_DIRECTORIES: '[{"path":"${HELPER_REPO_DIR:-${PWD}}","enabled":true}]'
+    ports:
+      - "127.0.0.1:3552:3552"
+    volumes:
+      # Docker Desktop 默认 /var/run/docker.sock；Colima 用 ~/.colima/default/docker.sock
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      - panel-data:/app/data
+      - ${HELPER_REPO_DIR:-${PWD}}:${HELPER_REPO_DIR:-${PWD}}
+    cgroup: host
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "./arcane", "health", "--timeout", "2s"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  panel-data:

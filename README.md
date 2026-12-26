@@ -10,9 +10,13 @@
 
 > 全库初始化由 `sql/knowledge/38_knowledge_docs.sql` 导入（一个文档一条 INSERT）；该种子是初始化快照。服务器落盘备份默认不执行，如需自动备份请在「系统配置 → 定时任务调度」设置服务器落盘备份时间；也可在「数据库管理」页点「备份数据库」直接下载全库备份（不落盘）。
 
+> 架构设计、脚本模块清单、目录结构与 Agent 开发系列均在知识库对应文档（02 系统概述与项目结构、05 提醒脚本体系、09-x Agent 开发系列、09-10 评测与测试）；README 只保留使用说明，贡献与开发规范见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
 ---
 
 ## 快速开始
+
+> 两种运行方式二选一：Linux 生产机按下面 1→3 步；容器方式看「用 Docker 启动」。
 
 ### 1. 配置环境变量
 
@@ -39,66 +43,64 @@ bash scripts/start_web.sh status    # 查看状态
 
 > 开发模式：`cd web && npm install && npx ts-node server.ts`
 
----
+### 用 Docker 启动
 
-## 功能模块
+**1. 准备**：Docker Desktop / Engine 已启动，9527、3001 端口空闲（宿主机已跑 Web 时先 `bash scripts/start_web.sh stop`）。配置唯一入口 `docker/runtime.env`（首次需自建，已 gitignore）：`DB_*` 沿用 `web/.env` 凭据但 `DB_HOST=mysql`，再补 `MYSQL_DATABASE` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_ROOT_PASSWORD` 与 `WEB_PORT` / `VITE_PORT`；可选 `DEV_ADMIN_CODE`（登录验证码）、`APP_REBUILD_FRONTEND`、`ENABLE_WECOM_PUSH`。
 
-### 核心调度
+**2. 启动**
 
-| 脚本 | 功能 |
-|------|------|
-| `daemon.sh` | 守护进程管理（start/stop/restart/status） |
-| `reminder_daemon.sh` | 主守护进程，定时调度所有提醒 |
-| `annual_scheduler.sh` | 年度更新调度 + 日志定期清理 |
+```bash
+docker compose up -d --build       # 首次会建镜像、导入 helper_database.sql 种子、容器内 npm ci
+docker compose ps                  # 等 mysql / app 都变成 healthy
+```
 
-### 提醒功能（子模块化）
+**3. 验证与登录**：访问 http://localhost:9527，登录验证码取 `docker/runtime.env` 的 `DEV_ADMIN_CODE`（超管邮箱由 `hp_env_config.MAIL_USERNAME` 对齐 `hp_users.is_admin`）；未设置 `DEV_ADMIN_CODE` 时走邮件验证码。
 
-| 主入口 | 功能 |
-|--------|------|
-| `workday_manager.sh` | 工作日管理：调休提醒、早安/午餐/下班提醒 |
-| `festival_greetings.sh` | 节日祝福：节假日、农历节日、二十四节气、特殊节日 |
-| `daily_data_manager.sh` | 每日数据：凌晨预获取、查库读取、早安数据组装 |
-| `custom_rules.sh` | 自定义规则：触发判断、模板渲染、消息发送 |
-| `view_logs.sh` | 日志管理：查看/筛选/统计/清理 |
+```bash
+docker compose exec app bash scripts/watchdog.sh status   # 守护进程 / 年度调度器 / Web 状态
+docker compose logs -f app                                # 启动引导 + watchdog；业务日志见 Web「运行日志」
+```
 
-### 独立提醒
+**4. 日常操作**
 
-| 脚本 | 功能 |
-|------|------|
-| `birthday_reminder.sh` | 生日提醒（阳历 + 农历） |
-| `weekly_summary.sh` | 每周五工作总结报告 |
-| `monthly_reminder.sh` | 月初问候 + 月底总结 |
-| `holiday_countdown.sh` | 假期倒计时/进度/余额提醒 |
-| `history_today.sh` | 历史上的今天（维基百科 API） |
-| `inspirational_quotes.sh` | 每日励志语录 |
+| 要做的事 | 怎么做 |
+|---|---|
+| 改前端源码 | `npm run build` 产物是 `web/public`，刷新浏览器即可生效；要在容器内重建，把 `APP_REBUILD_FRONTEND=1` 写入 `docker/runtime.env` 后 `docker compose restart app` |
+| 改后台 TS | 配好 Webhook 会自动重启；否则 `docker compose restart app` |
+| 改 compose / Dockerfile | `docker compose up -d --build` |
+| 连库执行 SQL | `docker compose exec -T mysql mysql ...`；依赖 `mysql` / `mysqldump` 的脚本在 `app` 容器内执行 |
+| 停止 / 重置 | `docker compose down`（数据卷保留）／`docker compose down -v`（删数据卷回到初始种子，先用 `backups/` 备份） |
 
-### 数据获取
+**遇到问题**
 
-| 脚本 | 功能 |
-|------|------|
-| `fetch_real_weather.sh` | 天气 API（聚合数据） |
-| `fetch_real_almanac.sh` | 黄历 API（聚合数据） |
-| `fetch_real_horoscope.sh` | 星座运势 API（聚合数据） |
-| `get_zodiac_sign.sh` | 根据当前日期判断所属星座 |
+- 卡在启动：用 `docker compose ps` 看 `mysql` 是否 healthy，再看 `docker compose logs -f app`；`docker/init-db.sh` 仅在 `mysql-data` 为空时导入种子。
+- 默认屏蔽种子里的企微 webhook，不会向真实群推送；要对齐生产把 `ENABLE_WECOM_PUSH=1` 写进 `docker/runtime.env` 并重建数据卷。
+- 运行时配置唯一真源是 `hp_env_config`，不是 env 文件。镜像版本默认官方 `mysql:8.0`；可选的 8.4 加固镜像见 `docker/mysql-patched.Dockerfile`（8.0 → 8.4 不可逆，先备份）。
 
-### 公共工具
+### 中文管理面板（可选）
 
-| 脚本 | 功能 |
-|------|------|
-| `project_config.sh` | 项目路径自动配置 |
-| `weather_config.sh` | 统一配置（.env 加载、Webhook） |
-| `holiday_config.sh` | 节假日/调休日数据与判断 |
-| `log_utils.sh` / `log_db.sh` | 统一日志工具（JSON/TEXT，全量写入 `hp_run_logs`） |
-| `template_utils.sh` | 消息模板渲染 |
-| `greetings_loader.sh` | 祝福语加载器 |
-| `date_utils.py` | 日期管理（农历互转、工作日计算） |
+Docker Desktop 无官方中文界面，需要中文看容器 / 镜像 / 日志时用独立面板，不改 Docker Desktop 本体。
 
-### 年度更新
+**1. 准备**：首次自建 `docker/manage.env`（已 gitignore），包含 `ARCANE_DEFAULT_ADMIN_PASSWORD` 与 `ARCANE_ENCRYPTION_KEY`；后者丢失后已存密钥无法解密，别删。命令从仓库根目录执行，路径可用 `HELPER_REPO_DIR=<仓库绝对路径>` 覆盖。
 
-| 脚本 | 功能 |
-|------|------|
-| `annual_update.sh` | 年度数据更新（节假日/公司特别假/月份配置，3 步流程；更新报告由自定义规则推送） |
-| `update-tools/` | 更新子工具：节假日获取、配置生成、月度更新、通知 |
+**2. 启动 / 查看 / 停止**
+
+```bash
+docker compose -f docker/manage.compose up -d     # 启动 Arcane
+docker compose -f docker/manage.compose ps        # 状态
+docker compose -f docker/manage.compose down      # 停止（面板数据卷保留）
+```
+
+**3. 使用**：访问 http://localhost:3552，账号 `arcane`，密码取 `docker/manage.env` 的 `ARCANE_DEFAULT_ADMIN_PASSWORD`；首次登录在「账户 → 偏好设置 → 语言与区域」选简体中文（语言偏好跟随账号，不跟随浏览器）。「项目」页可中文查看 / 编辑 compose、服务日志，并执行启动 / 停止 / 重新部署；Colima 等无 GUI 引擎用 `DOCKER_SOCKET` 指向其 socket。项目执行 `docker compose down -v` 不会删掉面板。
+
+> 面板挂了 `docker.sock` 且对仓库目录有读写权限，只监听 `127.0.0.1`，不要改成公网端口。只想看不想改，把仓库挂载加 `:ro`（面板内将无法保存配置或执行部署）。
+
+### 提交 / 构建后自动重启（可选）
+
+面板「系统 → Webhook」的入站 Webhook 只接收、不监听事件；触发端是 `docker/auto-restart.sh`，由 `.git/hooks/post-commit`（不纳入版本库，clone 后需自建）和 `web/frontend/package.json` 的 `postbuild` 调用。
+
+- 首次在面板创建 Webhook 后，把 token 写进 `docker/webhook.env`（已 gitignore，创建时一次性展示）；未配置 / CI / 面板未运行时静默跳过，不会阻塞提交与构建，10 秒节流避免重复触发。
+- 触发返回 202 只代表已接受，结果在面板「活动中心」查看；project/restart 会重启 `mysql` + `app`。compose / Dockerfile 改动仍需 `docker compose up -d --build`。
 
 ---
 
@@ -134,70 +136,6 @@ bash scripts/start_web.sh status    # 查看状态
 
 ---
 
-## 贾维斯 Agent 架构
-
-Web 服务内嵌的运维 Agent「贾维斯」：拿系统真实数据 → 给结论 → 给排障建议。入口有三类：Web 对话、企业微信群消息 / Webhook、无人值守巡检（`inspection-scheduler`）。
-
-### 一次请求的时序
-
-```mermaid
-sequenceDiagram
-    participant U as 用户 / 群消息 / 巡检
-    participant W as chat-webhook
-    participant P as system-prompt 组装
-    participant L as Agent Loop
-    participant T as 工具层（快照）
-    participant D as MySQL 业务表
-    U->>W: 一条消息
-    W->>P: 人设(AI_PERSONA) + 工具名 + 技能索引 + 长期记忆
-    P->>L: system prompt + 历史消息
-    loop 最多 N 轮：只读工具并发、副作用工具串行
-        L->>T: getAvailableTools / buildToolDefinitions
-        T->>D: 读 description / parameters / required_permissions 快照
-        L->>LLM: 工具定义 + 上下文
-        LLM-->>L: tool_calls 或最终正文
-        L->>D: 执行工具（副作用先过 consent / 审批）
-        D-->>L: 结构化结果（注入清洗后回灌）
-    end
-    L->>D: 写 hp_ai_run_traces / hp_ai_messages
-    L-->>U: 结论
-```
-
-### 关键设计取舍
-
-| 取舍 | 做法 | 原因 |
-|------|------|------|
-| 技能渐进式披露 | 说明书正文存 `hp_ai_skill_docs`，常驻提示词只放「技能名 + 一句话说明」，命中后由 `load_skill` 取全文 | 省常驻 token；改技能不改代码、不重启、不发版 |
-| 工具定义入库 | `description` / `parameters` / `required_permissions` 全在技能表，`*-tool.ts` 只剩 `invoke` | 单一真源 + 10 秒轮询热更新 |
-| 并发边界 | 只读工具 `Promise.all` 并发，副作用工具串行 | 查询多为本地 IO；并行推送会放大成重复消息 |
-| 失败自愈 | 参数失败时只保留必填项降级重试；反思轮次与迭代轮次双重上限 | 少烧 token，又避免模型卡死 |
-| 安全护栏 | `user_consent_phrase` 摘录原话、`request_approval` 审批单、提示注入清洗 / 边界 / 告警三层 | 副作用操作不靠模型自觉 |
-| 上下文隔离 | `delegate_task` 子 Agent 独立上下文、只有只读工具 | 大量原始返回不挤占主上下文 |
-| 可观测 | 每次运行写 trace（步骤 / token / 耗时 / 成本），「AI 回话分析」页按步骤、会话、工具汇总复盘 | 能回答"它为什么这么调" |
-
-> 结构化外部数据（`hp_external_batch` / `hp_external_item`）由定时采集器写入，卡片、AI、Web 只读，不再触发网络请求。
-
-### 评测与回归
-
-| 命令 | 作用 |
-|------|------|
-| `cd web && npm run test:tools` | 工具层离线单测：技能 / Schema 快照、权限、consent、参数防御（CI 自动跑） |
-| `npm run eval -- --dry-run` | 评测环境前置检查：种子库、工具定义、样本集，不调 LLM（CI 自动跑） |
-| `npm run eval` | 40 条单轮评测，断言工具选择 / 参数 / consent，并与 `evals/baseline.json` 对比 |
-| `npm run eval -- --update-baseline` | 固化新基线，生成 `evals/baseline.json` 与 `evals/baseline.md` |
-
-改 system prompt、工具描述或模型后跑一次评测，通过率 / 工具选择准确率 / 拒答正确率 / 平均 token 一起看，退化就回滚。CI 的 `web:test` 阶段会起一份 MySQL service、导入 `helper_database.sql` 种子，再跑单测、规范巡检与评测前置检查。
-
-### 5 分钟演示动线
-
-1. `/skill-store` 停用某个技能 → 立刻问贾维斯，技能索引随之变化（改库即生效，无需重启）。
-2. 问「系统整体状态怎么样 / 最近日志有没有 ERROR」→ 观察它并发调用只读工具。
-3. `/ai-chat-admin` 打开这次运行 → 看步骤分析、会话内容、工具汇总与本次消耗。
-4. 让副作用操作走一遍 `request_approval` → 在「AI 审批」页通过后才真正执行。
-5. 跑 `npm run eval`，对照 `evals/baseline.md` 讲评测闭环。
-
----
-
 ## 配置说明
 
 运行时配置的唯一真源是 MySQL `hp_env_config`，由 Web「系统配置」页维护，保存后立即生效；调度类键每轮从库热更新。`web/.env` 只保留 `DB_*` 数据库连接引导配置（缺失时回退 `scripts/.env`，由 `project_config.sh` 解析），不再回写。完整说明见知识库管理页的「03 配置初始化」「环境变量配置」或 [web/README.md](web/README.md)。
@@ -213,31 +151,3 @@ sequenceDiagram
 | `WEB_PORT` | Web 界面端口（默认：9527） |
 
 > **Webhook 配置**已迁移到 Web 管理界面，启动后在「系统配置」页面添加机器人即可。
-
----
-
-## 目录结构
-
-```
-helper/
-├── README.md                  # 本文档
-├── CHANGELOG                  # 变更日志
-├── CONTRIBUTING.md            # 贡献指南
-├── scripts/                   # Shell 脚本（核心业务逻辑）
-│   ├── daemon.sh              # 守护进程管理
-│   ├── reminder_daemon.sh     # 主守护进程
-│   ├── workday_manager.sh     # 工作日管理（含子模块）
-│   ├── festival_greetings.sh  # 节日祝福（含子模块）
-│   ├── daily_data_manager.sh  # 每日数据（含子模块）
-│   ├── custom_rules.sh        # 自定义规则（含子模块）
-│   ├── view_logs.sh           # 日志管理（查库 / 清理，含子模块）
-│   ├── ...                    # 独立提醒 & 工具脚本
-│   └── start_web.sh           # Web 服务管理
-├── web/                       # Web 管理界面（详见 web/README.md）
-├── helper_database.sql        # 数据库初始化入口（SOURCE 聚合器）
-└── sql/                       # 模块化建表 SQL（按业务模块分目录；知识库文档全文种子一个文档一条 INSERT）
-```
-
-> 运行时业务数据全部以 MySQL 业务表为唯一真源，由各领域模块直连读写；`sql/` 下的建表与种子脚本用于全新安装初始化，项目不再有 `.cache/` 缓存文件。读多写少的配置（语言包 / 导航 / RBAC / 接口元数据 / 内容库 / 运行时配置 / 技能字典）由 `web/utils/query-cache` 的进程内 TTL 缓存承接，写操作成功后立即失效、外部改库由 TTL 兜底；消息会话、外部抓取结果等实时数据仍直连库。
-
-> **开发规范**：见 `.codebuddy/skills/` 下的 [Shell 脚本规范](/.codebuddy/skills/helper-scripts-spec/SKILL.md) 和 [全栈开发规范](/.codebuddy/skills/helper-web-spec/SKILL.md)。

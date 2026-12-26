@@ -10,11 +10,12 @@
     :icon-shadow="running ? undefined : '0 0 16px rgba(var(--accent-red-rgb, 244, 63, 94), 0.15)'"
   >
     <template #value-extra>
-      <div v-if="running && pids.length > 0" class="inline-flex flex-col gap-1">
+      <div v-if="running && pids.length > 0" class="inline-flex flex-col gap-1 min-w-0 max-w-full">
         <div
           v-for="item in pids"
           :key="item.label"
-          class="font-mono text-xs px-2 py-1 rounded"
+          class="font-mono text-xs px-2 py-1 rounded truncate"
+          :title="`${item.label} · ${item.pid ? `PID: ${item.pid}` : t.components.processNotRunning}`"
           style="color: var(--text-muted); background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.07); border: 1px solid rgba(var(--accent-primary-rgb, 99, 102, 241), 0.15);"
         >
           <span style="color: var(--text-secondary);">{{ item.label }}</span>

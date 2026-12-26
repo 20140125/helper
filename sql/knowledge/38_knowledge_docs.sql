@@ -276,18 +276,35 @@ cd web && npx ts-node server.ts
 
 ---
 
-## 5. 检查清单
+## 5. macOS 开发机：Docker 方式
+
+上面的安装步骤针对 Linux 生产机。macOS 缺 `flock` 与 GNU 工具链，`daemon.sh` / `reminder_daemon.sh` 无法按 Linux 语义运行，开发机应直接用仓库自带的 Docker 环境（容器内无 crontab，由 `watchdog.sh` 前台保活）。
+
+```bash
+# 1) 自建 docker/runtime.env（已 gitignore）：DB_* 沿用 web/.env 凭据但 DB_HOST=mysql，
+#    再补 MYSQL_* 与 WEB_PORT / VITE_PORT，可选 DEV_ADMIN_CODE（登录验证码）
+docker compose up -d --build       # 首次建镜像 + 导入 helper_database.sql 种子 + 容器内 npm ci
+docker compose ps                  # 等 mysql / app 都变成 healthy
+# 访问 http://localhost:9527，验证码取 DEV_ADMIN_CODE（未设置走邮件验证码）
+```
+
+完整命令、日常操作与排障见根 [README](../README.md) 的「用 Docker 启动」，容器部署维护见 [13 部署与运维](13-部署与运维.md)。
+
+---
+
+## 6. 检查清单
 
 - [ ] `bash --version` ≥ 4.0
 - [ ] `python3 -c "import lunar_python"` 通过
 - [ ] `node --version` ≥ 16
 - [ ] `command -v curl lsof` 有输出
 - [ ] `scripts/weather_config.sh` 能 source 成功
+- [ ] Docker 方式：`docker compose ps` 中 mysql / app 均为 healthy
 
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：索引](00-导航.md) | [下一篇：系统概述与项目结构](02-系统概述与项目结构.md)
-', 'c18da9f3e389745367bc85f668e00ba283f3121533baafda009db7b71ba14458', 3288, '2026-11-27 22:36:39')
+', '9f636ecdf970d59372de2dac035d12adc20b01745a28cebe903b9377bd73e414', 4310, '2026-12-26 14:55:40')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 02-系统概述与项目结构.md
@@ -3871,17 +3888,43 @@ cd web && npx ts-node web-launcher.ts  # 3001（可选）
 
 ---
 
-## 8. 检查清单
+## 8. 本地 Docker 环境（macOS 开发机）
+
+仓库根的 `docker-compose.yml` 提供与生产 Linux 一致的容器环境；容器内无 crontab，由 `watchdog.sh` 前台保活。配置唯一入口 `docker/runtime.env`（首次需自建，已 gitignore）。
+
+```bash
+docker compose up -d --build       # 首次建镜像 + 导入种子 + 容器内 npm ci
+docker compose ps                  # 等 mysql / app 都变成 healthy
+docker compose exec app bash scripts/watchdog.sh status
+docker compose logs -f app         # 业务日志在 Web「运行日志」
+docker compose down                # 数据卷保留；加 -v 清库回到种子
+```
+
+| 要做的事 | 怎么做 |
+|---|---|
+| 改前端源码 | `npm run build` 产物是 `web/public`，刷新浏览器即可生效；容器内重建把 `APP_REBUILD_FRONTEND=1` 写入 `docker/runtime.env` 后 `docker compose restart app` |
+| 改后台 TS | 配好 Webhook 会自动重启；否则 `docker compose restart app` |
+| 改 compose / Dockerfile | `docker compose up -d --build` |
+| 连库执行 SQL | `docker compose exec -T mysql mysql ...` |
+
+- 访问 http://localhost:9527，登录验证码取 `DEV_ADMIN_CODE`（未设置走邮件验证码）；默认屏蔽种子里的企微 webhook，不会向真实群推送。
+- 中文管理面板（可选）：`docker compose -f docker/manage.compose up -d` → http://localhost:3552；首次自建 `docker/manage.env`，面板只监听 127.0.0.1。提交 / 构建后自动重启由 `docker/auto-restart.sh` 触发面板 Webhook，token 存 `docker/webhook.env`，未配置时静默跳过。
+- 卡在启动先看 `mysql` 是否 healthy，再看 `docker compose logs -f app`；`docker/init-db.sh` 仅在 `mysql-data` 为空时导入种子。完整使用说明见根 [README](../README.md) 的「用 Docker 启动」。
+
+---
+
+## 9. 检查清单
 
 - [ ] crontab 三条（daemon 开机 + 保活、web 开机）已配
 - [ ] `curl 127.0.0.1:9527` 返回 200
 - [ ] 守护进程状态为运行中
 - [ ] 已确认全库备份方案（「数据库管理」页按需下载，或按需开启 `SCHED_BACKUP_TIME` 落盘备份）
+- [ ] 本地 Docker 环境：`docker compose ps` 健康（仅 macOS 开发机）
 
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：扩展开发](12-扩展开发.md) | [延伸：贾维斯使用说明](14-贾维斯使用说明.md)
-', 'e5f97563dbe5dec7496bdf7fd35ea56d94c4f38d447372c0abbd94271d2f9ba4', 6805, '2026-11-28 20:00:55')
+', '5a625aaa6b68ca325345f7d6ce76f934b8c6d8916192cec326ee9c21b9c46f93', 8709, '2026-12-26 14:55:40')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 14-贾维斯使用说明.md

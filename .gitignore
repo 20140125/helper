@@ -19,6 +19,9 @@ scripts/logs/
 
 # 环境变量配置文件（包含敏感信息）
 .env
+docker/runtime.env
+docker/manage.env
+docker/webhook.env
 
 # Web 服务运行时目录（PID 等进程文件；巡检状态已入库）
 web/.runtime/
