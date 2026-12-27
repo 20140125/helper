@@ -1,5 +1,5 @@
 # Helper 智能提醒系统 — 与生产 Linux 一致的运行环境
-# 启动：docker compose up -d --build   访问：http://localhost:9527
+# 启动：docker compose up -d --build   访问：http://www.helper.com（本机域名）或 http://localhost:9527
 # 配置：docker/runtime.env（唯一真源，已 gitignore；同时供 MySQL 容器与 web/.env 使用）
 
 # 中文管理面板（Arcane）展示的项目元数据；Docker Compose 会忽略 x- 扩展字段
@@ -8,7 +8,7 @@ x-arcane:
   urls:
     - url: https://github.com/20140125/helper
       label: 源码仓库
-    - url: http://localhost:9527
+    - url: http://www.helper.com
       label: 管理界面
 
 services:
@@ -52,8 +52,8 @@ services:
       - frontend-node-modules:/app/web/frontend/node_modules
       - ./docker/runtime.env:/app/web/.env:ro
     ports:
-      - "9527:9527"
-      - "3001:3001"
+      - "127.0.0.1:9527:9527"
+      - "127.0.0.1:3001:3001"
     init: true
     restart: unless-stopped
     healthcheck:
@@ -62,6 +62,26 @@ services:
       timeout: 5s
       retries: 12
       start_period: 90s
+
+  # 本机域名统一入口：只绑 127.0.0.1:80；配置见 docker/domain.conf，hosts 见 docker/setup-domain.sh
+  gateway:
+    image: nginx:1.27-alpine
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - ./docker/domain.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:80:80"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- --header='Host: www.helper.com' http://127.0.0.1/ >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
   mysql-data:

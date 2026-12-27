@@ -2,7 +2,7 @@
 # 启动：从仓库根目录执行 docker compose -f docker/manage.compose up -d
 # 路径：默认取当前目录（PWD），可用 HELPER_REPO_DIR=<仓库绝对路径> 覆盖
 # 说明：用 .compose 扩展名，避免被面板自身扫描成「项目」而出现能停掉自己的入口
-# 访问：http://localhost:3552   账号密码见 docker/manage.env（已 gitignore）
+# 访问：http://panel.helper.com（或 http://localhost:3552）  账号密码见 docker/manage.env（已 gitignore）
 # 面板通过 docker.sock 拥有宿主机 Docker 控制权，因此只监听 127.0.0.1
 name: helper-panel
 
@@ -13,12 +13,16 @@ services:
     env_file:
       - ./manage.env
     environment:
-      ARCANE_APP_URL: http://localhost:3552
+      # 面板内部生成的绝对链接统一走本机域名，由主栈 gateway 反代到 127.0.0.1:3552
+      ARCANE_APP_URL: http://panel.helper.com
       TZ: Asia/Shanghai
       PUID: "1000"
       PGID: "1000"
       # 额外扫描本仓库目录作为 Compose 项目（路径与宿主机一致，compose 相对路径才可解析）
       ARCANE_PROJECTS_DIRECTORIES: '[{"path":"${HELPER_REPO_DIR:-${PWD}}","enabled":true}]'
+    # 面板容器内也能解析域名入口（供面板按 ARCANE_APP_URL 发起的请求使用）
+    extra_hosts:
+      - "panel.helper.com:host-gateway"
     ports:
       - "127.0.0.1:3552:3552"
     volumes:

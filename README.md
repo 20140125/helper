@@ -77,6 +77,37 @@ docker compose logs -f app                                # 启动引导 + watch
 - 默认屏蔽种子里的企微 webhook，不会向真实群推送；要对齐生产把 `ENABLE_WECOM_PUSH=1` 写进 `docker/runtime.env` 并重建数据卷。
 - 运行时配置唯一真源是 `hp_env_config`，不是 env 文件。镜像版本默认官方 `mysql:8.0`；可选的 8.4 加固镜像见 `docker/mysql-patched.Dockerfile`（8.0 → 8.4 不可逆，先备份）。
 
+### 用本机域名访问（可选）
+
+仅本机生效：反代容器 `gateway` 只监听 `127.0.0.1:80`，域名由脚本幂等写入 `/etc/hosts`，并在 macOS 开启系统代理时把 `helper.com` / `*.helper.com` 加入代理绕过列表（否则浏览器会把域名交给代理、绕过 hosts），不需要 DNS、证书或公网配置。
+
+**1. 启动反代并写入 hosts**
+
+```bash
+bash docker/setup-domain.sh apply     # 自动提权写 /etc/hosts，可重复执行；IDE 沙箱禁止提权时改用自己终端执行
+docker compose up -d gateway          # 按依赖拉起 mysql / app / gateway
+bash docker/setup-domain.sh status    # 查看域名解析与各服务可达性
+```
+
+**2. 域名分工**
+
+| 域名 | 指向 | 用途 |
+|---|---|---|
+| `www.helper.com` | `app:9527` | 主域名，Web 管理界面（正式入口） |
+| `helper.com` | 301 → `www.helper.com` | 裸域归一，保留路径与查询参数 |
+| `dev.helper.com` | `app:3001` | Web 启动器 API，如 `/api/launcher/status` |
+| `panel.helper.com` | `127.0.0.1:3552` | 中文管理面板，需先 `docker compose -f docker/manage.compose up -d` |
+| `db.helper.com` | `127.0.0.1:3306` | MySQL 客户端直连别名，不走 HTTP 反代 |
+
+**3. 状态与回滚**
+
+```bash
+bash docker/setup-domain.sh status   # 解析 / HTTP 状态 / 容器状态一次性给出
+bash docker/setup-domain.sh remove   # 移除 hosts 块，恢复原状
+```
+
+> `helper.com` 是公网真实域名，hosts 条目会让它在本机只解析到 `127.0.0.1`；想重新访问真实站点就执行 `remove`（或统一改用 `helper.local` / `helper.test`，同步改 `docker/domain.conf` 与 `docker/setup-domain.sh` 的 `DOMAINS`）。未登记的 Host 一律返回 404，避免 IP 直连误入；`9527` / `3001` 已收敛为只绑 `127.0.0.1`，`http://localhost:9527` 照常可用。
+
 ### 中文管理面板（可选）
 
 Docker Desktop 无官方中文界面，需要中文看容器 / 镜像 / 日志时用独立面板，不改 Docker Desktop 本体。
@@ -91,7 +122,7 @@ docker compose -f docker/manage.compose ps        # 状态
 docker compose -f docker/manage.compose down      # 停止（面板数据卷保留）
 ```
 
-**3. 使用**：访问 http://localhost:3552，账号 `arcane`，密码取 `docker/manage.env` 的 `ARCANE_DEFAULT_ADMIN_PASSWORD`；首次登录在「账户 → 偏好设置 → 语言与区域」选简体中文（语言偏好跟随账号，不跟随浏览器）。「项目」页可中文查看 / 编辑 compose、服务日志，并执行启动 / 停止 / 重新部署；Colima 等无 GUI 引擎用 `DOCKER_SOCKET` 指向其 socket。项目执行 `docker compose down -v` 不会删掉面板。
+**3. 使用**：访问 http://panel.helper.com（或 http://localhost:3552），账号 `arcane`，密码取 `docker/manage.env` 的 `ARCANE_DEFAULT_ADMIN_PASSWORD`；首次登录在「账户 → 偏好设置 → 语言与区域」选简体中文（语言偏好跟随账号，不跟随浏览器）。「项目」页可中文查看 / 编辑 compose、服务日志，并执行启动 / 停止 / 重新部署；Colima 等无 GUI 引擎用 `DOCKER_SOCKET` 指向其 socket。项目执行 `docker compose down -v` 不会删掉面板。面板的 `ARCANE_APP_URL` 指向 `http://panel.helper.com`，内部生成的绝对链接（如 Webhook 地址）统一到域名；`docker/auto-restart.sh` 仍走 `127.0.0.1:3552` 触发，不受影响。
 
 > 面板挂了 `docker.sock` 且对仓库目录有读写权限，只监听 `127.0.0.1`，不要改成公网端口。只想看不想改，把仓库挂载加 `:ro`（面板内将无法保存配置或执行部署）。
 
