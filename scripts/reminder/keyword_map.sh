@@ -91,6 +91,7 @@ KEYWORD_MAP=(
     "本周运势|fetch_real_horoscope.sh show _ week"
     "本月运势|fetch_real_horoscope.sh show _ month"
     "今年运势|fetch_real_horoscope.sh show _ year"
+    "本年运势|fetch_real_horoscope.sh show _ year"
 
     # —— 内部自省：推送可用关键字清单到企微（目标脚本 __builtin__ 走内部函数，不执行子进程）——
     "快捷指令|__builtin__ cmd_help_push"

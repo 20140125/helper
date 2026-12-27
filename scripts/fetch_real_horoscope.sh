@@ -6,8 +6,8 @@
 #
 # 功能说明：
 #   1. 调用聚合数据API获取星座运势（免费 key 支持 today/tomorrow/week/month/year 共 5 档）
-#   2. 默认星座按当前日期所属星座自动判定，采集按周期闸门去重并在采集后收敛存量批次
-#      （today/tomorrow 每天、week 每周、month 每月、year 每年）
+#   2. 日 / 周 / 月运按当前日期所属星座自动判定，年运覆盖 12 星座；采集按周期闸门
+#      去重并在采集后收敛存量批次（today/tomorrow 每天、week 每周、month 每月、year 每年）
 #   3. 返回综合、爱情、事业、财运、健康等多维度运势
 #   4. 原始数据交 hp_external_batch / hp_external_item（分类表已下线）
 #
@@ -22,7 +22,7 @@
 #   bash fetch_real_horoscope.sh show 水瓶座 week            # 本周
 #   bash fetch_real_horoscope.sh show 水瓶座 month           # 本月
 #   bash fetch_real_horoscope.sh show 水瓶座 year            # 今年
-#   bash fetch_real_horoscope.sh collect                    # 定时抓取写入 hp_external_*（本周期已采集则跳过）
+#   bash fetch_real_horoscope.sh collect                    # 定时抓取写入 hp_external_*（日/周/月按当天星座，年运覆盖 12 星座）
 #   bash fetch_real_horoscope.sh prune                      # 周期去重：每周期只保留最新批次
 #
 # 作者：智能提醒系统
@@ -91,23 +91,31 @@ main() {
 
     case "$action" in
         collect)
-            # 定时抓取：默认星座的 5 个周期各写一条 channel，按周期闸门去重，单个失败不中断
-            local ok=0 fail=0 skip=0 period out
+            # 定时抓取：日 / 周 / 月运按当天日期判定的星座（每天 / 每周 / 每月），
+            # 年运每年覆盖 12 星座各一条；按周期闸门去重，单个失败不中断
+            local ok=0 fail=0 skip=0 period zodiac out targets
             # collect 分支统一开启全字段写入；fetcher.sh 独立 collect 时也自行设置
             export FULL_FIELDS=1
             for period in today tomorrow week month year; do
-                if _horoscope_collected_in_period "$zodiac_arg" "$period"; then
-                    log_info "[${period}] 本周期已采集，跳过（channel=$(_horoscope_channel "$zodiac_arg" "$period")）"
-                    skip=$((skip + 1))
-                    continue
-                fi
-                if out="$(collect_horoscope "$zodiac_arg" "$period")"; then
-                    log_success "[${period}] ${out:-成功}"
-                    ok=$((ok + 1))
+                if [ "$period" = "year" ]; then
+                    targets=("${HOROSCOPE_ZODIACS[@]}")
                 else
-                    log_error "[${period}] 星座运势抓取失败"
-                    fail=$((fail + 1))
+                    targets=("$zodiac_arg")
                 fi
+                for zodiac in "${targets[@]}"; do
+                    if _horoscope_collected_in_period "$zodiac" "$period"; then
+                        log_info "[${period}/${zodiac}] 本周期已采集，跳过（channel=$(_horoscope_channel "$zodiac" "$period")）"
+                        skip=$((skip + 1))
+                        continue
+                    fi
+                    if out="$(collect_horoscope "$zodiac" "$period")"; then
+                        log_success "[${period}/${zodiac}] ${out:-成功}"
+                        ok=$((ok + 1))
+                    else
+                        log_error "[${period}/${zodiac}] 星座运势抓取失败"
+                        fail=$((fail + 1))
+                    fi
+                done
             done
             # 采集后收敛存量数据：同一 (channel, 周期) 只保留最新批次，失败只警告
             local pruned=0

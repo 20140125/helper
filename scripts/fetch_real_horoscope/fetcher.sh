@@ -18,6 +18,12 @@
 
 EXTERNAL_SOURCE="horoscope"
 
+# 12 星座枚举：年运每年需覆盖全部星座，日 / 周 / 月运仍按当天日期判定单个星座
+HOROSCOPE_ZODIACS=(
+    "白羊座" "金牛座" "双子座" "巨蟹座" "狮子座" "处女座"
+    "天秤座" "天蝎座" "射手座" "摩羯座" "水瓶座" "双鱼座"
+)
+
 # store.sh 自带 set -euo pipefail：放进子 shell 调用，避免改变主脚本运行环境
 _external_data_call() {
     local fn="$1"; shift

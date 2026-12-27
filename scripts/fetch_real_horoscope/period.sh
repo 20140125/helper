@@ -7,7 +7,7 @@
 # 依赖：fetcher.sh 的 EXTERNAL_SOURCE / _horoscope_channel / _external_data_call、python3
 #
 # 周期粒度（星座按当天日期判定，channel=<星座>_<周期>）：
-#   today / tomorrow → 每天；week → ISO 周（周一起）；month → 自然月；year → 自然年
+#   today / tomorrow → 每天；week → 接口周（周日起）；month → 自然月；year → 自然年
 # slot 仍是实际抓取日 YYYY-MM-DD（Web 批次页按日期展示/筛选），闸门把 channel
 # 最新批次的 slot 换算成周期键：同一周期内已采集则跳过，星座换月产生新 channel
 # 时按新 channel 各采一次；读取侧同样按本周期键命中，避免非采集日回退调接口。
@@ -17,15 +17,17 @@
 # 周期键计算 + 本周期批次匹配 + 周期去重（key / match / prune 共用一份周期键逻辑）
 _HOROSCOPE_PERIOD_PY="$(cat <<'PY'
 import json, sys
-from datetime import datetime
+from datetime import datetime, timedelta
 
 def period_key(type_, slot):
     d = datetime.strptime(str(slot)[:10], "%Y-%m-%d").date()
     if type_ in ("today", "tomorrow"):
         return d.isoformat()
     if type_ == "week":
-        y, w, _ = d.isocalendar()
-        return "%04d-W%02d" % (y, w)
+        # 聚合数据周运以「周日 - 周六」为一周（date 如 2026年12月27日-2027年01月02日），
+        # ISO 周（周一起）会把周日归到上一周，导致新一周的周运被闸门误判为「已采集」。
+        # 用所属周日作为周期键：周日取当天，周一至周六回溯到上周日。
+        return (d - timedelta(days=(d.weekday() + 1) % 7)).isoformat()
     if type_ == "month":
         return d.strftime("%Y-%m")
     if type_ == "year":

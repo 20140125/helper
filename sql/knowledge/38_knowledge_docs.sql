@@ -528,7 +528,7 @@ BIRTHDAY_LIST=张三|1990-05-20|@zhangsan
 
 ### 星座按日期判定
 
-不再在 `scripts/weather_config.sh` 硬编码 `ZODIAC_SIGN`：默认星座由 `get_zodiac_sign.sh` 按当天日期判定，采集与展示侧一致；需要固定星座时由外部显式设置 `ZODIAC_SIGN` 覆盖。`fetch_real_horoscope.sh collect` 带周期闸门，today / tomorrow 每天、week 每周（ISO 周）、month 每月、year 每年各采一次，本周期已采集的 channel 直接跳过；读取侧同样按周期命中 `hp_external_item` 批次，避免非采集日回退调接口。`bash scripts/fetch_real_horoscope.sh prune` 可手工按 (channel, 周期) 去重、只保留最新批次（幂等），collect 结束后也会自动执行一次，保证年 / 月 / 周各一条、today / tomorrow 每天一条。
+不再在 `scripts/weather_config.sh` 硬编码 `ZODIAC_SIGN`：默认星座由 `get_zodiac_sign.sh` 按当天日期判定，采集与展示侧一致；需要固定星座时由外部显式设置 `ZODIAC_SIGN` 覆盖。`fetch_real_horoscope.sh collect` 带周期闸门，today / tomorrow 每天、week 每周（接口周口径：周日起，与聚合数据 date 字段一致）、month 每月、year 每年各采一次；日 / 周 / 月运按当天日期判定星座，year 年运覆盖 12 星座各一条，本周期已采集的 channel 直接跳过；读取侧同样按周期命中 `hp_external_item` 批次，避免非采集日回退调接口。`bash scripts/fetch_real_horoscope.sh prune` 可手工按 (channel, 周期) 去重、只保留最新批次（幂等），collect 结束后也会自动执行一次，保证年 / 月 / 周各一条、today / tomorrow 每天一条。
 
 ### 节假日数据（唯一真源 hp_holiday_data）
 
