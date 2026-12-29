@@ -12,8 +12,8 @@
 #        json         同上，非 JSON 响应会包成 {"raw": "..."}
 #
 # 说明：
-#   盘中实时行情不做凌晨预取（缓存会展示过期价格）；finance 数据源以推送时抓取为准：
-#   由自定义规则拉起本脚本，出卡片 / data / json 前先 collect_finance 写入 hp_external_*，
+#   盘中实时行情不做凌晨预取（缓存会展示过期价格）；finance 数据源以库内最新批次为先：
+#   由自定义规则拉起本脚本，先查当前小时批次，缺失才 collect_finance 写入 hp_external_*，
 #   再读同一批数据。data / json 为原始输出模式，不产生图片文件。
 #   模式开关由 card_utils.sh 公共库统一解析。
 #
@@ -181,10 +181,9 @@ main() {
     local date_str
     date_str=$(get_date_str)
     
-    # 行情数据源以推送时抓取为准：无论出卡片还是 data / json 文本形态（供 LLM 排版），
-    # 都先抓一次并写 hp_external_*，本轮 fetch_gtimg_quotes 读到的就是刚落库的批次
-    # （slot=YYYY-MM-DDTHH）。collect 失败时强制直连，避免把历史批次当成当前大盘。
-    if ! FULL_FIELDS=1 collect_finance >/dev/null; then
+    # 库优先：本小时已有 finance 批次（slot=YYYY-MM-DDTHH）就直接读，不重复抓接口；
+    # 没有当前批次时才 collect_finance 入库，失败则强制直连，避免读到过期批次。
+    if ! gtimg_slot_is_current && ! FULL_FIELDS=1 collect_finance >/dev/null; then
         log_warning "腾讯行情 collect 失败，改用直连接口出数据"
         export GTIMG_FORCE_DIRECT=1
     fi

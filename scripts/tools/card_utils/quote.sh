@@ -3,7 +3,7 @@
 # card_utils 子模块：腾讯行情统一取数
 # ======================================
 # 被 card_utils.sh 主入口 source，禁止直接执行（collect 除外）
-# 提供：fetch_gtimg_quotes / collect_finance
+# 提供：fetch_gtimg_quotes / collect_finance / gtimg_slot_is_current
 # ======================================
 #
 # 背景：A股 / 港股 / 美股 / 黄金白银四张卡片原本各自请求
@@ -17,7 +17,8 @@
 #   - fetch_gtimg_quotes：优先 external_data_read 读新表；读不到才直接 curl -f 回退
 #   - 不再调用 cached_curl / read_cached_api_response / archive_api_response / api_cache_path
 # 抓取时点：finance 不进 collect_all.sh 的 01:00 预取，由 A 股大盘推送（09:30 / 15:00）
-#   在出卡片前调 collect_finance 入库，卡片与 hp_external_* 都是同一批盘中实时价；
+#   按库优先检查当前小时批次：已有就直接读，缺失才 collect_finance 入库，
+#   卡片与 hp_external_* 都是同一批盘中实时价；
 #   collect 失败时 GTIMG_FORCE_DIRECT=1 跳过旧批次，直接打接口保证实时性。
 #
 # 数据格式：腾讯返回 GBK 文本，形如
@@ -71,6 +72,21 @@ print("\n".join(lines))
 # source=finance，channel 空，slot=YYYY-MM-DDTHH
 # extra_json 保留每行原生字段（raw_line / fields 数组）
 # -----------------------------------------
+gtimg_slot_is_current() {
+    local slot rows
+    slot="$(TZ=Asia/Shanghai date '+%Y-%m-%dT%H')"
+    rows="$(_gtimg_external_call external_data_read "$GTIMG_EXTERNAL_SOURCE" "")" || return 1
+    printf '%s' "$rows" | SLOT="$slot" python3 -c '
+import json, os, sys
+try:
+    rows = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+slot = os.environ.get("SLOT", "")
+sys.exit(0 if rows and any(r.get("slot") == slot for r in rows) else 1)
+'
+}
+
 collect_finance() {
     local slot raw tmp_file count
     slot="$(TZ=Asia/Shanghai date '+%Y-%m-%dT%H')"
