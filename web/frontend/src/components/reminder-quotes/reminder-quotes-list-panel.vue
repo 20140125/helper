@@ -3,7 +3,7 @@
     :title="group.label"
     :icon="group.icon"
     icon-theme="secondary"
-    :count-text="t.reminderQuotes.totalCount(group.items.length)"
+    :count-text="t.common.totalCount(group.items.length)"
     :empty-text="t.reminderQuotes.noItems"
     :items="group.items"
     :columns="columns"

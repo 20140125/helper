@@ -1,3 +1,8 @@
+.navigation-admin-count {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 .navigation-admin-table {
   overflow-x: auto;
 }

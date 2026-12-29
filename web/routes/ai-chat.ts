@@ -673,9 +673,19 @@ const pumpAgentEventsToSse = async (
 ): Promise<PumpResult> => {
   let finalMessages: ChatMessage[] | null = null;
   let trace: AgentRunTrace | null = null;
+  /** 本轮累计的模型思考过程，落盘供刷新后还原展示 */
+  let reasoning = '';
   for await (const ev of generator) {
+    if (ev.type === 'reasoning_delta' && typeof ev.delta === 'string') {
+      reasoning += ev.delta;
+    }
     if (ev.type === 'final_messages' && ev.messages) {
       finalMessages = ev.messages;
+      // 思考过程挂到最后一条 assistant 消息，与前端流式累积到单个气泡一致
+      if (reasoning) {
+        const last = [...ev.messages].reverse().find((m) => m.role === 'assistant');
+        if (last) last.reasoning = reasoning;
+      }
       continue;
     }
     if (ev.type === 'run_trace' && ev.trace) {

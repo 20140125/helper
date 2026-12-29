@@ -6,7 +6,7 @@
  *   命中了才由贾维斯调 load_skill 取回全文，避免把 41 个工具的用法一次全塞进上下文。
  *
  * @note 项目里有两套「技能」，不要混用：
- *   1) 卡片脚本——`scripts/tools/*.sh`，由 `trigger_script` 的 `runScriptWithCard` 执行并入库
+ *   1) 取数脚本——`scripts/tools/*.sh`，由 `trigger_script` 强制文本模式执行并回显内容
  *   2) md 技能——本类型描述的操作说明「业务怎么查、故障怎么排」，走 `load_skill` 工具；
  *      正文与元数据全部存 `hp_ai_skill_docs`，仓库里没有 SKILL.md 副本，运行时零文件依赖
  */

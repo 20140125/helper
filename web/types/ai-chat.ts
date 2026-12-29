@@ -162,6 +162,8 @@ export interface ChatMessage {
   name?: string;
   /** 消息创建时间戳（ms） */
   created_at?: number;
+  /** 模型思考过程（仅 assistant，落盘供刷新后还原；上行前由 stripInternalFields 剥离） */
+  reasoning?: string;
   /**
    * 本条 assistant 消息累计的 token 用量
    * @description 仅 assistant 角色携带；多轮 tool_calls 场景下后端会把每轮 iteration_usage 累加到此处，

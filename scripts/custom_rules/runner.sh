@@ -80,6 +80,7 @@ declare -A TEMPLATE_SCRIPT_MAP=(
     ["almanac_card"]="tools/almanac_card.sh:"
     # ── 财经 ──
     ["stock_market"]="tools/stock_market.sh:"
+    ["ipo_calendar"]="tools/ipo_calendar.sh:"
     ["hk_stock"]="tools/hk_stock.sh:"
     ["us_stock"]="tools/us_stock.sh:"
     ["exchange_rate"]="tools/exchange_rate.sh:"

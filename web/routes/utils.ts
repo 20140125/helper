@@ -248,7 +248,7 @@ export type {
   UpdateReminderQuoteBody,
 } from '@/types/reminder-quotes';
 export { TOOLS_IMAGES_DIR, TOOLS_IMAGES_URL_PREFIX } from '@/types/skill-map';
-export { runScriptWithCard, getAmapJsConfig } from '@/utils/skill-map';
+export { getAmapJsConfig } from '@/utils/skill-map';
 
 export {
   listConversations,
@@ -470,12 +470,10 @@ export {
 export { listCityAreas, searchCityAreas } from '@/utils/city-area';
 export type { CityArea, CityAreaQuery, CityAreaSearchItem } from '@/types/city-area';
 
-// 技能卡片图片（数据库唯一真源）
+// 皮肤背景 / 系统背景图片（数据库唯一真源）
 export {
-  saveCardImage,
   getCardImage,
   handleCardImage,
-  parseCardImageMeta,
 } from '@/utils/card-images';
 export { CARD_IMAGES_URL_PREFIX } from '@/types/skill-map';
 export type { CardImageMeta } from '@/types/card-image';

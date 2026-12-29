@@ -47,6 +47,7 @@ export interface Locale {
     required: string;
     backToTop: string;
     pageAnchor: string;
+    totalCount: (arg0: unknown) => string;
   };
   menu: Record<string, string>;
   topbar: {
@@ -994,7 +995,6 @@ export interface Locale {
     filterAllCategories: string;
     noApis: string;
     noCategories: string;
-    totalCount: (arg0: unknown) => string;
     deleteApiConfirm: string;
     deleteCategoryConfirm: string;
     colName: string;
@@ -1089,7 +1089,6 @@ export interface Locale {
     pendingBadge: (arg0: unknown) => string;
     resolvedBy: (arg0: unknown) => string;
     refreshBtn: string;
-    totalCount: (arg0: unknown) => string;
     tableTitle: string;
   };
   greetings: {
@@ -1102,7 +1101,6 @@ export interface Locale {
     filterAll: string;
     filterGroupPlaceholder: string;
     keywordPlaceholder: string;
-    totalCount: (arg0: unknown) => string;
     noItems: string;
     noName: string;
     deleteConfirm: string;
@@ -1134,7 +1132,6 @@ export interface Locale {
     createHeader: string;
     editHeader: string;
     listTitle: string;
-    totalCount: (arg0: unknown) => string;
     noItems: string;
     deleteConfirm: string;
     colBucket: string;

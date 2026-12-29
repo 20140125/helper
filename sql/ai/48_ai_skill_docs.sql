@@ -402,7 +402,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 ## 何时不用
 - 单次就能查完的简单查询：直接调 `query_logs` / `query_rules` / `query_cache` / `query_api_responses`。
 - 需要写 / 改 / 删、发消息、跑脚本、启停服务：子 Agent 被禁用全部副作用工具，这类操作主 Agent 自己走 `request_approval` 或对应工具。
-- 需要联网查时效信息：子 Agent 禁用 `web_search`，主 Agent 直接调；要出图片卡片用 `trigger_script`。
+- 需要联网查时效信息：子 Agent 禁用 `web_search`，主 Agent 直接调；要脚本取数用 `trigger_script`（只返回文本）。
 - 需要递归委派、需要用户澄清、需要原始明细全文：子 Agent 不复用会话历史、不向用户提问、只回结论。
 - 「连续 3 次以上同类调用」是经验判断不是实现门槛；硬限制是子 Agent 最多 4 轮迭代。
 
@@ -530,7 +530,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 单条查询直接调对应工具（如 `query_rules`、`query_service_status`），不必加载说明书。
 - 要新建/生成技能说明书 → `create_skill_doc`；本工具只读，不写库、不安装技能。
 - 要查知识库文档清单/正文/重建索引 → `query_knowledge_docs`；要检索片段 → `query_knowledge`。
-- 要出图或生成卡片 → `trigger_script`；本工具不执行脚本、不取外部数据、不出图。
+- 要脚本取数 → `trigger_script`（只返回文本）；本工具不执行脚本、不取外部数据、不生图。
 - 找页面入口 → `query_pages`。
 
 ## 用法
@@ -1810,7 +1810,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 「查看/有没有/是多少」类查询用 `query_config`、`query_logs`、`query_rules`、`query_webhooks` 等只读工具，不要推送；
 - 「定时/每天/每周/某时刻推送」用 `create_rule`（先 `preview: true` 生成预览、用户确认后带 `preview_token` 正式创建），本工具只发一次、不排程，建完规则也不要补发；
 - 用户要求「等我确认/走审批」时用 `request_approval` 挂起，不要直接发；
-- 生成卡片/图片用 `trigger_script`，改机器人列表用 `manage_webhook`，查已配置机器人用 `query_webhooks`。
+- 要脚本取数用 `trigger_script`（只返回文本），改机器人列表用 `manage_webhook`，查已配置机器人用 `query_webhooks`。
 
 ## 用法
 `content` 去首尾空白后，先把字面 `\\n`/`\\r\\n` 还原成真实换行再 trim；为空返回「content 不能为空」。`user_consent_phrase` 交给 `_consent-guard.ts` 的 `checkConsent`：只校验非空且 ≤100 字，不再匹配「发/通知」等关键词，因此必须如实摘录用户原话，超 100 字判为编造并拒绝。通过后调用 `notifyAllWebhooks(content)`：从 hp_webhooks 读出全部机器人并发推送，`sendWecomMarkdown` 会还原字面 `\\n`、把 Markdown 表格块转成「- **第一列**：其余列用 · 连接」的列表（企微机器人不支持表格，表头与分隔行丢弃）。返回 `ok` 即「全部机器人成功」的布尔值，`data` 只有 `all_success`，`summary` 为「已推送到全部已配置的机器人」或「部分机器人推送失败」。一个机器人都没配置时 `readWebhooks()` 返回空数组，直接返回 `ok:false` / `all_success:false`，此时按「未配置任何 Webhook」说明，别误报成功；异常返回「推送失败：<原因>」。作答以 `summary` 为准，除非 `all_success: true` 不要说「已发到群」。
@@ -1873,14 +1873,15 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - `source: auto` 只是「是否含中文字符」的二选一判断，不是真实语种识别；日/韩/法文等会误判为 `en`，需显式指定 `source`。
 - 译文可能包含接口限额警告，命中时工具返回 `ok:false`，不要把警告当译文展示。
 - 语言码无白名单校验，写错会由接口返回无结果，如实反馈。', '{"type":"object","required":["text"],"properties":{"text":{"type":"string","description":"待翻译内容（≤500 字符）"},"source":{"type":"string","description":"源语言代码，默认 auto（自动识别）"},"target":{"type":"string","description":"目标语言代码，默认 zh-CN（英文填 en）"}}}', '["cache:view"]', 1, 0),
-  ('trigger_script', '执行 `scripts/` 下的 `.sh` 脚本，是出图唯一入口，不传 `script_name` 返回清单。「给我一张天气卡片」时用；只列清单用 `list_scripts`，定时需求用 `create_rule`。执行时 `script_name`、`user_consent_phrase` 必填，还需 `trigger:*:edit` 或 `skill-map:edit`。', 'action', '["trigger_script"]', '# trigger_script
+  ('trigger_script', '执行 `scripts/` 下的 `.sh` 脚本取数，只返回文本内容、不生图，不传 `script_name` 返回清单。「今天天气怎么样 / 查一下热搜」时用；只列清单用 `list_scripts`，定时需求用 `create_rule`。执行时 `script_name`、`user_consent_phrase` 必填，还需 `trigger:*:edit` 或 `skill-map:edit`。', 'action', '["trigger_script"]', '# trigger_script
 
-执行 `scripts/` 与 `scripts/tools/` 下的 `.sh` 脚本，是脚本执行与出图的唯一入口；不传 `script_name` 时只读返回清单。
+执行 `scripts/` 与 `scripts/tools/` 下的 `.sh` 脚本取数，是脚本执行与取数的唯一入口；不传 `script_name` 时只读返回清单。
 
 ## 何时使用
-- 「现在跑一下生日提醒脚本」「生成一张天气卡片/二维码/图表」；
-- 需要产生 PNG 卡片并入库展示给用户；
+- 「现在跑一下生日提醒脚本」「今天天气怎么样 / 微博热搜有什么 / 今日汇率」；
+- 需要脚本取数后用正常文字内容作答（工具只回显数据文本，不生成图片卡片）；
 - 不确定有哪些脚本可跑时先取清单。
+- 要当日 A 股收盘数据 / 收盘复盘 → `script_name: a_share_close.sh`，用返回的快照生成复盘正文（不推送企微，正文超字符限制）。
 
 ## 何时不用
 - 纯查询用 `query_config`、`query_logs`、`query_rules` 等只读工具；
@@ -1889,7 +1890,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 定时执行用 `create_rule`，推送用 `send_wecom_message`，改配置用 `update_config`，等待确认用 `request_approval`。
 
 ## 用法
-清单模式：`script_name` 为空时扫描 `scripts` 与 `scripts/tools`，只列字母数字下划线加 `.sh` 的文件，返回 `{ scripts, total }`，不需要同意短语与编辑权限。执行模式：`script_name` 须匹配 `^[a-z0-9_]+\\.sh$`（不含路径），否则拒绝；`user_consent_phrase` 走 `checkConsent`：非空、≤100 字、不做关键词匹配，必须摘录原话。随后在 `scripts/` 或 `scripts/tools/` 定位文件，找不到返回「脚本不存在」；执行前还需 `trigger:*:edit` 或 `skill-map:edit` 权限，缺权限返回「当前用户无权限执行脚本」。`args` 只取前 8 项，每项截到 4096 字符并去掉 `\\0`，非字符串转空串。`scripts/tools/` 脚本走 `runScriptWithCard`：注入 `PUSH_CARD_IMAGE=1`，PNG 转存 hp_card_images、删本地临时文件并返回 `image_url`；入库失败时 `stderr` 追加「[卡片入库失败] … 本地临时 PNG 已清理」。其它脚本走 `runScript`，30 秒超时，无 `image_url`。执行（含失败）写 hp_trigger_runs，`triggerSource: ai`。`data` 含 `script`、`stdout`/`stderr` 尾部 2000 字符、有图时 `image_url`；作答展示卡片并说明已入库，只按输出复述。
+清单模式：`script_name` 为空时扫描 `scripts` 与 `scripts/tools`，只列字母数字下划线加 `.sh` 的文件，返回 `{ scripts, total }`，不需要同意短语与编辑权限。执行模式：`script_name` 须匹配 `^[a-z0-9_]+\\.sh$`（不含路径），否则拒绝；`user_consent_phrase` 走 `checkConsent`：非空、≤100 字、不做关键词匹配，必须摘录原话。随后在 `scripts/` 或 `scripts/tools/` 定位文件，找不到返回「脚本不存在」；执行前还需 `trigger:*:edit` 或 `skill-map:edit` 权限，缺权限返回「当前用户无权限执行脚本」。`args` 只取前 8 项，每项截到 4096 字符并去掉 `\\0`，非字符串转空串。`scripts/tools/` 脚本统一注入 `CARD_OUTPUT_MODE=data`：跳过 PNG 渲染，只回显取数文本（未接入原始数据的脚本从卡片文字里抽内容），不写图片文件、不入库 hp_card_images；stdout 尾部回显 8000 字符。其它脚本走 `runScript`，30 秒超时；`a_share_close.sh` 例外：180 秒超时、stdout 回显尾部 12000 字符。执行（含失败）写 hp_trigger_runs，`triggerSource: ai`。`data` 含 `script`、`stdout`/`stderr`（工具脚本 stdout 尾部 8000 字符，`a_share_close.sh` 为 12000）；作答把 stdout 整理成正常文字内容，不承诺图片、只按输出复述。
 
 ## 参数说明
 
@@ -1901,14 +1902,14 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 
 ## 步骤
 1. 不确定脚本名先不传 `script_name` 取清单，或先 `list_scripts`。
-2. 确认用户明确要执行/出图，从其原话摘 ≤100 字短语填 `user_consent_phrase`。
+2. 确认用户明确要执行/取数，从其原话摘 ≤100 字短语填 `user_consent_phrase`。
 3. 传 `script_name`（必要时带 `args`）调用；工具依次校验文件名、同意短语、脚本存在、编辑权限。
-4. 有 `image_url` 就展示卡片并说明已入库；按 `stdout`/`stderr` 尾部作答，别当完整日志。
+4. 把 `stdout` 的数据整理成正常文字内容作答，别当完整日志、也别承诺图片。
 5. 失败兜底：脚本不存在→取清单换名；无权限→提示 `trigger:*:edit` 或 `skill-map:edit`；执行异常→如实转述，不重试。
 
 ## 注意事项
 - 副作用工具，Schema 权限码 `trigger:view` 只决定可见性；执行另需 `trigger:*:edit` 或 `skill-map:edit`。
-- 出图入库失败时本地 PNG 仍被清理，`stderr` 有「[卡片入库失败]」，别声称图片已生成。', '{"type":"object","properties":{"script_name":{"type":"string","description":"脚本名（不含路径），如 birthday_reminder.sh / weather_card_gen.sh；不传则返回可用脚本清单"},"user_consent_phrase":{"type":"string","description":"执行时必填：从用户原话中摘录、能体现执行意图的短语，禁止编造"},"args":{"type":"array","items":{"type":"string"},"maxItems":8,"description":"可选：脚本位置参数，仅当脚本需要入参时传（如二维码内容、图表 JSON）"}}}', '["trigger:view"]', 1, 0),
+- 工具脚本强制文本模式：不渲染 PNG、不入库 `hp_card_images`、不返回 `image_url`；用户要图片时如实说明只提供文字内容。', '{"type":"object","properties":{"script_name":{"type":"string","description":"脚本名（不含路径），如 birthday_reminder.sh / weather_card_gen.sh；不传则返回可用脚本清单"},"user_consent_phrase":{"type":"string","description":"执行时必填：从用户原话中摘录、能体现执行意图的短语，禁止编造"},"args":{"type":"array","items":{"type":"string"},"maxItems":8,"description":"可选：脚本位置参数，仅当脚本需要入参时传（如二维码内容、图表 JSON）"}}}', '["trigger:view"]', 1, 0),
   ('update_api_item_doc', '把审批通过的 Markdown 说明写回 `hp_api_items.doc_markdown`。为接口补说明走审批时用；查 `item_key` 用 `list_apis`。`item_key`、`doc_markdown` 必填，首字符须为 `#`、≤65536 字节；属 `MUTATION_TOOLS`，须超管通过后执行，需 `api-management:edit`。', 'mutation', '["update_api_item_doc"]', '# update_api_item_doc
 
 把审批通过的 Markdown 说明写回 `hp_api_items.doc_markdown`，只更新文档列与 `updated_at`；用于给接口补使用说明。
@@ -1983,7 +1984,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 改的是 `hp_env_config` 而非 `.env` 文件；`AI_PERSONA` 等多行正文也是普通配置项，配置写错会影响运行时行为。
 - `value` 会被 trim，前后空格会丢失；值原样入库，不要自己再叠引号。
 - 敏感判定是键名子串匹配，比 `query_config` 的边界正则更宽松，命中即脱敏。', '{"type":"object","required":["key","value"],"properties":{"key":{"type":"string","description":"配置键名（大写下划线，如 AMAP_KEY）；先用 query_config 确认"},"value":{"type":"string","description":"要写入的值；传空串表示清空该配置"}}}', '["config:edit"]', 1, 0),
-  ('web_search', '调用智谱 `/web_search` 联网检索返回标题 / 链接 / 摘要。时效性或本地知识不足时用；站内数据用 `query_logs` / `query_rules`，本地文档用 `query_knowledge`。`query` 必填，`engine` 仅 `search-std`、`search-pro` 生效，其余静默回退 `search-std`；失败不重试。', 'read', '["web_search"]', '# web_search
+  ('web_search', '调用智谱 `/web_search` 联网检索返回标题 / 链接 / 摘要。时效性或本地知识不足时用；站内数据用 `query_logs` / `query_rules`，本地文档用 `query_knowledge`。`query` 必填，`engine` 用智谱官方枚举 `search_std`、`search_pro` 等，其余静默回退 `search_std`；失败不重试。', 'read', '["web_search"]', '# web_search
 
 调用智谱 `/web_search` 做联网检索，返回精简后的标题/链接/媒体/发布日期/摘要，供回答新闻、行情、最新动态等时效性问题。
 
@@ -1998,7 +1999,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 工作日/节假日用 `query_workday`，IP 用 `query_ip`，翻译用 `translate`；
 
 ## 用法
-`query` trim 后为空返回「query 不能为空」。`engine` 经 `normalizeEngine`：trim 转小写后只有 `std`→`search-std`、`pro`→`search-pro`、`search-std`、`search-pro` 有效；**Schema 声明的 `search-pro-quark`、`search-pro-sogou` 及其它值静默回退 `search-std`**，不报错，实际生效只有 `search-std` 与 `search-pro`。`count` 非数字取 5，数字则 `Math.max(1, Math.min(10, Math.floor(n)))`。`recency` 为非 `noLimit` 的字符串时原样写入 `search_recency_filter`（不校验枚举），否则不下发。请求体固定 `search_engine`、`search_query`、`count`、`content_size: medium`；API Key 缺失返回「模型配置未填写 API Key」，上游非 2xx 返回「智谱搜索失败：<状态码>」。结果取 `search_result` 前 `count` 条，映射 `title`、`link`、`media`、`publish_date`、`snippet`（截 500 字符加 `…`）；`data` 含 `engine`、`query`、`intents`、`results`。作答只依据 `results` 并附链接。
+`query` trim 后为空返回「query 不能为空」。`engine` 经 `normalizeEngine`：trim 转小写后只接受智谱官方枚举 `search_std`、`search_pro`、`search_pro_sogou`、`search_pro_quark`，其余静默回退 `search_std`，不报错。`count` 非数字取 5，数字则 `Math.max(1, Math.min(10, Math.floor(n)))`。`recency` 为非 `noLimit` 的字符串时原样写入 `search_recency_filter`（不校验枚举），否则不下发。请求体固定 `search_engine`、`search_query`、`count`、`content_size: medium`；缺失智谱 /api/paas/v4 配置组或 API Key 时返回对应提示，上游非 2xx 返回「智谱搜索失败：<状态码>」。结果取 `search_result` 前 `count` 条，映射 `title`、`link`、`media`、`publish_date`、`snippet`（截 500 字符加 `…`）；`data` 含 `engine`、`query`、`intents`、`results`。作答只依据 `results` 并附链接。
 
 ## 参数说明
 
@@ -2006,19 +2007,19 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 |---|---|---|---|
 | `count` | number | 否 | 默认 5；`Math.floor` 后夹到 1~10，0 或负数变 1；结果再按此值截断 |
 | `query` | string | 是 | 检索关键词或自然语言问题，trim 后不能为空 |
-| `engine` | string | 否 | Schema 枚举 `search-std`/`search-pro`/`search-pro-quark`/`search-pro-sogou`；实现只认 `std`、`pro`、`search-std`、`search-pro`，其余静默回退 `search-std`；默认 `search-std` |
+| `engine` | string | 否 | Schema 枚举 `search_std`/`search_pro`/`search_pro_sogou`/`search_pro_quark`；实现按官方枚举生效，其余静默回退 `search_std`；默认 `search_std` |
 | `recency` | string | 否 | Schema 枚举 `oneDay`/`oneWeek`/`oneMonth`/`oneYear`/`noLimit`，默认 `noLimit`（不下发过滤）；实现不校验枚举，非 `noLimit` 原样透传 |
 
 ## 步骤
 1. 确认是时效性/外部信息需求。
-2. 组织 `query`；「今天/最新」带 `recency: oneDay`/`oneWeek`，高质量传 `engine: search-pro`。
+2. 组织 `query`；「今天/最新」带 `recency: oneDay`/`oneWeek`，高质量传 `engine: search_pro`。
 3. 检查 `ok` 与 `results`，只引用 `title`/`link`/`snippet`。
 4. `ok:false` 时：缺 Key→提示补全模型配置；上游报错→稍后重试或缩小查询。
 
 ## 注意事项
 - 只读，权限码 `ai-web-search:view`；列入 `NO_RETRY_TOOLS`，失败不重试，避免重复计费。
-- `engine` 的 Schema 与实现不一致：`search-pro-quark`、`search-pro-sogou` 静默变 `search-std`，别承诺用了夸克/搜狗渠道。
-- `snippet` 最多 500 字符，`content_size` 固定 `medium`。', '{"type":"object","required":["query"],"properties":{"count":{"type":"number","description":"返回条数，默认 5，最大 10"},"query":{"type":"string","description":"检索关键词或自然语言问题"},"engine":{"enum":["search-std","search-pro","search-pro-quark","search-pro-sogou"],"type":"string","description":"检索引擎，默认 search-std，search-pro 质量更高，search-pro-quark 和 search-pro-sogou 为特定渠道。"},"recency":{"enum":["oneDay","oneWeek","oneMonth","oneYear","noLimit"],"type":"string","description":"时效过滤，默认 noLimit；问\\"今天/最新\\"类问题建议传 oneDay 或 oneWeek"}}}', '["ai-web-search:view"]', 1, 0);
+- 夸克 / 搜狗渠道为智谱官方枚举，按次单独计费且需资源包；失败时别承诺已用到该渠道。
+- `snippet` 最多 500 字符，`content_size` 固定 `medium`。', '{"type":"object","required":["query"],"properties":{"count":{"type":"number","description":"返回条数，默认 5，最大 10"},"query":{"type":"string","description":"检索关键词或自然语言问题"},"engine":{"enum":["search_std","search_pro","search_pro_sogou","search_pro_quark"],"type":"string","description":"检索引擎，默认 search_std，search_pro 质量更高，search_pro_quark 和 search_pro_sogou 为特定渠道。"},"recency":{"enum":["oneDay","oneWeek","oneMonth","oneYear","noLimit"],"type":"string","description":"时效过滤，默认 noLimit；问\\"今天/最新\\"类问题建议传 oneDay 或 oneWeek"}}}', '["ai-web-search:view"]', 1, 0);
 
 -- manage_greetings：工具注册表有它但技能表漏登记，补一条完整说明书（INSERT IGNORE 幂等）
 INSERT IGNORE INTO `hp_ai_skill_docs`

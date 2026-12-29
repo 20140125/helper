@@ -3,9 +3,9 @@
 // ==============================
 
 /**
- * 脚本 stdout 中随图片一起输出的上游信息
- * @description 由 card-images.parseCardImageMeta 解析，随图片本体写入 hp_card_images；
- *              没有上游地址的卡片技能（本地渲染 PNG）留空
+ * 图片上游元数据（历史卡片脚本字段）
+ * @description 皮肤背景 / 系统背景上传不带此字段，保留以兼容 hp_card_images 历史列；
+ *              贾维斯脚本取数只返回文本，不再生成 / 转存卡片 PNG
  */
 export interface CardImageMeta {
   /** 上游图片地址（如必应 https://cn.bing.com/th?id=...） */

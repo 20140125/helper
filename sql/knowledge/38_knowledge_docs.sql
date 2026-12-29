@@ -615,7 +615,7 @@ require(''./utils/env-config'').readEnvConfigMap().then(env =>
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：系统概述与项目结构](02-系统概述与项目结构.md) | [下一篇：跑通第一个提醒](04-跑通第一个提醒.md)
-', '2f5b9832196eb4ab01806ab4ceabf428deff3a508829474f5e2a45bcda03a4e9', 6467, '2026-11-28 17:18:03')
+', '0ee610924d1b51ed70b3e475f6f031fe7c14cb615096950615c8c9227b0dee24', 7110, '2026-11-28 17:18:03')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 04-跑通第一个提醒.md
@@ -1143,7 +1143,7 @@ bash scripts/view_logs.sh view custom_rules
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：Web 管理界面](06-Web管理界面.md) | [下一篇：权限与用户](08-权限与用户.md)
-', '3fff6c3d8216d372d01a00438ede5dc807ad13b4b97a5ea56adcb380398ef286', 8859, '2026-11-28 20:00:34')
+', '9b008d35b6b0514fff06e8b244e0453a194189e2853ede4cf7f94bec433974f9', 9415, '2026-11-28 20:00:34')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 08-权限与用户.md
@@ -2213,7 +2213,7 @@ export const checkConsent = (phrase: string, _kind: ConsentKind) => {
 | 工具 | 用途 | 参数 | 所需权限 |
 |------|------|------|---------|
 | `manage_service` | 启停/重启 Web(9527)、守护进程 | `target`、`action`、`user_consent_phrase` | 查询 `:view`；启停 `web-service:edit` / `daemon:edit` |
-| `trigger_script` | 执行 `scripts/` / `scripts/tools/` 下的 `.sh`；卡片脚本出图后自动入库 `hp_card_images`、返回 `image_url`，执行结束删除本地 PNG（唯一脚本执行 / 出图工具） | `script_name`、`user_consent_phrase` | `trigger:view` + 对应 `trigger:*:edit` |
+| `trigger_script` | 执行 `scripts/` / `scripts/tools/` 下的 `.sh` 取数，工具脚本强制文本模式，只回显内容文本、不生图（唯一脚本执行 / 取数工具） | `script_name`、`user_consent_phrase` | `trigger:view` + 对应 `trigger:*:edit` |
 | `send_wecom_message` | 推送内容到企微群 | `content`、`user_consent_phrase` | `webhook:edit` |
 
 ### 增删改（8 个，默认先建审批单）
@@ -2234,7 +2234,7 @@ export const checkConsent = (phrase: string, _kind: ConsentKind) => {
 
 | 工具 | 用途 | 参数 | 所需权限 |
 |------|------|------|---------|
-| `card_skill`（已退役） | 出图与脚本执行已统一由 `trigger_script` 完成（唯一脚本执行 / 出图工具），此工具不再注册 | — | — |
+| `card_skill`（已退役） | 脚本执行与取数已统一由 `trigger_script` 完成（唯一脚本执行工具，只回文本），此工具不再注册 | — | — |
 | `web_search` | 联网检索 | `query`、`engine`、`count`、`recency` | `ai-web-search:view`（需开开关） |
 | `delegate_task` | 把「翻很多数据只要一句结论」的子任务交给子 Agent | `task`、`allowed_tools` | 无（继承主会话工具可见范围） |
 | `request_approval` | 主动开一张审批单（用户说「先别执行 / 走审批」时） | `tool`、`args`、`reason` | `ai-approvals:edit` |
@@ -2267,7 +2267,7 @@ export const checkConsent = (phrase: string, _kind: ConsentKind) => {
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：LLM 客户端与流式](09-2-LLM客户端与流式.md) | [下一篇：循环、规划与反思](09-4-Agent循环与反思.md)
-', 'eb4b22165808b18fa007c8173c83fd7d294e91bb540c482024593f4c95c82d74', 15336, '2026-11-27 22:36:39')
+', 'ca5e8f8600325b5a75b8450e2462f6d73dce55ecc8806f64539b55d0d352f66d', 15313, '2026-11-27 22:36:39')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-4-Agent循环与反思.md
@@ -2572,7 +2572,7 @@ POST http://127.0.0.1:3001/api/launcher/restart  { delay_ms: 8000 }
 | 想加什么 | 怎么做 |
 |---------|--------|
 | 新工具 | 新建 `web/utils/ai-chat/tools/xxx-tool.ts` 导出 `ToolImpl`，自动注册（无需改注册文件） |
-| 新卡片技能 | 在 `scripts/tools/` 加脚本（stdout 只输出 PNG 路径），由 `trigger_script` 按脚本名执行；出图自动入库 `hp_card_images` 并返回 `image_url` |
+| 新取数脚本 | 在 `scripts/tools/` 加脚本，由 `trigger_script` 按脚本名执行并注入 `CARD_OUTPUT_MODE=data`；stdout 回显内容文本，不渲染 PNG、不入库 |
 | 新可触发脚本 | 在 `scripts/` 加 `.sh`，即可被 `trigger_script` 调用（或让贾维斯直接执行） |
 | 架构图/时序图技能 | 走 `scripts/tools/diagram_card.sh`，用 JSON spec 描述图 |
 
@@ -2600,7 +2600,7 @@ POST http://127.0.0.1:3001/api/launcher/restart  { delay_ms: 8000 }
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：循环、规划与反思](09-4-Agent循环与反思.md) | [下一篇：提示词工程](09-6-提示词工程.md)
-', 'c0056dbe3a30bf2bbfcd76fe2bde82e8931be04d12ad41fe92197dd3f6fc9b3a', 7107, '2026-11-28 01:53:58')
+', '8fc12e3b5141342581bbc2cff32e054872ae804437f0e861def8fee4450ef695', 7103, '2026-11-28 01:53:58')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-6-提示词工程.md
@@ -2709,7 +2709,7 @@ export const buildSystemPrompt = (enableTools: boolean, toolNames: string[]): st
 ```
 - 服务器与守护进程 → query_system_status
 - 9527 / 3001 进程 → query_service_status
-- 想看具体数值 → trigger_script 执行取数脚本看 stdout；要图片 → trigger_script 执行出图脚本（返回 image_url）
+- 想看具体数值 → trigger_script 执行取数脚本看 stdout；工具一律返回内容文本，不生成图片
 ```
 
 25 个工具时，光有名字模型选不准。**用"用户说法 → 工具"的映射直接喂给它**，命中率提升最明显。
@@ -2717,7 +2717,7 @@ export const buildSystemPrompt = (enableTools: boolean, toolNames: string[]): st
 特别的这条值得单独说：
 
 ```
-- 只出图（trigger_script 返回 image_url）时你拿不到数值，不要据此编数字
+- 工具脚本只回显内容文本；没拿到数值时不要据此编数字
 ```
 
 这是**消除模型的隐性幻觉来源**——它看到自己"发了一张天气卡片"，容易顺势编出温度数字。规则要显式堵住。
@@ -2770,7 +2770,7 @@ export const buildSystemPrompt = (enableTools: boolean, toolNames: string[]): st
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：会话、护栏与工程化](09-5-会话护栏与工程化.md) | [下一篇：上下文工程](09-7-上下文工程.md)
-', '17ea29ed050c5554ee161a9c85957241ab4c530d7bf4a0e1acc0ce695f298083', 6906, '2026-11-20 22:30:42')
+', '2d437ca1eb0d7012d0fa5bc5f1920226dfd52bf3428ee4c1892e582ac0f5981e', 6869, '2026-11-20 22:30:42')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-7-上下文工程.md
@@ -3298,7 +3298,7 @@ bash scripts/tools/oil_price_card_gen.sh
 
 「技能地图」页面（`web/frontend` 侧）已下线，现在有三个入口：
 
-1. **问贾维斯**：直接说「给我一张今日热搜卡片」——它调 `trigger_script`（唯一脚本执行 / 出图工具）按脚本名执行，出图自动入库 `hp_card_images`、返回 `image_url`，执行结束删除本地 PNG
+1. **问贾维斯**：直接说「今天微博热搜有什么」——它调 `trigger_script`（唯一脚本执行 / 取数工具）按脚本名执行，只回内容文本并用正常文字作答，不生成图片
 2. **命令行**：`bash scripts/tools/card.sh <关键字>`（脚本 stdout 只输出 PNG 路径）
 3. **定时规则**：`create_rule` 指定 `template_id=技能 key`（如 `weibo_hot`），到点自动出图推送
 
@@ -3340,7 +3340,7 @@ bash scripts/tools/oil_price_card_gen.sh
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：会话、护栏与工程化](09-5-会话护栏与工程化.md) | [下一篇：日志与排障](11-日志与排障.md)
-', 'd27984a580eec9ea642f4154db6318edb65b1b8a090955333274340c7721e0a8', 3134, '2026-11-28 01:53:58')
+', 'b67cc23478b6908bb98ea5da2cedb326898fc6135e5d8e1b11b570b0585dba70', 3104, '2026-11-28 01:53:58')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 11-日志与排障.md
@@ -3884,7 +3884,7 @@ cd web && npm start                    # 9527
 cd web && npx ts-node web-launcher.ts  # 3001（可选）
 ```
 
-页面上的启停/重启会自动降级为直接拉起/结束 `server.ts`；提醒类功能（脚本执行、卡片出图、守护进程控制）不可用，属预期降级——`scripts/` 缺失时贾维斯的 `trigger_script`（唯一脚本执行 / 出图工具）也会失败。
+页面上的启停/重启会自动降级为直接拉起/结束 `server.ts`；提醒类功能（脚本执行、定时规则推送、守护进程控制）不可用，属预期降级——`scripts/` 缺失时贾维斯的 `trigger_script`（唯一脚本执行 / 取数工具）也会失败。
 
 ---
 
@@ -3924,7 +3924,7 @@ docker compose down                # 数据卷保留；加 -v 清库回到种子
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：扩展开发](12-扩展开发.md) | [延伸：贾维斯使用说明](14-贾维斯使用说明.md)
-', '5a625aaa6b68ca325345f7d6ce76f934b8c6d8916192cec326ee9c21b9c46f93', 8709, '2026-12-26 14:55:40')
+', '477916931be0acf789c935c8b987adde35b2b331f7d35788738c7a5a8d408363', 8715, '2026-12-26 14:55:40')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 14-贾维斯使用说明.md
@@ -3972,7 +3972,7 @@ CI 评测（见 [09-10 评测与测试](09-10-评测与测试.md)）的凭证走
 | 有哪些脚本可以触发？ | 列出你有权触发的脚本 |
 | 系统里有哪些角色？ | 查 RBAC |
 | 今天上班吗？ | 查工作日/调休 |
-| 帮我出一张天气卡片 | 调 `trigger_script` 执行卡片脚本出图并返回 `image_url` |
+| 今天天气怎么样 | 调 `trigger_script` 执行取数脚本，用回显内容作答 |
 
 ---
 
@@ -4021,7 +4021,7 @@ CI 评测（见 [09-10 评测与测试](09-10-评测与测试.md)）的凭证走
 - **只读查询 24 个**（查状态/配置/日志/业务数据/规则/权限/知识库/页面入口等）
 - **动作类副作用 3 个**（重启服务、触发脚本、推消息）——必须你先说出这个意图，并受 consent 短语约束
 - **增删改 7 个**（建/改规则、改配置、改角色权限、清日志、管理机器人、年度更新）——**默认不直接执行，先建审批单**，见 [9.5 副作用审批](#95-副作用审批human-in-the-loop)
-- **生成 / 协作 4 个**（`trigger_script` 出图 / 执行脚本、`web_search` 联网、`delegate_task` 子 Agent 委派、`request_approval` 开审批单）
+- **生成 / 协作 4 个**（`trigger_script` 执行脚本取数、`web_search` 联网、`delegate_task` 子 Agent 委派、`request_approval` 开审批单）
 - **技能加载 1 个**（`load_skill` 取回 md 技能说明书，见 [9.9 md 技能](#99-md-技能skillmd)）
 - 完整清单与权限要求见 [09-3 Agent 工具系统](09-3-Agent工具系统.md) 第 8 节
 - 动作类操作**必须你先说出这个意图**：
@@ -4111,7 +4111,7 @@ AI_INSPECTOR_MAX_FAILS=3           # 当日连续失败上限，达到后当天�
 | 类型 | 覆盖工具 | 触发方式 |
 |------|---------|---------|
 | **增删改**（数据变更） | `create_rule`、`manage_rule`、`update_config`、`manage_rbac`、`manage_logs`、`manage_webhook`、`annual_update` | 严格模式下**自动**建单，不用你说 |
-| **动作类**（推送 / 跑脚本 / 出图 / 启停服务） | `send_wecom_message`、`trigger_script`、`manage_service` | 只有你说「先别执行 / 等我确认 / 走审批」时才建单 |
+| **动作类**（推送 / 跑脚本 / 启停服务） | `send_wecom_message`、`trigger_script`、`manage_service` | 只有你说「先别执行 / 等我确认 / 走审批」时才建单 |
 
 #### 严格模式（默认开启）
 
@@ -4214,7 +4214,7 @@ tools:
 
 - **改技能不用重启 Web**：管理页保存后写库并刷新内存快照即时生效；外部直连改库由 10 秒轮询兜底，也可在管理页点「重载」
 - 文档是「说明书」不是「执行器」：真正的查询与动作仍走工具，技能本身零副作用
-- 与 `trigger_script` 是两套东西：`trigger_script` 按脚本名执行 `scripts/` / `scripts/tools/` 下的脚本取外部数据 / 出图（PNG 入库 `hp_card_images`、返回 `image_url`），
+- 与 `trigger_script` 是两套东西：`trigger_script` 按脚本名执行 `scripts/` / `scripts/tools/` 下的脚本取外部数据（只回显内容文本、不生图），
   这里的 md 技能只是本地说明文档
 
 ### 9.10 让它看懂这个项目
@@ -4243,7 +4243,7 @@ tools:
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：部署与运维](13-部署与运维.md) | [开发篇：Agent 心智模型](09-1-Agent心智模型.md)
-', 'c5dfaaa02af4ffb875b9641a0be08ab942f2bd0ebacad43e9afcf93b94581bd9', 19258, '2026-11-28 17:54:47')
+', 'd15c37da6143a9cc8cd48fc65300bf61aed89e17e2886b6d29832bb12546f5cd', 19213, '2026-11-28 17:54:47')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- scripts开发规范摘要.md

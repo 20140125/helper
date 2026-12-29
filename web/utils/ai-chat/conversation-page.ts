@@ -17,7 +17,7 @@ import {
 import { isSafeConversationId } from './conversation-store';
 
 /** 消息查询列 */
-const MESSAGE_COLUMNS = `seq, role, content, tool_calls, tool_call_id, name,
+const MESSAGE_COLUMNS = `seq, role, content, reasoning, tool_calls, tool_call_id, name,
   prompt_tokens, completion_tokens, total_tokens, created_at`;
 
 /** 页边界对齐 user 消息时最多向前扩展的条数 */
@@ -50,6 +50,7 @@ const rowToMessage = (row: RowDataPacket): ChatMessage => {
   }
   if (row.tool_call_id) message.tool_call_id = String(row.tool_call_id);
   if (row.name) message.name = String(row.name);
+  if (row.reasoning) message.reasoning = String(row.reasoning);
   const createdAt = Number(row.created_at ?? 0);
   if (createdAt > 0) message.created_at = createdAt;
   const total = Number(row.total_tokens ?? 0);

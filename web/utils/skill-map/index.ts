@@ -1,79 +1,7 @@
-import fs from 'fs';
-import path from 'path';
-import { TOOLS_IMAGES_DIR } from '@/types/skill-map';
 import type { AmapJsConfig, AmapRecentPlace } from '@/types/skill-map';
-import type { ScriptRunContext } from '@/types/trigger-run';
-import { runScript } from '@/utils/script';
-import { saveCardImage, parseCardImageMeta } from '@/utils/card-images';
 import { readEnvFile } from '@/utils/env';
 import { getPool } from '@/utils/database/connection';
 import type { RowDataPacket } from 'mysql2';
-
-/**
- * 从脚本 stdout 末行解析 PNG 绝对路径，转存数据库后返回 Web URL
- * @param stdout - runScript 返回的 stdout（已去 ANSI）
- * @returns {Promise<string>} 库内图片地址；无法定位或入库失败时返回空串
- * @description
- *   - 契约：卡片脚本成功时 stdout 末行是 PNG 绝对路径（见 .codebuddy/skills/info-cards/references/card-spec.md）
- *   - 合法目录白名单：仅 TOOLS_IMAGES_DIR（防止通过 stdout 注入任意路径泄漏文件）
- *   - 写库成功后由 saveCardImage 删除本地文件；入库失败也删除，保证图片以数据库为唯一真源
- */
-const resolveCardImageUrl = async (stdout: string): Promise<string> => {
-  const lines = stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length === 0) return '';
-
-  const lastLine = lines[lines.length - 1];
-  if (!lastLine || !path.isAbsolute(lastLine) || !lastLine.toLowerCase().endsWith('.png')) {
-    return '';
-  }
-
-  // 合法目录白名单：仅允许 TOOLS_IMAGES_DIR（防止通过 stdout 注入任意路径泄漏文件）
-  const normalized = path.normalize(lastLine);
-  if (!normalized.startsWith(TOOLS_IMAGES_DIR + path.sep)) {
-    return '';
-  }
-
-  if (!fs.existsSync(normalized)) {
-    return '';
-  }
-
-  const fileName = path.basename(normalized);
-  try {
-    return await saveCardImage(fileName, normalized, parseCardImageMeta(stdout));
-  } catch {
-    // 图片以数据库为唯一真源：入库失败也不在项目目录留文件
-    await fs.promises.unlink(normalized).catch(() => undefined);
-    return '';
-  }
-};
-
-/**
- * 执行脚本文件并在产出 PNG 卡片时入库
- * @param relScriptPath - 相对 PROJECT_DIR 的脚本路径
- * @param args - 透传给脚本的位置参数
- * @param context - 执行记录上下文（来源 / 触发人 / 脚本标识）
- * @returns {Promise<{stdout: string; stderr: string; imageUrl: string}>} 脚本输出与库内图片地址
- * @description trigger_script 的脚本执行入口：注入 PUSH_CARD_IMAGE=1 让卡片脚本渲染 PNG，
- *              随后转存 hp_card_images 并删除本地临时文件；入库失败也不在项目目录留图。
- *              非卡片脚本没有 PNG 输出时 imageUrl 为空串，stdout / stderr 原样返回。
- */
-export const runScriptWithCard = async (
-  relScriptPath: string,
-  args: string[] = [],
-  context?: ScriptRunContext,
-): Promise<{ stdout: string; stderr: string; imageUrl: string }> => {
-  const result = await runScript(relScriptPath, args, { PUSH_CARD_IMAGE: '1' }, 30000, context);
-  const imageUrl = await resolveCardImageUrl(result.stdout);
-  const lastLine = result.stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).pop() ?? '';
-  const cardFailed = !imageUrl && path.isAbsolute(lastLine) && lastLine.toLowerCase().endsWith('.png');
-  return {
-    stdout: result.stdout,
-    stderr: cardFailed
-      ? `${result.stderr}\n[卡片入库失败] 数据库不可用或图片无效，本地临时 PNG 已清理`
-      : result.stderr,
-    imageUrl,
-  };
-};
 
 /** 高德 JS 配置缓存与有效期（配置不常变，5 分钟内复用，避免频繁读 .env） */
 let cachedJsConfig: { at: number; config: AmapJsConfig } | null = null;

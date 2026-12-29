@@ -23,7 +23,7 @@
       </template>
       <template #title-extra>
         <span class="text-xs" style="color: var(--text-muted);">
-          {{ t.apiManagement.totalCount(categories.length) }}
+          {{ t.common.totalCount(categories.length) }}
         </span>
       </template>
 

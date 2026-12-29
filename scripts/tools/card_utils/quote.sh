@@ -16,7 +16,7 @@
 #   - collect_finance：直接 curl -f 抓接口 → 逐条写入 hp_external_*（不写 api_responses 归档）
 #   - fetch_gtimg_quotes：优先 external_data_read 读新表；读不到才直接 curl -f 回退
 #   - 不再调用 cached_curl / read_cached_api_response / archive_api_response / api_cache_path
-# 抓取时点：finance 不进 collect_all.sh 的 01:00 预取，由 A 股大盘推送（09:30 / 15:30）
+# 抓取时点：finance 不进 collect_all.sh 的 01:00 预取，由 A 股大盘推送（09:30 / 15:00）
 #   在出卡片前调 collect_finance 入库，卡片与 hp_external_* 都是同一批盘中实时价；
 #   collect 失败时 GTIMG_FORCE_DIRECT=1 跳过旧批次，直接打接口保证实时性。
 #

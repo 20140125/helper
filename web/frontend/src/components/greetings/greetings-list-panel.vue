@@ -3,7 +3,7 @@
     :title="group.label"
     icon="gift"
     icon-theme="secondary"
-    :count-text="t.greetings.totalCount(group.items.length)"
+    :count-text="t.common.totalCount(group.items.length)"
     :empty-text="t.greetings.noItems"
     :items="group.items"
     :columns="columns"

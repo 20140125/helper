@@ -55,7 +55,7 @@ const stripAnsi = (str: string): string =>
  * 安全执行 shell 脚本（限制在项目目录内）
  * @param {string} scriptName - 脚本相对路径（相对于项目根目录）
  * @param {string[]} args - 脚本参数列表
- * @param {Record<string, string>} extraEnv - 额外注入的环境变量（例如 PUSH_CARD_IMAGE=1）
+ * @param {Record<string, string>} extraEnv - 额外注入的环境变量（例如 CARD_OUTPUT_MODE=data）
  * @param {number} timeoutMs - 超时毫秒数，默认 30s；慢技能取数（如 HN AI 新闻要逐条拉接口）
  *   可能超过 30s，调用方可按需放宽
  * @param {ScriptRunContext} [context] - 执行记录上下文（来源 / 触发人 / 脚本标识）

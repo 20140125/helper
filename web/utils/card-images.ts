@@ -1,10 +1,9 @@
 /**
- * 技能卡片与皮肤背景图片访问层
- * @description 图片本体只存 hp_card_images；脚本按 CARD_OUTPUT_DIR 写出的临时文件
- *              在写库成功后立即删除，磁盘不再保留图片本体。
+ * 皮肤背景与系统背景图片访问层
+ * @description 图片本体只存 hp_card_images，由 /card-images 动态输出；
+ *              贾维斯脚本取数只返回文本，不再生成 / 转存卡片 PNG。
  */
 
-import fs from 'fs';
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import type { RowDataPacket } from 'mysql2';
@@ -61,26 +60,6 @@ const detectImageMime = (buffer: Buffer): string => {
 };
 
 /**
- * 从脚本 stdout 解析上游元数据行
- * @param {string} stdout - 脚本完整 stdout
- * @returns {CardImageMeta} 上游地址 / 版权 / 日期；没有对应行时为空对象
- * @description 约定脚本输出 `SOURCE_URL=` / `COPYRIGHT=` / `SOURCE_DATE=` 三行；
- *              本地渲染类卡片不输出这些行，元数据留空
- */
-export const parseCardImageMeta = (stdout: string): CardImageMeta => {
-  const meta: CardImageMeta = {};
-  for (const line of stdout.split(/\r?\n/)) {
-    const match = /^(SOURCE_URL|COPYRIGHT|SOURCE_DATE)=(.+)$/.exec(line.trim());
-    if (!match) continue;
-    const [, key, value] = match;
-    if (key === 'SOURCE_URL') meta.sourceUrl = value;
-    if (key === 'COPYRIGHT') meta.copyright = value;
-    if (key === 'SOURCE_DATE') meta.sourceDate = value;
-  }
-  return meta;
-};
-
-/**
  * 生成对外图片地址
  * @param {string} assetKey - 图片文件名
  * @param {string} hash - 图片内容 MD5
@@ -125,25 +104,6 @@ export const saveCardImageBuffer = async (
     ],
   );
   return buildImageUrl(assetKey, hash);
-};
-
-/**
- * 把脚本产出的临时图片转存数据库
- * @param {string} assetKey - 图片文件名（库内主键）
- * @param {string} filePath - 脚本写出的临时文件绝对路径
- * @param {CardImageMeta} meta - 上游地址 / 版权 / 日期（可选）
- * @returns {Promise<string>} 对外图片地址
- * @description 先写库、成功后才删本地文件，数据库失败时保留文件避免丢图
- */
-export const saveCardImage = async (
-  assetKey: string,
-  filePath: string,
-  meta: CardImageMeta = {},
-): Promise<string> => {
-  const buffer = await fs.promises.readFile(filePath);
-  const url = await saveCardImageBuffer(assetKey, buffer, meta);
-  await fs.promises.unlink(filePath).catch(() => undefined);
-  return url;
 };
 
 /**

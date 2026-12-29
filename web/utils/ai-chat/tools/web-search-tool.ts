@@ -1,4 +1,4 @@
-import { getLlmConfigForModel } from '@/utils/ai-chat/llm-client';
+import { readAiModelGroups } from '@/utils/ai-model-config';
 import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /** 智谱 /web_search 接口请求体 */
@@ -37,13 +37,11 @@ const DEFAULT_COUNT = 5;
 /** 最大返回条数 */
 const MAX_COUNT = 10;
 
-/** 引擎别名归一映射（兼容 LLM 偶尔写成 std / pro） */
-const ENGINE_ALIAS: Record<string, string> = {
-  std: 'search-std',
-  pro: 'search-pro',
-  'search-std': 'search-std',
-  'search-pro': 'search-pro',
-};
+/** 智谱官方联网搜索端点前缀（/web_search 只挂在该版本路径下） */
+const ZHIPU_SEARCH_BASE_SUFFIX = '/api/paas/v4';
+
+/** 智谱官方 search_engine 枚举 */
+const SEARCH_ENGINES = ['search_std', 'search_pro', 'search_pro_sogou', 'search_pro_quark'];
 
 /**
  * 把 LLM 输入的 engine 参数归一为智谱官方 search_engine 值
@@ -52,7 +50,7 @@ const ENGINE_ALIAS: Record<string, string> = {
  */
 const normalizeEngine = (raw: unknown): string => {
   const key = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-  return ENGINE_ALIAS[key] ?? 'search-std';
+  return SEARCH_ENGINES.includes(key) ? key : 'search_std';
 };
 
 /**
@@ -67,15 +65,30 @@ const truncate = (s: string | undefined, max: number): string => {
 };
 
 /**
+ * 解析智谱官方联网搜索配置
+ * @returns {Promise<{ baseUrl: string; apiKey: string }>} 智谱 v4 端点与 Key
+ * @description /web_search 是智谱官方独立工具 API，不在 OpenAI 兼容代理上提供；
+ *   必须从配置组里挑 /api/paas/v4 那一组，不能沿用默认模型组（可能是第三方代理）
+ */
+const resolveZhipuSearchConfig = async (): Promise<{ baseUrl: string; apiKey: string }> => {
+  const groups = await readAiModelGroups();
+  const zhipu = groups.find((g) => g.baseUrl.trim().replace(/\/+$/, '').endsWith(ZHIPU_SEARCH_BASE_SUFFIX));
+  if (!zhipu) {
+    throw new Error('未找到智谱 /api/paas/v4 配置组，请到「系统配置 → AI 模型与记忆」添加');
+  }
+  if (!zhipu.apiKey) {
+    throw new Error('智谱配置组未填写 API Key，请到「系统配置 → AI 模型与记忆」补全');
+  }
+  return { baseUrl: zhipu.baseUrl.trim().replace(/\/+$/, ''), apiKey: zhipu.apiKey };
+};
+
+/**
  * 调用智谱 /web_search 接口
  * @param {ZhipuWebSearchBody} body - 请求体
  * @returns {Promise<ZhipuWebSearchResp>} 响应
  */
 const callZhipuSearch = async (body: ZhipuWebSearchBody): Promise<ZhipuWebSearchResp> => {
-  const cfg = await getLlmConfigForModel(undefined);
-  if (!cfg.apiKey) {
-    throw new Error('模型配置未填写 API Key，请到「系统配置 → AI 模型与记忆」补全');
-  }
+  const cfg = await resolveZhipuSearchConfig();
   const resp = await fetch(`${cfg.baseUrl}/web_search`, {
     method: 'POST',
     headers: {
@@ -93,12 +106,12 @@ const callZhipuSearch = async (body: ZhipuWebSearchBody): Promise<ZhipuWebSearch
 
 /**
  * web_search 工具实现
- * @description 调用智谱 search-std / search-pro 进行联网检索，
+ * @description 调用智谱 search_std / search_pro 等官方引擎进行联网检索，
  *              返回精简后的标题/链接/摘要，供 LLM 进一步总结回答。
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
  *   - "今天 A 股大盘怎么样？"                  → { query: 'A 股 今日大盘' }
- *   - "搜一下 GPT-5 发布会有什么新东西"         → { query: 'GPT-5 发布会', engine: 'search-pro' }
+ *   - "搜一下 GPT-5 发布会有什么新东西"         → { query: 'GPT-5 发布会', engine: 'search_pro' }
  */
 export const webSearchTool: ToolImplementation = {
   invoke: async (args): Promise<ToolResult> => {

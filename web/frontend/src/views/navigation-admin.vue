@@ -18,6 +18,7 @@
 
     <card-panel :title="t.navigationAdmin.groupsTitle" icon="menu" icon-theme="primary">
       <template #title-extra>
+        <span class="navigation-admin-count">{{ t.common.totalCount(groups.length) }}</span>
         <t-button v-if="canEditNav()" variant="text" theme="primary" size="small" @click="openCreate('group')">
           {{ t.common.add }}
         </t-button>
@@ -59,6 +60,9 @@
     </card-panel>
 
     <card-panel :title="t.navigationAdmin.itemsTitle" icon="app" icon-theme="secondary" class="navigation-admin-panel">
+      <template #title-extra>
+        <span class="navigation-admin-count">{{ t.common.totalCount(items.length) }}</span>
+      </template>
       <div class="navigation-admin-table">
         <t-table
           :data="items"

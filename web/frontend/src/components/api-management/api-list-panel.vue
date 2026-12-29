@@ -3,7 +3,7 @@
     :title="group.categoryName"
     icon="api"
     icon-theme="primary"
-    :count-text="t.apiManagement.totalCount(group.items.length)"
+    :count-text="t.common.totalCount(group.items.length)"
     :empty-text="t.apiManagement.noApis"
     :items="group.items"
     :columns="apiColumns"

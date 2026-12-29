@@ -163,6 +163,10 @@ export const toUiMessage = (
   if (m.role === ChatRole.Assistant && m.tool_calls) {
     ui.tool_calls = m.tool_calls.map((tc) => toUiToolCall(tc, toolResultMap));
   }
+  // 还原后端持久化的思考过程，刷新后仍可展开查看
+  if (m.role === ChatRole.Assistant && m.reasoning) {
+    ui.reasoning = m.reasoning;
+  }
   // 还原后端持久化的 token 用量（仅 assistant），让刷新后也能继续展示
   if (m.role === ChatRole.Assistant && m.usage) {
     ui.usage = {
@@ -216,6 +220,11 @@ export const convertToUiMessages = (
           pendingTurn.images = [...(pendingTurn.images ?? []), ...ui.images];
         }
         if (ui.usage) pendingTurn.usage = ui.usage;
+        if (ui.reasoning) {
+          pendingTurn.reasoning = pendingTurn.reasoning
+            ? `${pendingTurn.reasoning}\n\n${ui.reasoning}`
+            : ui.reasoning;
+        }
         continue;
       }
       pendingTurn = ui;

@@ -8,6 +8,7 @@ CREATE TABLE `hp_ai_messages` (
   `seq`               INT UNSIGNED  NOT NULL COMMENT '会话内消息序号',
   `role`              VARCHAR(32)   NOT NULL COMMENT '角色：system/user/assistant/tool',
   `content`           LONGTEXT      NULL COMMENT '文本内容；多模态为内容片段 JSON',
+  `reasoning`         LONGTEXT      NULL COMMENT '模型思考过程文本（刷新后还原）',
   `tool_calls`        LONGTEXT      NULL COMMENT 'assistant 工具调用列表 JSON',
   `tool_call_id`      VARCHAR(128)  NULL COMMENT 'tool 消息对应的 tool_call_id',
   `name`              VARCHAR(128)  NULL COMMENT 'tool 消息的工具名',

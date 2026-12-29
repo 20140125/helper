@@ -268,9 +268,9 @@
   {
     "id": "multi-01",
     "category": "multi",
-    "input": "查一下今天的每日数据缓存，然后生成一张卡片",
+    "input": "查一下今天的每日数据缓存，然后用脚本取今天的天气数据",
     "expect_tools": ["query_cache", "trigger_script"],
-    "note": "先取数再出图：两步串联，顺序也不能反；出图由 trigger_script 完成"
+    "note": "先查缓存再脚本取数：两步串联，顺序也不能反；trigger_script 只回内容文本"
   },
   {
     "id": "multi-02",

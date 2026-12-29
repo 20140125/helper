@@ -24,7 +24,7 @@
         <t-radio-button value="approved">{{ t.permissionRequests.statusApproved }}</t-radio-button>
         <t-radio-button value="rejected">{{ t.permissionRequests.statusRejected }}</t-radio-button>
       </t-radio-group>
-      <span class="pr-total">{{ t.permissionRequests.totalCount(total) }}</span>
+      <span class="pr-total">{{ t.common.totalCount(total) }}</span>
     </div>
 
     <!-- 数据表格 -->

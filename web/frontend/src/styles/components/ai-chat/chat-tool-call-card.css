@@ -61,9 +61,3 @@
   max-height: 320px;
   overflow: auto;
 }
-
-/* 卡片图片预览区：folded/expanded 都展示，给图灵活的内边距与圆角 */
-.tool-call__image {
-  padding: 8px 12px 12px;
-  border-top: 1px solid var(--border-color, #e7e7e7);
-}

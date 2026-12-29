@@ -53,6 +53,8 @@ export interface ChatMessage {
   tool_call_id?: string;
   name?: string;
   created_at?: number;
+  /** 模型思考过程（后端落盘，刷新后从历史会话还原） */
+  reasoning?: string;
   /**
    * 本条 assistant 消息累计的 token 用量（后端 Agent Loop 多轮累加后落盘）
    * @description 仅 assistant 角色携带；用于刷新页面后从历史会话还原 token 展示

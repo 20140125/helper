@@ -38,6 +38,7 @@ INSERT INTO `hp_template_names` (`template_key`, `display_name`) VALUES
   ('calendar', ' 📅 日历卡片') ,
   ('almanac_card', ' 📅 今日黄历') ,
   ('stock_market', ' 📈 A股大盘') ,
+  ('ipo_calendar', ' 📅 新股日历') ,
   ('hk_stock', ' 🇭🇰 港股大盘') ,
   ('us_stock', ' 🇺🇸 美股大盘') ,
   ('exchange_rate', ' 💱 汇率卡片') ,

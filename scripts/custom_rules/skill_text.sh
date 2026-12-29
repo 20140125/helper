@@ -36,8 +36,10 @@ skill_text_supported() {
     # 黑名单（不走文本形态）：
     #   qrcode / diagram_card：入参必填，规则里表达不了
     #   weather_alert_card：无异常天气时需静默跳过，走文本会破坏该语义
+    #   ipo_calendar：stdout 已是完整播报正文，且无事件时必须静默
+    #   a_share_close：收盘快照只供贾维斯触发取数，不走企微推送（正文超字符限制）
     case "$key" in
-        qrcode|diagram_card|weather_alert_card) return 1 ;;
+        qrcode|diagram_card|weather_alert_card|ipo_calendar|a_share_close) return 1 ;;
     esac
 
     # 全技能统一走 LLM 排版：脚本存在即可尝试（排版失败会自动回退图片卡片）

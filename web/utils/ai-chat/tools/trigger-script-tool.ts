@@ -1,18 +1,28 @@
 import path from 'path';
 import fs from 'fs';
-import { PROJECT_DIR, runScript, runScriptWithCard } from '@/routes/utils';
+import { PROJECT_DIR, runScript } from '@/routes/utils';
 import type { ToolImplementation, ToolContext, ToolResult } from '@/types/ai-chat';
 import type { ScriptRunContext } from '@/types/trigger-run';
 import { checkConsent } from './_consent-guard';
 
-/** 工具脚本目录前缀（相对 PROJECT_DIR），命中后按卡片脚本处理 */
+/** 工具脚本目录前缀（相对 PROJECT_DIR），命中后强制走文本数据模式 */
 const TOOLS_DIR_REL = path.posix.join('scripts', 'tools') + '/';
 /** 透传给脚本的位置参数数量上限 */
 const MAX_SCRIPT_ARGS = 8;
 /** 单个位置参数的最大长度（图表 JSON 等允许较长入参） */
 const MAX_SCRIPT_ARG_LEN = 4096;
-/** 回显给模型的 stdout / stderr 尾部长度 */
+/** 回显给模型的默认 stdout / stderr 尾部长度 */
 const OUTPUT_TAIL_LEN = 2000;
+/** 工具脚本文本数据的 stdout 回显长度（榜单 / 快照类正文较长） */
+const DATA_TAIL_LEN = 8000;
+/**
+ * 慢脚本的超时与回显覆盖
+ * @description 收盘快照要翻多页行情、正文也长，默认 30s / 8000 字符不够；
+ *   这类脚本只回显数据给贾维斯做复盘，不生图
+ */
+const SCRIPT_RUNTIME_OVERRIDES: Record<string, { timeoutMs: number; outputTailLen: number }> = {
+  'a_share_close.sh': { timeoutMs: 180000, outputTailLen: 12000 },
+};
 
 /** 读取脚本名参数：非字符串返回空串，字符串保持原样 */
 const parseScriptName = (args: Record<string, unknown>): string =>
@@ -79,7 +89,7 @@ const validateEditPermission = (ctx: ToolContext): ToolResult | null => {
   return null;
 };
 
-/** 执行脚本并组装结果；工具脚本自动把 PNG 入库，本地不留图片 */
+/** 执行脚本并组装结果；工具脚本只回显文本数据，不生成 / 存储图片 */
 const runScriptSafely = async (
   scriptName: string,
   relScriptPath: string,
@@ -92,25 +102,27 @@ const runScriptSafely = async (
     triggeredBy: ctx.userEmail || null,
   };
   try {
-    let result: { stdout: string; stderr: string; imageUrl: string };
-    if (relScriptPath.startsWith(TOOLS_DIR_REL)) {
-      // scripts/tools/ 下的脚本：注入出图开关，PNG 转存 hp_card_images 并删除本地文件
-      result = await runScriptWithCard(relScriptPath, scriptArgs, context);
-    } else {
-      const raw = await runScript(relScriptPath, scriptArgs, {}, 30000, context);
-      result = { stdout: raw.stdout, stderr: raw.stderr, imageUrl: '' };
-    }
+    const override = SCRIPT_RUNTIME_OVERRIDES[scriptName];
+    // 工具脚本统一注入文本模式：卡片库跳过 PNG 渲染，只返回取数内容供贾维斯作答，
+    // 不写图片文件、不入库 hp_card_images、不返回 image_url
+    const isToolScript = relScriptPath.startsWith(TOOLS_DIR_REL);
+    const extraEnv: Record<string, string> = isToolScript ? { CARD_OUTPUT_MODE: 'data' } : {};
+    const result = await runScript(
+      relScriptPath,
+      scriptArgs,
+      extraEnv,
+      override?.timeoutMs ?? 30000,
+      context,
+    );
+    const tailLen = override?.outputTailLen ?? (isToolScript ? DATA_TAIL_LEN : OUTPUT_TAIL_LEN);
     return {
       ok: true,
       data: {
         script: scriptName,
-        stdout: result.stdout.slice(-OUTPUT_TAIL_LEN),
+        stdout: result.stdout.slice(-tailLen),
         stderr: result.stderr.slice(-OUTPUT_TAIL_LEN),
-        ...(result.imageUrl ? { image_url: result.imageUrl } : {}),
       },
-      summary: result.imageUrl
-        ? `脚本 ${scriptName} 执行完成，已生成卡片：${result.imageUrl}`
-        : `脚本 ${scriptName} 执行完成`,
+      summary: `脚本 ${scriptName} 执行完成，已返回内容文本`,
     };
   } catch (err) {
     return { ok: false, data: `执行异常：${(err as Error).message}` };
@@ -119,14 +131,15 @@ const runScriptSafely = async (
 
 /**
  * trigger_script 工具实现
- * @description 执行 scripts/ 与 scripts/tools/ 下的 .sh 脚本，是贾维斯唯一的脚本执行 / 出图入口。
+ * @description 执行 scripts/ 与 scripts/tools/ 下的 .sh 脚本，是贾维斯唯一的脚本执行 / 取数入口。
  *              不传 script_name 时只读返回可用脚本清单；执行 scripts/tools/ 下的工具脚本时，
- *              自动把脚本产出的 PNG 转存 hp_card_images、删除本地临时文件，并返回 image_url。
+ *              注入 CARD_OUTPUT_MODE=data 让其跳过 PNG 渲染，只把取数结果作为文本回显，
+ *              贾维斯据此用正常内容作答，不生图、不入库图片、不返回 image_url。
  *              执行记录由 runScript 统一写入 hp_trigger_runs，来源标记为 ai。
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
  *   - "现在跑一下生日提醒脚本"      → { script_name: 'birthday_reminder.sh', user_consent_phrase: '跑一下' }
- *   - "给我一张今日天气卡片"        → { script_name: 'weather_card_gen.sh', user_consent_phrase: '给我一张今日天气卡片' }
+ *   - "今天天气怎么样"              → { script_name: 'weather_card_gen.sh', user_consent_phrase: '今天天气怎么样' }
  *   - "有哪些脚本可以执行"          → {} （返回清单，不执行）
  */
 export const triggerScriptTool: ToolImplementation = {

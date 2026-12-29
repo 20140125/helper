@@ -80,20 +80,51 @@ svg_group_title() {
 EOF
 }
 
+# 文本模式兜底：把 SVG 里的 <text> 抽成纯文本行，作为问答内容返回
+# 参数: $1=SVG 文件路径
+# 返回: 取到文字=0；文件为空 / 无文字=1
+# 说明: 部分卡片脚本没接入 emit_raw（正文在拼 SVG 时才成形），
+#       CARD_OUTPUT_MODE=data 时不渲染 PNG，直接从 SVG 取文字交回贾维斯作答。
+emit_svg_text() {
+  local svg_file="$1"
+  [ -s "$svg_file" ] || return 1
+  # 只做字符串抽取，不用 XML 解析器：SVG 可能含外链 / 实体，避免 XXE 一类风险
+  python3 - "$svg_file" 2>/dev/null <<'PY'
+import re, sys, html
+raw = open(sys.argv[1], encoding='utf-8', errors='ignore').read()
+lines = []
+for node in re.findall(r'<text[^>]*>.*?</text>', raw, re.S):
+    text = html.unescape(re.sub(r'<[^>]+>', '', node)).strip()
+    if text:
+        lines.append(text)
+out = '\n'.join(lines)
+print(out)
+sys.exit(0 if out.strip() else 1)
+PY
+}
+
 # SVG → PNG 渲染
 # 参数: $1=SVG文件路径 $2=输出PNG路径 $3=宽度(可选) $4=高度(可选)
 #
 # 自动推送钩子：若环境变量 PUSH_CARD_IMAGE=1 且渲染成功，则自动调用 send_card_image
-# 将 PNG 推送到企微。该能力仅在 web 前端"生成图片"按钮触发时由后端注入 env 打开，
+# 将 PNG 推送到企微。该能力仅在定时规则 / 前端出图时由上层注入 env 打开，
 # crontab / 命令行直接执行脚本时默认关闭，避免定时批量生成造成刷屏。
 # 推送失败仅记录 log_error，不影响 render_card 自身的退出码（图片生成才是主责）。
 render_card() {
   local svg_file="$1" output="$2" w="${3:-$CARD_WIDTH}" h="${4:-}"
 
-  # 原始输出模式（data / json）：跳过渲染，直接吐出取数阶段暂存的接口原始返回并结束脚本。
-  # 放在渲染器检查之前——原始数据查询不应受 rsvg-convert 是否安装影响。
+  # 文本输出模式（data / json，由 trigger_script 注入）：完全跳过 PNG 渲染与推送。
+  # 放在渲染器检查之前——内容查询不应受 rsvg-convert 是否安装影响。
   if [ "${CARD_OUTPUT_MODE:-card}" != "card" ] && command -v flush_raw_output >/dev/null 2>&1; then
-    flush_raw_output
+    # 接入 emit_raw 的脚本吐接口原始返回；未接入的脚本从已拼好的 SVG 里抽文字内容
+    if [ -s "${CARD_RAW_FILE:-}" ]; then
+      flush_raw_output
+    elif emit_svg_text "$svg_file"; then
+      exit 0
+    else
+      echo "FAILED: 文本模式未取到内容"
+      return 1
+    fi
   fi
 
   # 日志函数按需降级（卡片脚本一般都 source 过 log_utils.sh，这里做兜底）

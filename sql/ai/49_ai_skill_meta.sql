@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS `hp_ai_skill_dict` (
 
 INSERT IGNORE INTO `hp_ai_skill_dict` (`dict_type`, `item_key`, `label_zh`, `label_en`, `sort_order`, `enabled`) VALUES
   ('skill_effect', 'read', '只读（查询类说明）', 'read (query only)', 10, 1),
-  ('skill_effect', 'action', '动作（推送 / 跑脚本 / 出图）', 'action (push / run / render)', 20, 1),
+  ('skill_effect', 'action', '动作（推送 / 跑脚本 / 取数）', 'action (push / run / fetch)', 20, 1),
   ('skill_effect', 'mutation', '写入（改系统数据）', 'mutation (write system data)', 30, 1);
 
 SET SESSION sql_mode = @old_sql_mode;

@@ -18,7 +18,7 @@
 #   weather / history_today / almanac / horoscope / daily_word
 #   exchange_rate / github_trending / toutiaohot / ai_news / oil_price
 # 说明：holidays 一年只抓一次，由 tools/holiday_nager.sh 的年度闸门判断（当年已有批次即跳过）；
-#       finance（腾讯行情）不走凌晨预取：由 A 股大盘推送（09:30 / 15:30）出卡片前
+#       finance（腾讯行情）不走凌晨预取：由 A 股大盘推送（09:30 / 15:00）出卡片前
 #       调 collect_finance 入库，避免 01:00 的过期价格被推送读到。
 #       horoscope 由 fetch_real_horoscope/period.sh 的周期闸门控制：星座按当天日期判定，
 #       today/tomorrow 每天、week 每周、month 每月、year 每年，本周期已采集则跳过；

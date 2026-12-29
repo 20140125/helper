@@ -19,20 +19,6 @@
         </div>
       </template>
 
-      <template #after-header>
-        <!-- 图片预览（折叠/展开均常驻展示，便于第一眼就看到卡片图） -->
-        <div v-if="imageUrl" class="tool-call__image" @click.stop>
-          <image-previewer
-            :src="imageUrl"
-            :alt="tc.name"
-            :hover-text="t.aiChat.toolViewCard"
-            :always-show-mask="false"
-            max-height="320px"
-            radius="8px"
-          />
-        </div>
-      </template>
-
       <div v-if="tc.arguments" class="tool-call__section">
         <div class="tool-call__section-title">{{ t.aiChat.toolArguments }}</div>
         <pre class="tool-call__code">{{ formatToolArgs(tc.arguments) }}</pre>
@@ -48,11 +34,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import CollapsibleSection from '@/components/common/collapsible-section.vue';
-import ImagePreviewer from '@/components/common/image-previewer.vue';
 import { TOOL_CALL_STATUS_BORDER_CLASS, TOOL_CALL_STATUS_LABEL_KEY, TOOL_CALL_STATUS_THEME, TOOL_NAME_ICON } from '@/constants/ai-chat';
 import type { UiToolCall } from '@/types/ai-chat';
 import type { Locale } from '@/types/locale';
-import { extractToolImageUrl, formatToolArgs, formatToolResult } from '@/utils/ai-chat';
+import { formatToolArgs, formatToolResult } from '@/utils/ai-chat';
 
 const props = defineProps<{
   /** 工具调用对象 */
@@ -82,12 +67,6 @@ const statusLabel = computed(() => {
 
 /** 工具图标 */
 const iconName = computed(() => TOOL_NAME_ICON[props.tc.name] ?? 'tools');
-
-/**
- * 从 tc.result 安全地解析出 image_url（仅 trigger_script 等工具会带）
- * @description 仅做组件层 props 解包，纯解析逻辑见 utils/ai-chat/extractToolImageUrl
- */
-const imageUrl = computed((): string => extractToolImageUrl(props.tc.result));
 </script>
 
 <style scoped>

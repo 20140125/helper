@@ -19,7 +19,7 @@ import { extractMessageText } from './content';
 const MESSAGE_BATCH = 40;
 
 /** 消息查询列（与分页读取保持一致） */
-const MESSAGE_COLUMNS = `seq, role, content, tool_calls, tool_call_id, name,
+const MESSAGE_COLUMNS = `seq, role, content, reasoning, tool_calls, tool_call_id, name,
   prompt_tokens, completion_tokens, total_tokens, created_at`;
 
 /**
@@ -60,6 +60,7 @@ const rowToMessage = (row: RowDataPacket): ChatMessage => {
   }
   if (row.tool_call_id) message.tool_call_id = String(row.tool_call_id);
   if (row.name) message.name = String(row.name);
+  if (row.reasoning) message.reasoning = String(row.reasoning);
   const createdAt = Number(row.created_at ?? 0);
   if (createdAt > 0) message.created_at = createdAt;
   const total = Number(row.total_tokens ?? 0);
@@ -145,12 +146,13 @@ export const writeConversation = async (conv: ChatConversation): Promise<void> =
     );
     for (let index = 0; index < conv.messages.length; index += MESSAGE_BATCH) {
       const chunk = conv.messages.slice(index, index + MESSAGE_BATCH);
-      const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+      const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
       const values = chunk.flatMap((msg, i) => [
         conv.id,
         index + i,
         msg.role,
         typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content ?? ''),
+        msg.reasoning ?? null,
         msg.tool_calls ? JSON.stringify(msg.tool_calls) : null,
         msg.tool_call_id ?? null,
         msg.name ?? null,
@@ -161,7 +163,7 @@ export const writeConversation = async (conv: ChatConversation): Promise<void> =
       ]);
       await conn.execute(
         `INSERT INTO hp_ai_messages
-         (conversation_id, seq, role, content, tool_calls, tool_call_id, name,
+         (conversation_id, seq, role, content, reasoning, tool_calls, tool_call_id, name,
           prompt_tokens, completion_tokens, total_tokens, created_at)
          VALUES ${placeholders}`,
         values,
