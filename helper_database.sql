@@ -112,6 +112,9 @@ SOURCE sql/ai/48_ai_skill_docs.sql;
 -- ──────────────── 技能表单下拉字典（工具清单与参数 Schema 在代码里） ────────────────
 SOURCE sql/ai/49_ai_skill_meta.sql;
 
+-- ──────────────── 贾维斯长期记忆召回命中明细（CREATE TABLE IF NOT EXISTS，存量库启动补建） ────────────────
+SOURCE sql/ai/50_ai_memory_hits.sql;
+
 -- ──────────────── 数据库备份脚本正文（Web 下载按钮执行，仅超管可见） ────────────────
 SOURCE sql/database/50_database_backup_scripts.sql;
 
@@ -123,6 +126,9 @@ SOURCE sql/messaging/51_realtime.sql;
 
 -- ──────────────── 五级行政区划表（只建表，全量数据由 web/scripts/import-city-areas.ts 导入） ────────────────
 SOURCE sql/config/52_city_areas.sql;
+
+-- ──────────────── 运行时配置数据（幂等补种，存量库升级由 docker/entrypoint.sh 执行本文件） ────────────────
+SOURCE sql/config/53_runtime_data.sql;
 
 -- ──────────────── 业务表数据（高德地理编码 / 每日一词沉淀库，非响应缓存） ────────────────
 SOURCE sql/cache_data.sql;

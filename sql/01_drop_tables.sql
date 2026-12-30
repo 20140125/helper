@@ -112,3 +112,7 @@ DROP TABLE IF EXISTS `hp_app_background`;
 --       52 号脚本用 CREATE TABLE IF NOT EXISTS，见 sql/config/52_city_areas.sql
 -- 例外：hp_database_backup_scripts 是备份脚本正文真源（库内正文可由超管维护），同样不删除表；
 --       50 号脚本用 CREATE TABLE IF NOT EXISTS + ON DUPLICATE KEY UPDATE 只补缺失项，见 sql/database/50_database_backup_scripts.sql
+-- 例外：hp_ai_memory_hits 是记忆命中明细（逐轮累积的审计数据），同样不删除表；
+--       50 号脚本用 CREATE TABLE IF NOT EXISTS 建表，由 helper_database.sql / 容器启动补建，见 sql/ai/50_ai_memory_hits.sql
+-- 说明：hp_env_config 会在初始化时 DROP 重建；新库由 32 号 + 53 号种子写入，
+--       存量库升级由 53 号幂等种子在容器启动时补种，不覆盖配置页已保存的值

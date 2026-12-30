@@ -57,6 +57,7 @@ const buildToolListResult = async (): Promise<ToolResult> => {
  * @param {UpdateToolScript} toolInfo - 工具配置（参数定义 / autoArgs）
  * @param {string[]} strArgs - 用户传入的位置参数（按 params 顺序）
  * @param {string | null} triggeredBy - 触发人邮箱
+ * @param {string} [year] - 目标年份；不传按 resolveAnnualTargetYear 推导
  * @returns {Promise<ToolResult>} 执行结果（stdout/stderr 尾部截断）
  * @description 与 web/routes/update-tools.ts 保持同一套校验与参数构建逻辑；
  *              执行记录由 execUpdateScript 统一写入 hp_trigger_runs
@@ -66,6 +67,7 @@ const runUpdateTool = async (
   toolInfo: UpdateToolScript,
   strArgs: string[],
   triggeredBy: string | null,
+  year?: string,
 ): Promise<ToolResult> => {
   const missing = validateRequiredArgs(toolInfo.params, strArgs);
   if (missing) {
@@ -76,7 +78,7 @@ const runUpdateTool = async (
     return { ok: false, data: `脚本不存在：${toolInfo.filename}` };
   }
   try {
-    const result = await execUpdateScript(scriptPath, buildFinalArgs(toolInfo, strArgs), {
+    const result = await execUpdateScript(scriptPath, buildFinalArgs(toolInfo, strArgs, year), {
       scriptKey: key,
       triggerSource: 'ai',
       triggeredBy,
@@ -98,7 +100,7 @@ const runUpdateTool = async (
 /**
  * 执行年度数据更新主脚本（scripts/annual_update.sh）
  * @param {string} scriptPath - 脚本相对路径
- * @param {string[]} args - 脚本默认参数
+ * @param {string[]} args - 脚本参数（显式指定年份时为 [year]，否则取注册表默认参数）
  * @param {string | null} triggeredBy - 触发人邮箱
  * @returns {Promise<ToolResult>} 执行结果
  * @description 执行记录由 runScript 统一写入 hp_trigger_runs，触发来源标记为 ai
@@ -109,7 +111,8 @@ const runAnnualUpdateScript = async (
   triggeredBy: string | null,
 ): Promise<ToolResult> => {
   try {
-    const result = await runScript(scriptPath, args, {}, 30000, {
+    // runScript 已写 hp_trigger_runs，通知脚本不要再补一条执行记录
+    const result = await runScript(scriptPath, args, { ANNUAL_RUN_RECORDED: '1' }, 30000, {
       scriptKey: ANNUAL_UPDATE_SCRIPT_KEY,
       triggerSource: 'ai',
       triggeredBy,
@@ -131,6 +134,18 @@ const runAnnualUpdateScript = async (
 /** 解析 tool 参数：字符串去首尾空白，非字符串返回空串 */
 const parseToolKey = (args: Record<string, unknown>): string =>
   (typeof args.tool === 'string' ? args.tool.trim() : '');
+
+/**
+ * 解析可选的 year 参数
+ * @param {Record<string, unknown>} args - 工具入参
+ * @returns {string} 4 位年份；未传返回空串，非法返回 'invalid'
+ * @description 年份是工具级参数而非子工具的位置参数，不占用 args（args 仍按各工具 params 顺序）
+ */
+const parseTargetYear = (args: Record<string, unknown>): string => {
+  const raw = typeof args.year === 'string' ? args.year.trim() : '';
+  if (!raw) return '';
+  return /^\d{4}$/.test(raw) ? raw : 'invalid';
+};
 
 /**
  * 执行模式前置校验：edit 权限 + 用户意图短语
@@ -161,12 +176,12 @@ const validateExecution = (
  * @param {ToolContext} ctx - 工具上下文
  * @returns {Promise<ToolResult>} 执行结果
  */
-const runMainScript = async (ctx: ToolContext): Promise<ToolResult> => {
+const runMainScript = async (ctx: ToolContext, year?: string): Promise<ToolResult> => {
   const meta = await getTriggerScriptByKey(ANNUAL_UPDATE_SCRIPT_KEY);
   if (!meta) {
     return { ok: false, data: `脚本未注册：${ANNUAL_UPDATE_SCRIPT_KEY}` };
   }
-  return runAnnualUpdateScript(meta.scriptPath, meta.args ?? [], ctx.userEmail || null);
+  return runAnnualUpdateScript(meta.scriptPath, year ? [year] : meta.args ?? [], ctx.userEmail || null);
 };
 
 /**
@@ -188,9 +203,11 @@ const runSubTool = async (
       data: `未知 tool=${toolKey}。可用：${ANNUAL_UPDATE_SCRIPT_KEY}、${Object.keys(UPDATE_TOOLS_SCRIPTS).join(', ')}`,
     };
   }
+  const year = parseTargetYear(args);
+  if (year === 'invalid') return { ok: false, data: 'year 需为 4 位数字年份（如 2027）' };
   const rawArgs = Array.isArray(args.args) ? args.args : [];
   const strArgs = rawArgs.map((a) => (typeof a === 'string' ? a : String(a ?? '')));
-  return runUpdateTool(toolKey, toolInfo, strArgs, ctx.userEmail || null);
+  return runUpdateTool(toolKey, toolInfo, strArgs, ctx.userEmail || null, year || undefined);
 };
 
 /**
@@ -199,11 +216,13 @@ const runSubTool = async (
  *               主脚本 scripts/annual_update.sh，以及 scripts/update-tools/ 下的 4 个子工具
  *               （拉取节假日数据 / 生成节假日配置 / 更新月份配置 / 发送更新通知）。
  *               不传 tool 时只返回清单，不执行任何脚本。
+ *               year 可显式指定目标年份；不传按 resolveAnnualTargetYear 推导（12 月取次年）。
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
  *   - "年度更新都能跑哪些工具？"                        → {}
  *   - "把明年的节假日数据拉下来"                        → { tool: 'get_holidays', user_consent_phrase: '把节假日数据拉下来' }
- *   - "生成一下明年的节假日配置"                        → { tool: 'generate_holiday_config', args: ['2027-01-02'], user_consent_phrase: '生成节假日配置' }
+ *   - "单独拉 2027 年的节假日数据"                     → { tool: 'get_holidays', year: '2027', user_consent_phrase: '单独拉 2027 年的节假日数据' }
+ *   - "把 2 月 4 号设为公司特别假"                     → { tool: 'generate_holiday_config', args: ['02-04'], user_consent_phrase: '把 2 月 4 号设为公司特别假' }
  *   - "发一下年度更新通知"                              → { tool: 'send_update_notification', args: ['✅ 成功', '', '✅ 成功'], user_consent_phrase: '发一下年度更新通知' }
  */
 export const annualUpdateTool: ToolImplementation = {
@@ -217,8 +236,11 @@ export const annualUpdateTool: ToolImplementation = {
     const invalid = validateExecution(args, ctx);
     if (invalid) return invalid;
 
+    const year = parseTargetYear(args);
+    if (year === 'invalid') return { ok: false, data: 'year 需为 4 位数字年份（如 2027）' };
+
     return toolKey === ANNUAL_UPDATE_SCRIPT_KEY
-      ? runMainScript(ctx)
+      ? runMainScript(ctx, year || undefined)
       : runSubTool(toolKey, args, ctx);
   },
 };

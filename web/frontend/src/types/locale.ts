@@ -1514,6 +1514,20 @@ export interface Locale {
     recallEmpty: string;
     scoreLabel: string;
     fallbackTag: string;
+    hitsDetailTitle: string;
+    hitsDetailSubtitle: string;
+    hitsDetailEmpty: string;
+    hitColTime: string;
+    hitColConversation: string;
+    hitColQuery: string;
+    hitColScore: string;
+    hitColMatched: string;
+    hitColReason: string;
+    hitReasonRelevance: string;
+    hitReasonFallback: string;
+    hitReasonHeat: string;
+    hitsViewBtn: string;
+    hitColRun: string;
   };
   externalData: {
     pageTitle: string;

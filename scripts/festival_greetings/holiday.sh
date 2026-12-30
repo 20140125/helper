@@ -9,9 +9,10 @@
 #   2. 构建节假日祝福消息并发送
 #
 # 依赖：
-#   - holiday_config.sh（节假日配置）
+#   - holiday_config.sh（节假日配置，hp_holiday_data）
 #   - greetings_loader.sh（祝福语加载器）
 #   - template_utils.sh（消息模板工具）
+#   - hp_env_config.HOLIDAY_TIPS（节假日 tips 文案）
 #
 # 作者：智能提醒系统
 # 更新：2026-03-24
@@ -30,7 +31,9 @@ _check_holiday_greeting() {
     
     local holiday_info=""
     local holidays_var="HOLIDAYS_${current_year}"
-    
+
+    # 节假日数据唯一真源是 hp_holiday_data，先惰性加载该年再读数组
+    _holidays_ensure_year "$current_year" || true
     if declare -p "HOLIDAYS_${current_year}" &>/dev/null; then
         eval "holiday_info=\"\${HOLIDAYS_${current_year}[\$check_date]:-}\""
     fi
@@ -60,25 +63,31 @@ _check_holiday_greeting() {
                 ;;
         esac
         
-        local holiday_tips=""
+        # tips 文案由 hp_env_config.HOLIDAY_TIPS 提供（JSON 四组，支持 {holiday_name}）
+        local tips_json tip_key holiday_tips
+        tips_json=$(db_query "SELECT env_value FROM hp_env_config WHERE env_key = 'HOLIDAY_TIPS'" 2>/dev/null \
+            | jq -r '.[0].env_value // empty' 2>/dev/null) || tips_json=''
+        if [ -z "$tips_json" ]; then
+            log_error "hp_env_config 未配置 HOLIDAY_TIPS"
+            return 1
+        fi
+
         if [ "$is_advance" = "true" ]; then
             case "$holiday_name" in
-                *清明*|*中元*)
-                    holiday_tips="✅ 提前安排好工作交接"$'\n'"✅ 规划假期行程"$'\n'"✅ 提前祝大家${holiday_name}安康！"
-                    ;;
-                *)
-                    holiday_tips="✅ 提前安排好工作交接"$'\n'"✅ 规划假期行程"$'\n'"✅ 提前祝大家${holiday_name}快乐！"
-                    ;;
+                *清明*|*中元*) tip_key="advance_solemn" ;;
+                *) tip_key="advance_normal" ;;
             esac
         else
             case "$holiday_name" in
-                *清明*)
-                    holiday_tips="✅ 文明祭扫，注意防火"$'\n'"✅ 缅怀先人，珍惜当下"$'\n'"✅ 踏青养生，注意安全"
-                    ;;
-                *)
-                    holiday_tips="✅ 享受假期，放松身心"$'\n'"✅ 注意出行安全"$'\n'"✅ 合理安排假期时间"
-                    ;;
+                *清明*) tip_key="today_solemn" ;;
+                *) tip_key="today_normal" ;;
             esac
+        fi
+        holiday_tips=$(printf '%s' "$tips_json" | jq -r --arg k "$tip_key" '.[$k] // empty' \
+            | sed "s/{holiday_name}/${holiday_name}/g")
+        if [ -z "$holiday_tips" ]; then
+            log_error "HOLIDAY_TIPS 缺少 ${tip_key}"
+            return 1
         fi
         
         local message=""

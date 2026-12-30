@@ -1,6 +1,10 @@
 # 7. 信息卡片脚本（`scripts/tools/`）
 
-`scripts/tools/` 下是一类特殊的"信息卡片"脚本——抓数据 → 渲染 SVG → `rsvg-convert` 输出 1080px PNG。这类脚本与常规提醒脚本有几点显著不同，独立约定如下。
+> ⚠️ **PNG 出图已下线**：`rsvg-convert` 渲染与企微图片推送已移除，脚本统一输出内容文本。
+> SVG 拼装（`card_utils.sh` + `svg_header` / `svg_list_row` 等）仍保留，因为 `emit_svg_text`
+> 靠它给未接入 `emit_raw` 的脚本做文本兜底；本文的渲染规格部分仅作历史资料。
+
+`scripts/tools/` 下是一类取数脚本——抓数据 → 拼 SVG → 输出内容文本（`flush_raw_output` 或 `emit_svg_text`）。这类脚本与常规提醒脚本有几点显著不同，独立约定如下。
 
 ## 何时遵循本文件
 
@@ -28,45 +32,29 @@ source "${SCRIPT_DIR}/card_utils.sh"
 | `svg_list_row num y title right` | 单行列表项 |
 | `svg_footer h source` | 数据来源 + 水印 + 闭合 |
 | `calc_list_height count` | 根据条目数计算总高度 |
-| `render_card svg_file png_file` | 调 `rsvg-convert` 输出 PNG |
+| `render_card svg_file png_file` | 统一文本出口（PNG 渲染已下线） |
 | `fetch_url url [timeout]` | 带 UA 和超时的 curl |
 | `get_date_str` / `get_datetime_str` | 中文日期串 |
 
-## 2. 输出契约
+## 2. 输出契约（文本）
 
 ```bash
-# CARD_OUTPUT_DIR 由 card_utils.sh 导出，统一指向 web/public/skill-images/
-OUTPUT_FILE="${CARD_OUTPUT_DIR}/<name>_card.png"
-# ...渲染...
-if render_card "$svg_file" "$OUTPUT_FILE"; then
-  log_success "卡片生成完成: $OUTPUT_FILE"  # 进日志（stderr + tools.log）
-  echo "$OUTPUT_FILE"                       # 唯一写 stdout 的一行
-  exit 0
-fi
-echo "FAILED"
-exit 1
+# 各脚本末尾统一交给 render_card：输出暂存数据或从 SVG 抽出的文字，并退出
+render_card "$SVG_FILE" "$OUTPUT_FILE"
 ```
 
-调用方（bot / cron）依赖 `stdout 路径` + `退出码 0` 这个契约拼 `MEDIA:` 指令。**绝不要用 `log_info / log_success` 输出 PNG 路径本身**——最后那一行 `echo "$OUTPUT_FILE"` 必须是裸 echo，才能保持 stdout 仅 1 行路径。
+`card.sh` 强制 `CARD_OUTPUT_MODE=data`，`trigger_script` 也注入 data 模式；`render_card` 只做文本出口，
+不再写 PNG、不再 `echo` 图片路径。stdout 是内容文本，调用方按文本消息回显；定时推送由
+`custom_rules/skill_text.sh` 交给 LLM 排版 Markdown 后发送。
 
-写入 `web/public/skill-images/` 是为了让 Express 静态托管直接命中，Web 访问路径 `/skill-images/xxx_card.png`。**不要再用 `${SCRIPT_DIR}/<name>_card.png` 这种旧写法**。
+## 3. log_utils.sh 可以 source
 
-## 3. log_utils.sh 可以 source（但最后 echo 路径要裸写）
+取数脚本**可以且推荐** `source log_utils.sh`——`log_utils._log` 把日志写到 **stderr** 并入库，
+**不走 stdout**，不会污染文本输出通道。日志里不要混进 stdout 契约内容。
 
-卡片脚本**可以且推荐** `source log_utils.sh`——helper 的 `log_utils._log` 实现把日志写到 **stderr** 和 `tools.log` 文件，**不走 stdout**，所以不会破坏上面的契约。33 个现存卡片脚本里 31 个都 source 了。
+## 4. SVG 文本兜底注意点
 
-```bash
-source "${PROJECT_DIR}/log_utils.sh"     # ✅ 可以
-log_info "开始抓取 xxx"                 # 写 stderr + tools.log
-log_success "卡片生成完成: $OUTPUT_FILE" # 写 stderr + tools.log
-echo "$OUTPUT_FILE"                      # ✅ 真正走 stdout 的只有这一行
-```
-
-唯一铁律：**打 PNG 路径那一行必须是裸 `echo`，不能用任何 `log_*` 包装**——`log_*` 会加时间/级别前缀，让调用方拼不出 `MEDIA:` 指令。
-
-## 4. SVG 渲染必踩的坑
-
-- **禁止 emoji**：`rsvg-convert` 不支持彩色 emoji 字体，会渲染成方块。符号用 Unicode 几何字符（▲ ▼ ● ★）或实体引用。
+- **禁止 emoji**：历史上 `rsvg-convert` 不支持彩色 emoji 字体；文本抽取同样会出现方块。符号用 Unicode 几何字符（▲ ▼ ● ★）或实体引用。
 - **时区显式**：所有 `date` 命令加 `TZ=Asia/Shanghai`，cron 被 systemd 启动时继承的是 UTC。
 - **XML 特殊字符转义**：API 返回的标题里的 `& < > " '` 要在拼进 SVG 前转义。
 - **影视综艺去重**：`中配版` / `中文版` / `国语版` 是同一部剧，按主标题去重保留第一个。

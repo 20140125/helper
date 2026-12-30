@@ -73,6 +73,8 @@ export interface RunAgentLoopInput {
   model?: string;
   /** 所属会话 ID（仅用于 Trace 归因，不影响对话逻辑） */
   conversationId?: string;
+  /** 运行追踪 ID（主会话提前生成，用于关联本轮记忆命中明细；不传则内部生成） */
+  runId?: string;
   /** 最大迭代轮次（子 Agent 用较小的值控制成本，不传用 MAX_AGENT_LOOP_ITERATIONS） */
   maxIterations?: number;
   /** 终止信号 */
@@ -276,10 +278,12 @@ const safeParseArgs = (raw: string): Record<string, unknown> => {
 
 /**
  * 校验工具是否可被当前用户调用
- * @param {ToolImpl | undefined} tool - 工具实例
+ * @param {ToolImpl | undefined} tool - 本轮清单里的工具实例
  * @param {string} name - 工具名
  * @param {ToolContext} context - 上下文
  * @returns {string | null} 错误信息；null 表示通过
+ * @description 清单即权限：裁剪只影响下发，执行层同样用本轮清单查工具，
+ *   清单外工具即使被模型点名也不会执行，并给模型一条可恢复的反馈。
  */
 const checkToolPermission = (
   tool: ToolImpl | undefined,
@@ -287,7 +291,9 @@ const checkToolPermission = (
   context: ToolContext,
 ): string | null => {
   if (!tool) {
-    return `未知工具：${name}`;
+    return findTool(name)
+      ? `本轮不可用工具：${name}（不在本轮工具清单内，请只用清单里的工具）`
+      : `未知工具：${name}`;
   }
   const required = tool.requiredPermissions ?? [];
   if (required.length === 0) return null;
@@ -384,6 +390,7 @@ const buildMinimalArgs = (
  * 执行单个 tool_call（非生成器版本，便于并发）
  * @param {ChatToolCall} tc - 待执行的 tool_call
  * @param {ToolContext} context - 上下文
+ * @param {Map<string, ToolImpl>} allowedTools - 本轮下发给模型的工具清单
  * @returns {Promise<ToolExecOutcome>} 执行结果（不抛异常，错误转为 ok=false）
  * @description 只读工具失败时会做一次「只保留必填参数」的降级重试；
  *   副作用工具（发消息/跑脚本/启停服务）与联网搜索不重试——重复推送和重复计费都不可接受。
@@ -391,9 +398,10 @@ const buildMinimalArgs = (
 const executeToolCallOnce = async (
   tc: ChatToolCall,
   context: ToolContext,
+  allowedTools: Map<string, ToolImpl>,
 ): Promise<ToolExecOutcome> => {
   const started = Date.now();
-  const tool = findTool(tc.function.name);
+  const tool = allowedTools.get(tc.function.name);
   const permErr = checkToolPermission(tool, tc.function.name, context);
   if (permErr) {
     return {
@@ -552,22 +560,53 @@ const executeToolCallOnce = async (
  * 批量执行本轮的全部 tool_call：只读工具并发，副作用工具串行
  * @param {ChatToolCall[]} toolCalls - 本轮待执行的调用列表
  * @param {ToolContext} context - 上下文
+ * @param {Map<string, ToolImpl>} allowedTools - 本轮下发给模型的工具清单
  * @returns {AsyncGenerator<AgentEvent, ToolExecOutcome[]>} 事件流；最终返回按入参顺序排列的结果
  * @description 并发的意义：LLM 常在同一轮吐出多条互不依赖的 query_* 调用，
  *   串行会让总耗时等于各次之和（工具多为本地文件/进程查询，IO 等待占大头）。
  *   副作用工具（发消息/跑脚本/启停服务）保持串行，避免并行放大成重复推送。
+ *   同工具同参数的重复调用只执行一次，其余回一条合并提示，避免探路被反复放大。
  */
 async function* runToolCalls(
   toolCalls: ChatToolCall[],
   context: ToolContext,
+  allowedTools: Map<string, ToolImpl>,
 ): AsyncGenerator<AgentEvent, ToolExecOutcome[]> {
-  const readOnly = toolCalls.filter((tc) => !SIDE_EFFECT_TOOLS.includes(tc.function.name));
-  const sideEffect = toolCalls.filter((tc) => SIDE_EFFECT_TOOLS.includes(tc.function.name));
-
+  const seen = new Set<string>();
+  const uniqueCalls: ChatToolCall[] = [];
   const settled: ToolExecOutcome[] = [];
 
+  for (const tc of toolCalls) {
+    const key = `${tc.function.name}\u0000${tc.function.arguments}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      uniqueCalls.push(tc);
+      continue;
+    }
+    const hint = '同工具同参数重复调用已合并，结果见前一条';
+    const outcome: ToolExecOutcome = {
+      tc,
+      content: wrapToolResult(tc.function.name, JSON.stringify({ ok: true, data: hint, summary: hint, duplicate: true })),
+      trace: buildToolCallTrace(tc, { ok: true, duration_ms: 0, result: hint }),
+      events: [{
+        type: 'tool_call_result',
+        tool_call_id: tc.id,
+        name: tc.function.name,
+        ok: true,
+        data: hint,
+        summary: hint,
+        duration_ms: 0,
+      }],
+    };
+    yield* outcome.events;
+    settled.push(outcome);
+  }
+
+  const readOnly = uniqueCalls.filter((tc) => !SIDE_EFFECT_TOOLS.includes(tc.function.name));
+  const sideEffect = uniqueCalls.filter((tc) => SIDE_EFFECT_TOOLS.includes(tc.function.name));
+
   if (readOnly.length > 0) {
-    const results = await Promise.all(readOnly.map((tc) => executeToolCallOnce(tc, context)));
+    const results = await Promise.all(readOnly.map((tc) => executeToolCallOnce(tc, context, allowedTools)));
     for (const outcome of results) {
       yield* outcome.events;
       settled.push(outcome);
@@ -575,7 +614,7 @@ async function* runToolCalls(
   }
 
   for (const tc of sideEffect) {
-    const outcome = await executeToolCallOnce(tc, context);
+    const outcome = await executeToolCallOnce(tc, context, allowedTools);
     yield* outcome.events;
     settled.push(outcome);
   }
@@ -623,7 +662,7 @@ interface TraceDraft {
  * @returns {Promise<TraceDraft>} 初始草稿
  */
 const createTraceDraft = async (input: RunAgentLoopInput): Promise<TraceDraft> => ({
-  runId: `run_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+  runId: input.runId || `run_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
   user: input.context.userEmail,
   conversationId: input.conversationId ?? '',
   // 归因兜底：调用方没指定模型时（巡检、子 Agent 等）记实际生效的默认模型，
@@ -684,6 +723,8 @@ async function* runLoopBody(
   const { context, tools, enableTools, signal, model } = input;
   const conversationMessages: ChatMessage[] = [...input.messages];
   const toolDefs = enableTools && tools.length > 0 ? buildToolDefinitions(tools) : undefined;
+  // 下发给模型的清单同时也是执行白名单，裁剪不只是「少给几个 schema」
+  const allowedTools = new Map(tools.map((tool) => [tool.name, tool]));
 
   // 本轮新建的审批单：回复成功送达就保留；一旦回复失败（限流/异常/中止）统一作废。
   // 否则用户什么都看不到，只会反复重试，审批列表里堆一摞重复单。
@@ -828,7 +869,7 @@ async function* runLoopBody(
 
     usedTools = true;
     // 只读工具并发、副作用工具串行；事件在内部按序 yield，UI 表现与串行一致
-    const outcomes = yield* runToolCalls(toolCalls, context);
+    const outcomes = yield* runToolCalls(toolCalls, context, allowedTools);
     for (const outcome of outcomes) {
       conversationMessages.push({
         role: 'tool',

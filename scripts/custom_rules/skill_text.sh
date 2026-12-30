@@ -9,15 +9,14 @@
 #   render_skill_text <key>      - 渲染技能文本消息（stdout 输出 Markdown）
 #
 # 为什么需要这一层：
-#   卡片技能（scripts/tools/*.sh）默认产出 PNG 图片（msgtype=image）。
-#   但定时推送更常见的是「取最新数据 → 渲染成 Markdown 文本」，图片只在
-#   用户显式要求时才出（由规则的 output_mode 开关控制，默认 text）。
+#   取数技能（scripts/tools/*.sh）统一产出内容文本；PNG 卡片生成已下线。
+#   定时推送走「取最新数据 → LLM 排版成 Markdown 文本」，不再有图片兜底。
 #
 # 渲染策略（render_skill_text）：
 #   排版完全交给 LLM（贾维斯）：把 tools/<key>.sh data 的原始数据直接交给大模型，
 #   由它排版成 Markdown（见 skill_text_llm.sh）。不再有手写解析规则与通用模板。
-#   关闭：SKILL_TEXT_LLM=false（关闭后本路径不产出，上层回退卡片模式）
-#   模型被限流/余额不足/网络异常时同样回退卡片模式，不阻断推送。
+#   关闭：SKILL_TEXT_LLM=false（关闭后本路径不产出，上层告警）
+#   模型被限流/余额不足/网络异常时同样告警，不再回退图片。
 #
 # 作者：智能提醒系统
 # 更新：2026-10-23
@@ -42,7 +41,7 @@ skill_text_supported() {
         qrcode|diagram_card|weather_alert_card|ipo_calendar|a_share_close) return 1 ;;
     esac
 
-    # 全技能统一走 LLM 排版：脚本存在即可尝试（排版失败会自动回退图片卡片）
+    # 全技能统一走 LLM 排版：脚本存在即可尝试（排版失败由上层告警）
     local tool="${SCRIPT_DIR}/tools/${key}.sh"
     # 模板类型名与工具脚本名可能不同（ai_news_card ↔ ai_news_card_gen.sh）：按后缀兜底
     if [ ! -f "$tool" ]; then
@@ -68,8 +67,8 @@ render_skill_text() {
     local key="$1"
 
     # ── 排版全部交给 LLM：直接把原始数据交给模型，产出即推送正文 ──
-    # 关闭：SKILL_TEXT_LLM=false（关闭后不产出，上层回退卡片模式）
-    # 模型被限流/余额不足/网络异常时同样回退卡片，不阻断推送
+    # 关闭：SKILL_TEXT_LLM=false（关闭后不产出，上层告警）
+    # 模型被限流/余额不足/网络异常时同样告警，不再回退图片
     if [ "${SKILL_TEXT_LLM:-true}" = "false" ]; then
         log_info "  ⏭ SKILL_TEXT_LLM=false，跳过文本形态: ${key}"
         return 1

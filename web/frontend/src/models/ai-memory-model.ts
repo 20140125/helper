@@ -6,13 +6,14 @@ import type { TableColumn } from '@/types/table';
 import type {
   AiMemoryItem,
   AiMemoryRecallHit,
+  AiMemoryHitLog,
   AiMemoryRow,
 } from '@/types/ai-memory';
 
 /**
  * AI 长期记忆管理页面数据模型类
- * @description 记忆全部由贾维斯在对话结束后自动抽取沉淀，页面只做查看、搜索、召回验证
- *   与删除/清空，不提供新增或编辑正文的能力
+ * @description 记忆全部由贾维斯在对话结束后自动抽取沉淀，页面只做查看、搜索、召回验证、
+ *   命中明细回溯与删除/清空，不提供新增或编辑正文的能力
  */
 export class AiMemoryModel extends BaseModel {
   // ==============================
@@ -92,6 +93,41 @@ export class AiMemoryModel extends BaseModel {
    * @description 防止重复点击验证按钮
    */
   recalling: Ref<boolean> = ref(false);
+
+  /**
+   * 命中明细抽屉是否可见
+   * @type {Ref<boolean>}
+   * @description 点表格「命中次数」时打开，切换用户或关闭抽屉时复位
+   */
+  hitsDetailVisible: Ref<boolean> = ref(false);
+
+  /**
+   * 当前查看明细的记忆 ID
+   * @type {Ref<string>}
+   * @description 打开抽屉时按该 ID 拉取逐轮命中记录
+   */
+  hitsDetailId: Ref<string> = ref('');
+
+  /**
+   * 当前查看明细的记忆正文
+   * @type {Ref<string>}
+   * @description 抽屉顶部展示，便于对照命中记录
+   */
+  hitsDetailContent: Ref<string> = ref('');
+
+  /**
+   * 当前记忆的逐轮命中明细
+   * @type {Ref<AiMemoryHitLog[]>}
+   * @description 后端按命中时间倒序返回
+   */
+  hitLogs: Ref<AiMemoryHitLog[]> = ref([]);
+
+  /**
+   * 命中明细加载中
+   * @type {Ref<boolean>}
+   * @description 打开抽屉到接口返回之间显示表格 loading
+   */
+  hitsLoading: Ref<boolean> = ref(false);
 
   // ==============================
   // 计算属性（get）
@@ -198,6 +234,7 @@ export class AiMemoryModel extends BaseModel {
   handleUserChange = async (): Promise<void> => {
     this.recallHits.value = [];
     this.recallPerformed.value = false;
+    this.closeHitsDetail();
     await this.loadMemory();
   };
 
@@ -228,6 +265,37 @@ export class AiMemoryModel extends BaseModel {
     } catch {
       MessagePlugin.error(this.localeStore.t.common.deleteFailedRetry);
     }
+  };
+
+  /**
+   * 打开某条记忆的命中明细抽屉并加载记录
+   * @param {AiMemoryRow} row - 表格行
+   * @description 复用 service.fetchHits 的只读明细接口；失败时提示但不关闭抽屉
+   */
+  openHitsDetail = async (row: AiMemoryRow): Promise<void> => {
+    this.hitsDetailId.value = row.id;
+    this.hitsDetailContent.value = row.content;
+    this.hitLogs.value = [];
+    this.hitsDetailVisible.value = true;
+    this.hitsLoading.value = true;
+    try {
+      const res = await this.service.fetchHits(row.id, this.selectedUser.value || undefined);
+      this.hitLogs.value = res.data.hits;
+    } catch {
+      MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
+    } finally {
+      this.hitsLoading.value = false;
+    }
+  };
+
+  /**
+   * 关闭命中明细抽屉并清空状态
+   */
+  closeHitsDetail = (): void => {
+    this.hitsDetailVisible.value = false;
+    this.hitLogs.value = [];
+    this.hitsDetailId.value = '';
+    this.hitsDetailContent.value = '';
   };
 
   /**

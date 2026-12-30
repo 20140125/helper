@@ -1,38 +1,40 @@
-import { promises as fs } from 'fs';
-import path from 'path';
+import type { RowDataPacket } from 'mysql2';
+import { getPool } from '@/utils/database/connection';
 import type { HolidayConfigResult } from './helpers';
 
+/** hp_holiday_data 的一行（与 holiday_config.sh 的加载口径一致） */
+interface HolidayRow extends RowDataPacket {
+  date: string;
+  name: string;
+  is_holiday: number;
+  wage: number;
+  target: string | null;
+}
+
 /**
- * 从 holiday_config.sh 解析假期列表（与脚本 get_holidays 逻辑一致）
- * 解析 declare -A HOLIDAYS_YYYY 数组，将连续假期日期合并为假期段
+ * 从 hp_holiday_data 读取当前年的假期列表（与脚本判断口径一致）
+ * is_holiday=1 → 放假；is_holiday=0 且 wage=1 → 调休上班，连续假期日期合并为假期段
  */
 export async function parseHolidayConfig(): Promise<HolidayConfigResult> {
   const emptyResult: HolidayConfigResult = { holidays: [], adjustDays: [] };
-  const configPath = path.join(__dirname, '../../../scripts/holiday_config.sh');
-  let content: string;
+  const year = new Date().getFullYear();
+  let rows: HolidayRow[];
   try {
-    content = await fs.readFile(configPath, 'utf-8');
+    [rows] = await getPool().query<HolidayRow[]>(
+      "SELECT DATE_FORMAT(date, '%Y-%m-%d') AS date, name, is_holiday, wage, target FROM hp_holiday_data WHERE year = ? ORDER BY date_key",
+      [year],
+    );
   } catch {
     return emptyResult;
   }
 
-  const year = new Date().getFullYear();
-  const varName = `HOLIDAYS_${year}`;
-
-  // 提取 declare -A HOLIDAYS_YYYY=( ... ) 块
-  // 注意：不能用非贪婪 .*?\) 因为注释中有 (3天) 等括号，会提前截断
-  // 改为匹配到行首独立 ) 作为数组结束标志
-  const blockRe = new RegExp(`declare\\s+-A\\s+${varName}=\\(([\\s\\S]*?)^\\)`, 'm');
-  const blockMatch = content.match(blockRe);
-  if (!blockMatch) return emptyResult;
-
-  // 解析每条 ['YYYY-MM-DD']='名称|类型'
-  const entryRe = /\['(\d{4}-\d{2}-\d{2})'\]='([^|]+)\|(\d)'/g;
-  const entries: { date: string; name: string; type: number }[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = entryRe.exec(blockMatch[1])) !== null) {
-    entries.push({ date: m[1], name: m[2], type: parseInt(m[3], 10) });
-  }
+  const entries = rows.flatMap((row) => {
+    if (row.is_holiday === 1) return [{ date: row.date, name: row.name, type: 2 }];
+    if (row.wage === 1) {
+      return [{ date: row.date, name: `${row.target ?? row.name}调休上班`, type: 3 }];
+    }
+    return [];
+  });
 
   // 类型=2 → 假期，类型=3 → 调休上班日
   const holidays = entries.filter(e => e.type === 2).sort((a, b) => a.date.localeCompare(b.date));

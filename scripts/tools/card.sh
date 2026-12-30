@@ -1,12 +1,12 @@
 #!/bin/bash
 # ======================================
-# 信息卡片统一路由入口
+# 取数脚本关键字路由入口
 # ======================================
 #
 # 功能说明：
-#   1. 按自然语言关键字路由到 scripts/tools/ 下对应的卡片脚本
-#   2. 透传子脚本 stdout（PNG 绝对路径）与退出码
-#   3. 关键字表与 SKILL.md 保持同源（改 SKILL.md 时同步改本文件 KEYWORD_MAP）
+#   1. 按自然语言关键字路由到 scripts/tools/ 下对应的取数脚本
+#   2. 强制 CARD_OUTPUT_MODE=data，透传子脚本 stdout（内容文本）与退出码
+#   3. PNG 信息卡片生成与企微图片推送已下线，本入口不再返回图片路径
 #
 # 使用方式：
 #   bash scripts/tools/card.sh "<关键字>"
@@ -19,7 +19,7 @@
 #   bash scripts/tools/card.sh "今日油价"        # => oil_price_card_gen.sh
 #
 # 输出契约（与子脚本一致）：
-#   成功：stdout 输出 PNG 绝对路径，退出码 0
+#   成功：stdout 输出内容文本，退出码 0
 #   失败：stderr 输出错误信息，退出码非 0
 #
 # 作者：智能提醒系统
@@ -178,7 +178,7 @@ lookup_script() {
 # 打印帮助
 print_help() {
     cat <<'EOF'
-信息卡片统一路由入口
+取数脚本关键字路由入口
 
 用法：
   bash scripts/tools/card.sh "<关键字>"
@@ -190,7 +190,7 @@ print_help() {
   bash scripts/tools/card.sh "今日油价"
   bash scripts/tools/card.sh "A 股大盘"
 
-关键字分组（详见 SKILL.md）：
+关键字分组（见 KEYWORD_MAP）：
   天气与生活 | 新闻资讯 | 财经行情 | 热搜榜(微博/B站/腾讯/爱奇艺/抖音) | 科技/系统
 EOF
 }
@@ -270,18 +270,13 @@ if [[ ! -f "$TARGET" ]]; then
     exit 3
 fi
 
-# AI 关键字触发路径：【不推送 PNG 到企微群】
-# - AI 关键字场景的消息来源无法区分（群聊 / 私聊 / 微信），若一律推群会造成私聊触发
-#   却把图推到群里的窘境。图片的回传由上层 OpenClaw 网关自行处理（原路返回）。
-# - 因此本入口【不】注入 PUSH_CARD_IMAGE，子脚本仅负责生成 PNG 到磁盘并在 stdout
-#   输出路径即可。
-# - 其他入口不受影响：
-#   * crontab / 提醒脚本直接调用 tools/*.sh 子脚本时，不经过此处，保持"条件满足才
-#     推送"的既有语义，由上游自行 export PUSH_CARD_IMAGE=1 或显式调用 send_card_image。
-#   * 后端 trigger_script 执行工具脚本时会注入 PUSH_CARD_IMAGE=1。
-# 故此处显式不设置 PUSH_CARD_IMAGE。
+# AI 关键字触发路径：【只回内容文本，不再出图】
+# - PNG 卡片生成与企微图片推送已下线；强制 data 模式后，子脚本的 render_card
+#   只输出原始数据文本（未接入 emit_raw 的脚本从 SVG 抽文字兜底）。
+# - 不再注入 PUSH_CARD_IMAGE，也不再有图片推送闸门；上层网关按文本消息回显。
 
-log_info "card.sh 路由 → $SCRIPT_NAME （关键字: $KEYWORD）"
+export CARD_OUTPUT_MODE=data
+log_info "card.sh 路由 → $SCRIPT_NAME （关键字: $KEYWORD，输出: 文本）"
 
 # 不使用 exec：需要在子脚本退出后，把它的 stdout 回显 + 企微推送结果写入 card.sh 日志
 # （日志走 log_utils.sh，默认落在 scripts/tools/tools.log）
@@ -318,29 +313,22 @@ else
     log_info "[用户响应] 子脚本 ${SCRIPT_NAME} 无 stdout 输出"
 fi
 
-# ---------- 企微推送概要（文本消息 + 图片消息）----------
-# 说明：card.sh 路径既可能发 Markdown（send_wecom_message），也可能通过 PUSH_CARD_IMAGE=1
-# 触发 send_card_image 发图片；两者在 stderr 都会留下可识别的标记行，这里一并统计。
+# ---------- 企微推送概要（文本消息）----------
+# 说明：子脚本可能调用 send_wecom_message 发 Markdown，stderr 留下可识别标记行。
+# 图片推送已下线，不再统计 [企微图片] 标记。
 # 用 awk 计数，避免 `grep -c || echo 0` 的 "0\n0" 坑。
 PUSH_TEXT_OK=0
 PUSH_TEXT_FAIL=0
-PUSH_IMAGE_OK=0
-PUSH_IMAGE_FAIL=0
 if [[ -s "$STDERR_CAP" ]]; then
     PUSH_TEXT_OK=$(awk '/\[企微推送\] 消息发送成功/{c++} END{print c+0}' "$STDERR_CAP")
     PUSH_TEXT_FAIL=$(awk '/\[企微推送\] 消息发送失败/{c++} END{print c+0}' "$STDERR_CAP")
-    # 与 svg.sh::send_card_image 实际输出对齐：
-    #   成功："[企微图片] 推送成功 (url...)"
-    #   失败："[企微图片] 推送失败 (url...): resp"
-    PUSH_IMAGE_OK=$(awk '/\[企微图片\] 推送成功/{c++} END{print c+0}' "$STDERR_CAP")
-    PUSH_IMAGE_FAIL=$(awk '/\[企微图片\] 推送失败/{c++} END{print c+0}' "$STDERR_CAP")
 fi
-TOTAL_OK=$((PUSH_TEXT_OK + PUSH_IMAGE_OK))
-TOTAL_FAIL=$((PUSH_TEXT_FAIL + PUSH_IMAGE_FAIL))
+TOTAL_OK=$PUSH_TEXT_OK
+TOTAL_FAIL=$PUSH_TEXT_FAIL
 if [[ $TOTAL_OK -gt 0 || $TOTAL_FAIL -gt 0 ]]; then
-    log_info "[企微推送] 概要：文本 成功${PUSH_TEXT_OK}/失败${PUSH_TEXT_FAIL}，图片 成功${PUSH_IMAGE_OK}/失败${PUSH_IMAGE_FAIL}"
+    log_info "[企微推送] 概要：文本 成功${PUSH_TEXT_OK}/失败${PUSH_TEXT_FAIL}"
 else
-    log_info "[企微推送] 概要：未触发企微推送（子脚本未调用 send_wecom_message / send_card_image）"
+    log_info "[企微推送] 概要：未触发企微推送（子脚本未调用 send_wecom_message）"
 fi
 
 if [[ $CHILD_RC -eq 0 ]]; then

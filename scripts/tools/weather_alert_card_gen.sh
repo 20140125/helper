@@ -28,28 +28,11 @@
 # ======================================
 set -euo pipefail
 
-# 保存 cron / 调用方传入的推送开关，防止下游 source weather_config.sh / card_utils.sh
-# 时通过 set -a + source .env 把同名变量覆盖回 .env 中的默认值（false）。
-# 加载完配置后再 export 回原值，确保 cron 链路传入的开关真正生效。
-_CRON_PUSH_CARD_IMAGE_OVERRIDE="${PUSH_CARD_IMAGE-}"
-_CRON_SKILL_CARD_SEND_OVERRIDE="${SKILL_CARD_SEND_ON_WECHAT-}"
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../project_config.sh"
 LOG_FILE="tools.log"
 source "${PROJECT_DIR}/log_utils.sh"
 source "${SCRIPT_DIR}/card_utils.sh"
-
-# 配置加载完成后，恢复调用方显式传入的推送开关（仅当调用方传过才覆盖）
-# 注：card_utils.sh 已统一做了同样的保护，这里保留是为了兼容直接 source weather_config.sh 的路径。
-# 用 if 而非 `[ -n x ] && export`：本脚本开了 set -e，后者条件为假时返回 1 会直接打断脚本
-if [ -n "${_CRON_PUSH_CARD_IMAGE_OVERRIDE}" ]; then
-  export PUSH_CARD_IMAGE="${_CRON_PUSH_CARD_IMAGE_OVERRIDE}"
-fi
-if [ -n "${_CRON_SKILL_CARD_SEND_OVERRIDE}" ]; then
-  export SKILL_CARD_SEND_ON_WECHAT="${_CRON_SKILL_CARD_SEND_OVERRIDE}"
-fi
-unset _CRON_PUSH_CARD_IMAGE_OVERRIDE _CRON_SKILL_CARD_SEND_OVERRIDE
 
 OUTPUT_FILE="${CARD_OUTPUT_DIR}/weather_alert_card.png"
 SVG_FILE="/tmp/weather_alert_card.svg"
@@ -174,7 +157,7 @@ main() {
     log_info "======================================"
     log_info "天气预警卡片生成启动"
     log_info "当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
-    log_info "CRON_MODE=${CRON_MODE:-0} | PUSH_CARD_IMAGE=${PUSH_CARD_IMAGE:-0}"
+    log_info "CRON_MODE=${CRON_MODE:-0}"
     log_info "======================================"
 
     # 0. 解析入参（$1=城市，缺省 = 深圳）

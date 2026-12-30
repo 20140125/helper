@@ -31,10 +31,10 @@
 #      把 reminder.sh + tools/card.sh 两张关键字表整理成 Markdown 消息推送到企微
 #
 # 与 scripts/tools/card.sh 的区别：
-#   - card.sh 路由的是"信息卡片脚本"（产出 PNG，走 PUSH_CARD_IMAGE 图片推送）
+#   - card.sh 路由的是取数脚本（强制 data 模式，只回内容文本）
 #   - reminder.sh 路由的是"提醒类脚本"（内部自行 send_wecom_message 推送文本）
-#     因此本入口【不】注入 PUSH_CARD_IMAGE，也不额外做推送动作，"执行即推送"是被调
-#     脚本的自带语义。crontab 直调子脚本的既有路径不受影响。
+#     因此本入口不做推送动作，"执行即推送"是被调脚本的自带语义。
+#     crontab 直调子脚本的既有路径不受影响。
 #
 # 输出契约：
 #   成功命中：退出码 0（被调脚本的 stdout 原样透传，通常是 log 信息）

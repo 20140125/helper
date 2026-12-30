@@ -8124,3 +8124,49 @@ curl -X DELETE \'http://localhost:9527/api/ai-chat/approvals/<id>\' \\
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_ai_chat_approval_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+-- ── 长期记忆召回命中明细接口说明（幂等补充）──
+UPDATE `hp_api_items` SET `doc_markdown` = '# 读取记忆召回命中明细
+
+`GET /api/ai-memory/hits`
+
+- 接口标识：`api_ai_memory_hits`
+- 分类：`cat_ai_chat`
+
+## 用途
+
+按 memory_id 回溯该条记忆逐轮被注入 system prompt 的记录（会话、运行追踪、提问、得分、命中词元、入选原因与时间），只读、不递增命中次数。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`。
+- 前缀 `/api/ai-memory` → `ai-memory:view`（GET 取 read_permission_code）；由 `withPermission` 中间件按 `hp_api_permissions` 校验。
+- 默认只查当前登录用户的记忆，仅超级管理员可通过 `user` 指定他人。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `memory_id` | `string` | 是 | 记忆 ID，trim 后为空返回 400「memory_id 不能为空」 |
+| `user` | `string` | 否 | 目标用户邮箱，指定他人需超管身份 |
+| `limit` | `number` | 否 | 最多返回条数，夹紧到 1~100，默认 50 |
+
+## 响应
+
+统一由 `returnResponse` 包装：`{ "code": 0, "data": { "hits": [...] }, "message": "" }`。
+
+每条 hit 含 `id`、`memory_id`、`user`、`conversation_id`、`run_id`、`query`、`score`、`matched`、`reason`（relevance / fallback / heat）、`hit_at`，按 `hit_at` 倒序。
+
+## 备注
+
+- 明细由 `pickMemoryForPrompt` 在注入时写入 `hp_ai_memory_hits`；写失败只告警、不阻断对话。
+- `run_id` 与主会话 `hp_ai_run_traces.run_id` 一致，巡检 / 子 Agent 等未提前生成 runId 的调用留空。
+- 本文档依据 `web/routes/ai-memory.ts` 与 `web/utils/ai-chat/memory-hits.ts` 整理。
+'
+WHERE `item_key` = 'api_ai_memory_hits' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');

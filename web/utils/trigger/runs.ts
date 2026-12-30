@@ -51,10 +51,10 @@ const warnOnce = (err: unknown): void => {
 /**
  * 写入一条执行记录
  * @param {TriggerRunEntry} entry - 本次脚本执行的完整信息
- * @returns {void}
- * @description 同步返回，写入在后台完成；调用方无需 await
+ * @returns {Promise<void>} 写入在后台完成；需要确保落库时（进程退出 / 返回调用方前）可 await
+ * @description 失败只告警，返回的 Promise 不会 reject，调用方 await 不影响脚本执行结果
  */
-export const insertTriggerRun = (entry: TriggerRunEntry): void => {
+export const insertTriggerRun = (entry: TriggerRunEntry): Promise<void> => {
   const startedAt = entry.startedAt || Date.now();
   const params: Array<string | number | null> = [
     entry.scriptKey,
@@ -79,8 +79,10 @@ export const insertTriggerRun = (entry: TriggerRunEntry): void => {
       .catch(warnOnce)
       .finally(() => pending.delete(task));
     pending.add(task);
+    return task;
   } catch (err) {
     warnOnce(err);
+    return Promise.resolve();
   }
 };
 
@@ -92,7 +94,7 @@ export const insertTriggerRun = (entry: TriggerRunEntry): void => {
  * @param {{ stdout: string; stderr: string } | null} outcome - 脚本输出，异常时可为 null
  * @param {unknown} error - 执行异常对象，成功时为 null
  * @param {ScriptRunContext} context - 来源 / 触发人 / 脚本标识
- * @returns {void}
+ * @returns {Promise<void>} 执行记录写入任务（不会 reject）
  * @description 所有脚本执行都经此写入 hp_trigger_runs；不传上下文时记为 system
  */
 export const recordScriptRun = (
@@ -102,8 +104,8 @@ export const recordScriptRun = (
   outcome: { stdout: string; stderr: string } | null,
   error: unknown,
   context: ScriptRunContext = {},
-): void => {
-  insertTriggerRun({
+): Promise<void> => {
+  return insertTriggerRun({
     scriptKey: context.scriptKey ?? path.basename(scriptRelPath),
     scriptPath: scriptRelPath,
     triggerSource: context.triggerSource ?? 'system',

@@ -25,8 +25,9 @@
 # 推送类提醒已全部迁到 custom_rules.json（早安 / 节日节气 / 月度 / 假期倒计时
 # / 生日 / 午餐 / 下班 / 明日调休预告 / 每周总结），此处只剩下面这些非推送任务：
 #   SCHED_ANNUAL_POLL_SECONDS=60     年度调度器主循环节拍（秒）
-#   SCHED_ANNUAL_UPDATE_DATE=12-31   年度数据更新（MM-DD，留空停用）
-#   SCHED_ANNUAL_UPDATE_TIME=23:59
+#   SCHED_ANNUAL_UPDATE_DATE=12-31   年度数据更新窗口最后一天（MM-DD，连前一天共两天）
+#   SCHED_ANNUAL_UPDATE_TIME=00:00   窗口内每日开始检查时间（HH:mm，显式留空停用）
+#   SCHED_ANNUAL_UPDATE_INTERVAL_MINUTES=60  窗口内检查 / 重试间隔（分钟）
 #   SCHED_LOG_CLEAN_DAYS=01,15       日志保留期清理（每月哪几号，逗号分隔）
 #   SCHED_LOG_CLEAN_TIME=00:01
 #   SCHED_BACKUP_TIME                例外：MySQL 全库服务器落盘备份不再从 .env 读取，

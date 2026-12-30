@@ -10,6 +10,7 @@ import {
   type UserMemory,
 } from '@/types/ai-chat';
 import { getPool } from '@/utils/database/connection';
+import { recordMemoryHits } from './memory-hits';
 import { planMemoryRecall } from './memory-recall';
 
 /**
@@ -155,21 +156,27 @@ export const clearMemory = async (userEmail: string): Promise<boolean> => {
  * @param {string} userEmail - 用户邮箱
  * @param {string} [query] - 本轮用户提问；为空时回退到按热度取前 N 条
  * @param {number} [limit] - 最多注入条数
+ * @param {string} [conversationId] - 命中会话 ID，用于写召回明细
+ * @param {string} [runId] - 运行追踪 ID，用于关联本轮 trace
  * @returns {Promise<string[]>} 记忆正文列表
  * @description 相关命中优先，再补少量常驻条目（用户画像兜底）；query 为空时保留旧的
  *   按热度排序行为，供未传提问的调用方平滑过渡。注入是「读取」也算一次命中：
- *   hits 反映「它出现过多少轮」，是淘汰策略的输入。
+ *   hits 反映「它出现过多少轮」，是淘汰策略的输入；同时把本轮每条命中的
+ *   得分 / 词元 / 入选原因 / 会话与提问写入 hp_ai_memory_hits 供管理页回溯。
  */
 export const pickMemoryForPrompt = async (
   userEmail: string,
   query = '',
   limit = 10,
+  conversationId = '',
+  runId = '',
 ): Promise<string[]> => {
   const memory = await readMemory(userEmail);
   if (memory.items.length === 0) return [];
   const now = Date.now();
-  const ids = query.trim()
-    ? planMemoryRecall(memory.items, query, limit).ids
+  const plan = query.trim() ? planMemoryRecall(memory.items, query, limit) : null;
+  const ids = plan
+    ? plan.ids
     : [...memory.items]
       .sort((a, b) => b.hits - a.hits || b.updated_at - a.updated_at)
       .slice(0, limit)
@@ -180,5 +187,17 @@ export const pickMemoryForPrompt = async (
     .filter((i): i is MemoryItem => Boolean(i));
   picked.forEach((i) => { i.hits += 1; i.updated_at = now; });
   await writeMemory(memory);
+  const hitById = new Map((plan?.hits ?? []).map((hit) => [hit.id, hit]));
+  await recordMemoryHits(picked.map((item) => ({
+    memory_id: item.id,
+    user: userEmail,
+    conversation_id: conversationId,
+    run_id: runId,
+    query: query.slice(0, 1000),
+    score: hitById.get(item.id)?.score ?? 0,
+    matched: hitById.get(item.id)?.matched ?? [],
+    reason: hitById.get(item.id)?.reason ?? 'heat',
+    hit_at: now,
+  })));
   return picked.map((i) => i.content);
 };

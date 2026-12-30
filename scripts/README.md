@@ -47,7 +47,7 @@ scripts/
 ├── weather_config.sh           # 加载 .env + 时区 + 全局变量 + 企微发送封装
 ├── log_utils.sh                # 统一日志工具（替代 echo；彩色 stderr + 入库 hp_run_logs）
 ├── log_db.sh                   # 日志数据库通道（读 DB_* / INSERT / 查询 / 清理）
-├── holiday_config.sh           # 节假日数据 + 工作日/调休判断
+├── holiday_config.sh           # 工作日/调休判断（按年从 hp_holiday_data 惰性加载，本地不存数据）
 ├── template_utils.sh           # 消息模板渲染入口
 ├── template_utils/             # 模板子模块（loader/renderer/validator）
 │
@@ -97,7 +97,7 @@ scripts/
 ├── ── 年度更新 ──
 └── update-tools/
     ├── get_holidays.sh             # 获取国务院节假日原始数据
-    ├── generate_holiday_config.sh  # 生成节假日配置（含公司特别假）
+    ├── generate_holiday_config.sh  # 写入公司特别假（hp_holiday_data 的一行）
     ├── update_month_config.sh      # 更新月度配置
     ├── send_update_notification.sh # 发送更新完成通知（手动触发工具，需状态参数）
     └── send_annual_report.sh       # 读库核对年度数据状态并推送（自定义规则触发，无参数）
@@ -167,7 +167,7 @@ graph TB
     reminder_daemon -->|"定时"| custom["custom_rules.sh"]
 
     annual_scheduler -->|"1/15 号 00:01"| log_clean["日志清理"]
-    annual_scheduler -->|"12-31 23:59"| annual_update["annual_update.sh"]
+    annual_scheduler -->|"12-30/31 轮询"| annual_update["annual_update.sh"]
 
     start_web -->|"启动"| web_server["web/server.ts :9527"]
     start_web -->|"启动"| web_launcher["web/web-launcher.ts :3001"]
@@ -318,7 +318,7 @@ graph TB
 graph TB
     annual_update["annual_update.sh<br/>年度更新主流程"]
     annual_update --> get_holidays["get_holidays.sh<br/>获取国务院节假日"]
-    annual_update --> gen_holiday["generate_holiday_config.sh<br/>生成节假日配置"]
+    annual_update --> gen_holiday["generate_holiday_config.sh<br/>写入公司特别假"]
     annual_update --> upd_month["update_month_config.sh<br/>更新月份配置"]
     annual_rule["自定义规则「年度更新数据推送」"] --> annual_report["send_annual_report.sh<br/>读库核对并推送更新报告"]
 
@@ -406,7 +406,7 @@ cp web/.env.example web/.env
 | 18:00 | 调休提醒（仅明天补班时发，模板 `adjustment`） | `custom_rules.sh` |
 | 18:30 | 周末问候（最后工作日 + 放假周跳过，模板 `weekend`） | `custom_rules.sh` |
 | 定时 | 其它自定义规则 | `custom_rules.sh` |
-| 12-31 23:59 | 年度数据更新 | `annual_update.sh` |
+| 12-30 / 12-31 每 60 分钟 | 年度数据更新（先判断、后替换，完成即停） | `annual_update.sh` |
 
 > **推送类提醒全部由自定义规则触发**（`hp_custom_rules` 业务表，Web「定时提醒」页配置）：
 > 时间、工作日条件、推送目标、开关都在规则上；各脚本内部自行判断当天该不该发。
@@ -424,7 +424,8 @@ cp web/.env.example web/.env
 | `SCHED_PREFETCH_TIME` | 01:00 | 当日数据预取（留空即停用） |
 | `SCHED_PREFETCH_BACKUP_TIME` | 07:55 | 备用预取（当天缓存缺失才跑） |
 | `SCHED_ANNUAL_POLL_SECONDS` | 60 | 年度调度器主循环节拍（秒） |
-| `SCHED_ANNUAL_UPDATE_DATE` / `_TIME` | 12-31 / 23:59 | 年度数据更新（日期留空即停用） |
+| `SCHED_ANNUAL_UPDATE_DATE` / `_TIME` | 12-31 / 00:00 | 年度数据更新窗口最后一天及前一天 / 每日开始检查时间（时间点留空即停用） |
+| `SCHED_ANNUAL_UPDATE_INTERVAL_MINUTES` | 60 | 窗口内检查 / 重试间隔（分钟） |
 | `SCHED_LOG_CLEAN_DAYS` / `_TIME` | 01,15 / 00:01 | 日志保留期清理（每月哪几号；留空即停用） |
 | `LOG_RETENTION_DAYS` | 15 | 日志保留天数，过期记录按此值删除 |
 
@@ -441,6 +442,11 @@ Web 端「系统配置 → 系统任务调度」分区可直接修改这些键�
 3. 月度提醒（月初/月底）
 4. 假期倒计时
 5. 常规早安提醒（星座+黄历+励志语录）
+
+> 农历节日 / 特殊节日的日期清单由 `hp_env_config` 的 `LUNAR_FESTIVALS` / `SPECIAL_DAYS` 维护（`MM-DD=名称;...`），
+> 祝福语正文以 `hp_greetings` 为唯一真源；`BIRTHDAY_LIST` 同理，脚本内不再保留任何人员数据兜底。
+> 其它由配置页维护的数据清单：`CITY_SLUG_MAP`（城市名归一化）、`HOLIDAY_TIPS`（节假日文案）、
+> `SKILL_TEXT_LLM_PROMPT`（LLM 排版提示词）、`AIR_QUALITY_LEVELS`（AQI 等级与建议），脚本内均无静态副本。
 
 ---
 
@@ -506,13 +512,23 @@ bash scripts/tools/card.sh "github trending"
 
 ## 年度数据更新
 
-每年 12-31 23:59 由 `annual_scheduler.sh` 自动触发，也可手动执行 `bash scripts/annual_update.sh`，主要步骤：
+由 `annual_scheduler.sh` 在 **12 月最后两天**（`SCHED_ANNUAL_UPDATE_DATE` 默认 12-31，连同前一天即 12-30/12-31）按间隔轮询，绝不在次年 1 月 1 日才触发（那时「当前年 + 1」已是下下年）。每轮先 `check` 判断次年数据是否已更新（`hp_holiday_data` 目标年记录 + `hp_month_config` 12 个月），未就绪才 `sync` 获取并写入目标年份；两张业务表按 `year` 列多年份共存，写入只替换目标年份、历史年份保留，写入完成不再执行。也可手动执行：
 
-1. 获取国务院节假日数据 → `hp_holiday_data` 业务表
-2. 生成公司节假日配置 → `holiday_config.sh`（自动识别公司特别假）
-3. 更新月份配置 → `hp_month_config` 业务表
+```bash
+bash scripts/annual_update.sh              # 按默认目标年份同步（12 月取次年，其余月份取当年）
+bash scripts/annual_update.sh 2027         # 显式指定年份同步
+bash scripts/annual_update.sh 2027 check   # 只判断 2027 年数据是否就绪，不写库；0=已更新，1=未更新
+```
 
-24 节气与农历节日运行时动态计算，无需更新；企业微信更新报告不再由本流程发送，改由自定义规则「年度更新数据推送」（`update_report` 模板 → `send_annual_report.sh` 读库核对）在 1 月 1 日推送。
+`sync` 主要步骤：
+
+1. 获取国务院节假日数据 → `hp_holiday_data` 业务表（只替换目标年份的行）
+2. 写入公司特别假 → `hp_holiday_data`（可传 `MM-DD` / `YYYY-MM-DD`，不传则自动识别春节前调休日；`holiday_config.sh` 只读库、不存副本）
+3. 更新月份配置 → `hp_month_config` 业务表（从库内已有年份复制 12 个月，按目标年份重算 2 月天数与闰年标记后只替换该年份）
+
+任一步失败返回 1，调度器按 `SCHED_ANNUAL_UPDATE_INTERVAL_MINUTES` 间隔重试；三步全成功后数据本身就是完成标记，调度器重启也不会重复拉取。
+
+24 节气与农历节日运行时动态计算，无需更新；企业微信更新报告不再由本流程发送，改由自定义规则「年度更新报告」（`update_report` 模板 → `send_annual_report.sh` 读库核对）在 1 月 1 日推送核对结果。
 
 ---
 
@@ -546,6 +562,6 @@ bash scripts/view_logs.sh states                # 统计
 | `hp_greetings` / `hp_reminder_quotes` | 祝福语与提醒寄语 |
 | `hp_message_templates` / `hp_template_styles` / `hp_template_names` | 消息模板三张表 |
 | `hp_cache_amap_geocode` / `hp_cache_dailyword_library` | 高德坐标与每日一词沉淀库 |
-| `hp_holiday_data` / `hp_month_config` / `hp_daemon_sent_state` | 节假日 / 月度配置 / 发送标记 |
+| `hp_holiday_data` / `hp_month_config` / `hp_daemon_sent_state` | 节假日 / 月度配置（前两张按 `year` 多年份共存，读写都带年份）/ 发送标记 |
 | `hp_webhooks` / `hp_ai_model_configs` | 机器人配置与 AI 模型配置 |
 | `hp_ai_conversations` / `hp_ai_messages` / `hp_ai_memory_items` | AI 会话与长期记忆 |

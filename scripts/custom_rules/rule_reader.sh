@@ -93,7 +93,7 @@ fields = [
     ','.join(r.get('webhookIds',[])),
     r.get('template_id',''),
     'true' if r.get('custom_content',False) else 'false',
-    # 卡片技能的输出形态：text=数据文本（默认）/ card=图片卡片
+    # 历史占位字段 output_mode（卡片出图已下线），保持 10 参数调用不变
     r.get('output_mode','') or 'text',
 ]
 for f in fields:
@@ -144,7 +144,7 @@ fields = [
     ','.join(r.get('webhookIds',[])),
     r.get('template_id',''),
     'true' if r.get('custom_content',False) else 'false',
-    # 卡片技能的输出形态：text=数据文本（默认）/ card=图片卡片
+    # 历史占位字段 output_mode（卡片出图已下线），保持 10 参数调用不变
     r.get('output_mode','') or 'text',
 ]
 for f in fields:

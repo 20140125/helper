@@ -16,6 +16,8 @@ CREATE TABLE `hp_month_config` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='月份配置表';
 
 -- 数据以本表为唯一真源，由领域模块直连读写
+-- 下列 12 行是初始化基线（helper_database.sql 导入），后续年份由
+-- update_month_config.sh 从库内已有年份复制派生，不再有代码内的月份数据副本
 INSERT INTO `hp_month_config` (`month`, `name`, `name_cn`, `days`, `description`, `is_leap_year`, `year`) VALUES
   ('01', 'January', '一月', 31, '新年伊始，充满希望', NULL, 2026) ,
   ('02', 'February', '二月', '28', '春回大地，万物复苏', 0, 2026) ,

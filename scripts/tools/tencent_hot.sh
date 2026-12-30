@@ -85,8 +85,8 @@ let groups = (json?.data?.Results ?? [])
                 hot: Number(it.HotLevel ?? 0),
             };
             // collect 模式带出接口原生字段，落到 image_url / item_id / item_url /
-            // item_type 与 extra_json；card / data 仍只用 title + hot，避免
-            // HzImgURL 等噪音撑爆 AI 输出的 6000 字符上限（见 data 模式注释）。
+            // item_type 与 extra_json；__compact 仍只留 title + hot 的精简快照，
+            // 读回时由 store.sh 补回库里的 image_url 供 AI 按图片规则展示封面。
             if (process.env.FULL_FIELDS === '1') {
                 return {
                     ...base,
@@ -166,7 +166,7 @@ collect_to_db() {
 read_from_db() {
     local wanted="${1:-}" rows
     rows="$(external_data_read "$EXTERNAL_SOURCE" "$wanted")" || return 1
-    # 写入层的 __compact 会把完整字段还原成精简对象，卡片 / AI 输出不会带图片链接
+    # 写入层的 __compact 会把完整字段还原成精简对象，store.sh 会补回库里的 image_url 供卡片 / AI 输出展示
     printf '%s' "$rows" | external_data_assemble groups
 }
 
@@ -291,8 +291,8 @@ main() {
 
     # ── data / json 模式：用「精简后的分组数据」替换默认的整份接口原始返回 ──
     # 原始响应带 HzImgURL 等噪音，单日归档就 2 MB：AI 只能看到开头 6000 字符，
-    # 结果问「电视剧热搜」拿到的永远排在最前面的「热搜」组。换成去噪后的分组 JSON，
-    # 9 组全在 6000 字符内，AI 才能按用户点名的榜单作答。
+    # 结果问「电视剧热搜」拿到的永远排在最前面的「热搜」组。换成去噪后的分组 JSON
+    # （保留库里的 image_url 供 Markdown 展示），AI 才能按用户点名的榜单作答。
     if [ "${CARD_OUTPUT_MODE:-card}" != "card" ]; then
         printf '%s' "$items_json" > "$CARD_RAW_FILE"
         printf 'json' > "${CARD_RAW_FILE}.fmt"

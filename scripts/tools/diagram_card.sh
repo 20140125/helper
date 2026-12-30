@@ -27,7 +27,7 @@
 #
 # 说明：
 #   - from / to 写节点名（architecture）或角色名（sequence），与 nodes / actors 中的名称一致
-#   - SVG 内禁止 emoji（rsvg-convert 会渲染成豆腐块），图标一律用纯文字或几何字符
+#   - SVG 内禁止 emoji（文本抽取会出豆腐块），图标一律用纯文字或几何字符
 #
 # 作者：智能提醒系统
 # 更新：2026-10-12

@@ -150,7 +150,9 @@ get_next_week_preview() {
             local year
             year=$(echo "$check_date" | cut -d'-' -f1)
             local var_name="HOLIDAYS_${year}"
-            eval "local h_info=\"\${${var_name}[\$check_date]}\""
+            # 数组由 holiday_config.sh 从 hp_holiday_data 惰性加载
+            _holidays_ensure_year "$year" || true
+            eval "local h_info=\"\${${var_name}[\$check_date]:-}\""
             local holiday_name
             holiday_name=$(echo "$h_info" | cut -d'|' -f1)
 

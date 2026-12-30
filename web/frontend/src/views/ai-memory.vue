@@ -62,6 +62,11 @@
         stripe
         size="medium"
       >
+        <template #hits="{ row }">
+          <t-button variant="text" size="small" theme="primary" @click="openHitsDetail(row)">
+            {{ row.hits }} · {{ t.aiMemory.hitsViewBtn }}
+          </t-button>
+        </template>
         <template #actions="{ row }">
           <confirm-icon-button
             v-if="canEdit()"
@@ -80,6 +85,15 @@
       :loading="recalling"
       @recall="handleRecall"
     />
+
+    <memory-hit-detail-drawer
+      v-model:visible="hitsDetailVisible"
+      :t="t"
+      :hits="hitLogs"
+      :loading="hitsLoading"
+      :content="hitsDetailContent"
+      @close="closeHitsDetail"
+    />
   </page-layout>
 </template>
 
@@ -89,6 +103,7 @@ import { useAiMemoryModel } from '@/models/ai-memory-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 import MemoryRecallPanel from '@/components/ai-memory/memory-recall-panel.vue';
+import MemoryHitDetailDrawer from '@/components/ai-memory/memory-hit-detail-drawer.vue';
 
 const {
   t,
@@ -101,6 +116,10 @@ const {
   recallHits,
   recallPerformed,
   recalling,
+  hitsDetailVisible,
+  hitsDetailContent,
+  hitLogs,
+  hitsLoading,
   canSwitchUser,
   userOptions,
   filteredItems,
@@ -110,6 +129,8 @@ const {
   removeItem,
   clearAll,
   handleRecall,
+  openHitsDetail,
+  closeHitsDetail,
 } = useAiMemoryModel();
 </script>
 

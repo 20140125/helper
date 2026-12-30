@@ -39,6 +39,9 @@ source "${SCRIPT_DIR}/project_config.sh"
 # 加载统一配置（包含 TZ 和 WECOM_WEBHOOK）
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
 
+# 节假日判断函数（_holidays_ensure_year 由 get_holidays 直接调用，必须在本进程可见）
+source "${PROJECT_DIR}/holiday_config.sh"
+
 LOG_FILE="holiday_countdown.log"
 
 # 引入统一日志工具
@@ -59,32 +62,20 @@ days_until() {
     echo $(( (target_epoch - current_epoch) / 86400 ))
 }
 
-# 动态获取主要假期配置（从holiday_config.sh读取）
+# 动态获取主要假期配置（数据取自 hp_holiday_data，由 holiday_config.sh 惰性加载）
 # 返回：输出假期列表，每行格式为 "开始日期|结束日期|假期名称|天数"
 get_holidays() {
-    local config_file="${PROJECT_DIR}/holiday_config.sh"
-    
-    if [ ! -f "$config_file" ]; then
-        log_warning "节假日配置文件不存在: $config_file"
-        return 1
-    fi
-    
-    # 直接读取数组定义，避免执行配置文件中的case语句
     local current_year=$(date '+%Y')
     local var_name="HOLIDAYS_${current_year}"
-    
-    # 从配置文件中提取指定年份的数组定义并在子shell中执行
-    # 修复：使用更灵活的正则，支持前导空格
-    local holidays_data=$(grep -A 100 "^[[:space:]]*declare -A ${var_name}=" "$config_file" | sed -n '/^[[:space:]]*declare/,/^[[:space:]]*)/p')
-    
-    if [ -z "$holidays_data" ]; then
-        log_warning "未找到${current_year}年的节假日配置"
+
+    # 唯一真源是业务表：按需把该年数据载入同名数组，子 shell 会继承
+    if ! _holidays_ensure_year "$current_year" || ! eval "declare -p $var_name" > /dev/null 2>&1; then
+        log_warning "未找到${current_year}年的节假日数据"
         return 1
     fi
-    
+
     # 在子shell中解析数据
     (
-        eval "$holidays_data"
         eval "declare -p $var_name" > /dev/null 2>&1 || exit 1
         
         # 解析并返回主要节假日（类型为2的节假日）

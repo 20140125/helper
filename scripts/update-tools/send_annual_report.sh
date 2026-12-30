@@ -46,6 +46,10 @@ source "${PROJECT_DIR}/log_utils.sh"
 source "${PROJECT_DIR}/template_utils.sh"
 source "${PROJECT_DIR}/cache_db.sh"
 
+# 官方节假日数据完整性阈值（口径与 annual_update.sh / get_holidays.sh 一致）：
+# 国务院每年约 39 行节假日 + 调休；「公司特别假」在报告第 2 段单独展示，不计入
+ANNUAL_MIN_HOLIDAY_ROWS=20
+
 # -----------------------------------------
 # 取一个整数型的库内计数
 # 参数：$1 - SQL（必须是返回单列 c 的聚合查询）
@@ -78,30 +82,24 @@ send_annual_report() {
     log_info "📅 核对年份: ${year}"
     log_info "======================================"
 
-    # 1. 国务院节假日数据（hp_holiday_data 按年份整表替换）
-    local holiday_rows holiday_block holiday_status
-    holiday_rows=$(annual_count "SELECT COUNT(*) AS c FROM hp_holiday_data WHERE year = ${year}")
-    if grep -q "declare -A HOLIDAYS_${year}=" "${PROJECT_DIR}/holiday_config.sh" 2>/dev/null; then
-        holiday_block=1
+    # 1. 国务院节假日数据（唯一真源 hp_holiday_data，按 year 列多年份共存）
+    local holiday_rows holiday_status
+    holiday_rows=$(annual_count "SELECT COUNT(*) AS c FROM hp_holiday_data WHERE year = ${year} AND name <> '公司特别假'")
+    if [ "${holiday_rows}" -ge "${ANNUAL_MIN_HOLIDAY_ROWS}" ]; then
+        holiday_status="✅ 成功（${holiday_rows} 条官方节假日）"
     else
-        holiday_block=0
-    fi
-    if [ "${holiday_rows}" -gt 0 ] && [ "${holiday_block}" -eq 1 ]; then
-        holiday_status="✅ 成功（${holiday_rows} 条，HOLIDAYS_${year} 已生成）"
-    else
-        holiday_status="❌ 未更新（库内 ${holiday_rows} 条，HOLIDAYS_${year} $([ "${holiday_block}" -eq 1 ] && echo 已生成 || echo 缺失)）"
-        log_warning "节假日配置未就绪：库内 ${holiday_rows} 条，配置块 ${holiday_block}"
+        holiday_status="❌ 未更新（官方节假日仅 ${holiday_rows} 条）"
+        log_warning "节假日配置未就绪：官方节假日仅 ${holiday_rows} 条"
     fi
 
-    # 2. 公司特别假（holiday_config.sh 里原调休日改为放假的那条）
-    local special_line special_date special_holiday_detail
-    special_line=$(grep -F "公司特别假|2" "${PROJECT_DIR}/holiday_config.sh" 2>/dev/null \
-        | grep -F "['${year}-" | head -1 || true)
-    special_date=$(printf '%s' "${special_line}" | sed -n "s/.*\['\([0-9-]*\)'\].*/\1/p")
+    # 2. 公司特别假（同样是 hp_holiday_data 里 name='公司特别假' 的一行）
+    local special_date special_holiday_detail
+    special_date=$(db_query "SELECT DATE_FORMAT(date, '%Y-%m-%d') AS date FROM hp_holiday_data WHERE year = ${year} AND name = '公司特别假' ORDER BY date LIMIT 1" 2>/dev/null \
+        | jq -r '.[0].date // empty' 2>/dev/null)
     if [ -n "${special_date}" ]; then
-        special_holiday_detail="日期：${special_date}（公司特别假，比国务院提前 1 天放假）"
+        special_holiday_detail="日期：${special_date}（公司特别假）"
     else
-        special_holiday_detail="未配置（${year} 年未识别到春节前调休日）"
+        special_holiday_detail="未配置（${year} 年无公司特别假）"
     fi
 
     # 3. 月份配置（正常应为 12 个月，2 月按闰年动态计算）

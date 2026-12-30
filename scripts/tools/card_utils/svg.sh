@@ -1,10 +1,10 @@
 #!/bin/bash
 # ======================================
-# card_utils 子模块：SVG 模板 & 渲染
+# card_utils 子模块：SVG 模板 & 文本出口
 # ======================================
 # 被 card_utils.sh 主入口 source，禁止直接执行
 # 依赖主入口导出的常量：CARD_WIDTH / CARD_FONT / CARD_WATERMARK
-# 提供：svg_header / svg_footer / svg_list_row / render_card / send_card_image / calc_list_height
+# 提供：svg_header / svg_footer / svg_list_row / render_card / calc_list_height
 # ======================================
 
 # 生成 SVG 头部（渐变背景 + 标题 + 副标题 + 分隔线）
@@ -103,166 +103,23 @@ sys.exit(0 if out.strip() else 1)
 PY
 }
 
-# SVG → PNG 渲染
-# 参数: $1=SVG文件路径 $2=输出PNG路径 $3=宽度(可选) $4=高度(可选)
-#
-# 自动推送钩子：若环境变量 PUSH_CARD_IMAGE=1 且渲染成功，则自动调用 send_card_image
-# 将 PNG 推送到企微。该能力仅在定时规则 / 前端出图时由上层注入 env 打开，
-# crontab / 命令行直接执行脚本时默认关闭，避免定时批量生成造成刷屏。
-# 推送失败仅记录 log_error，不影响 render_card 自身的退出码（图片生成才是主责）。
+# ==========================================
+# 统一文本出口（PNG 卡片生成 / 企微图片推送已下线）
+# ==========================================
+# 参数: $1=SVG 文件路径；$2=输出 PNG 路径（兼容旧调用签名，不再写文件）；$3/$4 忽略
+# 说明: 各业务脚本末尾统一调用本函数。SVG 拼装仍保留（svg_header / svg_list_row 等），
+#       因为未接入 emit_raw 的脚本靠 emit_svg_text 从 SVG 抽文字作为 data 模式兜底；
+#       接入了 emit_raw 的脚本由 flush_raw_output 直接吐原始数据文本并退出。
 render_card() {
-  local svg_file="$1" output="$2" w="${3:-$CARD_WIDTH}" h="${4:-}"
-
-  # 文本输出模式（data / json，由 trigger_script 注入）：完全跳过 PNG 渲染与推送。
-  # 放在渲染器检查之前——内容查询不应受 rsvg-convert 是否安装影响。
-  if [ "${CARD_OUTPUT_MODE:-card}" != "card" ] && command -v flush_raw_output >/dev/null 2>&1; then
-    # 接入 emit_raw 的脚本吐接口原始返回；未接入的脚本从已拼好的 SVG 里抽文字内容
-    if [ -s "${CARD_RAW_FILE:-}" ]; then
-      flush_raw_output
-    elif emit_svg_text "$svg_file"; then
-      exit 0
-    else
-      echo "FAILED: 文本模式未取到内容"
-      return 1
-    fi
+  local svg_file="$1"
+  if command -v flush_raw_output >/dev/null 2>&1 && [ -s "${CARD_RAW_FILE:-}" ]; then
+    flush_raw_output
   fi
-
-  # 日志函数按需降级（卡片脚本一般都 source 过 log_utils.sh，这里做兜底）
-  local _log_error="true"
-  command -v log_error >/dev/null 2>&1 && _log_error="log_error"
-
-  # 渲染器前置检查：缺失时给出明确指引，而不是让 set -e 以 127 静默退出
-  if ! command -v rsvg-convert >/dev/null 2>&1; then
-    $_log_error "[render_card] 缺少 SVG 渲染器 rsvg-convert，请安装：apt-get install -y librsvg2-bin"
-    echo "FAILED: 缺少渲染器 rsvg-convert"
-    return 127
+  if emit_svg_text "$svg_file"; then
+    exit 0
   fi
-
-  local cmd="rsvg-convert -w ${w}"
-  [ -n "$h" ] && cmd="$cmd -h ${h}"
-
-  # 不再 2>/dev/null 吞掉渲染报错：捕获 stderr，失败时写日志，便于定位字体缺失/非法 SVG 等问题
-  local render_err
-  render_err=$($cmd "$svg_file" -o "$output" 2>&1)
-  if [ -f "$output" ]; then
-    # 可选：自动推送图片到企微（由 web 后端通过 env 变量开启）
-    if [ "${PUSH_CARD_IMAGE:-0}" = "1" ] && [ "${SKILL_CARD_SEND_ON_WECHAT:-false}" = "true" ]; then
-      send_card_image "$output" || true
-    fi
-    return 0
-  fi
-  [ -n "$render_err" ] && $_log_error "[render_card] 渲染失败：$render_err"
-  echo "FAILED: 渲染失败"
+  echo "FAILED: 文本输出未取到内容"
   return 1
-}
-
-# 推送 PNG 图片到企业微信（msgtype=image，需要 base64 + md5）
-# 参数: $1=PNG 文件路径  $2=webhook_ids（逗号分隔，可选；为空则发送到全部已配置机器人）
-# 返回: 全部成功=0；有任一失败=1；webhook 未配置=1
-#
-# 依赖：
-#   - webhooks.json 对应的已有业务表（KV，运行时不读磁盘）
-#   - python3、base64、md5sum
-# 日志：
-#   - 若上游已 source log_utils.sh，使用 log_info/log_success/log_error；否则静默
-send_card_image() {
-  local img="$1" webhook_ids="${2:-}"
-
-  # 数据库通道按需加载（上游未加载 cache_db.sh 时在此兜底）
-  if ! declare -F db_query >/dev/null 2>&1; then
-    source "${PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}/cache_db.sh"
-  fi
-
-  # 日志函数按需降级（卡片脚本一般都 source 过 log_utils.sh，这里做兜底）
-  local _log_info="true" _log_success="true" _log_error="true"
-  command -v log_info    >/dev/null 2>&1 && _log_info="log_info"
-  command -v log_success >/dev/null 2>&1 && _log_success="log_success"
-  command -v log_error   >/dev/null 2>&1 && _log_error="log_error"
-
-  if [ ! -f "$img" ]; then
-    $_log_error "[企微图片] 文件不存在：$img"
-    return 1
-  fi
-
-  # 企微图片消息硬限制：base64 后 ≤ 2MB；base64 体积 ≈ 原图 × 4/3，
-  # 所以原始文件超过 1.5MB 时就一定会超限，直接告警跳过，避免白白做 base64 后被企微拒收。
-  local img_size_bytes
-  img_size_bytes=$(wc -c < "$img" | tr -d ' ')
-  local max_bytes=1572864 # 1.5 * 1024 * 1024
-  if [ "${img_size_bytes:-0}" -gt "$max_bytes" ]; then
-    $_log_error "[企微图片] 图片过大，跳过推送（bytes=${img_size_bytes}, limit=${max_bytes}, file=$(basename "$img")）"
-    return 1
-  fi
-
-  local webhooks_sql="SELECT webhook_key AS id, name, url, style, created_at, updated_at FROM hp_webhooks ORDER BY id"
-  if [ "$(db_query "SELECT 1 FROM hp_webhooks LIMIT 1")" = "[]" ]; then
-    $_log_error "[企微图片] hp_webhooks 表无可用的 Webhook"
-    return 1
-  fi
-
-  # 计算 base64（去除换行）+ md5（企微图片消息协议要求）
-  local img_base64 img_md5
-  img_base64=$(pc_base64 "$img")
-  img_md5=$(pc_md5 "$img")
-  if [ -z "$img_base64" ] || [ -z "$img_md5" ]; then
-    $_log_error "[企微图片] base64/md5 计算失败"
-    return 1
-  fi
-
-  # 构造 image 消息 payload（python3 统一组装，避免 shell 拼 JSON 踩引号坑）
-  local json_payload
-  json_payload=$(python3 -c "
-import json, sys
-b64 = sys.stdin.read().strip()
-payload = {'msgtype': 'image', 'image': {'base64': b64, 'md5': '${img_md5}'}}
-print(json.dumps(payload, ensure_ascii=False))
-" <<< "$img_base64")
-
-  # 根据 webhook_ids 过滤目标 URL；为空则取全部（webhooks.json 全文走 stdin）
-  local target_urls
-  target_urls=$(db_query "$webhooks_sql" | python3 -c "
-import json, sys
-ids_str = '''${webhook_ids}'''
-try:
-    hooks = json.loads(sys.stdin.read())
-except Exception:
-    sys.exit(1)
-if ids_str.strip():
-    ids = [i.strip() for i in ids_str.split(',') if i.strip()]
-    urls = [h['url'] for h in hooks if h.get('id') in ids and h.get('url')]
-else:
-    urls = [h['url'] for h in hooks if h.get('url')]
-print('\n'.join(urls))
-" 2>/dev/null)
-
-  if [ -z "$target_urls" ]; then
-    $_log_error "[企微图片] 未找到可用的 Webhook 地址"
-    return 1
-  fi
-
-  local img_size
-  img_size="$img_size_bytes"
-  $_log_info "[企微图片] 准备推送图片（bytes=${img_size}, md5=${img_md5}, file=$(basename "$img")）"
-
-  local success=0 fail=0
-  while IFS= read -r url; do
-    [ -z "$url" ] && continue
-    local response
-    # 大图片的 base64 很长（100KB+），用 -d 传参会触发 "Argument list too long"（E2BIG）。
-    # 改用 --data-binary @- 从 stdin 读 body，绕过命令行参数长度限制。
-    response=$(curl -s -X POST "$url" \
-      -H 'Content-Type: application/json' \
-      --data-binary @- <<< "$json_payload")
-    if echo "$response" | grep -q '"errcode":0'; then
-      $_log_success "[企微图片] 推送成功 (${url:0:60}...)"
-      success=$((success + 1))
-    else
-      $_log_error "[企微图片] 推送失败 (${url:0:60}...): $response"
-      fail=$((fail + 1))
-    fi
-  done <<< "$target_urls"
-
-  [ "$fail" -eq 0 ] && return 0 || return 1
 }
 
 # 计算 Top10 列表卡片高度

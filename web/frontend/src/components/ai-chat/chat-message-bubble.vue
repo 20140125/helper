@@ -285,6 +285,9 @@ const onContentClick = (e: MouseEvent): void => {
 
 // ============== 图片预览：把 markdown 占位 <span> 替换成 <ImagePreviewer> ==============
 
+/** 图片预览子应用的挂载槽 class（占位被替换后，靠它复用 / 重建预览） */
+const IMAGE_SLOT_CLASS = 'msg__image-slot';
+
 /** 气泡正文容器引用，用于查找占位节点 */
 const contentRef = ref<HTMLDivElement | null>(null);
 /**
@@ -316,22 +319,30 @@ const unmountAllPreviewers = (): void => {
  * @returns {void}
  * @description 占位由 chat-markdown.ts 的 image renderer 产出；
  *   每个占位独立 createApp + mount，并把主应用 appContext 中的全局组件/插件
- *   （如 TDesign 的 t-image-viewer、t-icon）复制过去，确保正常渲染
+ *   （如 TDesign 的 t-image-viewer、t-icon）复制过去，确保正常渲染。
+ *   销毁旧应用后若 v-html 没重写（DOM 里只剩上一次的挂载槽），也要能按
+ *   slot 上的 data-src / data-alt 重建，否则图片会凭空消失
  */
 const mountImagePreviewers = (): void => {
   const container = contentRef.value;
   if (!container) return;
   unmountAllPreviewers();
   const parentCtx = currentInstance?.appContext;
-  const placeholders = container.querySelectorAll<HTMLElement>(`.${IMAGE_PLACEHOLDER_CLASS}`);
-  placeholders.forEach((node) => {
+  const nodes = container.querySelectorAll<HTMLElement>(`.${IMAGE_PLACEHOLDER_CLASS}, .${IMAGE_SLOT_CLASS}`);
+  nodes.forEach((node) => {
     const src = node.dataset.src ?? '';
     if (!src) return;
     const alt = node.dataset.alt ?? '';
-    // 给挂载节点准备一个独立 div 容器，避免 <span> 限制内部块级布局
-    const slot = document.createElement('div');
-    slot.className = 'msg__image-slot';
-    node.replaceWith(slot);
+    // 给挂载节点准备一个独立 div 容器，避免 <span> 限制内部块级布局；
+    // 已有挂载槽时直接复用（内容未变、只是重新触发挂载的场景）
+    const slot = node.classList.contains(IMAGE_SLOT_CLASS) ? node : document.createElement('div');
+    slot.replaceChildren();
+    slot.dataset.src = src;
+    slot.dataset.alt = alt;
+    if (slot !== node) {
+      slot.className = IMAGE_SLOT_CLASS;
+      node.replaceWith(slot);
+    }
     const app = createApp({
       render: () => h(ImagePreviewer, { src, alt, maxHeight: 240 }),
     });
@@ -424,9 +435,11 @@ const renderMermaidBlocks = async (): Promise<void> => {
 };
 
 // 内容变化后下一帧重新挂载（v-html 更新是同步的，但 DOM 写入需要 nextTick）
-watch([renderedContent, () => props.m.streaming], () => {
+watch([renderedContent, () => props.m.streaming], (cur, prev) => {
   nextTick(() => {
-    mountImagePreviewers();
+    // 仅 HTML 内容变化才重建图片预览：流式结束时 v-html 不会重写，
+    // 此时销毁已挂载的子应用后 DOM 里没有占位可替换，图片会消失直到刷新
+    if (!prev || cur[0] !== prev[0]) mountImagePreviewers();
     // 流式结束后才渲染 mermaid，避免中途反复重算
     if (!props.m.streaming) void renderMermaidBlocks();
   });

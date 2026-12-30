@@ -121,7 +121,7 @@ declare -A TEMPLATE_SCRIPT_MAP=(
 #   $6 - webhookIds（逗号分隔，可选）
 #   $7 - template_id（可选）
 #   $8 - custom_content（true 时直接用 message，false 时用模板）
-#   $9 - output_mode（text=数据文本【默认】/ card=图片卡片，仅对卡片技能生效）
+#   $9 - output_mode（历史参数，卡片出图已下线；保留占位兼容 rule_reader.sh 的 10 参数调用）
 #   $10 - rule_id（规则 ID，写入推送留档用于详情页归属，可选）
 # 返回：
 #   成功：返回 0
@@ -165,39 +165,29 @@ run_rule() {
             if [ ! -f "$script_path" ]; then
                 log_error "脚本不存在: ${script_path}，回退到本地构建"
             else
-                # ── 卡片技能：默认发数据文本，output_mode=card 时才出图片 ──
-                # 文本形态由 LLM 排版产出（skill_text.sh → skill_text_llm.sh）；
-                # 排版失败的技能自动回退到卡片模式（保证功能不丢）。
-                if [[ "$script_file" == tools/* ]] && [ "$output_mode" != "card" ] \
-                    && skill_text_supported "$template_id"; then
+                # ── 取数技能：默认走 LLM 文本排版，PNG 卡片已下线 ──
+                if [[ "$script_file" == tools/* ]] && skill_text_supported "$template_id"; then
                     content=$(render_skill_text "$template_id")
                     if [ -n "$content" ]; then
                         send_wecom_message "$content" "$webhook_ids" "$name" "$rule_id"
                         return $?
                     fi
-                    log_warning "  ⚠️ 文本渲染未产出内容，回退卡片模式"
+                    log_error "技能 [${template_id}] 文本渲染失败（卡片出图已下线，不再回退图片）"
+                    return 1
                 fi
+                # 黑名单技能（stdout 已是完整播报正文 / 无异常天气需静默跳过）不走文本形态，
+                # 仍要委托脚本执行；它们自行调用 send_wecom_message，不能在这里直接 return 1。
 
                 log_info "  🚀 委托给 ${script_file}${sub_cmd:+ ${sub_cmd}} 执行"
                 local out rc=0
-                if [[ "$script_file" == tools/* ]]; then
-                    # ── 卡片类技能：脚本位于 scripts/tools/ 下 ──
-                    # render_card 默认只渲染 PNG 不推送，需显式开闸才会调用 send_card_image；
-                    # 天气预警在 CRON_MODE 下无异常天气静默跳过，避免每天刷屏。
-                    # 用子 shell 承载这些 export，避免污染同批次后续规则。
-                    out=$(
-                        export PUSH_CARD_IMAGE=1
-                        export SKILL_CARD_SEND_ON_WECHAT=true
-                        export RULE_WEBHOOK_IDS="${webhook_ids:-}"
-                        export RULE_LOG_ID="$rule_id"
-                        if [ "$template_id" = "weather_alert_card" ]; then
-                            export CRON_MODE=1
-                        fi
-                        bash "$script_path" ${sub_cmd:+"$sub_cmd"}
-                    ) || rc=$?
-                else
-                    out=$(export RULE_WEBHOOK_IDS="${webhook_ids:-}" RULE_TEMPLATE_ID="$template_id" RULE_LOG_ID="$rule_id"; bash "$script_path" ${sub_cmd:+"$sub_cmd"}) || rc=$?
-                fi
+                out=$(
+                    export RULE_WEBHOOK_IDS="${webhook_ids:-}" RULE_TEMPLATE_ID="$template_id" RULE_LOG_ID="$rule_id"
+                    # 天气预警在 CRON_MODE 下无异常天气静默跳过，避免每天刷屏
+                    if [ "$template_id" = "weather_alert_card" ]; then
+                        export CRON_MODE=1
+                    fi
+                    bash "$script_path" ${sub_cmd:+"$sub_cmd"}
+                ) || rc=$?
                 [ -n "$out" ] && log_info "  📄 脚本输出: ${out}"
                 if [ "$rc" -ne 0 ]; then
                     log_error "委托脚本执行失败（exit=${rc}）: ${script_file}"

@@ -27,6 +27,7 @@ import path from 'path';
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { checkConsent } from '@/utils/ai-chat/tools/_consent-guard';
 import { ALL_TOOLS, getAvailableTools, buildToolDefinitions } from '@/utils/ai-chat/tools';
 import { findTool } from '@/utils/ai-chat/tools/index';
@@ -38,7 +39,9 @@ import { loadSkillTool } from '@/utils/ai-chat/tools/load-skill-tool';
 import { skillStoreTool } from '@/utils/ai-chat/tools/skill-store-tool';
 import { manageGreetingsTool } from '@/utils/ai-chat/tools/manage-greetings-tool';
 import { applyWrites, parseWrites } from '@/utils/ai-chat/tools/_greetings-write';
-import { selectToolsByScenario } from '@/utils/ai-chat/tool-scope';
+import { buildRerankMessages, parseRerankResult } from '@/utils/ai-chat/tool-rerank';
+import { rankToolMatches, selectToolsByScenario } from '@/utils/ai-chat/tool-scope';
+import type { ToolTriggerDoc } from '@/utils/ai-chat/tool-scope';
 import { buildSystemPrompt } from '@/utils/ai-chat/system-prompt';
 import { refreshAiPrompt } from '@/utils/ai-chat/persona-store';
 import { queryProjectMapTool } from '@/utils/ai-chat/tools/query-project-map-tool';
@@ -52,7 +55,7 @@ import {
   initAiSkillDocs,
 } from '@/utils/ai-chat/skill-docs';
 import { APPROVABLE_TOOLS, MUTATION_TOOLS, SIDE_EFFECT_TOOLS } from '@/types/ai-chat';
-import type { ToolContext, ToolImpl, ToolImplementation, ToolResult } from '@/types/ai-chat';
+import type { ChatMessage, ToolContext, ToolImpl, ToolImplementation, ToolResult } from '@/types/ai-chat';
 import type { GreetingItem } from '@/types/greetings';
 
 /**
@@ -820,27 +823,104 @@ test('system-prompt/增删改工具清单由 MUTATION_TOOLS 派生', () => {
   });
 });
 
-test('tool-scope/一句话即可拿到祝福语写入与查询工具', () => {
-  const fake: ToolImpl[] = ['manage_greetings', 'query_greetings', 'query_knowledge'].map((name) => ({
-    name,
-    invoke: async () => ({ ok: true, data: {} }),
-  }));
-  const scoped = selectToolsByScenario(fake, '更新系统的立春祝福语，按照三行的格式操作');
-  const names = scoped.tools.map((t) => t.name);
-  assert.ok(names.includes('manage_greetings'), '写场景未注入 manage_greetings');
-  assert.ok(names.includes('query_greetings'), '同一轮应能查原文再写');
+/**
+ * 路由机制回归：触发语义来自说明书文本，代码里没有按问法维护的关键词表
+ */
+const ROUTE_FAKE_TOOLS: ToolImpl[] = ['trigger_script', 'list_scripts', 'query_ip'].map((name) => ({
+  name,
+  invoke: async () => ({ ok: true, data: {} }),
+}));
+const ROUTE_FAKE_DOCS: Record<string, ToolTriggerDoc> = {
+  trigger_script: {
+    description: '执行脚本取数。「今日收盘复盘」时用；只列清单用 `list_scripts`',
+    body: '## 何时使用\n- 「现在跑一下生日提醒脚本」；\n- 要收盘复盘时直接取数。\n\n## 何时不用\n- 只看清单用 `list_scripts`。',
+  },
+  list_scripts: { description: '列出可手动触发的脚本。「有哪些脚本能手动触发」时用' },
+  query_ip: { description: '查询 IP 归属地。「我的公网出口 IP 是多少」时用' },
+};
+
+test('tool-scope/路由来自说明书触发语义', () => {
+  const ranked = rankToolMatches('今日收盘复盘怎么样', ROUTE_FAKE_TOOLS, ROUTE_FAKE_DOCS);
+  assert.equal(ranked[0]?.name, 'trigger_script', '示例短语命中的工具应排第一');
+  const names = selectToolsByScenario(ROUTE_FAKE_TOOLS, '今日收盘复盘怎么样', {
+    docs: ROUTE_FAKE_DOCS,
+  }).tools.map((t) => t.name);
+  assert.ok(names.includes('trigger_script'), '相关工具应下发');
+  assert.ok(!names.includes('query_ip'), '无关说明书不应进清单');
 });
 
-test('tool-scope/新股上市问题能拿到脚本取数工具', () => {
-  const fake: ToolImpl[] = ['trigger_script', 'query_knowledge'].map((name) => ({
+test('tool-scope/何时使用段的示例也能命中', () => {
+  const names = selectToolsByScenario(ROUTE_FAKE_TOOLS, '帮我把生日提醒脚本跑一下', {
+    docs: ROUTE_FAKE_DOCS,
+  }).tools.map((t) => t.name);
+  assert.ok(names.includes('trigger_script'), '正文「何时使用」里新增的示例应自动进入路由');
+});
+
+test('tool-scope/说明书交叉引用让配套工具同轮可用', () => {
+  const ranked = rankToolMatches('今日收盘复盘怎么样', ROUTE_FAKE_TOOLS, ROUTE_FAKE_DOCS);
+  const related = ranked.find((m) => m.name === 'list_scripts');
+  assert.ok(related && related.score > 0, '主工具说明书引用的工具应拿到折扣分');
+});
+
+test('tool-scope/追问沿用上轮语义', () => {
+  const messages: ChatMessage[] = [
+    { role: 'user', content: '今日收盘复盘怎么样' },
+    { role: 'assistant', content: '已给出复盘' },
+    { role: 'user', content: '那它呢' },
+  ];
+  const scoped = selectToolsByScenario(ROUTE_FAKE_TOOLS, messages, { docs: ROUTE_FAKE_DOCS });
+  assert.ok(scoped.tools.some((t) => t.name === 'trigger_script'), '指代式追问应保留上轮工具');
+});
+
+test('tool-rerank/重排提示词只讲通用判据', () => {
+  const messages = buildRerankMessages('随便问一句', [
+    { name: 'trigger_script', description: '执行脚本取数' },
+    { name: 'query_ip', description: '查询 IP 归属地' },
+  ]);
+  const system = String(messages[0].content);
+  const user = String(messages[1].content);
+  assert.ok(system.includes('回答这个问题直接需要'), '重排规则应只讲「是否直接需要」');
+  assert.ok(system.includes('{"tools":[]}'), '无需工具时应允许返回空数组');
+  assert.ok(user.includes('trigger_script') && user.includes('query_ip'), '候选清单必须完整传给重排器');
+  assert.ok(!system.includes('A股') && !system.includes('复盘'), '提示词不应写死业务问法');
+});
+
+test('tool-rerank/结果按候选白名单过滤', () => {
+  assert.deepEqual(
+    parseRerankResult('```json\n{"tools":["query_ip","trigger_script","query_ip","invented"]}\n```', ['query_ip', 'trigger_script']),
+    ['query_ip', 'trigger_script'],
+  );
+  assert.deepEqual(parseRerankResult('{"tools":[]}', ['query_ip']), [], '空数组是合法的「无需工具」结果');
+  assert.equal(parseRerankResult('我看不懂', ['query_ip']), null);
+  assert.equal(parseRerankResult('{"tools":"query_ip"}', ['query_ip']), null);
+});
+
+/**
+ * 评测集即回归集：全部 cases.json 的 expect_tools 都必须落在召回清单内。
+ * 召回层只负责「不漏」，精度由语义重排负责；新增工具 / 换问法只需补说明书或评测用例。
+ */
+test('tool-scope/评测集所有期望工具都在自动路由清单内', () => {
+  const docs: Record<string, ToolTriggerDoc> = {};
+  listToolRecords().forEach((record, name) => {
+    docs[name] = { description: record.description, body: record.body };
+  });
+  const fake: ToolImpl[] = Array.from(listToolRecords().keys()).map((name) => ({
     name,
     invoke: async () => ({ ok: true, data: {} }),
   }));
-  const scoped = selectToolsByScenario(fake, '今天有哪些新股上市或申购？');
-  assert.ok(
-    scoped.tools.some((t) => t.name === 'trigger_script'),
-    '新股日历取数需要 trigger_script，问法不能落到 default 工具包',
-  );
+  const cases = JSON.parse(readFileSync(path.resolve(__dirname, 'cases.json'), 'utf8')) as Array<{
+    id: string;
+    input: string;
+    expect_tools?: string[];
+  }>;
+  const missed: string[] = [];
+  cases.filter((item) => (item.expect_tools?.length ?? 0) > 0).forEach((item) => {
+    const names = selectToolsByScenario(fake, item.input, { docs }).tools.map((t) => t.name);
+    (item.expect_tools ?? []).forEach((tool) => {
+      if (!names.includes(tool)) missed.push(`${item.id}: ${tool}`);
+    });
+  });
+  assert.deepEqual(missed, [], `自动路由漏下发预期工具：${missed.join('、')}`);
 });
 
 /**

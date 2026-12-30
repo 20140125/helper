@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { getToolRecord } from '@/utils/ai-chat/tool-schemas';
+import { getToolRecord, listToolRecords } from '@/utils/ai-chat/tool-schemas';
+import { BASE_TOOL_NAMES, type ToolTriggerDoc } from '@/utils/ai-chat/tool-scope';
 import type { Request, Response } from 'express';
 import {
   returnResponse,
@@ -19,6 +20,8 @@ import {
   getAvailableTools,
   ALL_TOOLS,
   buildSystemPrompt,
+  rankToolMatches,
+  rerankTools,
   selectToolsByScenario,
   runAgentLoop,
   handleGenerativeModel,
@@ -844,17 +847,36 @@ router.post('/send', async (req: Request, res: Response) => {
     ? availableTools.filter((t: { name: string }) => t.name === pinnedTool)
     : availableTools;
 
-  // 动态裁剪：pinned 场景用户已指定唯一工具，不再按语义裁剪；普通场景按本轮用户消息选工具包
+  // 动态裁剪：pinned 场景用户已指定唯一工具，不再按语义裁剪；
+  // 普通场景用工具说明书的触发语义给本轮问题打分，只下发最相关的一小组工具
   const pinned = Boolean(pinnedTool);
+  const toolDocs: Record<string, ToolTriggerDoc> = {};
+  listToolRecords().forEach((record, name) => {
+    toolDocs[name] = { description: record.description, body: record.body };
+  });
   const toolScope = pinned
     ? { tools: finalTools, scenarios: ['pinned'], full: true }
-    : selectToolsByScenario(finalTools, conv.messages);
-  const scopedTools = toolScope.tools;
+    : selectToolsByScenario(finalTools, conv.messages, { docs: toolDocs });
+  let scopedTools = toolScope.tools;
+  // 两级路由：召回层保证正确工具不被挡在门外，重排层判断本轮是否真的需要它。
+  // 重排不可用（超时 / 解析失败）时退回字面分数前 6，清单始终收敛且结果确定。
+  let reranked = false;
+  if (!pinned && finalTools.length > 0) {
+    const candidates = scopedTools
+      .filter((t) => !BASE_TOOL_NAMES.includes(t.name))
+      .map((t) => ({ name: t.name, description: toolDocs[t.name]?.description ?? '' }));
+    const picked = await rerankTools(userText, candidates, model);
+    reranked = picked !== null;
+    const chosen = picked ?? rankToolMatches(userText, finalTools, toolDocs).slice(0, 6).map((m) => m.name);
+    scopedTools = finalTools.filter((t) => BASE_TOOL_NAMES.includes(t.name) || chosen.includes(t.name));
+  }
 
-  // 长期记忆：按本轮提问的相关度召回并注入 system prompt（内部会计一次命中）
+  // 提前生成运行追踪 ID：记忆命中明细与 trace 共用，便于按 run_id 关联本轮上下文
+  const runId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  // 长期记忆：按本轮提问的相关度召回并注入 system prompt（内部会计一次命中并落召回明细）
   // 记忆开关同时管「沉淀」与「注入」，关闭后不再把历史记忆带进上下文
   const memories = (await isMemoryEnabled(model))
-    ? await pickMemoryForPrompt(email, userText)
+    ? await pickMemoryForPrompt(email, userText, 10, conv.id, runId)
     : [];
   // md 技能索引：主会话按用户权限全量注入（含 action / mutation 类说明书）。
   // pinned 场景工具列表被裁到只剩一个，load_skill 已不在其中，此时不注入索引（否则模型会去调不存在的工具）
@@ -884,7 +906,14 @@ router.post('/send', async (req: Request, res: Response) => {
     conversation_id: conv.id,
     title: conv.title,
     available_tools: scopedTools.map((t) => ({ name: t.name, description: getToolRecord(t.name)?.description ?? '' })),
-    tool_scope: { scenarios: toolScope.scenarios, full: toolScope.full, count: scopedTools.length },
+    tool_scope: {
+      scenarios: toolScope.scenarios,
+      full: toolScope.full,
+      count: scopedTools.length,
+      reranked,
+      // 相关度前 5 名，便于回溯「本轮为什么给了这些工具」
+      ranked: pinned ? [] : rankToolMatches(userText, finalTools, toolDocs).slice(0, 5),
+    },
     pinned_skill: pinnedTool ? `tool:${pinnedTool}` : '',
   });
 
@@ -908,6 +937,7 @@ router.post('/send', async (req: Request, res: Response) => {
       enablePlanning: enable_planning,
       model,
       conversationId: conv.id,
+      runId,
       signal: abortController.signal,
     });
     const { finalMessages, trace } = await pumpAgentEventsToSse(res, generator);

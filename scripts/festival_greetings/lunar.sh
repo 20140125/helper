@@ -14,29 +14,53 @@
 #   - date_utils.py（农历日期转换）
 #   - greetings_loader.sh（祝福语加载器）
 #   - template_utils.sh（消息模板工具）
+#   - hp_env_config.LUNAR_FESTIVALS（日期清单，MM-DD=名称;...）
 #
 # 作者：智能提醒系统
-# 更新：2026-03-24
+# 更新：2026-12-30
 # ======================================
 
-# 农历节日定义（JSON 格式，供 date_utils.py 批量转换）
-LUNAR_FESTIVALS_JSON='{
-    "12-08": "腊八节",
-    "12-23": "小年",
-    "01-15": "元宵节",
-    "02-02": "龙抬头",
-    "07-07": "七夕节",
-    "07-15": "中元节",
-    "09-09": "重阳节"
-}'
-
-declare -A LUNAR_FESTIVALS=()
+# 日期清单由 hp_env_config.LUNAR_FESTIVALS 提供，名称对应 hp_greetings 的 lunar_festivals 分类
+declare -A LUNAR_FESTIVALS_MAP=()
 
 _load_lunar_festivals() {
     log_info "🔄 正在转换农历节日为 ${CURRENT_YEAR} 年公历日期..."
 
+    if [ -z "${LUNAR_FESTIVALS:-}" ]; then
+        log_error "hp_env_config 未配置 LUNAR_FESTIVALS"
+        return 1
+    fi
+
+    # MM-DD=名称;... → date_utils.py 需要的 JSON
+    local festivals_json
+    festivals_json="$(printf '%s' "$LUNAR_FESTIVALS" | python3 -c '
+import json, sys
+out = {}
+for item in sys.stdin.read().strip().split(";"):
+    if "=" not in item:
+        continue
+    d, n = item.split("=", 1)
+    d, n = d.strip(), n.strip()
+    if d and n:
+        out[d] = n
+print(json.dumps(out))
+')" || festivals_json=''
+
+    if [ -z "$festivals_json" ] || [ "$festivals_json" = "{}" ]; then
+        log_error "LUNAR_FESTIVALS 配置格式无效（需 MM-DD=名称;...）"
+        return 1
+    fi
+
+    # 完整性阈值按配置条目数计算，不再写死节日个数
+    local expected_count=0 mmdd label
+    while IFS='=' read -r mmdd label; do
+        if [ -n "$mmdd" ] && [ -n "$label" ]; then
+            expected_count=$((expected_count+1))
+        fi
+    done < <(printf '%s' "$LUNAR_FESTIVALS" | tr ';' '\n')
+
     local output
-    output=$(python3 "${PROJECT_DIR}/date_utils.py" lunar_festivals "$LUNAR_FESTIVALS_JSON" 2>/dev/null)
+    output=$(python3 "${PROJECT_DIR}/date_utils.py" lunar_festivals "$festivals_json" 2>/dev/null)
 
     if [ $? -ne 0 ] || [ -z "$output" ]; then
         log_error "❌ 农历节日日期转换失败"
@@ -46,13 +70,13 @@ _load_lunar_festivals() {
     local count=0
     while IFS='|' read -r mmdd festival_name; do
         if [ -n "$mmdd" ] && [ -n "$festival_name" ]; then
-            LUNAR_FESTIVALS["$mmdd"]="$festival_name"
+            LUNAR_FESTIVALS_MAP["$mmdd"]="$festival_name"
             ((count++))
         fi
     done <<< "$output"
 
-    if [ $count -lt 6 ]; then
-        log_warning "⚠️ 节日数据不完整（仅成功 ${count} 个）"
+    if [ "$count" -lt "$expected_count" ]; then
+        log_warning "⚠️ 节日数据不完整（成功 ${count}/${expected_count} 个）"
         return 1
     fi
 
@@ -68,8 +92,8 @@ _check_lunar_festival() {
         return 1
     fi
 
-    if [ -n "${LUNAR_FESTIVALS[$TODAY_MD]}" ]; then
-        local festival_name="${LUNAR_FESTIVALS[$TODAY_MD]}"
+    if [ -n "${LUNAR_FESTIVALS_MAP[$TODAY_MD]}" ]; then
+        local festival_name="${LUNAR_FESTIVALS_MAP[$TODAY_MD]}"
 
         log_info "🎉 今天是：$festival_name"
         log_info "📤 准备发送祝福..."
@@ -124,8 +148,8 @@ cmd_list_lunar() {
         exit 1
     fi
 
-    for date in $(echo "${!LUNAR_FESTIVALS[@]}" | tr ' ' '\n' | sort); do
-        festival_name="${LUNAR_FESTIVALS[$date]}"
+    for date in $(echo "${!LUNAR_FESTIVALS_MAP[@]}" | tr ' ' '\n' | sort); do
+        festival_name="${LUNAR_FESTIVALS_MAP[$date]}"
         log_info "  ${date}  ${festival_name}"
     done
 

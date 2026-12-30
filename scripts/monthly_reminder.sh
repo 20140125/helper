@@ -118,8 +118,9 @@ load_month_config() {
     local year="$2"
     
     [[ "$month" =~ ^[0-9]{2}$ ]] || { log_error "月份格式非法: $month"; return 1; }
-    # 直连 hp_month_config 检查该月是否存在
-    if [ "$(db_query "SELECT month FROM hp_month_config WHERE month = '${month}'")" = "[]" ]; then
+    [[ "$year" =~ ^[0-9]{4}$ ]] || { log_error "年份格式非法: $year"; return 1; }
+    # 直连 hp_month_config 检查该年该月是否存在（按 year 多年份共存）
+    if [ "$(db_query "SELECT month FROM hp_month_config WHERE year = ${year} AND month = '${month}'")" = "[]" ]; then
         log_error "月份配置文件不存在，使用默认配置"
         month_name="Unknown"
         last_day="30"
@@ -128,7 +129,7 @@ load_month_config() {
     
     # 使用jq解析JSON配置
     local month_info
-    month_info=$(db_query "SELECT month, name, name_cn, days, description FROM hp_month_config WHERE month = '${month}'" \
+    month_info=$(db_query "SELECT month, name, name_cn, days, description FROM hp_month_config WHERE year = ${year} AND month = '${month}'" \
         | jq -c 'if length > 0 then .[0] | {name, name_cn, days, description} else null end' 2>/dev/null)
     
     if [ "$month_info" = "null" ] || [ -z "$month_info" ]; then

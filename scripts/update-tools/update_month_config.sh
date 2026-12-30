@@ -5,18 +5,18 @@
 # ======================================
 #
 # 功能说明：
-#   1. 生成月份配置JSON，包含月份名称和天数
-#   2. 动态计算闰年2月天数（28天或29天）
-#   3. 数据写入 hp_month_config 业务表（运行时不落盘）
-#   4. 支持中英文月份名称和描述信息
+#   1. 以 hp_month_config 已有年份的 12 行为源，派生目标年份配置
+#   2. 动态计算闰年2月天数（28天或29天）与 is_leap_year
+#   3. 事务内按年份替换，其他年份不动（运行时不落盘）
 #
 # 使用方式：
-#   bash scripts/update-tools/update_month_config.sh <年份> [数据表标识]
 #   bash scripts/update-tools/update_month_config.sh <年份>
-#   bash scripts/update-tools/update_month_config.sh <年份> hp_month_config
+#
+# 数据来源：库内上一年（或最近的已有年份）的月份数据；空库需先执行
+#   sql/calendar/11_month_config.sql 导入初始化基线。
 #
 # 作者：智能提醒系统
-# 更新：2026-12-25
+# 更新：2026-12-30
 # ======================================
 
 # 获取脚本所在目录的绝对路径
@@ -41,15 +41,13 @@ fi
 source "${PROJECT_DIR}/log_utils.sh"
 # 参数：
 #   $1 - 年份
-#   $2 - 数据表标识（可选，默认：hp_month_config）
 # 返回：
 #   成功：返回0
 #   失败：返回1
 update_month_config() {
     local year="$1"
-    local data_label="${2:-hp_month_config}"
 
-    log_info "📅 生成 ${year} 年月份配置..."
+    log_info "📅 更新 ${year} 年月份配置..."
 
     # 判断是否为闰年
     is_leap_year() {
@@ -63,136 +61,86 @@ update_month_config() {
 
     # 判断当前年份是否为闰年
     local leap_year_status=$(is_leap_year "$year")
+    local leap_flag=0
+    local feb_days=28
     if [ "$leap_year_status" = "true" ]; then
         log_info "🎉 ${year} 年是闰年，2月将有29天"
-        local feb_days=29
+        feb_days=29
+        leap_flag=1
     else
         log_info "📊 ${year} 年是平年，2月有28天"
-        local feb_days=28
     fi
 
-    # 生成月份配置 JSON（内容不变，只是不再落盘）
-    local month_json
-    month_json="$(cat << EOF
-{
-  "months": {
-    "01": {
-      "name": "January",
-      "name_cn": "一月",
-      "days": 31,
-      "description": "新年伊始，充满希望"
-    },
-    "02": {
-      "name": "February",
-      "name_cn": "二月",
-      "days": "$feb_days",
-      "description": "春回大地，万物复苏",
-      "leap_year_rule": "能被4整除但不能被100整除，或能被400整除的年份为闰年，2月有29天，否则28天",
-      "is_leap_year": $leap_year_status
-    },
-    "03": {
-      "name": "March",
-      "name_cn": "三月",
-      "days": 31,
-      "description": "春暖花开，生机勃勃"
-    },
-    "04": {
-      "name": "April",
-      "name_cn": "四月",
-      "days": 30,
-      "description": "清明时节，雨纷纷"
-    },
-    "05": {
-      "name": "May",
-      "name_cn": "五月",
-      "days": 31,
-      "description": "劳动光荣，青春飞扬"
-    },
-    "06": {
-      "name": "June",
-      "name_cn": "六月",
-      "days": 30,
-      "description": "仲夏时节，热情似火"
-    },
-    "07": {
-      "name": "July",
-      "name_cn": "七月",
-      "days": 31,
-      "description": "盛夏酷暑，砥砺前行"
-    },
-    "08": {
-      "name": "August",
-      "name_cn": "八月",
-      "days": 31,
-      "description": "秋高气爽，收获在望"
-    },
-    "09": {
-      "name": "September",
-      "name_cn": "九月",
-      "days": 30,
-      "description": "金秋时节，硕果累累"
-    },
-    "10": {
-      "name": "October",
-      "name_cn": "十月",
-      "days": 31,
-      "description": "国庆佳节，举国欢庆"
-    },
-    "11": {
-      "name": "November",
-      "name_cn": "十一月",
-      "days": 30,
-      "description": "冬日将至，蓄势待发"
-    },
-    "12": {
-      "name": "December",
-      "name_cn": "十二月",
-      "days": 31,
-      "description": "岁末年终，总结展望"
-    }
-  },
-  "config": {
-    "version": "1.0",
-    "last_updated": "$(date +%Y-%m-%d)",
-    "current_year": "$year",
-    "is_leap_year": $leap_year_status,
-    "description": "月份配置信息，已根据${year}年闰年状态更新2月天数"
-  }
-}
-EOF
-)"
-
-    # 把整份月份配置展开成 hp_month_config 行，事务内整表替换
-    local month_payload
-    month_payload="$(printf '%s' "$month_json" | python3 -c '
+    # 选源年份：优先上一年，其次库内最近的已有年份；只认满 12 个月的年份
+    local candidates source_year
+    candidates=$(db_query "SELECT year, COUNT(*) AS c FROM hp_month_config WHERE year <> ${year} GROUP BY year ORDER BY year DESC" 2>/dev/null)
+    source_year="$(printf '%s' "$candidates" | python3 -c '
 import json, sys
-d = json.load(sys.stdin)
-cfg = d.get("config", {})
-raw_year = cfg.get("current_year")
-if not raw_year:
-    print("错误：月份配置缺少 current_year", file=sys.stderr)
+try:
+    rows = json.load(sys.stdin)
+except Exception:
     sys.exit(1)
-year = int(raw_year)
-leap = 1 if cfg.get("is_leap_year") else 0
-rows = []
-for m, v in d.get("months", {}).items():
-    rows.append([m, v.get("name", ""), v.get("name_cn", ""), v.get("days", 30), v.get("description", ""), leap if m == "02" else None, year])
+prev = int(sys.argv[1]) - 1
+full = [int(r["year"]) for r in rows if int(r.get("c") or 0) == 12]
+if not full:
+    sys.exit(1)
+print(prev if prev in full else max(full))
+' "$year" 2>/dev/null)" || source_year=''
+
+    # 库里只有目标年份（或全空）时无法复制：已有 12 行就只就地校正 2 月
+    if [ -z "$source_year" ]; then
+        local own_count
+        own_count=$(db_query "SELECT COUNT(*) AS c FROM hp_month_config WHERE year = ${year}" 2>/dev/null \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["c"])' 2>/dev/null)
+        if [ "$own_count" != "12" ]; then
+            log_error "库中没有可作为源的完整年份月份数据"
+            log_info "💡 先执行 sql/calendar/11_month_config.sql 导入初始化基线后重试"
+            return 1
+        fi
+        if printf '[{"sql":"UPDATE hp_month_config SET days = ?, is_leap_year = ? WHERE year = ? AND month = ?","params":[%s,%s,%s,"02"]}]' \
+            "$feb_days" "$leap_flag" "$year" | db_exec >/dev/null 2>&1; then
+            log_success "${year} 年月份配置已就地校正 2 月（${feb_days} 天）"
+            return 0
+        fi
+        log_error "月份配置写入失败"
+        return 1
+    fi
+
+    log_info "📚 复制 ${source_year} 年的 12 个月配置派生 ${year} 年"
+
+    # 读源年份 12 行 → 组装 DELETE + INSERT 参数化写语句（事务内按年份替换）
+    local source_rows month_payload
+    source_rows=$(db_query "SELECT month, name, name_cn, days, description, is_leap_year FROM hp_month_config WHERE year = ${source_year} ORDER BY month" 2>/dev/null)
+    month_payload="$(printf '%s' "$source_rows" | python3 -c '
+import json, sys
+year = int(sys.argv[1])
+feb_days = int(sys.argv[2])
+leap = int(sys.argv[3])
+rows = json.load(sys.stdin)
+if len(rows) != 12:
+    print("错误：源年份月份数据不是 12 条", file=sys.stderr)
+    sys.exit(1)
+out = []
+for r in rows:
+    m = r["month"]
+    out.append([m, r["name"], r["name_cn"], feb_days if m == "02" else r["days"], r["description"], leap if m == "02" else None, year])
 cols = "month, name, name_cn, days, description, is_leap_year, year"
-ph = ",".join(["(" + ",".join(["?"] * 7) + ")"] * len(rows))
-params = [x for r in rows for x in r]
+ph = ",".join(["(" + ",".join(["?"] * 7) + ")"] * len(out))
+params = [x for r in out for x in r]
 print(json.dumps([
-    {"sql": "DELETE FROM hp_month_config", "params": []},
+    {"sql": "DELETE FROM hp_month_config WHERE year = ?", "params": [year]},
     {"sql": "INSERT INTO hp_month_config (" + cols + ") VALUES " + ph, "params": params}
 ]))
-' 2>/dev/null)" || month_payload=''
+' "$year" "$feb_days" "$leap_flag" 2>/dev/null)" || month_payload=''
 
     if [ -n "$month_payload" ] && printf '%s' "$month_payload" | db_exec >/dev/null 2>&1; then
-        log_success "月份配置生成成功"
-        log_info "📁 已保存到: ${data_label}"
+        log_success "月份配置更新成功"
+        log_info "📁 ${year} 年 12 个月已写入 hp_month_config（其他年份保留）"
 
         # 显示配置摘要
         log_info "=== 月份配置摘要 ==="
         log_info "年份: $year"
+        log_info "数据来源: ${source_year} 年"
         log_info "闰年状态: $leap_year_status"
         log_info "2月天数: $feb_days"
         log_info "更新时间: $(date)"
@@ -208,16 +156,14 @@ print(json.dumps([
 # 主函数：处理命令行参数
 main() {
     if [ $# -lt 1 ]; then
-        log_error "用法: $0 <年份> [数据表标识]"
-        log_info "示例: $0 <年份>"
-        log_info "示例: $0 <年份> hp_month_config"
+        log_error "用法: $0 <年份>"
+        log_info "示例: $0 2027"
         exit 1
     fi
 
     local year="$1"
-    local data_label="${2:-hp_month_config}"
 
-    # 年份一律由调用方传入（annual_update.sh 传 NEXT_YEAR、触发脚本 autoArgs 传当前年），脚本内不写死默认年份
+    # 年份一律由调用方传入（annual_update.sh 传目标年份、触发脚本 autoArgs 传推导出的目标年份），脚本内不写死默认年份
     if [[ ! "$year" =~ ^[0-9]{4}$ ]]; then
         log_error "年份参数无效：${year}（需为 4 位数字）"
         exit 1
@@ -230,7 +176,7 @@ main() {
     log_info "======================================"
 
     # 调用更新配置函数
-    if update_month_config "$year" "$data_label"; then
+    if update_month_config "$year"; then
         log_success "脚本执行完成"
         log_info "======================================"
         exit 0

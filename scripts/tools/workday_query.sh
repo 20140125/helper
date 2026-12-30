@@ -39,7 +39,9 @@ info_of() {
     local h_info="" name="" flag="0"
 
     # 取该年份节假日表里的条目（格式 '节日名|2放假' 或 '节日名|3调休'）
+    # 数据由 holiday_config.sh 从 hp_holiday_data 惰性加载，先确保该年已载入
     # :- 兜底避免 set -u 下访问不存在的键报 unbound variable
+    _holidays_ensure_year "$year" || true
     eval "h_info=\"\${HOLIDAYS_${year}[\$d]:-}\""
     if [ -n "$h_info" ]; then
         name="${h_info%|*}"

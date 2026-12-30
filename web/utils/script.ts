@@ -3,7 +3,7 @@ import { execFile } from 'child_process';
 import type { ScriptResult } from '@/types/script';
 import { PROJECT_DIR, SCRIPTS_DIR } from './paths';
 import path from 'path';
-import { recordScriptRun } from '@/utils/trigger';
+import { flushTriggerRuns, recordScriptRun } from '@/utils/trigger';
 import type { ScriptRunContext } from '@/types/trigger-run';
 
 export type { ScriptResult } from '@/types/script';
@@ -78,13 +78,19 @@ export const runScript = (
       recordScriptRun(scriptName, args, startedAt, null, err, context);
       return err;
     };
+    /** 失败出口先等执行记录落库，避免调用方立刻退出时丢记录 */
+    const rejectAfterFlush = (err: Error): void => {
+      void flushTriggerRuns().finally(() => reject(err));
+    };
     // 脚本目录整体缺失时给出明确结论，避免各脚本逐个报「脚本不存在」
     if (!fs.existsSync(SCRIPTS_DIR)) {
-      return reject(fail(`脚本目录不存在: scripts/（Web 服务本身不依赖它，但提醒与工具脚本不可用）`));
+      rejectAfterFlush(fail(`脚本目录不存在: scripts/（Web 服务本身不依赖它，但提醒与工具脚本不可用）`));
+      return;
     }
     const scriptPath = path.join(PROJECT_DIR, scriptName);
     if (!fs.existsSync(scriptPath)) {
-      return reject(fail(`脚本不存在: ${scriptName}`));
+      rejectAfterFlush(fail(`脚本不存在: ${scriptName}`));
+      return;
     }
     execFile(
       'bash',
@@ -99,15 +105,15 @@ export const runScript = (
           // 脚本文件不存在或无法执行（非脚本内部错误）
           const code = (err as { code?: number | string }).code;
           const firstLine = err.message.split('\n')[0] ?? err.message;
-          return reject(fail(`脚本执行失败（exit=${code ?? '未知'}，无任何输出）：${firstLine}`));
+          rejectAfterFlush(fail(`脚本执行失败（exit=${code ?? '未知'}，无任何输出）：${firstLine}`));
+          return;
         }
         // 脚本执行完成（包括非零退出码），去除 ANSI 转义码后返回给调用方
         const result: ScriptResult = {
           stdout: stripAnsi(stdout ?? ''),
           stderr: stripAnsi(stderr ?? ''),
         };
-        recordScriptRun(scriptName, args, startedAt, result, null, context);
-        resolve(result);
+        void recordScriptRun(scriptName, args, startedAt, result, null, context).finally(() => resolve(result));
       },
     );
   });

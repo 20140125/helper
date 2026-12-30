@@ -16,12 +16,14 @@ const OUTPUT_TAIL_LEN = 2000;
 /** 工具脚本文本数据的 stdout 回显长度（榜单 / 快照类正文较长） */
 const DATA_TAIL_LEN = 8000;
 /**
- * 慢脚本的超时与回显覆盖
- * @description 收盘快照要翻多页行情、正文也长，默认 30s / 8000 字符不够；
+ * 慢脚本 / 长正文的超时与回显覆盖
+ * @description 收盘快照要翻多页行情，默认 30s / 8000 字符不够；腾讯视频榜单放开
+ *   image_url 后全量 9 组约 1.2 万字符，默认回显会被截断，故单独放宽到 16000 字符。
  *   这类脚本只回显数据给贾维斯做复盘，不生图
  */
 const SCRIPT_RUNTIME_OVERRIDES: Record<string, { timeoutMs: number; outputTailLen: number }> = {
   'a_share_close.sh': { timeoutMs: 180000, outputTailLen: 12000 },
+  'tencent_hot.sh': { timeoutMs: 30000, outputTailLen: 16000 },
 };
 
 /** 读取脚本名参数：非字符串返回空串，字符串保持原样 */
@@ -104,9 +106,14 @@ const runScriptSafely = async (
   try {
     const override = SCRIPT_RUNTIME_OVERRIDES[scriptName];
     // 工具脚本统一注入文本模式：卡片库跳过 PNG 渲染，只返回取数内容供贾维斯作答，
-    // 不写图片文件、不入库 hp_card_images、不返回 image_url
+    // 不写图片文件、不入库 hp_card_images、不生成新图片；
+    // 库里已有的 image_url 会随数据文本返回，由人设的图片规则决定如何展示
     const isToolScript = relScriptPath.startsWith(TOOLS_DIR_REL);
-    const extraEnv: Record<string, string> = isToolScript ? { CARD_OUTPUT_MODE: 'data' } : {};
+    // ANNUAL_RUN_RECORDED：runScript 已写 hp_trigger_runs，避免 annual_update.sh 再补一条
+    const extraEnv: Record<string, string> = {
+      ...(isToolScript ? { CARD_OUTPUT_MODE: 'data' } : {}),
+      ANNUAL_RUN_RECORDED: '1',
+    };
     const result = await runScript(
       relScriptPath,
       scriptArgs,
@@ -134,7 +141,7 @@ const runScriptSafely = async (
  * @description 执行 scripts/ 与 scripts/tools/ 下的 .sh 脚本，是贾维斯唯一的脚本执行 / 取数入口。
  *              不传 script_name 时只读返回可用脚本清单；执行 scripts/tools/ 下的工具脚本时，
  *              注入 CARD_OUTPUT_MODE=data 让其跳过 PNG 渲染，只把取数结果作为文本回显，
- *              贾维斯据此用正常内容作答，不生图、不入库图片、不返回 image_url。
+ *              贾维斯据此用正常内容作答，不生图、不入库图片；库里已有的图片地址按人设规则展示。
  *              执行记录由 runScript 统一写入 hp_trigger_runs，来源标记为 ai。
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：

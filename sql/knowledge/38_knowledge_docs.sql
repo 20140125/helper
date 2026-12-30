@@ -121,7 +121,7 @@ mindmap
 | 三 | [09-9 安全与对抗](09-9-安全与对抗.md) | 注入面盘点、六道防线、越权、审计 | 知道怎么被攻破才防得住 |
 | 三 | [09-10 评测与测试](09-10-评测与测试.md) | 五类指标、三层测试金字塔、回归流程 | 迭代不靠感觉 |
 | 三 | [09-11 成本、可观测与前端交互](09-11-成本可观测与前端交互.md) | token 预算、prompt caching、trace、流式 UI | 上线后不痛 |
-| 三 | [10 信息卡片](10-信息卡片.md) | 生成卡片、跑卡片脚本 | 出图推送 |
+| 三 | [10 信息卡片](10-信息卡片.md) | 跑取数脚本、读内容文本 | 文本推送 |
 | 四 | [11 日志与排障](11-日志与排障.md) | 定位「为什么没发」 | 会看日志 |
 | 四 | [12 扩展开发](12-扩展开发.md) | 加脚本 / 加页面的正确姿势 | 能改代码 |
 | 四 | [13 部署与运维](13-部署与运维.md) | 上线、保活、备份、升级 | 稳定跑着 |
@@ -184,7 +184,7 @@ mindmap
 ---
 
 **返回**: [主文档](../README.md)  [下一篇：环境准备](01-环境准备.md)
-', '5f2ee2fe899104e3a2a03380aea544e209f92e8033ca98343267c1a3e8d3633f', 7988, '2026-11-28 17:18:03')
+', 'ac04633fe1a3fd24297db2410b59deeaac495b33f28c18593b789f1d0396d9a9', 7991, '2026-11-28 17:18:03')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 01-环境准备.md
@@ -530,18 +530,16 @@ BIRTHDAY_LIST=张三|1990-05-20|@zhangsan
 
 不再在 `scripts/weather_config.sh` 硬编码 `ZODIAC_SIGN`：默认星座由 `get_zodiac_sign.sh` 按当天日期判定，采集与展示侧一致；需要固定星座时由外部显式设置 `ZODIAC_SIGN` 覆盖。`fetch_real_horoscope.sh collect` 带周期闸门，today / tomorrow 每天、week 每周（ISO 周）、month 每月、year 每年各采一次，本周期已采集的 channel 直接跳过；读取侧同样按周期命中 `hp_external_item` 批次，避免非采集日回退调接口。`bash scripts/fetch_real_horoscope.sh prune` 可手工按 (channel, 周期) 去重、只保留最新批次（幂等），collect 结束后也会自动执行一次，保证年 / 月 / 周各一条、today / tomorrow 每天一条。
 
-### holiday_config.sh（年度更新自动生成，一般别手改）
+### 节假日数据（唯一真源 hp_holiday_data）
 
 ```bash
-declare -A HOLIDAYS_2026=(
-    ["2026-01-01"]="元旦|2"
-    ["2026-01-28"]="公司特别假|2"    # 春节前调休日→公司特别假
-    ["2026-02-07"]="调休上班|3"
-)
-# 类型：2=节假日（放假），3=调休上班日
+# 判断函数由 scripts/holiday_config.sh 提供，数据按年份从业务表惰性加载
+bash scripts/tools/workday_query.sh 2027-02-04 2
+# 公司特别假是表里的一行：is_holiday=1、name=公司特别假
+bash scripts/update-tools/generate_holiday_config.sh 2027 hp_holiday_data 02-04
 ```
 
-查询函数：`is_holiday` / `is_adjust_workday` / `is_workday`（推荐第三个）。年度更新会自动生成并处理「公司特别假」。
+`holiday_config.sh` 只提供 `is_holiday` / `is_adjust_workday` / `is_workday`（推荐第三个），本地不再保存 `HOLIDAYS_YYYY` 数据块；`get_holidays.sh` 与 `generate_holiday_config.sh` 按 `year` 写入 `hp_holiday_data`，历史年份保留。
 
 ---
 
@@ -615,7 +613,7 @@ require(''./utils/env-config'').readEnvConfigMap().then(env =>
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：系统概述与项目结构](02-系统概述与项目结构.md) | [下一篇：跑通第一个提醒](04-跑通第一个提醒.md)
-', '0ee610924d1b51ed70b3e475f6f031fe7c14cb615096950615c8c9227b0dee24', 7110, '2026-11-28 17:18:03')
+', 'd1fe7da9c2ba0175148064be6717726cc8ccc8f105f0f58b0c965ecd433e0b43', 7271, '2026-11-28 17:18:03')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 04-跑通第一个提醒.md
@@ -774,7 +772,7 @@ graph TB
     rd -->|"18:00"| evening["workday_manager.sh evening"]
     rd -->|"周五 18:30"| weekly["weekly_summary.sh"]
     rd -->|"按规则时间"| rules["custom_rules.sh"]
-    ann -->|"12-31 23:59"| update["annual_update.sh"]
+    ann -->|"12-30/31 轮询"| update["annual_update.sh"]
     ann -->|"每月 1/15 00:01"| clean["日志清理（保留 15 天）"]
 ```
 
@@ -808,7 +806,7 @@ graph TB
 
 | 时间 | 任务 |
 |------|------|
-| 12月31日 23:59 | `annual_update.sh` 年度数据更新（节假日、节气等） |
+| 12月30/31 日（每 60 分钟检查） | `annual_update.sh` 年度数据更新：先判断次年数据是否已更新，未更新才获取并替换，完成即停 |
 | 每月 1/15 号 00:01 | 日志清理（保留 15 天） |
 
 ---
@@ -874,10 +872,10 @@ graph TB
 节假日/节气/农历数据需要每年更新：
 
 ```bash
-bash scripts/annual_update.sh        # 手动跑 6 步流程
+bash scripts/annual_update.sh [年份] [check|sync]   # check 只判断数据是否就绪
 ```
 
-流程由 `update-tools/` 下四个子工具串起来：获取国务院节假日 → 生成配置（含公司特别假）→ 更新月度配置 → 发通知。平时由 `annual_scheduler.sh` 在 12-31 23:59 自动触发。
+流程由 `update-tools/` 下四个子工具串起来：获取国务院节假日 → 生成配置（含公司特别假）→ 更新月度配置 → 发通知。平时由 `annual_scheduler.sh` 在 12 月最后两天（12-30、12-31）按间隔轮询：先 check 判断次年数据是否就绪，未就绪才 sync 获取并替换，替换完成后不再执行；绝不等到次年 1 月 1 日。
 
 ---
 
@@ -891,7 +889,7 @@ bash scripts/annual_update.sh        # 手动跑 6 步流程
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：跑通第一个提醒](04-跑通第一个提醒.md) | [下一篇：Web 管理界面](06-Web管理界面.md)
-', '5369e0a6d09d357e78b0950794c13a49d1e55d63fd94a9a3e8fa88421b021656', 5758, '2026-11-27 22:36:39')
+', 'e39bbe4660f6b03f01c86e1554fb9414370d3bf41371f9379101a5e4163e0261', 6041, '2026-12-30 14:00:00')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 06-Web管理界面.md
@@ -3263,22 +3261,22 @@ if (!logKey) {
 INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `content_hash`, `size_bytes`, `file_mtime`) VALUES
   ('10-信息卡片.md', 'docs', 1, '# 10 信息卡片
 
-**目标**：会生成一张卡片图片，并知道怎么把它跑出来、推出去。
+**目标**：会用取数脚本拿到数据，并知道怎么把它跑出来、推出去（PNG 卡片生成已下线）。
 
 ---
 
-## 1. 卡片是什么
+## 1. 取数脚本是什么
 
-`scripts/tools/` 下有 20+ 个卡片脚本（天气、热搜、行情、油价、日历…），把数据渲染成 **1080px 深色 PNG**，可直接推送到企业微信群。
+`scripts/tools/` 下有 20+ 个取数脚本（天气、热搜、行情、油价、日历…），统一输出**内容文本**（data / json 模式）；返回数据里带图片地址时，贾维斯按人设图片规则用 Markdown 展示。
 
-统一入口：`scripts/tools/card.sh`，公共库：`scripts/tools/card_utils.sh`（SVG 模板 → PNG 渲染 → 图片推送）。
+统一入口：`scripts/tools/card.sh`（强制 `CARD_OUTPUT_MODE=data`），公共库：`scripts/tools/card_utils.sh`（SVG 拼装 → 文本出口）。PNG 渲染与企微图片推送已下线。
 
 ---
 
-## 2. 手动生成一张
+## 2. 手动跑一次
 
 ```bash
-# 天气预报卡片
+# 天气预报取数
 bash scripts/tools/weather_card_gen.sh
 
 # 微博热搜
@@ -3288,19 +3286,19 @@ bash scripts/tools/weibo_hot.sh
 bash scripts/tools/oil_price_card_gen.sh
 ```
 
-**约定**：成功时 stdout **只输出 PNG 文件路径**，不要混日志（日志走 stderr 并自动入库 `hp_run_logs`），这样调用方可以直接拿路径去推送。
+**约定**：成功时 stdout **只输出内容文本**，不要混日志（日志走 stderr 并自动入库 `hp_run_logs`），调用方按文本消息回显。
 
-依赖：`rsvg-convert`（SVG → PNG）、`curl`（取数）。缺 `rsvg-convert` 时只有 SVG 没有 PNG。
+依赖：`curl`（取数）、`python3`（数据解析）。不再需要 `rsvg-convert`。
 
 ---
 
-## 3. 怎么跑卡片脚本
+## 3. 三个入口
 
 「技能地图」页面（`web/frontend` 侧）已下线，现在有三个入口：
 
-1. **问贾维斯**：直接说「今天微博热搜有什么」——它调 `trigger_script`（唯一脚本执行 / 取数工具）按脚本名执行，只回内容文本并用正常文字作答，不生成图片
-2. **命令行**：`bash scripts/tools/card.sh <关键字>`（脚本 stdout 只输出 PNG 路径）
-3. **定时规则**：`create_rule` 指定 `template_id=技能 key`（如 `weibo_hot`），到点自动出图推送
+1. **问贾维斯**：直接说「今天微博热搜有什么」——它调 `trigger_script`（唯一脚本执行 / 取数工具）按脚本名执行，只回内容文本并用正常文字作答，不生成图片；返回数据里带图片地址时按 Markdown 图片语法展示
+2. **命令行**：`bash scripts/tools/card.sh <关键字>`（强制 data 模式，stdout 输出内容文本）
+3. **定时规则**：`create_rule` 指定 `template_id=技能 key`（如 `weibo_hot`），到点由 LLM 排版成 Markdown 文本推送（卡片出图已下线）
 
 技能清单以 `scripts/tools/*.sh` 文件名为准，问贾维斯时 `trigger_script` 不传 `script_name` 会返回可用脚本清单；`/api/skill-map` 下只保留 `amap-config` 供地图选点使用。
 
@@ -3318,7 +3316,7 @@ bash scripts/tools/oil_price_card_gen.sh
 
 ---
 
-## 5. 常见卡片一览
+## 5. 常见取数脚本一览
 
 | 类别 | 脚本 |
 |------|------|
@@ -3332,15 +3330,15 @@ bash scripts/tools/oil_price_card_gen.sh
 
 ## 6. 检查清单
 
-- [ ] 装了 `rsvg-convert`，能生成 PNG
-- [ ] 手动跑通至少一个卡片脚本，拿到 PNG 路径
-- [ ] 知道跑卡片脚本的三个入口（贾维斯 / 命令行 / 定时规则）
-- [ ] 知道卡片脚本 stdout 只输出路径的约定
+- [ ] 装了 `curl` / `python3`，能取到数据
+- [ ] 手动跑通至少一个取数脚本，拿到内容文本
+- [ ] 知道跑取数脚本的三个入口（贾维斯 / 命令行 / 定时规则）
+- [ ] 知道脚本 stdout 只输出内容文本的约定
 
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：会话、护栏与工程化](09-5-会话护栏与工程化.md) | [下一篇：日志与排障](11-日志与排障.md)
-', 'b67cc23478b6908bb98ea5da2cedb326898fc6135e5d8e1b11b570b0585dba70', 3104, '2026-11-28 01:53:58')
+', 'c964a3750ab064be47638a45b32f9fbec22ca55e480c4a1a9dd6b9899a7c9e08', 3360, '2026-11-28 01:53:58')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 11-日志与排障.md
@@ -3507,7 +3505,7 @@ bash scripts/daemon.sh restart                              # 多实例时重启
 
 **Q2 如何修改祝福语？** 在 Web「节日祝福语」页维护（数据库 `hp_greetings` 表，按节气/节假日/农历/特殊节日/生日模板分组）。
 
-**Q3 如何添加节假日？** 编辑 `scripts/holiday_config.sh`，`["日期"]="名称|2或3"`；通常由年度更新自动生成。
+**Q3 如何添加节假日？** 往 `hp_holiday_data` 插入一行（`date` / `date_key` / `year` / `is_holiday` / `name`，公司特别假可用 `generate_holiday_config.sh <年份> hp_holiday_data MM-DD`）；`holiday_config.sh` 只读库，不再存数据。
 
 **Q4 如何修改/禁用某个提醒？** 编辑 `scripts/reminder_daemon.sh` 的时间条件或注释脚本调用行，改完 `daemon.sh restart`。
 
@@ -3527,7 +3525,7 @@ bash scripts/daemon.sh restart                              # 多实例时重启
 |------|------|
 | 每周 | `daemon.sh status` 确认在跑 |
 | 每月 | `view_logs.sh states` 检查日志量与错误数 |
-| 每季度 | `grep "$(date +%Y)" scripts/holiday_config.sh` 验证节假日 |
+| 每季度 | `bash scripts/tools/workday_query.sh` 或查 `hp_holiday_data` 验证节假日 |
 | 每年 | 年度数据更新（通常自动） |
 
 ---
@@ -3543,7 +3541,7 @@ bash scripts/daemon.sh restart                              # 多实例时重启
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：信息卡片](10-信息卡片.md) | [下一篇：扩展开发](12-扩展开发.md)
-', 'c8706cdb63759b8e8aa6f046097177365309ff4c1d6733c2d4c517f176a47677', 9620, '2026-11-28 20:01:52')
+', '04be8412fc55659c164b9feb7387fb6eff7d038f53ea87b227c820c249dbc40f', 9762, '2026-11-28 20:01:52')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 12-扩展开发.md
@@ -3824,7 +3822,7 @@ bash scripts/daily_data_manager.sh read weather
 
 # 4. 预览明天
 TOMORROW=$(date -d tomorrow +%Y-%m-%d)
-grep "$TOMORROW" scripts/holiday_config.sh          # 节假日/调休
+bash scripts/tools/workday_query.sh "$TOMORROW"    # 节假日/调休（读 hp_holiday_data）
 [ "$(date -d tomorrow +%u)" = "5" ] && echo "明天周五，有周总结"
 ```
 
@@ -3924,7 +3922,7 @@ docker compose down                # 数据卷保留；加 -v 清库回到种子
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：扩展开发](12-扩展开发.md) | [延伸：贾维斯使用说明](14-贾维斯使用说明.md)
-', '477916931be0acf789c935c8b987adde35b2b331f7d35788738c7a5a8d408363', 8715, '2026-12-26 14:55:40')
+', '8ba543462551412221209d0e0b2f51578653bd0451ca2b7a0057ff9a9672e6c7', 8739, '2026-12-26 14:55:40')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 14-贾维斯使用说明.md
@@ -4296,7 +4294,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 
 - `project_config.sh`：所有脚本
 - `weather_config.sh`：用到 `send_wecom_message`、`WECOM_WEBHOOKS`、`JUHE_*_KEY`、`TZ` 时
-- `holiday_config.sh`：用到 `is_holiday`、`is_workday`、`is_adjust_workday`、`HOLIDAYS_YYYY` 时
+- `holiday_config.sh`：用到 `is_holiday`、`is_workday`、`is_adjust_workday` 时（按年从 `hp_holiday_data` 惰性加载）
 - `log_utils.sh`：调用任一 `log_*` 函数时
 - `template_utils.sh`：调用 `get_message`、`load_template`、`render_template` 时
 - `greetings_loader.sh`：调用 `get_*_greeting` 时
@@ -4495,7 +4493,7 @@ Crontab 保活：
 ## 维护原则
 
 本摘要是检索入口，不是规范唯一真相源。若完整规范更新，应同步更新本摘要；若两者冲突，以 `.codebuddy/skills/helper-scripts-spec/references/` 下的完整文档为准。
-', '830084f0b4f57bd38e3dda7272944725a6eb7bebeaafe938ce6a9a7d9d56e1cf', 10085, '2026-11-28 01:54:15')
+', '934fd5de61669fa1b701395c9bb56187568741126128240b956cd1c555631f89', 10113, '2026-11-28 01:54:15')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- web开发规范摘要.md

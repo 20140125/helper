@@ -19,7 +19,8 @@
 #   all          - 依次执行所有检查（默认）
 # 
 # 数据来源：
-#   - 节假日配置：holiday_config.sh
+#   - 节假日配置：holiday_config.sh（hp_holiday_data）
+#   - 农历节日 / 特殊节日日期：hp_env_config 的 LUNAR_FESTIVALS / SPECIAL_DAYS
 #   - 祝福语配置：greetings.json 对应的已有业务表（各分类）
 #   - 祝福语加载器：greetings_loader.sh
 #   - 消息模板：message_templates.json 对应的已有业务表
@@ -46,6 +47,9 @@ source "${SCRIPT_DIR}/project_config.sh"
 
 # 加载统一配置（包含 TZ 和 WECOM_WEBHOOK）
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
+
+# 节假日判断函数（festival_greetings/holiday.sh 会调用 _holidays_ensure_year）
+source "${PROJECT_DIR}/holiday_config.sh"
 
 # 日志来源标识（仅用于推导 hp_run_logs 的 source，不创建文件）
 LOG_FILE="festival_greetings.log"

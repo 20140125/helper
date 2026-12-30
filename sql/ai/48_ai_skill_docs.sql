@@ -284,7 +284,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 ## 注意事项
 - 只读、无权限码、无需同意；地址解析会读写 `hp_cache_amap_geocode`；共享层 250ms 节流、8s 超时。', '{"type":"object","required":["location"],"properties":{"size":{"type":"string","description":"图片尺寸 \\"宽*高\\"，默认 600*400，最大 1024*1024"},"zoom":{"type":"number","description":"缩放级别 1~20，默认 12（越大越近）"},"markers":{"type":"string","description":"自定义标注（高德 markers 语法）：\\"size,颜色,标签|经度,纬度|...\\""},"traffic":{"type":"boolean","description":"是否叠加实时路况，默认 false"},"location":{"type":"string","description":"中心点：中文地址或\\"经度,纬度\\"，多个点用 | 分隔"}}}', '[]', 1, 0),
-  ('annual_update', '跨年维护：执行「年度数据更新」主脚本或 4 个子工具，不传 `tool` 只返回清单。「拉取节假日数据」时用；平时查脚本用 `list_scripts` / `trigger_script`。清单只读；执行需 `trigger:annual-update:edit` 权限与 `user_consent_phrase`（原话摘录、≤100 字），年份取当前年。', 'mutation', '["annual_update"]', '# annual_update
+  ('annual_update', '跨年维护：执行「年度数据更新」主脚本或 4 个子工具，不传 `tool` 只返回清单。「拉取节假日数据」时用；平时查脚本用 `list_scripts` / `trigger_script`。清单只读；执行需 `trigger:annual-update:edit` 权限与 `user_consent_phrase`（原话摘录、≤100 字）。`year` 可显式指定目标年份（4 位数字），不传则 12 月取次年、其余月份取当年。', 'mutation', '["annual_update"]', '# annual_update
 
 执行「年度数据更新」主脚本与 4 个子工具，触发于「拉取节假日数据」。
 
@@ -297,8 +297,8 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 ## 用法
 - 清单模式（`tool` 为空 / 非字符串）：只读无副作用，返回 `data.tools`（`key` / `label` / `filename` / `params`）与 `total`。清单来自 `UPDATE_TOOLS_SCRIPTS` 的 4 个子工具，主脚本只有在 `hp_trigger_scripts` 里以 `annual_update` 注册且启用时才出现，故 `total` 通常是 4 或 5；主脚本 `params` 为空数组。
 - 执行模式前置两道硬校验：用户须持 `trigger:annual-update:edit`（元数据 `required_permissions` 只是 `trigger:annual-update:view`，仅决定工具可见性）；`user_consent_phrase` 须为用户原话摘录的非空短语且 ≤100 字，`checkConsent` 只查非空与长度、不再匹配关键词，缺失 / 超长分别报「禁止编造」「疑似编造」。清单模式都不需要。
-- `tool` 与 `args` 顺序：`annual_update` 无参数（`args` 忽略，参数取注册表，未注册报「脚本未注册」）；`get_holidays` / `update_month_config` 无参数，`autoArgs` 自动补当前年（`get_holidays` 还补历史占位 `holiday_data.json`）；`generate_holiday_config` 的 `args[0]` 是可选特别假日期，多日期用英文逗号连成一个字符串，不给则脚本自动识别春节前调休日；`send_update_notification` 的 `args` 按 [`holiday_status`, `special_holiday`, `month_status`]，第 1 / 3 位必填非空、中间留空串占位（如 `["✅ 成功", "", "✅ 成功"]`），`autoArgs` 再补当前年与 `.env` 的 `WECOM_WEBHOOK`。
-- 年份由 `buildFinalArgs` 取 `new Date().getFullYear()` 当前年，不会加一年；状态值不校验（脚本约定 `✅ 成功` / `❌ 失败`），只校验必填非空。`args` 非数组按空数组、元素转字符串；未知 `tool` 列出可用值；脚本文件不存在报「脚本不存在：X」；主脚本 30s、子工具 120s 超时。
+- `tool` 与 `args` 顺序：`annual_update` 主脚本忽略 `args`（未注册报「脚本未注册」）；`get_holidays` / `update_month_config` 无参数，`autoArgs` 自动补目标年份（`get_holidays` 还补历史占位 `holiday_data.json`）；`generate_holiday_config` 的 `args[0]` 是可选特别假日期（`MM-DD` / `YYYY-MM-DD`，多日期用英文逗号连成一个字符串），写入 `hp_holiday_data` 而非配置文件，不给且该年尚无公司特别假时脚本自动识别春节前调休日；`send_update_notification` 的 `args` 按 [`holiday_status`, `special_holiday`, `month_status`]，第 1 / 3 位必填非空、中间留空串占位（如 `["✅ 成功", "", "✅ 成功"]`），`autoArgs` 再补目标年份与 `.env` 的 `WECOM_WEBHOOK`。
+- 年份由 `buildFinalArgs` 的 `resolveAnnualTargetYear()` 推导：12 月取次年（为下一年准备数据），其余月份取当年，与 `scripts/annual_update.sh` 同口径；`year` 为工具级可选参数（4 位数字），显式传时覆盖推导值且不占 `args` 位置，主脚本分支把它作为唯一位置参数传入，非法值报「year 需为 4 位数字年份（如 2027）」。状态值不校验（脚本约定 `✅ 成功` / `❌ 失败`），只校验必填非空。`args` 非数组按空数组、元素转字符串；未知 `tool` 列出可用值；脚本文件不存在报「脚本不存在：X」；主脚本 30s、子工具 120s 超时。
 
 ## 参数说明
 
@@ -306,15 +306,16 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 |---|---|---|---|
 | `args` | array | 否 | 按所选工具 `params` 顺序传的位置参数（字符串）；无参数工具不要传；多日期用英文逗号拼成一个元素；非数组按空数组 |
 | `tool` | string | 否 | 不传 / 空串＝只返回清单；执行可取 `annual_update` / `get_holidays` / `generate_holiday_config` / `update_month_config` / `send_update_notification`；其它值报错并列出可用值 |
+| `year` | string | 否 | 目标年份（4 位数字，如 `2027`），不传按「12 月取次年、其余月份取当年」推导；工具级参数，不占 `args` 位置 |
 | `user_consent_phrase` | string | 否 | 清单模式不需要；执行模式必填，须是从用户原话摘录的短语，`trim` 后非空且 ≤100 字，超长判为编造 |
 
 ## 步骤
 1. 确认是跨年维护且有明确执行意图；只想看有哪些工具就不传 `tool` 调清单模式。
 2. 执行前确认用户有 `trigger:annual-update:edit`，并从用户原话如实摘录 `user_consent_phrase`（≤100 字）。
-3. 按 `tool` 准备 `args`：`send_update_notification` 三位都要给（中间可空串），`generate_holiday_config` 把多日期拼成一个逗号字符串；年份与 webhook 都不要传。
+3. 按 `tool` 准备 `args`：`send_update_notification` 三位都要给（中间可空串），`generate_holiday_config` 把多日期拼成一个逗号字符串（可用 `MM-DD`）；用户明确说了年份才传 `year`，webhook 一律不要传。
 
 ## 注意事项
-- `mutation` 副作用，会真实跑脚本、写配置、发企微通知并落 `hp_trigger_runs`；执行循环对副作用工具不做失败重试。', '{"type":"object","properties":{"args":{"type":"array","items":{"type":"string"},"description":"按该工具 params 顺序传入的参数；无参数工具不要传"},"tool":{"type":"string","description":"工具 key，不传则返回清单；取值见描述"},"user_consent_phrase":{"type":"string","description":"从用户原话中摘录、能体现执行意图的短语，禁止编造"}}}', '["trigger:annual-update:view"]', 1, 0),
+- `mutation` 副作用，会真实跑脚本、写配置、发企微通知并落 `hp_trigger_runs`；执行循环对副作用工具不做失败重试。', '{"type":"object","properties":{"args":{"type":"array","items":{"type":"string"},"description":"按该工具 params 顺序传入的参数；无参数工具不要传"},"tool":{"type":"string","description":"工具 key，不传则返回清单；取值见描述"},"year":{"type":"string","description":"可选目标年份（4 位数字，如 2027）；不传按 12 月取次年、其余月份取当年推导，不占 args 位置"},"user_consent_phrase":{"type":"string","description":"从用户原话中摘录、能体现执行意图的短语，禁止编造"}}}', '["trigger:annual-update:view"]', 1, 0),
   ('create_rule', '新增自定义提醒规则：先 `preview=true` 预览，确认后带 `preview_token` 再创建。「每周五提醒我写周报」时用；改删用 `manage_rule`。`name` / `type` / `time` 必填，`message` 与 `template_id` 至少一个，非 `daily` / `workday` 要 `condition`；需 `rules:edit`。', 'mutation', '["create_rule"]', '# create_rule
 
 把口头描述的提醒固化成自定义规则，触发于「每周五 17:30 提醒我写周报」。
@@ -342,7 +343,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 | `message` | string | 否 | 提醒文案；与 `template_id` 至少一个非空（硬校验）；字面换行符会还原 |
 | `preview` | boolean | 否 | `true`（或字符串 `"true"`）只解析并返回 `preview_token`，不写库、不建审批单 |
 | `condition` | string | 否 | `daily` / `workday` 不要求，其余类型必填非空；不校验 `1-7` / `MM-DD` 格式 |
-| `output_mode` | string | 否 | 只有 `text`（默认）/ `card` 生效，其它值回退 `text` |
+| `output_mode` | string | 否 | 历史占位字段（卡片出图已下线），传 `card` 不生效，统一输出内容文本 |
 | `template_id` | string | 否 | 消息模板 ID；与 `message` 至少一个非空；都给时预览显示「使用模板」但两者都入库 |
 | `preview_token` | string | 否 | 上一轮预览返回的 token，确认时原样带回；一次性、10 分钟有效、限发起人；字段须与预览完全一致 |
 
@@ -352,7 +353,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 3. 确认后用相同字段加 `preview_token` 再调用；用户明确「直接建」才可跳过预览。
 
 ## 注意事项
-- `mutation` 副作用，需 `rules:edit` 权限；`preview=true` 是唯一无副作用分支。新建规则 `webhookIds` 为空，推送目标另配。', '{"type":"object","required":["name","type","time"],"properties":{"name":{"type":"string","description":"规则名称（用户可见）"},"time":{"type":"string","description":"触发时间 HH:mm（24 小时制，如 09:30）"},"type":{"type":"string","description":"规则类型：date / weekday / lunar_date / countdown / monthly / daily / workday"},"enabled":{"type":"boolean","description":"是否立即启用（默认 true）"},"message":{"type":"string","description":"提醒内容（使用模板时可不填）"},"preview":{"type":"boolean","description":"true=只解析并展示预览，不写入；用户确认后带 preview_token 再正式创建"},"condition":{"type":"string","description":"触发条件（daily / workday 类型不填；weekday 填 1-7；date 填 MM-DD；monthly 填日号）"},"output_mode":{"type":"string","description":"卡片技能的输出形态：text=数据文本（默认）/ card=图片卡片；用户明确要\\"图片/卡片\\"时才传 card"},"template_id":{"type":"string","description":"消息模板 ID（与 message 二选一）"},"preview_token":{"type":"string","description":"上一轮 preview=true 返回的 token，确认时原样带回；字段须与预览完全一致"}}}', '["rules:edit"]', 1, 0),
+- `mutation` 副作用，需 `rules:edit` 权限；`preview=true` 是唯一无副作用分支。新建规则 `webhookIds` 为空，推送目标另配。', '{"type":"object","required":["name","type","time"],"properties":{"name":{"type":"string","description":"规则名称（用户可见）"},"time":{"type":"string","description":"触发时间 HH:mm（24 小时制，如 09:30）"},"type":{"type":"string","description":"规则类型：date / weekday / lunar_date / countdown / monthly / daily / workday"},"enabled":{"type":"boolean","description":"是否立即启用（默认 true）"},"message":{"type":"string","description":"提醒内容（使用模板时可不填）"},"preview":{"type":"boolean","description":"true=只解析并展示预览，不写入；用户确认后带 preview_token 再正式创建"},"condition":{"type":"string","description":"触发条件（daily / workday 类型不填；weekday 填 1-7；date 填 MM-DD；monthly 填日号）"},"output_mode":{"type":"string","description":"历史占位字段：卡片出图已下线，统一输出内容文本；传 card 不生效"},"template_id":{"type":"string","description":"消息模板 ID（与 message 二选一）"},"preview_token":{"type":"string","description":"上一轮 preview=true 返回的 token，确认时原样带回；字段须与预览完全一致"}}}', '["rules:edit"]', 1, 0),
   ('create_skill_doc', '把新技能说明书写入 `hp_ai_skill_docs`。「新建一个技能说明」时用，但须先用 `request_approval` 提交（`reason` 写用途），超管通过后由审批上下文写库，不要直接调用；只查看用 `load_skill`。白名单 `name` / `description` / `content` / `tools`，`effect` 固定 `read`。', 'mutation', '["create_skill_doc"]', '# create_skill_doc
 
 新建一份 Markdown 技能说明书写入 `hp_ai_skill_docs`，触发于「给 XX 加一份操作说明」，但模型不能直接执行写入。
@@ -773,7 +774,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 | `message` | string | 否 | `update` 可选，传入后 `custom_content` 置 `true`。 |
 | `rule_id` | string | 是 | 三个 `action` 都必填，先用 `query_rules` 查，不能猜。 |
 | `condition` | string | 否 | `update` 可选；最终类型非 `daily` / `workday` 且无历史条件时必须提供。 |
-| `output_mode` | string | 否 | `update` 可选，仅 `text` / `card`。 |
+| `output_mode` | string | 否 | `update` 可选，历史占位字段（卡片出图已下线）。 |
 | `template_id` | string | 否 | `update` 可选；不校验与 `message` 二选一（那是 `create_rule` 的规则）。 |
 
 ## 步骤
@@ -785,7 +786,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 ## 注意事项
 
-- `update` 只吃字符串字段与布尔 `enabled`：传数字或字符串布尔会被静默忽略，空补丁反而报错。', '{"type":"object","required":["action","rule_id"],"properties":{"name":{"type":"string","description":"规则名称（update 时可选）"},"time":{"type":"string","description":"触发时间 HH:mm（update 时可选）"},"type":{"type":"string","description":"规则类型（update 时可选）：date / weekday / lunar_date / countdown / monthly / daily / workday"},"action":{"enum":["update","toggle","delete"],"type":"string","description":"操作类型：update / toggle / delete"},"enabled":{"type":"boolean","description":"是否启用（toggle 时可选，不传则取反）"},"message":{"type":"string","description":"提醒内容（update 时可选）"},"rule_id":{"type":"string","description":"规则 ID（rule_xxx），先用 query_rules 查"},"condition":{"type":"string","description":"触发条件（update 时可选）"},"output_mode":{"type":"string","description":"输出形态（update 时可选）：text / card"},"template_id":{"type":"string","description":"消息模板 ID（update 时可选）"}}}', '["rules:edit"]', 1, 0),
+- `update` 只吃字符串字段与布尔 `enabled`：传数字或字符串布尔会被静默忽略，空补丁反而报错。', '{"type":"object","required":["action","rule_id"],"properties":{"name":{"type":"string","description":"规则名称（update 时可选）"},"time":{"type":"string","description":"触发时间 HH:mm（update 时可选）"},"type":{"type":"string","description":"规则类型（update 时可选）：date / weekday / lunar_date / countdown / monthly / daily / workday"},"action":{"enum":["update","toggle","delete"],"type":"string","description":"操作类型：update / toggle / delete"},"enabled":{"type":"boolean","description":"是否启用（toggle 时可选，不传则取反）"},"message":{"type":"string","description":"提醒内容（update 时可选）"},"rule_id":{"type":"string","description":"规则 ID（rule_xxx），先用 query_rules 查"},"condition":{"type":"string","description":"触发条件（update 时可选）"},"output_mode":{"type":"string","description":"历史占位字段（update 时可选，卡片出图已下线）"},"template_id":{"type":"string","description":"消息模板 ID（update 时可选）"}}}', '["rules:edit"]', 1, 0),
   ('manage_service', '启停 / 重启 / 查询 Web 服务（9527）与守护进程：`status` 只读，其余动作调脚本返回存活状态。「把 Web 服务重启一下」时用；只看状态用 `query_service_status`。`target` 必填且只能 `web` / `daemon`；动作须带 `user_consent_phrase` 与 `:edit` 权限，停 `web` 会连 launcher 一起停。', 'action', '["manage_service"]', '# manage_service
 
 启停、重启或查询 Web 服务（9527）与提醒守护进程，典型触发是「帮我把 Web 服务重启一下」「守护进程停掉」。
@@ -1688,7 +1689,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 机器人数量可能变化，回答以本次返回为准，不要沿用上一轮的 `total`。', '{"type":"object","properties":{}}', '["webhook:view"]', 1, 0),
   ('query_workday', '调用 `scripts/tools/workday_query.sh` 判定某日或连续多日是否上班（法定节假日、公司特别假、调休上班日）。「今天 / 明天上班吗」「这周哪几天上班」时用；查规则配置用 `query_rules`，别用模型知识推断周末即放假。`date` 须 `YYYY-MM-DD`、`days` 默认 1 上限 31；只读，返回逐日星期、放假 / 调休与区间汇总。', 'read', '["query_workday"]', '# query_workday
 
-调用 `scripts/tools/workday_query.sh` 判定某日或连续多日是否上班，节假日口径来自 `scripts/holiday_config.sh`（国务院通知 + 公司特别假，标记 2 放假、3 调休上班），典型问法是「今天/明天上班吗」「这周哪几天上班」「最近一个月有哪些假期」。
+调用 `scripts/tools/workday_query.sh` 判定某日或连续多日是否上班，节假日数据唯一真源是 `hp_holiday_data`，`scripts/holiday_config.sh` 按年从库里惰性加载（国务院通知 + 公司特别假，`is_holiday=1` 放假、`is_holiday=0` 且 `wage=1` 调休上班），典型问法是「今天/明天上班吗」「这周哪几天上班」「最近一个月有哪些假期」。
 
 ## 何时使用
 - 「今天要上班吗」「2026-10-10 是工作日吗」等单日判断；
@@ -1696,7 +1697,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 回答提醒、排班、发薪日之类需要权威日历的场景，不要用模型知识把周六周日直接当休息日。
 
 ## 何时不用
-- 想看节假日表本身或调休规则源文件，用 `read_project_file` 读 `scripts/holiday_config.sh`（在白名单内）；
+- 想看节假日数据本身，用 `query_cache` 的 `target=holiday` 读 `hp_holiday_data`；`scripts/holiday_config.sh` 只剩判断函数，可用 `read_project_file` 读源码；
 - 查系统里配了哪些提醒规则/定时推送用 `query_rules`，查运行时配置用 `query_config`；
 - 查某天日志、服务状态分别用 `query_logs`、`query_system_status`；
 - 不要用 `trigger_script` 重复跑 `workday_query.sh`，本工具内部已封装该脚本。
@@ -1873,25 +1874,26 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - `source: auto` 只是「是否含中文字符」的二选一判断，不是真实语种识别；日/韩/法文等会误判为 `en`，需显式指定 `source`。
 - 译文可能包含接口限额警告，命中时工具返回 `ok:false`，不要把警告当译文展示。
 - 语言码无白名单校验，写错会由接口返回无结果，如实反馈。', '{"type":"object","required":["text"],"properties":{"text":{"type":"string","description":"待翻译内容（≤500 字符）"},"source":{"type":"string","description":"源语言代码，默认 auto（自动识别）"},"target":{"type":"string","description":"目标语言代码，默认 zh-CN（英文填 en）"}}}', '["cache:view"]', 1, 0),
-  ('trigger_script', '执行 `scripts/` 下的 `.sh` 脚本取数，只回文本、不生图，不传 `script_name` 返回清单。「今天天气怎么样 / 今天有新股上市吗」时用（新股走 `ipo_calendar.sh`）；只列清单用 `list_scripts`，定时需求用 `create_rule`。执行需 `user_consent_phrase` 与 `trigger:*:edit`。', 'action', '["trigger_script"]', '# trigger_script
+  ('trigger_script', '执行 `scripts/` 下的 `.sh` 脚本取数，只回文本、不生成图片（返回数据带图片地址时照常展示），不传 `script_name` 返回清单。「今天天气怎么样 / 今天有新股上市吗」时用（新股走 `ipo_calendar.sh`）；A 股收盘复盘走 `a_share_close.sh`，说明书已给出脚本名时直接执行、不用先取清单；只列清单用 `list_scripts`，定时需求用 `create_rule`。执行需 `user_consent_phrase` 与 `trigger:*:edit`。', 'action', '["trigger_script"]', '# trigger_script
 
 执行 `scripts/` 与 `scripts/tools/` 下的 `.sh` 脚本取数，是脚本执行与取数的唯一入口；不传 `script_name` 时只读返回清单。
 
 ## 何时使用
 - 「现在跑一下生日提醒脚本」「今天天气怎么样 / 微博热搜有什么 / 今日汇率」；
-- 需要脚本取数后用正常文字内容作答（工具只回显数据文本，不生成图片卡片）；
+- 需要脚本取数后用正常文字内容作答（工具只回显数据文本、不生成图片；其中带图片地址要用 Markdown 展示）；
 - 不确定有哪些脚本可跑时先取清单。
-- 要当日 A 股收盘数据 / 收盘复盘 → `script_name: a_share_close.sh`，用返回的快照生成复盘正文（不推送企微，正文超字符限制）。
+- 要当日 A 股收盘数据 / 收盘复盘 → `script_name: a_share_close.sh`，用返回的快照生成复盘正文（不推送企微，正文超字符限制）；快照已含指数 / 市场宽度 / 个股三榜 / 板块榜，一次取数即可，同类数据源不重复跑相似脚本。
 - 要今日新股申购 / 公布中签 / 上市名单 → `script_name: ipo_calendar.sh`，stdout 即播报正文；无事件时 stdout 为空，答「今日无新股事件」，别当失败。
 
 ## 何时不用
 - 纯查询用 `query_config`、`query_logs`、`query_rules` 等只读工具；
 - 只列清单也可用 `list_scripts`（来自 hp_trigger_scripts，带 `can_execute` 标记，与扫描文件系统的清单来源不同）；
+- 说明书「何时使用」已给出脚本名时直接执行，不做能力探测式清单查询；答案不需要页面入口时不调用 `query_pages`；
 - 看脚本源码用 `read_project_file` 配 `query_project_map`；
 - 定时执行用 `create_rule`，推送用 `send_wecom_message`，改配置用 `update_config`，等待确认用 `request_approval`。
 
 ## 用法
-清单模式：`script_name` 为空时扫描 `scripts` 与 `scripts/tools`，只列字母数字下划线加 `.sh` 的文件，返回 `{ scripts, total }`，不需要同意短语与编辑权限。执行模式：`script_name` 须匹配 `^[a-z0-9_]+\\.sh$`（不含路径），否则拒绝；`user_consent_phrase` 走 `checkConsent`：非空、≤100 字、不做关键词匹配，必须摘录原话。随后在 `scripts/` 或 `scripts/tools/` 定位文件，找不到返回「脚本不存在」；执行前还需 `trigger:*:edit` 或 `skill-map:edit` 权限，缺权限返回「当前用户无权限执行脚本」。`args` 只取前 8 项，每项截到 4096 字符并去掉 `\\0`，非字符串转空串。`scripts/tools/` 脚本统一注入 `CARD_OUTPUT_MODE=data`：跳过 PNG 渲染，只回显取数文本（未接入原始数据的脚本从卡片文字里抽内容），不写图片文件、不入库 hp_card_images；stdout 尾部回显 8000 字符。其它脚本走 `runScript`，30 秒超时；`a_share_close.sh` 例外：180 秒超时、stdout 回显尾部 12000 字符。执行（含失败）写 hp_trigger_runs，`triggerSource: ai`。`data` 含 `script`、`stdout`/`stderr`（工具脚本 stdout 尾部 8000 字符，`a_share_close.sh` 为 12000）；作答把 stdout 整理成正常文字内容，不承诺图片、只按输出复述。
+清单模式：`script_name` 为空时扫描 `scripts` 与 `scripts/tools`，只列字母数字下划线加 `.sh` 的文件，返回 `{ scripts, total }`，不需要同意短语与编辑权限。执行模式：`script_name` 须匹配 `^[a-z0-9_]+\\.sh$`（不含路径），否则拒绝；`user_consent_phrase` 走 `checkConsent`：非空、≤100 字、不做关键词匹配，必须摘录原话。随后在 `scripts/` 或 `scripts/tools/` 定位文件，找不到返回「脚本不存在」；执行前还需 `trigger:*:edit` 或 `skill-map:edit` 权限，缺权限返回「当前用户无权限执行脚本」。`args` 只取前 8 项，每项截到 4096 字符并去掉 `\\0`，非字符串转空串。`scripts/tools/` 脚本统一注入 `CARD_OUTPUT_MODE=data`：跳过 PNG 渲染，只回显取数文本（未接入原始数据的脚本从卡片文字里抽内容），不写图片文件、不入库 hp_card_images；stdout 尾部回显 8000 字符。其它脚本走 `runScript`，30 秒超时；`a_share_close.sh` 例外：180 秒超时、stdout 回显尾部 12000 字符，`tencent_hot.sh` 放开图片地址后全量榜单较长，回显尾部放宽到 16000 字符。执行（含失败）写 hp_trigger_runs，`triggerSource: ai`。`data` 含 `script`、`stdout`/`stderr`（工具脚本 stdout 尾部 8000 字符，`a_share_close.sh` 为 12000、`tencent_hot.sh` 为 16000）；作答把 stdout 整理成正常文字内容，不生成图片、不凭空承诺图片；stdout 带图片地址时用 Markdown 图片语法展示。
 
 ## 参数说明
 
@@ -1902,15 +1904,15 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 | `user_consent_phrase` | string | 否 | 执行时实现强制要求：摘录原话的执行意图短语，非空、≤100 字、禁止编造；清单模式不需要 |
 
 ## 步骤
-1. 不确定脚本名先不传 `script_name` 取清单，或先 `list_scripts`。
+1. 「何时使用」已给出脚本名（收盘复盘 / 新股日历等）就直接执行；只有没给脚本名、确实不确定时，才不传 `script_name` 取清单或用 `list_scripts`。
 2. 确认用户明确要执行/取数，从其原话摘 ≤100 字短语填 `user_consent_phrase`。
 3. 传 `script_name`（必要时带 `args`）调用；工具依次校验文件名、同意短语、脚本存在、编辑权限。
-4. 把 `stdout` 的数据整理成正常文字内容作答，别当完整日志、也别承诺图片。
+4. 把 `stdout` 的数据整理成正常文字内容作答，别当完整日志、也不凭空编造图片；有图片地址就照常展示。
 5. 失败兜底：脚本不存在→取清单换名；无权限→提示 `trigger:*:edit` 或 `skill-map:edit`；执行异常→如实转述，不重试。
 
 ## 注意事项
 - 副作用工具，Schema 权限码 `trigger:view` 只决定可见性；执行另需 `trigger:*:edit` 或 `skill-map:edit`。
-- 工具脚本强制文本模式：不渲染 PNG、不入库 `hp_card_images`、不返回 `image_url`；用户要图片时如实说明只提供文字内容。
+- 工具脚本强制文本模式：不渲染 PNG、不入库 `hp_card_images`、不生成新图片；库里已有的 `image_url` 会随数据文本返回，必须按 Markdown 图片语法展示。
 - `ipo_calendar.sh` 在文本模式下只回显正文、不推送企微；每日 09:10 定时播报由 `create_rule` 的规则负责，别在对话里重复调 `send_wecom_message`。', '{"type":"object","properties":{"script_name":{"type":"string","description":"脚本名（不含路径），如 birthday_reminder.sh / weather_card_gen.sh；不传则返回可用脚本清单"},"user_consent_phrase":{"type":"string","description":"执行时必填：从用户原话中摘录、能体现执行意图的短语，禁止编造"},"args":{"type":"array","items":{"type":"string"},"maxItems":8,"description":"可选：脚本位置参数，仅当脚本需要入参时传（如二维码内容、图表 JSON）"}}}', '["trigger:view"]', 1, 0),
   ('update_api_item_doc', '把审批通过的 Markdown 说明写回 `hp_api_items.doc_markdown`。为接口补说明走审批时用；查 `item_key` 用 `list_apis`。`item_key`、`doc_markdown` 必填，首字符须为 `#`、≤65536 字节；属 `MUTATION_TOOLS`，须超管通过后执行，需 `api-management:edit`。', 'mutation', '["update_api_item_doc"]', '# update_api_item_doc
 
@@ -2118,5 +2120,179 @@ SET `description` = REPLACE(`description`,
 WHERE `name` = 'trigger_script'
   AND `content` LIKE '%要当日 A 股收盘数据%'
   AND `content` NOT LIKE '%ipo_calendar.sh%';
+
+-- 图片规则：工具不生成图片，但返回数据里带图片地址必须照常展示
+-- 逐句只命中仍带旧措辞的行，管理页人工改过的其它内容不覆盖；重复执行无副作用
+UPDATE `hp_ai_skill_docs`
+SET `description` = REPLACE(`description`,
+      '只回文本、不生图，不传 `script_name` 返回清单',
+      '只回文本、不生成图片（返回数据带图片地址时照常展示），不传 `script_name` 返回清单')
+WHERE `name` = 'trigger_script'
+  AND `description` LIKE '%只回文本、不生图%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '（工具只回显数据文本，不生成图片卡片）',
+      '（工具只回显数据文本、不生成图片；其中带图片地址要用 Markdown 展示）')
+WHERE `name` = 'trigger_script'
+  AND `content` LIKE '%（工具只回显数据文本，不生成图片卡片）%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '作答把 stdout 整理成正常文字内容，不承诺图片、只按输出复述。',
+      '作答把 stdout 整理成正常文字内容，不生成图片、不凭空承诺图片；stdout 带图片地址时用 Markdown 图片语法展示。')
+WHERE `name` = 'trigger_script'
+  AND `content` LIKE '%不承诺图片、只按输出复述%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '别当完整日志、也别承诺图片。',
+      '别当完整日志、也不凭空编造图片；有图片地址就照常展示。')
+WHERE `name` = 'trigger_script'
+  AND `content` LIKE '%也别承诺图片%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '用户要图片时如实说明只提供文字内容。',
+      '不主动生成图片，但 stdout / 返回数据里带图片地址时必须按 Markdown 图片语法展示。')
+WHERE `name` = 'trigger_script'
+  AND `content` LIKE '%用户要图片时如实说明只提供文字内容%';
+
+-- 数据层放开 image_url 后修正说明书：库里已有的图片地址会随数据文本返回
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '不返回 `image_url`；不主动生成图片，但 stdout / 返回数据里带图片地址时必须按 Markdown 图片语法展示。',
+      '不生成新图片；库里已有的 `image_url` 会随数据文本返回，必须按 Markdown 图片语法展示。')
+WHERE `name` = 'trigger_script'
+  AND `content` LIKE '%不返回 `image_url`；不主动生成图片%';
+
+-- 数据层放开 image_url 后同步说明书：tencent_hot.sh 的 stdout 回显放宽到 16000 字符
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(
+      REPLACE(`content`,
+        'stdout 尾部回显 8000 字符。其它脚本走 `runScript`，30 秒超时；`a_share_close.sh` 例外：180 秒超时、stdout 回显尾部 12000 字符。',
+        'stdout 尾部回显 8000 字符。其它脚本走 `runScript`，30 秒超时；`a_share_close.sh` 例外：180 秒超时、stdout 回显尾部 12000 字符，`tencent_hot.sh` 放开图片地址后全量榜单较长，回显尾部放宽到 16000 字符。'),
+      '（工具脚本 stdout 尾部 8000 字符，`a_share_close.sh` 为 12000）',
+      '（工具脚本 stdout 尾部 8000 字符，`a_share_close.sh` 为 12000、`tencent_hot.sh` 为 16000）')
+WHERE `name` = 'trigger_script'
+  AND `content` NOT LIKE '%`tencent_hot.sh` 为 16000%';
+
+-- 卡片出图下线后同步规则工具说明书：output_mode 改为历史占位字段
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '| `output_mode` | string | 否 | 只有 `text`（默认）/ `card` 生效，其它值回退 `text` |',
+      '| `output_mode` | string | 否 | 历史占位字段（卡片出图已下线），传 `card` 不生效，统一输出内容文本 |'),
+    `parameters` = JSON_SET(`parameters`, '$.properties.output_mode.description',
+      '历史占位字段：卡片出图已下线，统一输出内容文本；传 card 不生效')
+WHERE `name` = 'create_rule'
+  AND `parameters` -> '$.properties.output_mode.description' NOT LIKE '%卡片出图已下线%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '| `output_mode` | string | 否 | `update` 可选，仅 `text` / `card`。 |',
+      '| `output_mode` | string | 否 | `update` 可选，历史占位字段（卡片出图已下线）。 |'),
+    `parameters` = JSON_SET(`parameters`, '$.properties.output_mode.description',
+      '历史占位字段（update 时可选，卡片出图已下线）')
+WHERE `name` = 'manage_rule'
+  AND `parameters` -> '$.properties.output_mode.description' NOT LIKE '%卡片出图已下线%';
+
+-- 年度更新年份口径修正：year 可显式指定，默认 12 月取次年、其余月份取当年（与 annual_update.sh 一致）
+UPDATE `hp_ai_skill_docs`
+SET `description` = REPLACE(`description`,
+      '年份取当前年。',
+      '`year` 可显式指定目标年份（4 位数字），不传则 12 月取次年、其余月份取当年。'),
+    `parameters` = JSON_SET(`parameters`, '$.properties.year',
+      JSON_OBJECT('type', 'string', 'description', '可选目标年份（4 位数字，如 2027）；不传按 12 月取次年、其余月份取当年推导，不占 args 位置'))
+WHERE `name` = 'annual_update'
+  AND `parameters` -> '$.properties.year' IS NULL;
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(
+      REPLACE(
+        REPLACE(`content`,
+          '`annual_update` 无参数（`args` 忽略，参数取注册表，未注册报「脚本未注册」）',
+          '`annual_update` 主脚本忽略 `args`（未注册报「脚本未注册」）'),
+        '`autoArgs` 自动补当前年', '`autoArgs` 自动补目标年份'),
+      '`autoArgs` 再补当前年与', '`autoArgs` 再补目标年份与')
+WHERE `name` = 'annual_update'
+  AND `content` LIKE '%当前年%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '年份由 `buildFinalArgs` 取 `new Date().getFullYear()` 当前年，不会加一年；',
+      '年份由 `buildFinalArgs` 的 `resolveAnnualTargetYear()` 推导：12 月取次年（为下一年准备数据），其余月份取当年，与 `scripts/annual_update.sh` 同口径；`year` 为工具级可选参数（4 位数字），显式传时覆盖推导值且不占 `args` 位置，主脚本分支把它作为唯一位置参数传入，非法值报「year 需为 4 位数字年份（如 2027）」。')
+WHERE `name` = 'annual_update'
+  AND `content` LIKE '%不会加一年%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(
+      REPLACE(`content`,
+        '| `user_consent_phrase` | string | 否 | 清单模式不需要',
+        '| `year` | string | 否 | 目标年份（4 位数字，如 `2027`），不传按「12 月取次年、其余月份取当年」推导；工具级参数，不占 `args` 位置 |\n| `user_consent_phrase` | string | 否 | 清单模式不需要'),
+      '年份与 webhook 都不要传。', '用户明确说了年份才传 `year`，webhook 一律不要传。')
+WHERE `name` = 'annual_update'
+  AND `content` NOT LIKE '%`year` | string | 否 |%';
+
+-- 节假日唯一真源改为 hp_holiday_data：holiday_config.sh 只做判断，不再本地存数据
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '节假日口径来自 `scripts/holiday_config.sh`（国务院通知 + 公司特别假，标记 2 放假、3 调休上班）',
+      '节假日数据唯一真源是 `hp_holiday_data`，`scripts/holiday_config.sh` 按年从库里惰性加载（国务院通知 + 公司特别假，`is_holiday=1` 放假、`is_holiday=0` 且 `wage=1` 调休上班）')
+WHERE `name` = 'query_workday'
+  AND `content` LIKE '%口径来自 `scripts/holiday_config.sh`%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '- 想看节假日表本身或调休规则源文件，用 `read_project_file` 读 `scripts/holiday_config.sh`（在白名单内）；',
+      '- 想看节假日数据本身，用 `query_cache` 的 `target=holiday` 读 `hp_holiday_data`；`scripts/holiday_config.sh` 只剩判断函数，可用 `read_project_file` 读源码；')
+WHERE `name` = 'query_workday'
+  AND `content` LIKE '%节假日表本身或调休规则源文件%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '`generate_holiday_config` 的 `args[0]` 是可选特别假日期，多日期用英文逗号连成一个字符串，不给则脚本自动识别春节前调休日；',
+      '`generate_holiday_config` 的 `args[0]` 是可选特别假日期（`MM-DD` / `YYYY-MM-DD`，多日期用英文逗号连成一个字符串），写入 `hp_holiday_data` 而非配置文件，不给且该年尚无公司特别假时脚本自动识别春节前调休日；')
+WHERE `name` = 'annual_update'
+  AND `content` LIKE '%不给则脚本自动识别春节前调休日%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '`generate_holiday_config` 把多日期拼成一个逗号字符串；',
+      '`generate_holiday_config` 把多日期拼成一个逗号字符串（可用 `MM-DD`）；')
+WHERE `name` = 'annual_update'
+  AND `content` NOT LIKE '%逗号字符串（可用 `MM-DD`）%';
+
+-- 收敛无关工具探路：明确脚本名直接执行，不列清单 / 不查页面 / 不查 IP / 不重复跑同类脚本
+-- 只命中带旧版步骤 1 的行，管理页人工改过的其它内容不覆盖；重复执行无副作用
+UPDATE `hp_ai_skill_docs`
+SET `description` = REPLACE(`description`,
+      '；只列清单用 `list_scripts`，定时需求用 `create_rule`。',
+      '；A 股收盘复盘走 `a_share_close.sh`，说明书已给出脚本名时直接执行、不要先取清单或查页面 / IP；只列清单用 `list_scripts`，定时需求用 `create_rule`。'),
+    `content` = REPLACE(
+      REPLACE(
+        REPLACE(`content`,
+          '1. 不确定脚本名先不传 `script_name` 取清单，或先 `list_scripts`。',
+          '1. 「何时使用」已给出脚本名（收盘复盘 / 新股日历等）就直接执行；只有没给脚本名、确实不确定时，才不传 `script_name` 取清单或用 `list_scripts`。'),
+        '- 要当日 A 股收盘数据 / 收盘复盘 → `script_name: a_share_close.sh`，用返回的快照生成复盘正文（不推送企微，正文超字符限制）。',
+        '- 要当日 A 股收盘数据 / 收盘复盘 → `script_name: a_share_close.sh`，用返回的快照生成复盘正文（不推送企微，正文超字符限制）；快照已含指数 / 市场宽度 / 个股三榜 / 板块榜，一次取数即可，不要再跑 `stock_market.sh` 等同类脚本凑数据。'),
+      '- 看脚本源码用 `read_project_file` 配 `query_project_map`；',
+      '- 说明书「何时使用」已给出脚本名时直接执行，不要先取清单、查页面入口或查出口 IP 探路；答案不需要页面链接时也不要调 `query_pages`；\n- 看脚本源码用 `read_project_file` 配 `query_project_map`；')
+WHERE `name` = 'trigger_script'
+  AND `content` LIKE '%1. 不确定脚本名先不传%';
+
+-- 说明书纪律泛化：去掉点名页面 / IP / 同类脚本的禁令，保留通用的「能力探测 / 重复取数」边界
+-- 只命中仍带旧措辞的行，管理页人工改过的其它内容不覆盖；重复执行无副作用
+UPDATE `hp_ai_skill_docs`
+SET `description` = REPLACE(`description`,
+      '说明书已给出脚本名时直接执行、不要先取清单或查页面 / IP',
+      '说明书已给出脚本名时直接执行、不用先取清单'),
+    `content` = REPLACE(
+      REPLACE(`content`,
+        '一次取数即可，不要再跑 `stock_market.sh` 等同类脚本凑数据。',
+        '一次取数即可，同类数据源不重复跑相似脚本。'),
+      '说明书「何时使用」已给出脚本名时直接执行，不要先取清单、查页面入口或查出口 IP 探路；答案不需要页面链接时也不要调 `query_pages`；',
+      '说明书「何时使用」已给出脚本名时直接执行，不做能力探测式清单查询；答案不需要页面入口时不调用 `query_pages`；')
+WHERE `name` = 'trigger_script'
+  AND `description` LIKE '%不要先取清单或查页面 / IP%';
 
 SET SESSION sql_mode = @old_sql_mode;

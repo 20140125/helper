@@ -20,6 +20,8 @@ export interface ToolRecord {
   name: string;
   /** 给模型看的说明 */
   description: string;
+  /** 说明书正文（含「何时使用」触发语义，供工具清单路由用） */
+  body: string;
   /** 所需权限码 */
   requiredPermissions: string[];
   /** 入参 Schema */
@@ -35,6 +37,7 @@ const SKILL_STORE_FALLBACK: ToolRecord = {
   description: "技能库（安装 / 卸载 / 列出 / 发布技能）。action=list 不传 name，返回全部技能及其安装状态；action=install 传 name 安装技能，安装后贾维斯立即可以使用该技能（技能索引即时生效）；action=uninstall 传 name 卸载用户安装的技能，卸载后该技能及其能力一并消失，仍可再次安装；action=publish 传 name 确认说明书已登记在技能库（技能与说明书共用一张表，无需复制）。内置说明书（is_system=1）不允许卸载；严格模式下写动作需先用 request_approval 建单（tool=\"skill_store\"）。",
   requiredPermissions: ["ai-skill-docs:edit"],
   parameters: {"type":"object","required":["action"],"properties":{"name":{"type":"string","description":"技能名（技能库清单里的 name）；list 时不必传"},"action":{"enum":["list","install","uninstall","publish"],"type":"string","description":"list 列出 / install 安装 / uninstall 卸载 / publish 发布"}}},
+  body: '',
 };
 
 /** 轮询间隔下限（毫秒） */
@@ -76,7 +79,7 @@ const hydrateParameters = (params: ToolParameters | null): ToolParameters | null
  */
 export const refreshToolSchemas = async (): Promise<number> => {
   const [rows] = await getPool().query<RowDataPacket[]>(
-    'SELECT `name`, `description`, `required_permissions`, `parameters` FROM `hp_ai_skill_docs` WHERE `enabled` = 1 AND `parameters` IS NOT NULL',
+    'SELECT `name`, `description`, `content`, `required_permissions`, `parameters` FROM `hp_ai_skill_docs` WHERE `enabled` = 1 AND `parameters` IS NOT NULL',
   );
   const next = new Map<string, ToolRecord>();
   rows.forEach((row) => {
@@ -85,6 +88,7 @@ export const refreshToolSchemas = async (): Promise<number> => {
       next.set(name, {
         name,
         description: fillToolListPlaceholders(String(row.description ?? '')),
+        body: String(row.content ?? ''),
         requiredPermissions: asJson<string[]>(row.required_permissions, []),
         parameters: hydrateParameters(row.parameters == null ? null : asJson<ToolParameters | null>(row.parameters, null)),
       });

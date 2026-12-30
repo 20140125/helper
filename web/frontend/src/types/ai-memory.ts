@@ -71,3 +71,34 @@ export interface AiMemoryRecallResponse {
   data: { hits: AiMemoryRecallHit[] };
   message: string;
 }
+
+/** 单条召回命中明细（hp_ai_memory_hits 库内行） */
+export interface AiMemoryHitLog {
+  /** 自增主键 */
+  id: number;
+  /** 记忆 ID */
+  memory_id: string;
+  /** 所属用户邮箱 */
+  user: string;
+  /** 命中会话 ID */
+  conversation_id: string;
+  /** 运行追踪 ID（暂留空） */
+  run_id: string;
+  /** 本轮用户提问 */
+  query: string;
+  /** 相关度得分 */
+  score: number;
+  /** 命中的查询词元 */
+  matched: string[];
+  /** 入选原因：relevance / fallback / heat */
+  reason: string;
+  /** 命中时间戳（ms） */
+  hit_at: number;
+}
+
+/** 命中明细响应 */
+export interface AiMemoryHitsResponse {
+  code: number;
+  data: { hits: AiMemoryHitLog[] };
+  message: string;
+}

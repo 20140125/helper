@@ -1,12 +1,18 @@
 ---
 name: info-cards
 version: 2.1.0
-description: "生成 1080px 深色风格 PNG 信息卡片并推送到企业微信。Use this skill whenever the user wants to generate information cards, render cards, push images to WeCom, or display real-time data as images. 触发关键词：卡片、信息卡片、生成图片、推送图片、出图、热搜榜、行情、天气预报、空气质量、星座运势、老黄历、新闻、股价、黄金、汇率、油价、GitHub Trending、Steam 热门。当用户希望把某一类实时数据『出成一张图 / 推一张卡片 / 渲染成卡片图片 / 发到群里』时使用本技能；覆盖天气预报、空气质量 AQI、日历农历、每日一言、星座运势、老黄历宜忌、AI 新闻、微博热搜、娱乐新闻、国际新闻、A 股/港股/美股大盘、黄金白银、汇率、今日油价、B 站/腾讯/爱奇艺/抖音热搜榜、GitHub Trending、Steam 热门游戏。注意：纯文字问答不要触发本技能，只在用户明确想要『图/卡片/推送』时启用。Make sure to use this skill when the user asks about generating cards, creating images, information visualization, or pushing to WeCom."
+description: "已下线，勿触发：PNG 信息卡片生成与企微图片推送已从代码中移除，本文档及 references 仅作历史资料保留。当前取数脚本统一输出内容文本；贾维斯取数走 trigger_script（CARD_OUTPUT_MODE=data），定时推送走 custom_rules/skill_text.sh 的 LLM Markdown 排版。"
 ---
 
-# 信息卡片推送系统
+# 信息卡片推送系统（已下线）
 
-生成 1080px 宽、深色风格 PNG 信息卡片的脚本集合。脚本平铺在 `scripts/tools/` 下，每个脚本一次运行产出一张 PNG。
+> ⚠️ **已下线**：PNG 卡片渲染（`rsvg-convert`）与企微图片推送（`send_card_image`）已从代码中移除。
+> `scripts/tools/card.sh` 与业务脚本现在统一输出内容文本，定时推送由 `scripts/custom_rules/skill_text.sh`
+> 用 LLM 排版 Markdown，贾维斯取数走 `trigger_script`（注入 `CARD_OUTPUT_MODE=data`）。
+> 以下路由表与视觉规格仅作历史资料保留，不要再据此出图。
+
+历史上这里是一套 1080px 宽、深色风格 PNG 信息卡片的脚本集合；脚本平铺在 `scripts/tools/` 下，
+SVG 拼装逻辑仍保留，作为 `emit_svg_text` 的文本兜底数据源。
 
 ## 目录结构
 
@@ -51,7 +57,7 @@ bash scripts/tools/card.sh --help
 bash scripts/tools/<脚本名>.sh
 ```
 
-成功：stdout 输出 PNG 绝对路径，退出码 0；失败：输出 `FAILED` 并以非零码退出。产出的 PNG 通过 `MEDIA: /path/to/xxx_card.png` 指令下发。
+历史契约：成功时 stdout 输出 PNG 绝对路径，产出的 PNG 通过 `MEDIA: /path/to/xxx_card.png` 指令下发；现已不再适用，入口一律返回内容文本。
 
 **两种触发通道并存**：
 

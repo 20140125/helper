@@ -76,13 +76,37 @@ const describeBinaryCell = (value: Buffer): string => {
   return `[${label} · ${size}]`;
 };
 
+/** mysql2 字段类型：DATE（DATETIME / TIMESTAMP 分别是 12 / 7，仍带时分秒） */
+const MYSQL_TYPE_DATE = 10;
+
+/** 数字补零到两位 */
+const pad2 = (value: number): string => String(value).padStart(2, '0');
+
+/**
+ * 按本地时间格式化 Date，不用 toISOString
+ * @param {Date} value - mysql2 返回的日期单元格
+ * @param {boolean} withTime - 是否带时分秒
+ * @returns {string} YYYY-MM-DD 或 YYYY-MM-DD HH:mm:ss
+ * @description mysql2 把 DATE 构造成服务器本地午夜，toISOString() 会转成 UTC：
+ *   东八区的 2027-01-01 会显示成 2026-12-31T16:00:00.000Z，数据预览像「日期少一天」
+ */
+const formatLocalDate = (value: Date, withTime: boolean): string => {
+  const date = `${value.getFullYear()}-${pad2(value.getMonth() + 1)}-${pad2(value.getDate())}`;
+  return withTime
+    ? `${date} ${pad2(value.getHours())}:${pad2(value.getMinutes())}:${pad2(value.getSeconds())}`
+    : date;
+};
+
 /**
  * 把数据库单元格序列化为可安全 JSON 化的文本
+ * @param {unknown} value - mysql2 返回的单元格值
+ * @param {number} [columnType] - 字段类型码，用于区分 DATE 与带时间的类型
+ * @returns {string | null} 可 JSON 化的文本
  * @description 覆盖 Buffer / Date / BigInt / JSON 等 mysql2 特殊返回类型
  */
-const serializeCell = (value: unknown): string | null => {
+const serializeCell = (value: unknown, columnType?: number): string | null => {
   if (value === null || value === undefined) return null;
-  if (value instanceof Date) return value.toISOString();
+  if (value instanceof Date) return formatLocalDate(value, columnType !== MYSQL_TYPE_DATE);
   if (Buffer.isBuffer(value)) return describeBinaryCell(value);
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
@@ -105,10 +129,13 @@ export const executeSql = async (
   const columns: string[] = Array.isArray(fields)
     ? fields.map((field: FieldPacket) => field.name)
     : [];
+  const columnTypes: number[] = Array.isArray(fields)
+    ? fields.map((field: FieldPacket) => Number(field.columnType ?? field.type ?? 0))
+    : [];
   const rawRows: RowDataPacket[] = Array.isArray(result) ? result : [];
   const rows = rawRows
     .slice(0, maxRows)
-    .map((row) => columns.map((column) => serializeCell(row[column])));
+    .map((row) => columns.map((column, colIndex) => serializeCell(row[column], columnTypes[colIndex])));
   const header = !Array.isArray(result) ? (result as ResultSetHeader) : null;
   return {
     columns,

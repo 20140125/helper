@@ -26,14 +26,30 @@ export const validateRequiredArgs = (
 };
 
 /**
+ * 年度更新的目标年份
+ * @param now - 当前时间（可注入便于测试）
+ * @returns 4 位年份字符串
+ * @description 与 scripts/annual_update.sh 同口径：12 月要为次年准备数据，其余月份按当年；
+ *   绝不能固定用「当前年 + 1」，否则次年 1 月跑会拉到下下年的数据。
+ */
+export const resolveAnnualTargetYear = (now: Date = new Date()): string => {
+  const year = now.getFullYear();
+  return String(now.getMonth() === 11 ? year + 1 : year);
+};
+
+/**
  * 构建脚本最终参数列表
  * @param toolInfo - 脚本配置信息
  * @param strArgs - 字符串化后的用户传入参数
+ * @param year - 目标年份（不传按 resolveAnnualTargetYear 推导）
  * @returns 最终传给脚本的参数数组
  */
-export const buildFinalArgs = (toolInfo: UpdateToolScript, strArgs: string[]): string[] => {
+export const buildFinalArgs = (
+  toolInfo: UpdateToolScript,
+  strArgs: string[],
+  year: string = resolveAnnualTargetYear(),
+): string[] => {
   if (typeof toolInfo.autoArgs === 'function') {
-    const year = String(new Date().getFullYear());
     return toolInfo.autoArgs(strArgs, year);
   }
   // 过滤末尾空参数
@@ -87,12 +103,12 @@ export const execUpdateScript = (
         const output = { stdout: stdout ?? '', stderr: stderr ?? '' };
         if (err) {
           const failure = new Error(stderr || err.message);
-          recordScriptRun(scriptRelPath, finalArgs, startedAt, output, failure, context);
-          reject(failure);
+          void recordScriptRun(scriptRelPath, finalArgs, startedAt, output, failure, context)
+            .finally(() => reject(failure));
           return;
         }
-        recordScriptRun(scriptRelPath, finalArgs, startedAt, output, null, context);
-        resolve(output);
+        void recordScriptRun(scriptRelPath, finalArgs, startedAt, output, null, context)
+          .finally(() => resolve(output));
       },
     );
   });

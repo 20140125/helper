@@ -115,6 +115,34 @@ ensure_daily_external_data() {
     fi
 }
 
+# 存量库升级补种：按种子补齐运行时配置正文与新增业务表
+# 背景：32 号初始化种子只在首次全库初始化时执行，而 CITY_SLUG_MAP / AIR_QUALITY_LEVELS /
+#       SKILL_TEXT_LLM_PROMPT 等被 shell 取数脚本直接读库；升级后不补种会静默降级或报错。
+# 说明：两个脚本均可重复执行（ON DUPLICATE 只补空值 / CREATE TABLE IF NOT EXISTS），
+#       失败只告警不阻断启动，避免数据库抖动导致整个容器起不来。
+# 参数：无
+# 返回：成功 0 | 任一脚本失败 1
+ensure_runtime_data() {
+    local seed rc=0
+    for seed in /app/sql/config/53_runtime_data.sql /app/sql/ai/50_ai_memory_hits.sql; do
+        if [ ! -f "$seed" ]; then
+            log "⚠️ 运行时补种脚本缺失: ${seed}"
+            rc=1
+            continue
+        fi
+        if MYSQL_PWD="${DB_PASSWORD}" mysql \
+            --host="${DB_HOST:-mysql}" --port="${DB_PORT:-3306}" \
+            --user="${DB_USER:-helper}" --database="${DB_NAME}" \
+            < "$seed" 2>/dev/null; then
+            log "✅ 运行时数据已核对: $(basename "$seed")"
+        else
+            log "❌ 运行时数据补齐失败: ${seed}（城市映射 / 空气质量 / 文本排版 / 记忆明细可能不可用）"
+            rc=1
+        fi
+    done
+    return "$rc"
+}
+
 # 启动全部服务并交由 watchdog 常驻保活
 # 参数：无
 # 返回：成功 0 | 失败 1
@@ -135,6 +163,7 @@ main() {
     log "📅 当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
     log "======================================"
     wait_mysql || exit 1
+    ensure_runtime_data || true
     prepare_node || exit 1
     prepare_frontend || exit 1
     clean_runtime_files

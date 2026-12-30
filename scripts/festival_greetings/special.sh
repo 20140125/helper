@@ -11,9 +11,10 @@
 # 依赖：
 #   - greetings_loader.sh（祝福语加载器）
 #   - template_utils.sh（消息模板工具）
+#   - hp_env_config.SPECIAL_DAYS（日期清单，MM-DD=名称;...）
 #
 # 作者：智能提醒系统
-# 更新：2026-03-24
+# 更新：2026-12-30
 # ======================================
 
 _check_special_day() {
@@ -21,22 +22,26 @@ _check_special_day() {
     local month_day=$(date '+%m-%d')
 
     log_info "🔍 检查特殊节日（${today}）"
-    
-    declare -A SPECIAL_DAYS
-    SPECIAL_DAYS["02-14"]="情人节"
-    SPECIAL_DAYS["03-08"]="妇女节"
-    SPECIAL_DAYS["06-01"]="儿童节"
-    SPECIAL_DAYS["09-10"]="教师节"
-    SPECIAL_DAYS["10-24"]="程序员节"
-    SPECIAL_DAYS["12-25"]="圣诞节"
-    
+
+    # 日期清单由 hp_env_config.SPECIAL_DAYS 提供，名称对应 hp_greetings 的 special_days 分类
+    if [ -z "${SPECIAL_DAYS:-}" ]; then
+        log_warning "hp_env_config 未配置 SPECIAL_DAYS，跳过特殊节日提醒"
+        return 1
+    fi
+
+    declare -A SPECIAL_DAYS_MAP=()
+    local mmdd day_label
+    while IFS='=' read -r mmdd day_label; do
+        [ -n "$mmdd" ] && [ -n "$day_label" ] && SPECIAL_DAYS_MAP["$mmdd"]="$day_label"
+    done < <(printf '%s' "$SPECIAL_DAYS" | tr ';' '\n')
+
     # 检查今天
-    if [ -n "${SPECIAL_DAYS[$month_day]}" ]; then
-        local day_name="${SPECIAL_DAYS[$month_day]}"
+    if [ -n "${SPECIAL_DAYS_MAP[$month_day]}" ]; then
+        local day_name="${SPECIAL_DAYS_MAP[$month_day]}"
         log_info "🎉 今天是: $day_name"
-        
+
         local greeting=$(get_special_day_greeting "$day_name")
-        
+
         local message
         message=$(get_message "special_day" "${MESSAGE_STYLE:-default}" \
             "date_time=$(date '+%Y年%m月%d日 %H:%M')" \
@@ -52,13 +57,13 @@ _check_special_day() {
         send_wecom_message "$message"
         return 0
     fi
-    
+
     # 检查明天（提前提醒）
     local tomorrow=$(pc_date_shift 1 '%m-%d')
-    if [ -n "${SPECIAL_DAYS[$tomorrow]}" ]; then
-        local day_name="${SPECIAL_DAYS[$tomorrow]}"
+    if [ -n "${SPECIAL_DAYS_MAP[$tomorrow]}" ]; then
+        local day_name="${SPECIAL_DAYS_MAP[$tomorrow]}"
         log_info "📅 明天是: $day_name（提前提醒）"
-        
+
         local advance_message
         advance_message=$(get_message "special_day" "advance" \
             "date_time=$(date '+%Y年%m月%d日 %H:%M')" \
@@ -73,7 +78,7 @@ _check_special_day() {
         send_wecom_message "$advance_message"
         return 0
     fi
-    
+
     log_info "ℹ️  今天和明天都不是特殊节日"
     return 1
 }

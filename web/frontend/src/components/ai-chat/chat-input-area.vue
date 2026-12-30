@@ -25,7 +25,7 @@
         :disabled="disabled || streaming"
         @focus="focused = true"
         @blur="focused = false"
-        @keydown.enter.exact.prevent="onEnter"
+        @keydown="onTextareaKeydown"
       />
       <div class="ai-chat-input__inline-bar">
         <div class="ai-chat-input__inline-bar-left flex items-center gap-2">
@@ -446,7 +446,23 @@ const onSelectSkill = (key: string): void => {
 };
 
 /**
- * 处理回车键事件（Enter 发送，Shift+Enter 换行）
+ * 处理输入框键盘事件（Enter 发送，Shift+Enter 换行，输入法组合期间放行）
+ * @param {string} _value - 当前输入文本（t-textarea 的 onKeydown 第一参，此处不用）
+ * @param {{ e: KeyboardEvent }} context - 事件上下文，原生键盘事件在 context.e
+ * @returns {void}
+ * @description 不能用 @keydown.enter.exact.prevent：Vue 的 withKeys 会把第一参当事件对象执行
+ *              'key' in value，而 t-textarea 传的是字符串，会抛 TypeError 且回车发送失效
+ */
+const onTextareaKeydown = (_value: string, context: { e: KeyboardEvent }): void => {
+  const event = context.e;
+  if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  onEnter();
+};
+
+/**
+ * 满足可发送条件时向上抛出发送事件
  * @returns {void}
  */
 const onEnter = (): void => {

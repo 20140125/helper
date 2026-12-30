@@ -8,7 +8,7 @@
 #   1. 检查 hp_holiday_data 中是否已有匹配请求年份的数据，匹配则直接使用
 #   2. 如无数据或年份不匹配，则从API获取
 #   3. 支持多个备用API，提高成功率
-#   4. 数据写入 hp_holiday_data 业务表（运行时不落盘）
+#   4. 数据按 year 写入 hp_holiday_data 业务表（事务内只替换目标年份，历史年份保留；运行时不落盘）
 #
 # 使用方式：
 #   bash scripts/update-tools/get_holidays.sh <年份> [数据表标识]
@@ -38,6 +38,12 @@ fi
 
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"
+
+# 官方节假日数据完整性阈值（口径与 annual_update.sh / send_annual_report.sh 一致）：
+# 国务院每年约 39 行节假日 + 调休；「公司特别假」是用户显式登记的业务数据，不计入，
+# 否则种子里仅有 1 行公司特别假就会被误判为「该年已更新」，全年官方节假日永远拉不到。
+ANNUAL_MIN_HOLIDAY_ROWS=20
+
 # 参数：
 #   $1 - 年份
 #   $2 - 数据表标识（默认 hp_holiday_data）
@@ -45,33 +51,44 @@ source "${PROJECT_DIR}/log_utils.sh"
 #   成功：输出JSON数据并返回0
 #   失败：返回1
 # 平表行 → 旧版 API JSON 形状（供年份判断与调用方原样复用）
+# 参数：$1 - 目标年份（多年份共存，只取该年记录）
 get_holiday_json() {
-    db_query "SELECT date_key, DATE_FORMAT(date, '%Y-%m-%d') AS date, name, is_holiday, wage, rest, is_after, target FROM hp_holiday_data ORDER BY date_key" \
+    local year="$1"
+    db_query "SELECT date_key, DATE_FORMAT(date, '%Y-%m-%d') AS date, name, is_holiday, wage, rest, is_after, target FROM hp_holiday_data WHERE year = ${year} ORDER BY date_key" \
         | jq -c '{code:0, holiday: (reduce .[] as $r ({}; .[$r.date_key] = {
             holiday: ($r.is_holiday == 1), name: $r.name, wage: $r.wage,
             date: $r.date, rest: $r.rest, after: ($r.is_after == 1), target: $r.target
         }))}'
 }
 
-# API JSON → db_exec payload（展开成 hp_holiday_data 行，事务内整表替换）
+# API JSON → db_exec payload（展开成 hp_holiday_data 行，事务内按年份替换，其他年份不动）
 holiday_to_sql() {
     local year="$1"
     python3 -c "
 import json, sys
+target_year = int(sys.argv[1])
 d = json.load(sys.stdin)
 cols = ['date_key','date','name','is_holiday','wage','rest','is_after','target','year']
 rows = []
 for k, v in d.get('holiday', {}).items():
     date = str(v.get('date', ''))[:10]
-    y = int(date[:4]) if date[:4].isdigit() else int(sys.argv[1])
+    # 只接受请求年份的日期：跨年噪声不属于本次更新，也不该被别的年份替换掉
+    if not date[:4].isdigit() or int(date[:4]) != target_year:
+        continue
     rows.append([k, date, str(v.get('name','')), 1 if v.get('holiday') else 0,
                  v.get('wage', 1), v.get('rest'), 1 if v.get('after') else 0,
-                 v.get('target'), y])
+                 v.get('target'), target_year])
+if not rows:
+    print('错误：API 返回中没有 ' + str(target_year) + ' 年的有效日期', file=sys.stderr)
+    sys.exit(1)
 ph = ','.join(['(' + ','.join(['?'] * len(cols)) + ')'] * len(rows))
 params = [x for r in rows for x in r]
 print(json.dumps([
-    {'sql': 'DELETE FROM hp_holiday_data', 'params': []},
-    {'sql': 'INSERT INTO hp_holiday_data (' + ', '.join(cols) + ') VALUES ' + ph, 'params': params}
+    # 公司特别假是用户显式登记的业务数据，不是 API 数据，刷新官方节假日时保留
+    {'sql': 'DELETE FROM hp_holiday_data WHERE year = ? AND name <> ?', 'params': [target_year, '公司特别假']},
+    # 与保留下来的「公司特别假」撞日期时不覆盖该行，只做无冲突收尾
+    {'sql': 'INSERT INTO hp_holiday_data (' + ', '.join(cols) + ') VALUES ' + ph
+            + ' ON DUPLICATE KEY UPDATE date_key = VALUES(date_key)', 'params': params}
 ]))
 " "$year"
 }
@@ -80,25 +97,15 @@ get_holidays_api() {
     local year="$1"
     local data_label="${2:-hp_holiday_data}"
 
-    # 首先检查 hp_holiday_data 里是否已有数据，且数据对应请求的年份
+    # 只查请求年份的记录：多年份共存时，其他年份的数据不参与判断
     local existing_data
-    existing_data="$(get_holiday_json)" || existing_data=''
-    if [ -n "$existing_data" ]; then
-        log_info "📁 发现已存在的库内数据: ${data_label}"
-        if echo "$existing_data" | grep -q '"holiday"'; then
-            # 检查数据是否包含请求年份的日期（如 "01-01" 对应 year 年的日期键）
-            # API 返回的 holiday 对象的 key 格式为 "MM-DD"，但 name 字段会包含年份信息
-            # 更可靠的方式：检查数据中是否存在该年份的日期字符串（如 "2026-"）
-            if echo "$existing_data" | grep -q "\"${year}-"; then
-                log_success "库内数据匹配年份 ${year}，直接使用"
-                echo "$existing_data"
-                return 0
-            else
-                log_warning "库内数据不包含 ${year} 年数据，重新获取..."
-            fi
-        else
-            log_warning "数据格式错误，重新获取..."
-        fi
+    existing_data="$(get_holiday_json "$year")" || existing_data=''
+    if [ -n "$existing_data" ] && echo "$existing_data" | jq -e --argjson min "$ANNUAL_MIN_HOLIDAY_ROWS" \
+        '[.holiday[] | select(.name != "公司特别假")] | length >= $min' >/dev/null 2>&1; then
+        log_info "📁 发现已存在的 ${year} 年库内数据: ${data_label}"
+        log_success "库内数据匹配年份 ${year}，直接使用"
+        echo "$existing_data"
+        return 0
     fi
 
     log_info "🔍 获取 ${year} 年官方节假日数据..."
@@ -117,9 +124,12 @@ get_holidays_api() {
         # 进一步验证JSON结构
         if echo "$result" | grep -q '"holiday"' && echo "$result" | grep -q '"code"'; then
             log_success " 获取成功 (timor.tech)"
-            # 写入 hp_holiday_data
-            printf '%s' "${result}" | holiday_to_sql "${year}" | db_exec
-            log_info "💾 数据已保存到: ${data_label}"
+            # 只替换目标年份的 hp_holiday_data 行，历史年份保留
+            if ! printf '%s' "${result}" | holiday_to_sql "${year}" | db_exec; then
+                log_error "节假日数据写入 ${data_label} 失败"
+                return 1
+            fi
+            log_info "💾 ${year} 年数据已保存到: ${data_label}（其他年份保留）"
             echo "$result"
             return 0
         fi
@@ -144,6 +154,11 @@ main() {
 
     local year="$1"
     local data_label="${2:-hp_holiday_data}"
+
+    if [[ ! "$year" =~ ^[0-9]{4}$ ]]; then
+        log_error "年份参数无效：${year}（需为 4 位数字）"
+        exit 1
+    fi
 
     log_info "======================================"
     log_info "🚀 节假日数据获取脚本启动"

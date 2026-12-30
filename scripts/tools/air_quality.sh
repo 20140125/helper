@@ -5,7 +5,7 @@
 #
 # 功能说明：
 #   1. 获取指定城市实时空气质量数据（AQI、PM2.5、PM10）
-#   2. 根据 AQI 等级生成健康建议
+#   2. 根据 AQI 等级生成健康建议（等级阈值/配色/建议读 hp_env_config.AIR_QUALITY_LEVELS）
 #   3. 生成空气质量卡片
 #   4. collect 模式：直接抓接口 → 结果写入 hp_external_*（不写 api_responses 归档）
 #
@@ -78,38 +78,28 @@ parse_data() {
     pm25=$(echo "$data" | jq -r '.data.iaqi.pm25.v // 38')
     pm10=$(echo "$data" | jq -r '.data.iaqi.pm10.v // 55')
 
-    local level color bg1 bg2 advice
+    # --argjson 要求合法 JSON 数字；WAQI 偶发返回 "-"/字符串，统一回退默认值避免 jq 报错
+    [[ "$aqi" =~ ^[0-9]+([.][0-9]+)?$ ]] || aqi=55
 
-    if [ "$aqi" -le 50 ]; then
-        level="优"
-        color="#4CAF50"
-        bg1="#1B3A2A"
-        bg2="#0D2818"
-        advice="空气质量令人满意，各类人群可正常活动"
-    elif [ "$aqi" -le 100 ]; then
-        level="良"
-        color="#8BC34A"
-        bg1="#2A3A1B"
-        bg2="#182810"
-        advice="空气质量可接受，极少数人应减少户外活动"
-    elif [ "$aqi" -le 150 ]; then
-        level="轻度污染"
-        color="#FF9800"
-        bg1="#3A2A1B"
-        bg2="#281810"
-        advice="儿童、老年人及心脏病患者应减少长时间户外活动"
-    elif [ "$aqi" -le 200 ]; then
-        level="中度污染"
-        color="#FF5722"
-        bg1="#3A1B1B"
-        bg2="#280D0D"
-        advice="进一步加剧易感人群症状，应减少户外活动"
-    else
-        level="重度污染"
-        color="#9C27B0"
-        bg1="#2E1B3A"
-        bg2="#1A0D28"
-        advice="所有人群应避免户外活动，减少开窗通风"
+    # 等级阈值、配色与建议由 hp_env_config.AIR_QUALITY_LEVELS 提供
+    if ! declare -F db_query >/dev/null 2>&1; then
+        source "${PROJECT_DIR}/cache_db.sh"
+    fi
+    local levels_json row
+    levels_json=$(db_query "SELECT env_value FROM hp_env_config WHERE env_key = 'AIR_QUALITY_LEVELS'" 2>/dev/null \
+        | jq -r '.[0].env_value // empty' 2>/dev/null) || levels_json=''
+    if [ -z "$levels_json" ]; then
+        log_error "hp_env_config 未配置 AIR_QUALITY_LEVELS"
+        return 1
+    fi
+
+    row=$(printf '%s' "$levels_json" | jq -r --argjson aqi "$aqi" \
+        '[.levels[] | select(.max == null or ($aqi <= .max))][0] | [.level, .color, .bg1, .bg2, .advice] | @tsv' 2>/dev/null) || row=''
+    local level color bg1 bg2 advice
+    IFS=$'\t' read -r level color bg1 bg2 advice <<< "$row"
+    if [ -z "$level" ]; then
+        log_error "AIR_QUALITY_LEVELS 无匹配等级（aqi=${aqi}）"
+        return 1
     fi
 
     cat <<EOF

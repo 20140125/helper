@@ -271,7 +271,7 @@ Type (types/*.ts)               TypeScript 类型定义（interface 归此处）
 - **技能说明完整可读**：每份说明书的 `description` 即完整工具描述（列已改 TEXT，不再截断），正文包含参数语义表与调用步骤；详情页头部与说明书正文都展示完整内容
 - **工具参数真源在库里**：`hp_ai_skill_docs` 每行自带 `parameters`（function calling 入参 Schema）与 `required_permissions`（工具权限码），由 48 号种子播种，启动时由 `tool-schemas.ts` 载入内存快照并 10 秒轮询；`hp_ai_tools` 表已下线，代码里的 `*-tool.ts` 只剩 `invoke`，技能库详情页的「参数」区由结构化数据渲染
 - **种子幂等**：48 号脚本用 `CREATE TABLE IF NOT EXISTS` + `INSERT IGNORE`，全库重建不删表，也不会覆盖页面里已改过的技能
-- **脚本执行 / 取数唯一入口**：`trigger_script` 是唯一脚本执行工具，按脚本名执行 `scripts/` / `scripts/tools/` 下的 `.sh`；工具脚本注入 `CARD_OUTPUT_MODE=data`，只回显内容文本供贾维斯作答，不渲染 PNG、不入库、不返回 `image_url`；`card_skill` 已退役不再注册，md 技能说明书只讲「业务怎么查、怎么用」，不负责执行或出图
+- **脚本执行 / 取数唯一入口**：`trigger_script` 是唯一脚本执行工具，按脚本名执行 `scripts/` / `scripts/tools/` 下的 `.sh`；工具脚本注入 `CARD_OUTPUT_MODE=data`，只回显内容文本供贾维斯作答，不渲染 PNG、不入库、不生成新图片地址（库里已有的 `image_url` 会随文本返回，按人设图片规则用 Markdown 展示）；`card_skill` 已退役不再注册，md 技能说明书只讲「业务怎么查、怎么用」，不负责执行或出图
 
 ## 详细文档
 

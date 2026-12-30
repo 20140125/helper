@@ -8,8 +8,7 @@
 #   2. SVG 模板生成（头部、尾部、列表行）
 #   3. 日期格式化工具
 #   4. 数据抓取封装（curl + 超时控制）
-#   5. SVG 渲染为 PNG（rsvg-convert）
-#   6. 企微图片消息推送（msgtype=image）
+#   5. 统一文本出口（render_card；PNG 渲染与图片推送已下线）
 #
 # 模块结构：
 #   card_utils.sh            入口，定义常量 + 按顺序加载子模块
@@ -18,7 +17,7 @@
 #   card_utils/weather_alerts.sh 9 条异常天气预警规则 + 统一入口
 #   card_utils/svg.sh            SVG 模板 + PNG 渲染 + 企微图片推送
 #   card_utils/misc.sh           通用 curl + HN AI 新闻 + 文本截断 + node PATH 兜底
-#   card_utils/city_map.sh       城市名归一化（中文/拼音 → 统一 slug，防缓存重复落盘）
+#   card_utils/city_map.sh       城市名归一化（中文/拼音 → hp_external_* 的 channel）
 #   card_utils/quote.sh          腾讯行情统一取数（推送时抓取入库 + 展示读最新批次）
 #
 # 使用方式（所有卡片脚本照旧 source 本文件即可，对外 API 完全兼容）：
@@ -33,12 +32,9 @@
 # 背景：卡片脚本多由 cron / Web 调度器启动，环境中不包含 hp_env_config 里的配置，
 # 导致用户在《系统配置 → 卡片全局配置》保存的水印/超时/时区不生效。这里集中加载一次，
 # 并用 _HELPER_ENV_LOADED 守卫幂等：如果 weather_config.sh 等上游脚本已加载过，则不重复加载。
-# ⚠️ 先保存调用方（cron / 规则 runner）显式传入的推送开关：
-# 加载数据库配置时会写入同名默认值（如 SKILL_CARD_SEND_ON_WECHAT=false），
-# 会把调用方传的值覆盖掉，导致「规则触发的卡片生成了却不推送企微」（A股 15:00 那次就栽在这）。
-# 统一在这里保存 + 加载后恢复，所有卡片脚本一次性受益，无需每个脚本各写一遍。
-_CARD_ENV_PUSH_CARD_IMAGE="${PUSH_CARD_IMAGE-}"
-_CARD_ENV_SEND_ON_WECHAT="${SKILL_CARD_SEND_ON_WECHAT-}"
+# ⚠️ 先保存调用方（cron / 规则 runner）显式传入的开关：
+# 加载数据库配置时会写入同名默认值，会把调用方传的值覆盖掉。
+# 卡片 PNG 生成 / 企微图片推送已下线，此处只需保留 CRON_MODE 等仍生效的开关。
 _CARD_ENV_CRON_MODE="${CRON_MODE-}"
 
 if [ -z "${_HELPER_ENV_LOADED:-}" ]; then
@@ -55,16 +51,10 @@ fi
 
 # 恢复调用方显式传入的开关（仅当调用方确实传过，未传时保持数据库配置的语义）
 # 用 if 而非 `[ -n x ] && export`：后者在 set -e 脚本中条件为假时返回 1，会直接把脚本打断
-if [ -n "${_CARD_ENV_PUSH_CARD_IMAGE}" ]; then
-  export PUSH_CARD_IMAGE="${_CARD_ENV_PUSH_CARD_IMAGE}"
-fi
-if [ -n "${_CARD_ENV_SEND_ON_WECHAT}" ]; then
-  export SKILL_CARD_SEND_ON_WECHAT="${_CARD_ENV_SEND_ON_WECHAT}"
-fi
 if [ -n "${_CARD_ENV_CRON_MODE}" ]; then
   export CRON_MODE="${_CARD_ENV_CRON_MODE}"
 fi
-unset _CARD_ENV_PUSH_CARD_IMAGE _CARD_ENV_SEND_ON_WECHAT _CARD_ENV_CRON_MODE
+unset _CARD_ENV_CRON_MODE
 
 # ========== 全局常量 ==========
 # 画布及基础参数
@@ -76,9 +66,7 @@ CARD_FONT="Noto Sans CJK SC, sans-serif"
 CARD_WATERMARK="${CARD_WATERMARK:-龙哥}"
 CARD_CURL_TIMEOUT="${CARD_CURL_TIMEOUT:-10}"
 CARD_TIMEZONE="${CARD_TIMEZONE:-Asia/Shanghai}"
-# 全局推送总闸：false 时即使上游传了 PUSH_CARD_IMAGE=1 也不会推送到企微
-SKILL_CARD_SEND_ON_WECHAT="${SKILL_CARD_SEND_ON_WECHAT:-false}"
-export CARD_WATERMARK CARD_CURL_TIMEOUT CARD_TIMEZONE SKILL_CARD_SEND_ON_WECHAT
+export CARD_WATERMARK CARD_CURL_TIMEOUT CARD_TIMEZONE
 
 # 设计系统（色彩 / 字号 / 边距）——作为代码常量集中管理，不暴露给表单，
 # 避免终端用户误改后导致设计体系崩坏；后续 svg.sh 及业务脚本会逐步引用这些常量。
@@ -105,9 +93,9 @@ fi
 mkdir -p "${CARD_OUTPUT_DIR}"
 export CARD_OUTPUT_DIR
 
-# ========== 原始输出模式（出图 or 出数据）==========
-# 所有卡片脚本统一支持三种输出：
-#   bash scripts/tools/xxx.sh            # card（默认）渲染 PNG，stdout 仅一行图片路径
+# ========== 文本输出模式（PNG 卡片生成已下线）==========
+# 所有取数脚本统一支持三种输出，差别只在文本格式，stdout 一律是内容文本：
+#   bash scripts/tools/xxx.sh            # card（默认）输出内容文本
 #   bash scripts/tools/xxx.sh data       # 输出原始数据（接口原始返回，终端可读）
 #   bash scripts/tools/xxx.sh json       # 输出原始数据（合法 JSON 美化，否则包成 {"raw": ...}）
 #   CARD_OUTPUT_MODE=json bash ...       # 等价的环境变量写法，便于调度器/AI 调用
@@ -126,14 +114,13 @@ CARD_RAW_FILE="/tmp/card_raw_$$.txt"
 # 这里先删掉，保证本次一定写的是本次的响应。
 rm -f "${CARD_RAW_FILE}" "${CARD_RAW_FILE}.fmt"
 
-# 暂存原始数据（card 模式下为空操作）
+# 暂存原始数据（三种模式统一生效）
 # 参数：
 #   $1 - 原始数据字符串
 #   $2 - 数据格式：json（尝试美化）| text（原样输出），默认 json
 # 返回：始终 0，不打断调用方的正常流程
 emit_raw() {
   local raw="$1" fmt="${2:-json}"
-  if [ "${CARD_OUTPUT_MODE}" = "card" ]; then return 0; fi
   # 多数据源脚本只保留第一个数据源的原始返回
   if [ -s "$CARD_RAW_FILE" ]; then return 0; fi
   printf '%s' "$raw" > "$CARD_RAW_FILE"
@@ -141,10 +128,9 @@ emit_raw() {
   return 0
 }
 
-# 输出暂存的原始数据并结束脚本（由 render_card 调用，card 模式下为空操作）
-# 返回：card 模式返回 1（未输出，调用方继续渲染）；已输出时 exit 0
+# 输出暂存的原始数据并结束脚本（由 render_card 调用）
+# 返回：已输出时 exit 0；无暂存内容时报错退出
 flush_raw_output() {
-  if [ "${CARD_OUTPUT_MODE}" = "card" ]; then return 1; fi
   if [ ! -s "$CARD_RAW_FILE" ]; then
     log_error "当前脚本未接入原始数据输出（未捕获到接口原始返回）"
     exit 1

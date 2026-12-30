@@ -9,6 +9,7 @@ import {
   removeMemoryItem,
   previewMemoryRecall,
   listMemoryUsers,
+  listMemoryHits,
 } from './utils';
 
 /**
@@ -105,6 +106,19 @@ router.post('/recall', async (req: Request, res: Response) => {
   }
   const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 20);
   const hits = await previewMemoryRecall(target, query, safeLimit);
+  return returnResponse(res, ErrorCode.SUCCESS, { hits } as Record<string, unknown>, '');
+});
+
+/** @route GET /hits 读取某条记忆逐轮的召回命中明细（只读，不递增命中次数） */
+router.get('/hits', async (req: Request, res: Response) => {
+  const target = resolveTarget(req, res);
+  if (!target) return;
+  const memoryId = typeof req.query.memory_id === 'string' ? req.query.memory_id.trim() : '';
+  if (!memoryId) {
+    return returnResponse(res, ErrorCode.BAD_REQUEST, {}, 'memory_id 不能为空');
+  }
+  const safeLimit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
+  const hits = await listMemoryHits(target, memoryId, safeLimit);
   return returnResponse(res, ErrorCode.SUCCESS, { hits } as Record<string, unknown>, '');
 });
 

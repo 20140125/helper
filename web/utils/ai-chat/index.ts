@@ -72,6 +72,8 @@ export {
   pickMemoryForPrompt,
 } from './memory-store';
 
+export { recordMemoryHits, listMemoryHits } from './memory-hits';
+
 export {
   extractMemories,
   rememberFromTurn,
@@ -146,10 +148,21 @@ export {
 } from './persona-store';
 
 export {
-  detectToolScenarios,
+  BASE_TOOL_NAMES,
+  rankToolMatches,
   selectToolsByScenario,
+  type ToolScopeOptions,
   type ToolScopeResult,
+  type ToolMatch,
+  type ToolTriggerDoc,
 } from './tool-scope';
+
+export {
+  buildRerankMessages,
+  parseRerankResult,
+  rerankTools,
+  type RerankCandidate,
+} from './tool-rerank';
 
 export {
   parseSkillFrontmatter,

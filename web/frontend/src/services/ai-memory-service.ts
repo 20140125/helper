@@ -4,6 +4,7 @@ import type {
   AiMemoryActionResponse,
   AiMemoryUsersResponse,
   AiMemoryRecallResponse,
+  AiMemoryHitsResponse,
 } from '@/types/ai-memory';
 
 // ==============================
@@ -64,6 +65,20 @@ export class AiMemoryService extends BaseService {
    */
   recall = async (payload: { query: string; user?: string; limit?: number }): Promise<AiMemoryRecallResponse> => {
     return this.post<AiMemoryRecallResponse>('/ai-memory/recall', payload);
+  };
+
+  /**
+   * 读取某条记忆逐轮的召回命中明细
+   * @param {string} memoryId - 记忆 ID
+   * @param {string} [user] - 目标用户邮箱
+   * @param {number} [limit] - 最多返回条数
+   * @returns {Promise<AiMemoryHitsResponse>} 命中明细响应
+   * @description 只读接口，按命中时间倒序；后端按登录态隔离数据
+   */
+  fetchHits = async (memoryId: string, user?: string, limit = 50): Promise<AiMemoryHitsResponse> => {
+    return this.get<AiMemoryHitsResponse>('/ai-memory/hits', {
+      params: { memory_id: memoryId, limit, ...(user ? { user } : {}) },
+    });
   };
 }
 

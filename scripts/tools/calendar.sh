@@ -67,7 +67,7 @@ main() {
     workday_info=$(get_workday_info)
     log_info "今日状态: $workday_info"
 
-    # 4. 节日倒计时（从 holiday_config.sh 文件提取）
+    # 4. 节日倒计时（从 hp_holiday_data 读取）
     local holidays
     holidays=$(calculate_holidays)
     log_info "节日倒计时数据获取完成"

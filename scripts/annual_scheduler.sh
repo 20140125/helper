@@ -6,14 +6,20 @@
 #
 # 功能说明：
 #   1. 由于crontab不可用，使用守护进程每分钟检查是否到达执行时间
-#   2. 每年12月31日 23:59 自动触发年度更新（annual_update.sh）
+#   2. 每年12月最后两天（默认 12-30、12-31）轮询年度更新（annual_update.sh）：
+#      先 check 判断次年数据是否已更新，未更新才 sync 获取并替换，替换完成不再执行；
+#      绝不在次年 1 月 1 日才跑（那时「当前年+1」已是下下年）
 #   3. 每月1号和15号 00:01 执行日志保留期清理（删除 hp_run_logs 里的过期记录）
 #   4. 后台运行，通过 daemon.sh 统一管理
 #
 # 调度可配置化：
 #   两个任务的日期 / 时间 / 开关与主循环节拍均可在 .env 中覆盖（见 schedule_config.sh），
 #   每轮循环开头重读一次，改完不用重启：
-#   SCHED_ANNUAL_POLL_SECONDS / SCHED_ANNUAL_UPDATE_{DATE,TIME} / SCHED_LOG_CLEAN_{DAYS,TIME}；
+#   SCHED_ANNUAL_POLL_SECONDS / SCHED_ANNUAL_UPDATE_{DATE,TIME,INTERVAL_MINUTES} /
+#   SCHED_LOG_CLEAN_{DAYS,TIME}；
+#   SCHED_ANNUAL_UPDATE_DATE 是窗口最后一天（前一天同为窗口），
+#   SCHED_ANNUAL_UPDATE_TIME 是窗口内每天开始检查的时间（留空即停用），
+#   SCHED_ANNUAL_UPDATE_INTERVAL_MINUTES 是检查/重试间隔（默认 60 分钟）；
 #   保留天数由 LOG_RETENTION_DAYS 控制（默认 15 天），未配置则沿用默认值，
 #   时间点留空即停用对应任务
 #
@@ -27,7 +33,7 @@
 #   直接启动：nohup bash annual_scheduler.sh &
 #
 # 作者：智能提醒系统
-# 更新：2026-04-21
+# 更新：2026-12-30
 # ======================================
 
 # 获取脚本所在目录，加载项目路径配置
@@ -90,7 +96,12 @@ trap '[ -f "$ANNUAL_PID_FILE" ] && [ "$(cat "$ANNUAL_PID_FILE" 2>/dev/null)" = "
 log_info "======================================"
 log_info "🚀 年度自动更新调度器启动"
 log_info "📅 当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
-log_info "⏰ 年度更新: $(sched_get SCHED_ANNUAL_UPDATE_DATE 12-31) $(sched_get SCHED_ANNUAL_UPDATE_TIME 23:59)（时间点留空即停用）"
+if [ -n "${SCHED_ANNUAL_UPDATE_TIME+set}" ]; then
+    annual_time_label="${SCHED_ANNUAL_UPDATE_TIME}"
+else
+    annual_time_label='00:00'
+fi
+log_info "⏰ 年度更新: 窗口 $(sched_get SCHED_ANNUAL_UPDATE_DATE 12-31) 及前一天，每日 ${annual_time_label:-停用} 起每 $(sched_get SCHED_ANNUAL_UPDATE_INTERVAL_MINUTES 60) 分钟检查（时间点留空即停用）"
 log_info "🧹 日志清理: 每月 $(sched_get SCHED_LOG_CLEAN_DAYS '01,15') 号 $(sched_get SCHED_LOG_CLEAN_TIME 00:01)，保留 ${LOG_RETENTION_DAYS:-15} 天（时间点留空即停用）"
 backup_time_label="$(sched_backup_time)"
 log_info "💾 MySQL 全库备份: ${backup_time_label:-未启用（系统配置设置时间后生效）}（hp_env_config 控制，默认不执行）"
@@ -101,6 +112,12 @@ last_cleanup_month=""
 
 # 记录上次执行全库备份的日期，避免同一天重复执行
 last_backup_date=""
+
+# 记录上次年度数据检查的时间戳（秒），用于窗口内的检查/重试节流
+last_annual_check_epoch=0
+
+# 本进程内已完成替换的目标年份：完成后连 check 都不再跑（重启后由 check 重新确认）
+annual_done_year=""
 
 while true; do
     # 热更新：每轮重读 .env，改完调度配置无需重启调度器
@@ -137,19 +154,46 @@ while true; do
         fi
     fi
     
-    # 检查是否到年度更新的日期与时间（可在 .env 配置）
+    # 年度数据更新窗口：窗口最后一天及前一天（默认 12-31、12-30），
+    # 窗口内先 check 判断目标年数据是否已更新，未更新才 sync 获取并替换
     annual_date=$(sched_get SCHED_ANNUAL_UPDATE_DATE 12-31)
-    if [ -n "${annual_date}" ] && [ "$current_date" = "${annual_date}" ] \
-        && sched_due SCHED_ANNUAL_UPDATE_TIME 23:59; then
-        log_info "⏰ 触发年度自动更新！"
-        
-        # 执行年度更新脚本
-        "${PROJECT_DIR}/annual_update.sh" > /dev/null 2>&1
-        
-        log_success "年度更新执行完成"
-        
-        # 等待到第二天，避免重复执行
-        sleep 120
+    # 时间点显式留空即停用：与 sched_due 一样区分「键未配置」与「配了空值」
+    if [ -n "${SCHED_ANNUAL_UPDATE_TIME+set}" ]; then
+        annual_time="${SCHED_ANNUAL_UPDATE_TIME}"
+    else
+        annual_time='00:00'
+    fi
+    if [[ "${annual_date}" =~ ^[0-9]{2}-[0-9]{2}$ ]] \
+        && [[ "${annual_time}" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] \
+        && [[ "${current_time}" > "${annual_time}" || "${current_time}" = "${annual_time}" ]]; then
+        annual_prev_date=$(date -d "$(date '+%Y')-${annual_date} -1 day" '+%m-%d' 2>/dev/null) || annual_prev_date=''
+        if [ -n "${annual_prev_date}" ] \
+            && { [ "$current_date" = "${annual_date}" ] || [ "$current_date" = "${annual_prev_date}" ]; }; then
+            interval_minutes=$(sched_get SCHED_ANNUAL_UPDATE_INTERVAL_MINUTES 60)
+            case "${interval_minutes}" in ''|*[!0-9]*) interval_minutes=60 ;; esac
+            now_epoch=$(date '+%s')
+            if [ $((now_epoch - last_annual_check_epoch)) -ge $((interval_minutes * 60)) ]; then
+                last_annual_check_epoch=${now_epoch}
+                # 12 月窗口内为次年准备数据，其余月份按当年核对（与 annual_update.sh 一致）
+                if [ "$(date '+%m')" = "12" ]; then
+                    target_year=$(( $(date '+%Y') + 1 ))
+                else
+                    target_year=$(date '+%Y')
+                fi
+                if [ "${annual_done_year}" = "${target_year}" ]; then
+                    : # 替换已完成，本进程内不再执行任何年度更新动作
+                elif "${PROJECT_DIR}/annual_update.sh" "${target_year}" check > /dev/null 2>&1; then
+                    annual_done_year="${target_year}"
+                    log_info "📅 ${target_year} 年数据已更新，无需执行"
+                elif ANNUAL_TRIGGER_SOURCE=system ANNUAL_TRIGGERED_BY=annual_scheduler \
+                    "${PROJECT_DIR}/annual_update.sh" "${target_year}" sync > /dev/null 2>&1; then
+                    annual_done_year="${target_year}"
+                    log_success "年度更新执行完成（${target_year}），替换完成不再执行"
+                else
+                    log_warning "年度更新（${target_year}）未成功，${interval_minutes} 分钟后重试"
+                fi
+            fi
+        fi
     fi
     
     # 每日 MySQL 全库备份（由 hp_env_config.SCHED_BACKUP_TIME 控制，留空即不执行）

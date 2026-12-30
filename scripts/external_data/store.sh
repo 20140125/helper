@@ -347,10 +347,15 @@ def item_of(row):
     extra = dict(raw) if isinstance(raw, dict) else {}
     extra.pop('__group_order', None)
     # collect 写入的 item 可带 __compact（精简对象快照）：库里保留完整原生字段，
-    # card / data 读回时只还原精简对象，避免图片链接等噪音撑爆 AI 输出上限。
+    # card / data 读回时只还原精简对象，不把 raw 等原生噪音带给 AI。
     compact = extra.pop('__compact', None)
     item = dict(compact) if isinstance(compact, dict) else dict(extra)
     item['title'] = row.get('title') or ''
+    # 放开图片地址：库里 image_url 有值时随精简对象一起还原，
+    # 让贾维斯按人设的图片规则用 Markdown 展示封面（只加这一列，不带 raw 噪音）
+    image_url = row.get('image_url') or ''
+    if image_url:
+        item['image_url'] = image_url
     return item, extra
 
 if mode == 'groups':

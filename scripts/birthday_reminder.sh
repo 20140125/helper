@@ -70,9 +70,8 @@ if [ -n "$BIRTHDAY_LIST" ]; then
     IFS=';' read -ra BIRTHDAY_ARRAY <<< "$BIRTHDAY_LIST"
     BIRTHDAY_LIST=("${BIRTHDAY_ARRAY[@]}")
 else
-    BIRTHDAY_LIST=(
-        "方龙|lunar:10-16|v_llongfang"
-    )
+    log_error "hp_env_config 未配置 BIRTHDAY_LIST，跳过生日提醒"
+    exit 1
 fi
 
 # 配置参数
