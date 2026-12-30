@@ -67,42 +67,6 @@ export interface PermissionMeta {
 
 
 /**
- * 权限更新载荷类型（不含 code，code 由路径参数指定）
- */
-export type PermissionUpdatePayload = Omit<PermissionMeta, 'code'>;
-
-/**
- * 权限表单数据类型
- * @description 包含 PermissionMeta 的字段（code 允许为空字符串以支持新建态），
- *              以及仅用于表单 UI 的辅助字段（route_select、_isEditing）
- */
-export interface IPermissionFormData extends Omit<PermissionMeta, 'code'> {
-  /** 权限码（新建时为空字符串，编辑时为已有 Permission 值） */
-  code: Permission | '';
-  /** 编辑类型权限时使用的路由选择值（仅表单 UI） */
-  route_select?: string;
-  /** 内部标记：当前是否为编辑模式（供 handler 判断） */
-  _isEditing?: boolean;
-  /** 索引签名：兼容子组件 `defineModel<Record<string, unknown>>('formData')` */
-  [key: string]: unknown;
-}
-
-/**
- * 角色表单数据类型
- * @description 用于角色管理抽屉（新增/编辑）的 v-model 绑定值
- */
-export interface IRoleFormData {
-  /** 角色名称 */
-  name: string;
-  /** 角色描述 */
-  description: string;
-  /** 该角色拥有的权限码列表 */
-  permissions: string[];
-  /** 索引签名：兼容子组件 `defineModel<Record<string, unknown>>('formData')` */
-  [key: string]: unknown;
-}
-
-/**
  * 用户角色表单数据类型
  * @description 用于「修改用户角色」抽屉的 v-model 绑定值
  */
@@ -160,23 +124,9 @@ export type RbacPermissionsResponse = ApiResponse<{
 }>;
 
 /**
- * 角色操作响应
- */
-export type RoleResponse = ApiResponse<{
-  role?: RoleConfig;
-}>;
-
-/**
  * 用户角色更新响应
  */
 export type UserRoleResponse = ApiResponse;
-
-/**
- * 权限操作响应
- */
-export type PermissionResponse = ApiResponse<{
-  permission?: PermissionMeta;
-}>;
 
 /**
  * 按分组归类的权限列表

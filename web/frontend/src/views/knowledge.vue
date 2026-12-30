@@ -16,15 +16,6 @@
           <template #icon><t-icon name="refresh" /></template>
           {{ t.knowledgeBase.rebuildIndexBtn }}
         </t-button>
-        <t-button
-          v-if="canEdit()"
-          theme="primary"
-          size="large"
-          @click="openCreateDoc"
-        >
-          <template #icon><t-icon name="add" /></template>
-          {{ t.knowledgeBase.createDocBtn }}
-        </t-button>
       </div>
     </template>
 
@@ -59,9 +50,10 @@
         hover
         stripe
         size="medium"
+        @row-click="onRowClick"
       >
         <template #actions="{ row }">
-          <div class="flex gap-2">
+          <div class="flex gap-2" @click.stop>
             <template v-if="canEdit() && row.readonly">
               <t-button
                 variant="text"
@@ -73,13 +65,6 @@
               </t-button>
             </template>
             <template v-else-if="canEdit()">
-              <t-button
-                variant="text"
-                size="small"
-                @click="openEditDoc(row)"
-              >
-                <template #icon><t-icon name="edit" /></template>
-              </t-button>
               <confirm-icon-button
                 :content="t.knowledgeBase.deleteDocConfirm"
                 @confirm="removeDoc(row.path)"
@@ -147,23 +132,15 @@
       </div>
     </card-panel>
 
-    <form-drawer
-      v-model="docDrawerVisible"
+    <!-- 文档详情抽屉：点击表格行展示只读元信息与 Markdown 正文 -->
+    <knowledge-doc-detail-drawer
+      v-model:visible="detailDrawerVisible"
       :t="t"
-      :header="editingDoc ? t.knowledgeBase.editDocHeader : t.knowledgeBase.createDocHeader"
-      :mode="docFormMode"
-      :is-mobile="isMobile"
-      :readonly="!canEdit()"
-      @confirm="submitDocForm"
-      @close="closeDocDrawer"
-    >
-      <knowledge-doc-editor
-        v-model:name="docFormData.name"
-        v-model:content="docFormData.content"
-        :t="t"
-        :name-disabled="Boolean(editingDoc)"
-      />
-    </form-drawer>
+      :detail="detailDoc"
+      :content="detailContent"
+      :loading="detailLoading"
+      @close="closeDocDetail"
+    />
   </page-layout>
 </template>
 
@@ -173,31 +150,27 @@ import { useKnowledgeModel } from '@/models/knowledge-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 import EmptyState from '@/components/common/empty-state.vue';
-import FormDrawer from '@/components/common/form-drawer.vue';
 import MarkdownPreview from '@/components/common/markdown-preview.vue';
-import KnowledgeDocEditor from '@/components/knowledge/knowledge-doc-editor.vue';
+import KnowledgeDocDetailDrawer from '@/components/knowledge/knowledge-doc-detail-drawer.vue';
 
 const {
   t,
   pageLoading,
-  isMobile,
   canEdit,
   docs,
   docColumns,
-  docDrawerVisible,
-  editingDoc,
-  docFormData,
-  docFormMode,
+  detailDrawerVisible,
+  detailDoc,
+  detailContent,
+  detailLoading,
   searchQuery,
   searchHits,
   searchPerformed,
   searching,
   reindexInfo,
   loadOverview,
-  openCreateDoc,
-  openEditDoc,
-  closeDocDrawer,
-  submitDocForm,
+  onRowClick,
+  closeDocDetail,
   removeDoc,
   importDoc,
   handleReindex,

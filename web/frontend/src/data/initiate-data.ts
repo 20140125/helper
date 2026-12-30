@@ -1,32 +1,6 @@
-import { PermissionType, type IPermissionFormData, type IRoleFormData, type IUserRoleFormData } from "@/types/rbac";
+import type { IUserRoleFormData } from "@/types/rbac";
 import type { IApiItemFormData, IApiCategoryFormData } from "@/types/api-management";
 import type { IWebhookInlineFormData } from "@/types/config";
-
-/**
- * 权限表单数据
- * @type {IPermissionFormData}
- */
-export const PermissionFormData: IPermissionFormData = {
-  code: '',
-  group_id: '',
-  group_name: '',
-  label: '',
-  description: '',
-  type: PermissionType.View,
-  route: '',
-  route_select: '',
-  _isEditing: false,
-};
-
-/**
- * 角色表单数据
- * @type {IRoleFormData}
- */
-export const RoleFormData: IRoleFormData = {
-  name: '',
-  description: '',
-  permissions: [],
-};
 
 /**
  * 用户角色表单数据

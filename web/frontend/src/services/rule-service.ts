@@ -7,7 +7,7 @@ import type { RulePayload, RulesResponse, RuleResponse, RuleResult, RuleTestResu
 
 /**
  * 规则服务管理类
- * @description 封装规则相关的API接口，提供规则的增删改查及测试功能
+ * @description 封装规则相关的API接口，提供规则列表、启停、删除、排序、详情正文与测试功能；新增由贾维斯 create_rule 承接
  */
 export class RuleService extends BaseService {
   /**
@@ -21,20 +21,6 @@ export class RuleService extends BaseService {
    */
   fetchRules = async (): Promise<RulesResponse> => {
     return this.get<RulesResponse>('/rules');
-  };
-
-  /**
-   * 创建规则
-   * @param {RulePayload} payload - 规则创建参数
-   * @returns {Promise<RuleResponse>} 创建的规则响应
-   * @description 向服务端提交新规则数据并创建
-   * @example
-   * const service = new RuleService();
-   * const result = await service.createRule({ name: '新规则', ... });
-   * console.log('创建的规则:', result.rule);
-   */
-  createRule = async (payload: RulePayload): Promise<RuleResponse> => {
-    return this.post<RuleResponse>('/rules', payload);
   };
 
   /**

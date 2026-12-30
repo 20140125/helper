@@ -13,12 +13,9 @@
         :key="role.id"
         :t="t"
         :role="role"
-        :is-super-admin="isSuperAdmin"
-        :can-edit="canEdit"
         :permission-metas="permissionMetas"
         :total-permissions="allPermissions.length"
-        @edit="$emit('editRole', role)"
-        @delete="$emit('deleteRole', role)"
+        @view="$emit('viewRole', role)"
       />
     </div>
   </card-panel>
@@ -35,10 +32,6 @@ defineProps<{
   t: Locale;
   /** 角色列表 */
   roles: RoleConfig[];
-  /** 当前用户是否为超管 */
-  isSuperAdmin: boolean;
-  /** 是否允许编辑 */
-  canEdit: boolean;
   /** 权限元数据列表（用于角色卡片展示权限名） */
   permissionMetas: PermissionMeta[];
   /** 全量权限标识列表（用于计算覆盖率） */
@@ -46,9 +39,7 @@ defineProps<{
 }>();
 
 defineEmits<{
-  /** 编辑角色，参数为角色配置 */
-  (e: 'editRole', role: RoleConfig): void;
-  /** 删除角色，参数为角色配置 */
-  (e: 'deleteRole', role: RoleConfig): void;
+  /** 点击角色卡片查看详情，参数为角色配置 */
+  (e: 'viewRole', role: RoleConfig): void;
 }>();
 </script>

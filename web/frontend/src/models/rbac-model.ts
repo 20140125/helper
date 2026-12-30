@@ -1,21 +1,19 @@
-import { ref, computed, nextTick, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { RbacService } from '@/services/rbac-service';
 import { useAuthStore } from '@/stores/auth';
 import { usePlaygroundStore } from '@/stores/playground';
-import { RoleFormData, UserRoleFormData } from '@/data/initiate-data';
+import { UserRoleFormData } from '@/data/initiate-data';
 import { enhanceFields, type HandlerRegistry } from '@/utils/field-enhancer';
 import { createRbacHandlers } from '@/utils/handler-registry';
 import { PermissionSelection } from '@/utils/rbac';
-import { FormMode } from '@/constants/form';
 import { BaseModel } from '@/models/base-model';
-import type { RoleConfig, PermissionMeta, UserInfo, IRoleFormData, IUserRoleFormData } from '@/types/rbac';
-import type { Permission } from '@/types/permission';
+import type { RoleConfig, PermissionMeta, UserInfo, IUserRoleFormData } from '@/types/rbac';
 import type { AutoFormField } from '@/types/auto-form';
 
 /**
  * RBAC 管理页面数据模型类
- * @description 管理角色列表、用户列表、权限配置等业务逻辑
+ * @description 角色列表只读展示与详情查看，用户角色分配由用户管理页复用；角色变更统一走贾维斯
  */
 export class RbacModel extends BaseModel {
   // ==============================
@@ -25,7 +23,7 @@ export class RbacModel extends BaseModel {
   /**
    * RBAC 服务实例
    * @type {RbacService}
-   * @description 用于角色、用户、权限的增删改查接口调用
+   * @description 用于角色、用户、权限的查询与用户角色分配接口调用
    */
   rbacService: RbacService = new RbacService();
 
@@ -83,32 +81,18 @@ export class RbacModel extends BaseModel {
   allPermissions: Ref<string[]> = ref([]);
 
   /**
-   * 角色抽屉显隐状态
+   * 角色详情抽屉显隐状态
    * @type {Ref<boolean>}
-   * @description 控制新建/编辑角色抽屉的展开
+   * @description 控制角色只读详情抽屉的展开
    */
-  roleDrawerVisible: Ref<boolean> = ref(false);
+  detailDrawerVisible: Ref<boolean> = ref(false);
 
   /**
-   * 当前正在编辑的角色
+   * 当前查看的角色详情
    * @type {Ref<RoleConfig | null>}
-   * @description 为 null 时表示新建态，非 null 时表示编辑态
+   * @description 关闭抽屉时清空，避免下次打开闪现旧数据
    */
-  editingRole: Ref<RoleConfig | null> = ref(null);
-
-  /**
-   * 角色表单数据
-   * @type {Ref<IRoleFormData>}
-   * @description auto-form 组件的 v-model 绑定值
-   */
-  roleFormData: Ref<IRoleFormData> = ref({ ...RoleFormData });
-
-  /**
-   * 角色表单 auto-form 组件实例引用
-   * @type {Ref<{ validate: () => Promise<boolean | Record<string, unknown>>; clearValidate: (fields?: string[]) => void } | null>}
-   * @description 用于提交前调用 validate() 触发表单校验
-   */
-  roleFormRef: Ref<{ validate: () => Promise<boolean | Record<string, unknown>>; clearValidate: (fields?: string[]) => void } | null> = ref(null);
+  detailRole: Ref<RoleConfig | null> = ref(null);
 
   /**
    * 用户角色抽屉显隐状态
@@ -136,18 +120,6 @@ export class RbacModel extends BaseModel {
   // ==============================
 
   /**
-   * 权限选择工具实例（委托给 PermissionSelection 统一处理权限分组、全选、切换逻辑）
-   * @description 通过注入数据源实现复用，避免与 AutoFormPlaygroundModel 重复编写相同的权限操作代码
-   */
-  permissionSelection = new PermissionSelection({
-    getPermissionMetas: () => this.permissionMetas.value,
-    getSelectedPermissions: () => this.roleFormData.value.permissions,
-    setSelectedPermissions: (permissions) => {
-      this.roleFormData.value = { ...this.roleFormData.value, permissions };
-    },
-  });
-
-  /**
    * 用户角色抽屉中用于只读预览「已选角色」所拥有的权限
    * @description 数据源随 userRoleFormData.roleId 变化；setSelectedPermissions 为 noop（只读）
    */
@@ -162,14 +134,6 @@ export class RbacModel extends BaseModel {
   // ==============================
   // 计算属性
   // ==============================
-
-  /**
-   * 角色抽屉当前模式
-   * @type {ComputedRef<FormMode>}
-   */
-  roleFormMode: ComputedRef<FormMode> = computed(
-    () => (this.editingRole.value ? FormMode.Edit : FormMode.Create),
-  );
 
   /**
    * 查看当前会话是否为超级管理员
@@ -217,14 +181,6 @@ export class RbacModel extends BaseModel {
   }
 
   /**
-   * 角色编辑对话框的 auto-form 字段配置
-   * @type {ComputedRef<AutoFormField[]>}
-   */
-  roleFormFields: ComputedRef<AutoFormField[]> = computed(
-    () => this.getEnhancedFields('rbac-role-form'),
-  );
-
-  /**
    * 用户角色对话框的 auto-form 字段配置
    * @type {ComputedRef<AutoFormField[]>}
    */
@@ -237,15 +193,6 @@ export class RbacModel extends BaseModel {
   // ==============================
 
   /**
-   * 设置 auto-form 组件实例引用
-   * @param {unknown} el - Vue :ref 回调传入的元素或组件实例
-   * @returns {void}
-   */
-  setRoleFormRef = (el: unknown): void => {
-    this.roleFormRef.value = el as { validate: () => Promise<boolean | Record<string, unknown>>; clearValidate: (fields?: string[]) => void } | null;
-  };
-
-  /**
    * 加载 RBAC 配置
    * @returns {Promise<void>}
    * @description 并行加载角色/用户/权限元信息与 playground 模板，并从缓存中提取所需模板 fields
@@ -253,21 +200,17 @@ export class RbacModel extends BaseModel {
   loadConfig = async (): Promise<void> => {
     this.pageLoading.value = true;
     try {
-      // 并行加载：角色管理数据 + playground 模板
-      const templateIds = ['rbac-role-form', 'rbac-user-role-form'];
-
       const [{ data: { roles, users, permissionMetas, allPermissions } }] = await Promise.all([
         this.rbacService.fetchRoles(),
         this.playgroundStore.fetchTemplates(),
       ]);
 
-      // 从全局 playground store 缓存中按 id 提取所需的 RBAC 模板 fields
-      templateIds.forEach((id) => {
-        const fields = this.playgroundStore.getFieldsById(id);
-        if (fields.length > 0) {
-          this.rawTemplates.value[id] = fields;
-        }
-      });
+      // 从全局 playground store 缓存中按 id 提取用户角色表单模板 fields
+      const templateId = 'rbac-user-role-form';
+      const fields = this.playgroundStore.getFieldsById(templateId);
+      if (fields.length > 0) {
+        this.rawTemplates.value[templateId] = fields;
+      }
 
       this.roles.value = roles;
       this.users.value = users;
@@ -281,96 +224,23 @@ export class RbacModel extends BaseModel {
   };
 
   /**
-   * 打开新增角色对话框
+   * 打开角色详情抽屉
+   * @param {RoleConfig} role - 被点击的角色卡片（详情已随列表返回）
    * @returns {void}
-   * @description 重置表单为初始空值，并在两次 nextTick 后清除验证状态
    */
-  handleCreateRole = (): void => {
-    this.editingRole.value = null;
-    this.roleFormData.value = { ...RoleFormData };
-    this.roleDrawerVisible.value = true;
-    // 双重 nextTick：第 1 次等待 Drawer 渲染，第 2 次等待 AutoForm 内部 t-form 挂载完成
-    nextTick(() => nextTick(() => this.roleFormRef.value?.clearValidate()));
+  openRoleDetail = (role: RoleConfig): void => {
+    this.detailRole.value = role;
+    this.detailDrawerVisible.value = true;
   };
 
   /**
-   * 打开编辑角色对话框
-   * @param {RoleConfig} role - 要编辑的角色配置
+   * 关闭角色详情抽屉
    * @returns {void}
-   * @description 将角色数据回填到表单并拔拹出抽屉
+   * @description 同步清空详情数据，避免下次打开时闪现旧内容
    */
-  handleEditRole = (role: RoleConfig): void => {
-    this.editingRole.value = role;
-    this.roleFormData.value = {
-      name: role.name,
-      description: role.description,
-      permissions: [...role.permissions],
-    };
-    this.roleDrawerVisible.value = true;
-    nextTick(() => nextTick(() => this.roleFormRef.value?.clearValidate()));
-  };
-
-  /**
-   * 提交角色表单（新增或更新）
-   * @returns {Promise<void>}
-   * @description 先触发 auto-form 验证，通过后调用后端接口保存角色配置并刷新列表
-   */
-  submitRoleForm = async (): Promise<void> => {
-    // 先触发 auto-form 验证
-    if (this.roleFormRef.value) {
-      const result = await this.roleFormRef.value.validate();
-      if (result !== true) return;
-    }
-
-    const name = this.roleFormData.value.name.trim();
-    if (!name) {
-      MessagePlugin.warning(this.localeStore.t.rbac.roleNameRequired);
-      return;
-    }
-
-    this.pageLoading.value = true;
-    try {
-      const permissions = this.roleFormData.value.permissions as Permission[];
-      const description = (this.roleFormData.value.description || '').trim();
-
-      if (this.editingRole.value) {
-        // 更新
-        const result = await this.rbacService.updateRole(this.editingRole.value.id, {
-          name,
-          description,
-          permissions,
-        });
-        MessagePlugin.success(result.message);
-      } else {
-        // 新增
-        const result = await this.rbacService.createRole(name, description, permissions);
-        MessagePlugin.success(result.message);
-      }
-      this.roleDrawerVisible.value = false;
-      await this.loadConfig();
-    } catch (e) {
-      const err = e as { response?: { data?: { message?: string } }; message?: string };
-      MessagePlugin.error(err?.response?.data?.message ?? err?.message ?? this.localeStore.t.rbac.opFailed);
-    } finally {
-      this.pageLoading.value = false;
-    }
-  };
-
-  /**
-   * 删除角色
-   * @param {RoleConfig} role - 要删除的角色配置
-   * @returns {Promise<void>}
-   * @description 调用后端删除接口，成功后刷新配置
-   */
-  handleDeleteRole = async (role: RoleConfig): Promise<void> => {
-    try {
-      const result = await this.rbacService.deleteRole(role.id);
-      MessagePlugin.success(result.message);
-      await this.loadConfig();
-    } catch (e) {
-      const err = e as { response?: { data?: { message?: string } }; message?: string };
-      MessagePlugin.error(err?.response?.data?.message ?? err?.message ?? this.localeStore.t.common.deleteFailed);
-    }
+  closeRoleDetail = (): void => {
+    this.detailDrawerVisible.value = false;
+    this.detailRole.value = null;
   };
 
   /**
@@ -425,14 +295,6 @@ export class RbacModel extends BaseModel {
    */
   getRoleName = (roleId: string): string => {
     return this.roles.value.find((r) => r.id === roleId)?.name ?? this.localeStore.t.rbac.unknownRole;
-  };
-
-  /**
-   * 关闭角色抽屉
-   * @returns {void}
-   */
-  closeRoleDrawer = (): void => {
-    this.roleDrawerVisible.value = false;
   };
 
   /**

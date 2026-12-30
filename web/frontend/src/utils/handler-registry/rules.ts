@@ -58,8 +58,8 @@ const buildCountdownDaysOptions = () => {
 
 /**
  * 创建规则表单的 handler 注册表
- * @description 将规则表单的所有动态逻辑集中注册，供 rule-form-drawer 和 playground 等场景复用。
- *              注意：不在此处调用 fetchWebhooks()，webhook 数据由 rules-model mounted 时统一加载，
+ * @description 将规则表单的所有动态逻辑集中注册，供 auto-form-playground 等场景复用。
+ *              注意：不在此处调用 fetchWebhooks()，webhook 数据由调用页面统一加载，
  *              避免 computed 中反复触发网络请求导致响应式死循环。
  * @returns HandlerRegistry 规则相关的 handler 注册表
  */

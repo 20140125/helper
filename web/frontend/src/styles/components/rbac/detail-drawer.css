@@ -1,0 +1,61 @@
+@import '@/styles/common.css';
+
+/* RBAC 权限 / 角色详情抽屉共用骨架：hero + 字段网格 + 补充说明区 */
+
+.rbac-detail__hero {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+}
+
+.rbac-detail__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  word-break: break-all;
+  color: var(--text-primary);
+}
+
+.rbac-detail__code {
+  display: inline-block;
+  margin-top: 12px;
+  font-family: monospace;
+  word-break: break-all;
+}
+
+.rbac-detail__desc {
+  margin: 14px 0 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.rbac-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  padding: 20px 0;
+}
+
+.rbac-detail__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.rbac-detail__section {
+  padding-top: 20px;
+  border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+}
+
+.rbac-detail__hint {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 768px) {
+  .rbac-detail__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

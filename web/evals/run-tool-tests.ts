@@ -831,6 +831,18 @@ test('tool-scope/一句话即可拿到祝福语写入与查询工具', () => {
   assert.ok(names.includes('query_greetings'), '同一轮应能查原文再写');
 });
 
+test('tool-scope/新股上市问题能拿到脚本取数工具', () => {
+  const fake: ToolImpl[] = ['trigger_script', 'query_knowledge'].map((name) => ({
+    name,
+    invoke: async () => ({ ok: true, data: {} }),
+  }));
+  const scoped = selectToolsByScenario(fake, '今天有哪些新股上市或申购？');
+  assert.ok(
+    scoped.tools.some((t) => t.name === 'trigger_script'),
+    '新股日历取数需要 trigger_script，问法不能落到 default 工具包',
+  );
+});
+
 /**
  * 主流程：跑用例 → 打印汇总 → 按失败数决定退出码
  * @returns {Promise<void>}

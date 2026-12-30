@@ -1,0 +1,62 @@
+@import "@/styles/common.css";
+@import "@/styles/scrollbar.css";
+
+/* 知识文档详情抽屉：hero + 元信息网格 + Markdown 正文区 */
+
+.knowledge-detail__hero {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+}
+
+.knowledge-detail__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  word-break: break-all;
+  color: var(--text-primary);
+}
+
+.knowledge-detail__code {
+  display: inline-block;
+  margin-top: 12px;
+  font-family: monospace;
+  word-break: break-all;
+}
+
+.knowledge-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  padding: 20px 0;
+}
+
+.knowledge-detail__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.knowledge-detail__section {
+  padding-top: 20px;
+  border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+}
+
+.knowledge-detail__content {
+  max-height: 60vh;
+  margin-top: 12px;
+  overflow: auto;
+}
+
+.knowledge-detail__content :deep(.markdown-preview-wrap) {
+  height: auto;
+}
+
+@media (max-width: 768px) {
+  .knowledge-detail__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .knowledge-detail__content {
+    max-height: 50vh;
+  }
+}

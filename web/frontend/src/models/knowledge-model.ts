@@ -2,18 +2,13 @@ import { computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef, ref }
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { KnowledgeService } from '@/services/knowledge-service';
-import { FormMode } from '@/constants/form';
 import { formatSize } from '@/utils/format';
 import type { TableColumn } from '@/types/table';
-import type {
-  KnowledgeDoc,
-  KnowledgeHit,
-  KnowledgeDocFormData,
-} from '@/types/knowledge';
+import type { KnowledgeDoc, KnowledgeHit } from '@/types/knowledge';
 
 /**
  * 知识库管理页面数据模型类
- * @description 管理知识文档的列表/新建/编辑/删除、索引重建与检索测试
+ * @description 管理知识文档的只读详情/导入/删除、索引重建与检索测试；文档正文的新建与修改统一由贾维斯承接
  */
 export class KnowledgeModel extends BaseModel {
   // ==============================
@@ -23,7 +18,7 @@ export class KnowledgeModel extends BaseModel {
   /**
    * 知识库服务实例
    * @type {KnowledgeService}
-   * @description 用于文档 CRUD、索引与检索接口调用
+   * @description 用于文档列表/导入/删除、索引与检索接口调用
    */
   service: KnowledgeService = new KnowledgeService();
 
@@ -39,25 +34,32 @@ export class KnowledgeModel extends BaseModel {
   docs: Ref<KnowledgeDoc[]> = ref([]);
 
   /**
-   * 文档编辑抽屉显隐状态
+   * 文档详情抽屉显隐状态
    * @type {Ref<boolean>}
-   * @description 控制新建/编辑文档抽屉的展开
+   * @description 控制文档只读详情抽屉的展开
    */
-  docDrawerVisible: Ref<boolean> = ref(false);
+  detailDrawerVisible: Ref<boolean> = ref(false);
 
   /**
-   * 当前正在编辑的文档
+   * 当前查看的文档元信息
    * @type {Ref<KnowledgeDoc | null>}
-   * @description 为 null 时表示新建态，非 null 时表示编辑态
+   * @description 关闭抽屉时清空，避免下次打开闪现旧数据
    */
-  editingDoc: Ref<KnowledgeDoc | null> = ref(null);
+  detailDoc: Ref<KnowledgeDoc | null> = ref(null);
 
   /**
-   * 文档编辑表单数据
-   * @type {Ref<KnowledgeDocFormData>}
-   * @description 抽屉内 AutoForm 的 v-model 绑定值
+   * 当前查看文档的 Markdown 正文
+   * @type {Ref<string>}
+   * @description 打开详情时按路径从服务端读取，供 Markdown 预览渲染
    */
-  docFormData: Ref<KnowledgeDocFormData> = ref({ name: '', content: '' });
+  detailContent: Ref<string> = ref('');
+
+  /**
+   * 文档正文读取中
+   * @type {Ref<boolean>}
+   * @description 抽屉先展示元信息，正文加载期间显示 loading
+   */
+  detailLoading: Ref<boolean> = ref(false);
 
   /**
    * 检索关键词
@@ -116,14 +118,6 @@ export class KnowledgeModel extends BaseModel {
     });
   }
 
-  /**
-   * 文档抽屉当前模式
-   * @returns {ComputedRef<FormMode>} 编辑态返回 Edit，否则返回 Create
-   */
-  get docFormMode(): ComputedRef<FormMode> {
-    return computed(() => (this.editingDoc.value ? FormMode.Edit : FormMode.Create));
-  }
-
   // ==============================
   // 公共方法
   // ==============================
@@ -151,66 +145,49 @@ export class KnowledgeModel extends BaseModel {
   };
 
   /**
-   * 打开新建文档抽屉
+   * 表格行点击
+   * @param {{ row: KnowledgeDoc }} context - TDesign 行点击事件上下文
+   * @returns {void}
    */
-  openCreateDoc = (): void => {
-    this.editingDoc.value = null;
-    this.docFormData.value = { name: '', content: '' };
-    this.docDrawerVisible.value = true;
+  onRowClick = (context: { row: KnowledgeDoc }): void => {
+    void this.openDocDetail(context.row);
   };
 
   /**
-   * 打开编辑文档抽屉
-   * @param {KnowledgeDoc} doc - 要编辑的文档
-   * @description 先从服务端读取正文再回填，避免只拿到元信息
+   * 打开文档详情抽屉
+   * @param {KnowledgeDoc} doc - 被点击的文档行
+   * @returns {Promise<void>} 正文读取完成
+   * @description 先展示列表已有的元信息，再按路径读取完整 Markdown 正文；切换文档时丢弃过期响应
    */
-  openEditDoc = async (doc: KnowledgeDoc): Promise<void> => {
-    if (doc.readonly) return;
+  openDocDetail = async (doc: KnowledgeDoc): Promise<void> => {
+    this.detailDoc.value = doc;
+    this.detailContent.value = '';
+    this.detailLoading.value = true;
+    this.detailDrawerVisible.value = true;
     try {
       const res = await this.service.fetchDocContent(doc.path);
-      this.editingDoc.value = doc;
-      this.docFormData.value = { name: doc.name, content: res.data.content };
-      this.docDrawerVisible.value = true;
-    } catch {
-      MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
-    }
-  };
-
-  /**
-   * 关闭文档编辑抽屉
-   */
-  closeDocDrawer = (): void => {
-    this.docDrawerVisible.value = false;
-    this.editingDoc.value = null;
-    this.docFormData.value = { name: '', content: '' };
-  };
-
-  /**
-   * 提交文档编辑表单
-   * @description 新建或覆盖文档；成功后关闭抽屉并刷新列表
-   */
-  submitDocForm = async (): Promise<void> => {
-    const form = this.docFormData.value;
-    if (!form.name?.trim() || !form.content?.trim()) {
-      MessagePlugin.warning(this.localeStore.t.common.required);
-      return;
-    }
-    this.pageLoading.value = true;
-    try {
-      if (this.editingDoc.value) {
-        await this.service.updateDoc(this.editingDoc.value.path, { content: form.content });
-        MessagePlugin.success(this.localeStore.t.common.updateSuccess);
-      } else {
-        await this.service.createDoc({ name: form.name.trim(), content: form.content });
-        MessagePlugin.success(this.localeStore.t.common.createSuccess);
+      if (this.detailDoc.value?.path === doc.path) {
+        this.detailContent.value = res.data.content;
       }
-      this.closeDocDrawer();
-      await this.loadOverview(true);
     } catch {
       MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
     } finally {
-      this.pageLoading.value = false;
+      if (this.detailDoc.value?.path === doc.path) {
+        this.detailLoading.value = false;
+      }
     }
+  };
+
+  /**
+   * 关闭文档详情抽屉
+   * @returns {void}
+   * @description 同步清空详情数据与正文，避免下次打开时闪现旧内容
+   */
+  closeDocDetail = (): void => {
+    this.detailDrawerVisible.value = false;
+    this.detailDoc.value = null;
+    this.detailContent.value = '';
+    this.detailLoading.value = false;
   };
 
   /**
@@ -320,6 +297,5 @@ export const useKnowledgeModel = () => {
   return {
     ...model,
     docColumns: model.docColumns,
-    docFormMode: model.docFormMode,
   };
 };

@@ -140,6 +140,7 @@ const runScriptSafely = async (
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
  *   - "现在跑一下生日提醒脚本"      → { script_name: 'birthday_reminder.sh', user_consent_phrase: '跑一下' }
  *   - "今天天气怎么样"              → { script_name: 'weather_card_gen.sh', user_consent_phrase: '今天天气怎么样' }
+ *   - "今天有新股上市吗"            → { script_name: 'ipo_calendar.sh', user_consent_phrase: '今天有新股上市吗' }
  *   - "有哪些脚本可以执行"          → {} （返回清单，不执行）
  */
 export const triggerScriptTool: ToolImplementation = {

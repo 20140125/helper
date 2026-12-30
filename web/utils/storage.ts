@@ -8,12 +8,13 @@ import { toDateText, normalizeDbDateTime } from '@/utils/database/datetime';
 /**
  * 读取自定义规则列表
  * @returns {Promise<Rule[]>} 规则列表
- * @description 直连 hp_custom_rules，webhookIds 来自 hp_rule_webhooks 关联行
+ * @description 直连 hp_custom_rules，webhookIds 来自 hp_rule_webhooks 关联行；
+ *   按 sort_order 返回拖拽排序后的展示顺序，同序号（含未排序的历史数据）按 id 兜底
  */
 export const readRules = async (): Promise<Rule[]> => {
   const rows = (await getPool().query<RowDataPacket[]>(
     `SELECT r.*, (SELECT GROUP_CONCAT(h.webhook_key) FROM hp_rule_webhooks w JOIN hp_webhooks h ON h.id = w.webhook_id WHERE w.rule_id = r.id) AS webhook_ids
-     FROM hp_custom_rules r ORDER BY r.id`,
+     FROM hp_custom_rules r ORDER BY r.sort_order, r.id`,
   ))[0];
   return rows.map((row) => ({
     id: String(row.rule_key), name: String(row.name ?? ''), type: String(row.type),
@@ -37,30 +38,32 @@ export const readRules = async (): Promise<Rule[]> => {
  *   last_triggered_at 只由守护进程的单条 UPDATE 维护，整份覆盖不回写，避免防重失效；
  *   created_at / updated_at / last_triggered_at 经 normalizeDbDateTime 归一，空串与非法文本写 NULL，
  *   避免 MySQL 严格模式报 Incorrect datetime value。
- *   调用方若传入局部数组会删掉其它规则，请勿传增量。
+ *   调用方若传入局部数组会删掉其它规则，请勿传增量；
+ *   数组顺序即展示顺序，按下标写入 sort_order，拖拽排序因此可跨刷新保留。
  */
 export const writeRules = async (rules: Rule[]): Promise<void> => {
   const list = Array.isArray(rules) ? rules : [];
   const conn = await getPool().getConnection();
   try {
     await conn.beginTransaction();
-    for (const rule of list) {
+    for (const [sortOrder, rule] of list.entries()) {
       if (!rule?.id) continue;
       await conn.execute(
         `INSERT INTO hp_custom_rules
          (rule_key, name, type, condition_value, time, message, template_id, enabled,
-          created_at, updated_at, last_triggered_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          created_at, updated_at, last_triggered_at, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE name = VALUES(name), type = VALUES(type),
            condition_value = VALUES(condition_value), time = VALUES(time),
            message = VALUES(message), template_id = VALUES(template_id),
-           enabled = VALUES(enabled), updated_at = VALUES(updated_at)`,
+           enabled = VALUES(enabled), updated_at = VALUES(updated_at),
+           sort_order = VALUES(sort_order)`,
         [String(rule.id), String(rule.name ?? ''), String(rule.type ?? 'daily'),
           String(rule.condition ?? ''), String(rule.time ?? '09:00'), String(rule.message ?? ''),
           rule.template_id ?? null, rule.enabled === false ? 0 : 1,
           normalizeDbDateTime(rule.created_at) ?? formatDate(),
           normalizeDbDateTime(rule.updated_at) ?? formatDate(),
-          normalizeDbDateTime(rule.lastTriggeredAt)],
+          normalizeDbDateTime(rule.lastTriggeredAt), sortOrder],
       );
     }
 

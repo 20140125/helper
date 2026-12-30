@@ -8,7 +8,7 @@
     :items="group.items"
     :columns="columns"
     row-key="code"
-    :bordered="true"
+    @row-click="$emit('row-click', $event)"
   >
       <!-- 权限码列 -->
       <template #code="{ row }">
@@ -30,23 +30,6 @@
         <span v-if="!asPerm(row).route" class="perm-route-empty muted-caption">—</span>
         <code v-else class="perm-route">{{ asPerm(row).route }}</code>
       </template>
-
-      <!-- 操作列 -->
-      <template #actions="{ row }">
-        <t-button
-          v-if="canEdit"
-          variant="text"
-          theme="primary"
-          size="medium"
-          style="cursor: pointer;"
-          @click="emit('edit', asPerm(row))"
-        >
-          <template v-if="isMobile" #icon>
-            <t-icon name="edit" size="16px" />
-          </template>
-          <template v-if="!isMobile">{{ t.rbac.btnEdit }}</template>
-        </t-button>
-      </template>
   </group-table-panel>
 </template>
 
@@ -57,9 +40,9 @@ import type { Locale } from '@/types/locale';
 import type { PermissionGroup, PermissionMeta } from '@/types/rbac';
 import type { TableRowData } from 'tdesign-vue-next';
 
-const emit = defineEmits<{
-  /** 点击编辑按钮，回传当前行数据 */
-  (e: 'edit', row: PermissionMeta): void;
+defineEmits<{
+  /** 点击表格行，透传 TDesign 行事件上下文 */
+  (e: 'row-click', context: TableRowData): void;
 }>();
 
 defineProps<{
@@ -69,10 +52,6 @@ defineProps<{
   group: PermissionGroup;
   /** t-table 列定义（外部组装好的列描述符，仅含元信息：colKey/title/width 等） */
   columns: TableColumn[];
-  /** 当前用户是否拥有编辑权限（控制操作列按钮显隐） */
-  canEdit: boolean;
-  /** 是否移动端布局（控制操作列按钮形态：图标 vs 文字） */
-  isMobile: boolean;
 }>();
 
 /**

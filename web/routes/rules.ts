@@ -92,7 +92,7 @@ router.post('/', async (req, res) => {
  * @route PUT /rules/order
  * @param {string[]} req.body.ids - 按目标顺序排列的规则 ID 列表
  * @returns {{ ok: boolean, rules: Rule[] }} 重排后的完整规则列表
- * @description 拖拽排序后整体持久化（存储为数组，顺序即展示顺序）；
+ * @description 拖拽排序后整体持久化（writeRules 按数组下标写 sort_order，读列表时按该列排序）；
  *              必须注册在 PUT /:id 之前，否则 order 会被当作规则 ID；
  *              未出现在 ids 中的规则（并发新增）追加到末尾，绝不丢弃
  */

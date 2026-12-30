@@ -36,8 +36,9 @@ fi
 
 # 平表行 → 旧版规则数组（供下面各 python3 原样复用）
 # DATE_FORMAT 把 DATETIME 投影回带 T 的格式，保证防重与触发窗口解析不变
+# ORDER BY sort_order, id 与 Web 页拖拽排序一致，数组顺序即触发顺序；同序号按 id 兜底
 get_rules_json() {
-    db_query "SELECT r.rule_key, r.name, r.type, r.condition_value, r.time, r.message, r.template_id, r.enabled, r.created_at, r.updated_at, DATE_FORMAT(r.last_triggered_at, '%Y-%m-%dT%H:%i:%S') AS last_triggered_at, (SELECT GROUP_CONCAT(h.webhook_key) FROM hp_rule_webhooks w JOIN hp_webhooks h ON h.id = w.webhook_id WHERE w.rule_id = r.id) AS webhook_ids FROM hp_custom_rules r ORDER BY r.id" | python3 -c '
+    db_query "SELECT r.rule_key, r.name, r.type, r.condition_value, r.time, r.message, r.template_id, r.enabled, r.created_at, r.updated_at, DATE_FORMAT(r.last_triggered_at, '%Y-%m-%dT%H:%i:%S') AS last_triggered_at, (SELECT GROUP_CONCAT(h.webhook_key) FROM hp_rule_webhooks w JOIN hp_webhooks h ON h.id = w.webhook_id WHERE w.rule_id = r.id) AS webhook_ids FROM hp_custom_rules r ORDER BY r.sort_order, r.id" | python3 -c '
 import json, sys
 out = []
 for r in json.load(sys.stdin):

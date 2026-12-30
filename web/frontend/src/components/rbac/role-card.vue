@@ -3,6 +3,7 @@
     :title="role.name"
     :locked="isLocked"
     :locked-text="t.rbac.superAdminLocked"
+    @click="$emit('view')"
   >
     <template #avatar>
       <t-icon name="user-setting" size="18px" />
@@ -66,40 +67,10 @@
         <span>{{ t.rbac.updatedAt(role.updated_at) }}</span>
       </div>
     </template>
-
-    <!-- 操作区：编辑只有一个入口；删除为独立动作 -->
-    <template #actions>
-      <div class="entity-card__action-group" :title="canEditRole ? '' : t.menu.forbidden">
-        <div class="entity-card__action-main">
-          <t-button
-            variant="outline"
-            theme="primary"
-            size="small"
-            block
-            :disabled="!canEditRole"
-            :aria-label="`${t.rbac.drawerEditRole} - ${role.name}`"
-            @click="$emit('edit')"
-          >
-            <template #icon><t-icon name="edit" /></template>
-            {{ t.rbac.drawerEditRole }}
-          </t-button>
-        </div>
-        <confirm-icon-button
-          v-if="!role.builtin"
-          :content="t.rbac.deleteRoleConfirm"
-          variant="outline"
-          :disabled="!canEditRole"
-          :aria-label="`${t.common.delete} - ${role.name}`"
-          :label="t.common.delete"
-          @confirm="$emit('delete')"
-        />
-      </div>
-    </template>
   </entity-card-layout>
 </template>
 
 <script setup lang="ts">
-import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
 import EntityCardLayout from '@/components/common/entity-card-layout.vue';
 import { computed } from 'vue';
 import type { Locale } from '@/types/locale';
@@ -110,10 +81,6 @@ const props = defineProps<{
   t: Locale;
   /** 角色配置 */
   role: RoleConfig;
-  /** 当前用户是否为超管 */
-  isSuperAdmin: boolean;
-  /** 是否允许编辑 */
-  canEdit: boolean;
   /** 权限元数据列表（用于将权限码翻译为显示名） */
   permissionMetas: PermissionMeta[];
   /** 全量权限数量（用于计算占比与进度条） */
@@ -121,19 +88,14 @@ const props = defineProps<{
 }>();
 
 defineEmits<{
-  /** 编辑当前角色 */
-  (e: 'edit'): void;
-  /** 删除当前角色 */
-  (e: 'delete'): void;
+  /** 点击卡片查看当前角色详情 */
+  (e: 'view'): void;
 }>();
 
 const maxDisplayCount = 8;
 
 /** 是否为系统超管角色（唯一不可修改的内置角色） */
 const isLocked = computed(() => props.role.id === 'super_admin');
-
-/** 当前账号是否具备角色编辑权限 */
-const canEditRole = computed(() => props.isSuperAdmin && props.canEdit && !isLocked.value);
 
 const displayPermissions = computed(() =>
   props.role.permissions.slice(0, maxDisplayCount),

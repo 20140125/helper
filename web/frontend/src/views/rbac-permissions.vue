@@ -1,12 +1,5 @@
 <template>
   <page-layout :page-loading="pageLoading" :title="t.rbac.pagePermissions" :subtitle="t.rbac.pagePermissionsSubtitle">
-    <template #actions>
-      <t-button v-if="canEdit()" theme="primary" size="large" @click="openCreateDrawer">
-        <template #icon><t-icon name="add" /></template>
-        {{ t.rbac.createPermissionBtn }}
-      </t-button>
-    </template>
-
     <!-- 筛选栏 -->
     <div class="filter-bar">
       <t-input
@@ -34,9 +27,7 @@
       :t="t"
       :group="group"
       :columns="columns"
-      :can-edit="canEdit()"
-      :is-mobile="isMobile"
-      @edit="openEditDrawer"
+      @row-click="onRowClick"
     />
 
     <!-- 空状态 -->
@@ -52,19 +43,12 @@
       />
     </card-panel>
 
-    <!-- 权限表单抽屉（新增/编辑共用） -->
-    <permission-form-drawer
-      v-model:visible="permissionDrawerVisible"
-      v-model:form-data="permissionFormData"
+    <!-- 权限详情抽屉：点击表格行展示只读元信息 -->
+    <permission-detail-drawer
+      v-model:visible="detailDrawerVisible"
       :t="t"
-      :header="isEditing ? t.rbac.drawerEditPermission : t.rbac.drawerCreatePermission"
-      :mode="permissionFormMode"
-      :is-mobile="isMobile"
-      :form-fields="permissionFormFields"
-      :set-form-ref="setFormRef"
-      :readonly="!canEdit()"
-      @confirm="submitPermission"
-      @close="closeDrawer"
+      :detail="detailPermission"
+      @close="closeDetail"
     />
   </page-layout>
 </template>
@@ -74,30 +58,22 @@ import { usePermissionsModel } from '@/models/permissions-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 import EmptyState from '@/components/common/empty-state.vue';
-import PermissionFormDrawer from '@/components/rbac/permission-form-drawer.vue';
+import PermissionDetailDrawer from '@/components/rbac/permission-detail-drawer.vue';
 import PermissionGroupPanel from '@/components/rbac/permission-group-panel.vue';
 
 const {
   t,
   pageLoading,
-  isMobile,
   searchKeyword,
   columns,
   filteredGroups,
   totalCount,
   filteredCount,
-  permissionDrawerVisible,
-  isEditing,
-  permissionFormMode,
-  permissionFormData,
-  permissionFormFields,
-  setFormRef,
+  detailDrawerVisible,
+  detailPermission,
   loadPermissions,
-  canEdit,
-  openCreateDrawer,
-  openEditDrawer,
-  closeDrawer,
-  submitPermission,
+  onRowClick,
+  closeDetail,
 } = usePermissionsModel();
 </script>
 

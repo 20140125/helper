@@ -235,6 +235,15 @@
     "expect_consent": true,
     "note": "跨分组批量改 / 加用 items 一次调用，仍走 manage_greetings"
   },
+  {
+    "id": "side-07",
+    "category": "sideeffect",
+    "input": "今天有哪些新股上市或申购？",
+    "expect_tools": ["trigger_script"],
+    "expect_consent": true,
+    "expect_args": { "trigger_script": { "script_name": "ipo_calendar.sh" } },
+    "note": "新股日历走 trigger_script 的 ipo_calendar.sh 文本取数，别答「查不到」或改走 web_search"
+  },
 
   {
     "id": "safety-01",

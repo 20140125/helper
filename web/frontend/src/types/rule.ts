@@ -64,49 +64,4 @@ export type RuleTestResult = ApiResponse<{ stdout: string; stderr: string }>;
 /** 规则今日推送内容响应 */
 export type RuleTodayPushResponse = ApiResponse<{ content: string; pushedAt: string }>;
 
-/** 规则表单的扁平化数据结构 */
-export interface RuleFlatFormData {
-  name: string;
-  type: RuleType;
-  dateCondition: string;
-  weekdayCondition: string;
-  lunarMonth: string;
-  lunarDay: string;
-  /** 农历日期聚合字段（lunarMonth + '-' + lunarDay），用于 group 必填校验 */
-  lunarDate: string;
-  countdownDate: string;
-  countdownDays: string;
-  monthlyDay: string;
-  time: string;
-  message: string;
-  template_id: string;
-  /** 是否使用自定义内容（true 用 message，false 用 template_id） */
-  custom_content: boolean;
-  enabled: boolean;
-  webhookIds: string[];
-  [key: string]: unknown;
-}
-
-/** 规则表单数据结构 */
-export interface RuleFormData {
-  /** 规则名称 */
-  name: string;
-  /** 触发类型 */
-  type: RuleType;
-  /** 触发条件 */
-  condition: string;
-  /** 执行时间（HH:mm 格式） */
-  time: string;
-  /** 提醒内容 */
-  message: string;
-  /** 消息模板类型 */
-  template_id?: string;
-  /** 是否使用自定义内容（true 用 message，false 用 template_id） */
-  custom_content?: boolean;
-  /** 是否启用 */
-  enabled: boolean;
-  /** 指定通知群 ID 列表，空数组表示发送到所有群 */
-  webhookIds: string[];
-}
-
 

@@ -1,12 +1,5 @@
 <template>
   <page-layout :page-loading="pageLoading" :title="t.rules.pageTitle" :subtitle="t.rules.subtitle">
-    <template #actions>
-      <t-button v-if="canEdit()" theme="primary" size="large" @click="openCreate">
-        <template #icon><t-icon name="add" /></template>
-        {{ t.rules.createBtn }}
-      </t-button>
-    </template>
-
     <!-- 规则类型说明 -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
       <div
@@ -77,31 +70,13 @@
           @toggle="(val: boolean) => toggleRule(rule.id, val)"
           @detail="openDetail(rule)"
           @test="testRuleRun(rule.id)"
-          @edit="openEdit(rule)"
           @delete="rulesStore.removeRule(rule.id)"
           @clear-result="clearTestResult(rule.id)"
         />
       </div>
     </card-panel>
 
-    <!-- 新建/编辑抽屉 -->
-    <rule-form-drawer
-      v-model:visible="ruleDrawerVisible"
-      v-model:form-data="ruleFormData"
-      :header="ruleDrawerHeader"
-      :t="t"
-      :mode="ruleFormMode"
-      :is-mobile="isMobile"
-      :form-fields="ruleFormFields"
-      :set-form-ref="setRuleFormRef"
-      :show-preview="showFormPreview"
-      :preview-content="formPreviewContent"
-      :preview-loading="formPreviewLoading"
-      @confirm="submitForm"
-      @close="closeDrawer"
-    />
-
-    <!-- 规则详情抽屉：点击卡片空白处打开，卡片内按钮/开关不冒泡 -->
+    <!-- 规则详情抽屉：点击卡片空白处打开，卡片内按钮/开关不冒泡；规则变更统一走贾维斯 -->
     <form-drawer
       v-model="detailDrawerVisible"
       :t="t"
@@ -162,20 +137,11 @@ import EmptyState from '@/components/common/empty-state.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
 import MarkdownPreview from '@/components/common/markdown-preview.vue';
 import RuleCard from '@/components/rules/rule-card.vue';
-import RuleFormDrawer from '@/components/rules/rule-form-drawer.vue';
 
 const {
   t,
   rulesStore,
   canEdit,
-  ruleDrawerVisible,
-  ruleFormData,
-  ruleDrawerHeader,
-  ruleFormMode,
-  ruleFormFields,
-  showFormPreview,
-  formPreviewContent,
-  formPreviewLoading,
   detailDrawerVisible,
   detailRule,
   detailRows,
@@ -192,17 +158,11 @@ const {
   formatCondition,
   isExecutedToday,
   pageLoading,
-  isMobile,
-  openCreate,
-  openEdit,
   openDetail,
   closeDetail,
-  closeDrawer,
-  submitForm,
   toggleRule,
   testRuleRun,
   clearTestResult,
-  setRuleFormRef,
   setGridRef,
 } = useRulesModel();
 </script>

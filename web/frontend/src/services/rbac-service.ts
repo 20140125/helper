@@ -1,14 +1,10 @@
 import { BaseService } from './base-service';
 import type {
   RbacRolesResponse,
-  RbacUsersResponse, 
-  RbacPermissionsResponse, 
-  RoleResponse, 
-  UserRoleResponse, 
-  PermissionResponse, 
-  PermissionMeta,
+  RbacUsersResponse,
+  RbacPermissionsResponse,
+  UserRoleResponse,
 } from '@/types/rbac';
-import type { Permission } from '@/types/permission';
 
 // ==============================
 // Service 类
@@ -63,55 +59,6 @@ export class RbacService extends BaseService {
   };
 
   /**
-   * 新增角色
-   * @param {string} name - 角色名称
-   * @param {string} description - 角色描述
-   * @param {Permission[]} permissions - 权限码列表
-   * @returns {Promise<RoleResponse>} 创建后的角色响应
-   * @description 创建一个新角色并绑定指定权限码集合
-   * @example
-   * const service = new RbacService();
-   * const result = await service.createRole('管理员', '系统管理员角色', ['user:read', 'user:write']);
-   * console.log('创建的角色:', result);
-   */
-  createRole = async (name: string, description: string, permissions: Permission[]): Promise<RoleResponse> => {
-    return this.post<RoleResponse>('/rbac/roles', { name, description, permissions });
-  };
-
-  /**
-   * 更新角色
-   * @param {string} id - 角色 ID
-   * @param {{ name?: string; description?: string; permissions?: Permission[] }} payload - 更新内容（部分字段可选）
-   * @returns {Promise<RoleResponse>} 更新后的角色响应
-   * @description 按 ID 部分更新角色信息（名称/描述/权限码集合）
-   * @example
-   * const service = new RbacService();
-   * const result = await service.updateRole('role-123', { name: '超级管理员', permissions: ['user:read', 'user:write'] });
-   * console.log('更新的角色:', result);
-   */
-  updateRole = async (id: string, payload: {
-    name?: string;
-    description?: string;
-    permissions?: Permission[];
-  }): Promise<RoleResponse> => {
-    return this.put<RoleResponse>(`/rbac/roles/${id}`, payload);
-  };
-
-  /**
-   * 删除角色
-   * @param {string} id - 角色 ID
-   * @returns {Promise<UserRoleResponse>} 删除操作响应
-   * @description 按 ID 删除指定角色，后端会一并清理该角色下的用户绑定关系
-   * @example
-   * const service = new RbacService();
-   * const result = await service.deleteRole('role-123');
-   * console.log('删除响应:', result);
-   */
-  deleteRole = async (id: string): Promise<UserRoleResponse> => {
-    return this.del<UserRoleResponse>(`/rbac/roles/${id}`);
-  };
-
-  /**
    * 修改用户角色
    * @param {string} email - 用户邮箱
    * @param {string} roleId - 角色 ID
@@ -124,48 +71,6 @@ export class RbacService extends BaseService {
    */
   updateUserRole = async (email: string, roleId: string): Promise<UserRoleResponse> => {
     return this.put<UserRoleResponse>(`/rbac/users/${encodeURIComponent(email)}/role`, { roleId });
-  };
-
-  /**
-   * 新增权限
-   * @param {PermissionMeta} payload - 权限信息
-   * @returns {Promise<PermissionResponse>} 创建权限响应
-   * @description 创建一条新权限元数据，code 为唯一权限码
-   * @example
-   * const service = new RbacService();
-   * const result = await service.createPermission({
-   *   code: 'user:read',
-   *   group_id: 'user',
-   *   group_name: '用户管理',
-   *   label: '读取用户',
-   *   description: '允许读取用户信息',
-   *   type: 'menu'
-   * });
-   * console.log('创建响应:', result);
-   */
-  createPermission = async (payload: PermissionMeta): Promise<PermissionResponse> => {
-    return this.post<PermissionResponse>('/rbac/permissions', payload);
-  };
-
-  /**
-   * 更新权限
-   * @param {string} code - 权限码（唯一标识）
-   * @param {Omit<PermissionMeta, 'code'>} payload - 更新内容（不含 code，code 由路径参数指定）
-   * @returns {Promise<PermissionResponse>} 更新后的权限响应
-   * @description 按权限码更新元数据（不可修改 code 本身，仅可改分组/描述/路由等）
-   * @example
-   * const service = new RbacService();
-   * const result = await service.updatePermission('user:read', {
-   *   group_id: 'user',
-   *   group_name: '用户管理',
-   *   label: '读取用户',
-   *   description: '允许读取用户信息',
-   *   type: 'menu'
-   * });
-   * console.log('更新响应:', result);
-   */
-  updatePermission = async (code: string, payload: Omit<PermissionMeta, 'code'>): Promise<PermissionResponse> => {
-    return this.put<PermissionResponse>(`/rbac/permissions/${encodeURIComponent(code)}`, payload);
   };
 }
 

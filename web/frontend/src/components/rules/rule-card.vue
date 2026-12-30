@@ -93,11 +93,6 @@
             <template #icon><t-icon name="play-circle" /></template>
           </t-button>
         </t-tooltip>
-        <t-tooltip :content="t.common.edit">
-          <t-button variant="text" size="medium" @click="$emit('edit')">
-            <template #icon><t-icon name="edit" /></template>
-          </t-button>
-        </t-tooltip>
         <confirm-icon-button
           :content="t.rules.deleteConfirm"
           :tooltip="t.common.delete"
@@ -157,7 +152,7 @@ withDefaults(defineProps<{
   testing?: boolean;
   /** 脚本执行结果（传入后在卡片底部展开） */
   result?: ScriptResultBase | null;
-  /** 是否显示操作按钮（启停开关、测试、编辑、删除，权限控制） */
+  /** 是否显示操作按钮（启停开关、测试、删除与拖拽把手，权限控制） */
   showActions?: boolean;
 }>(), {
   icon: '📅',
@@ -187,8 +182,6 @@ defineEmits<{
   (e: 'toggle', val: boolean): void;
   /** 点击测试按钮 */
   (e: 'test'): void;
-  /** 点击编辑按钮 */
-  (e: 'edit'): void;
   /** 点击删除按钮（已走 popconfirm 确认） */
   (e: 'delete'): void;
   /** 清除脚本执行结果 */

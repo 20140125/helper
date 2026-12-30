@@ -44,7 +44,7 @@ INSERT IGNORE INTO `hp_nav_groups` (group_key, label_key, icon, sort_order, enab
 
 INSERT IGNORE INTO `hp_nav_items` (route_name, path, label_key, label_zh, icon, group_key, in_menu, sort_order, permission_code, super_admin_only, description, covered_by_tools, enabled) VALUES
   ('dashboard', '/dashboard', 'menu.dashboard', '仪表盘', 'dashboard', 'overview', 1, 10, 'dashboard:view', 0, '守护进程 / Web 服务状态、服务器时间、规则与缓存概览，可启停守护进程', '[\"query_system_status\",\"query_service_status\",\"manage_service\"]', 1),
-  ('rules', '/rules', 'menu.rules', '定时提醒', 'filter', 'features', 0, 20, 'rules:view', 0, '定时提醒规则的增删改与测试触发', '[\"query_rules\",\"create_rule\",\"manage_rule\"]', 1),
+  ('rules', '/rules', 'menu.rules', '定时提醒', 'filter', 'features', 0, 20, 'rules:view', 0, '只读查看定时提醒规则与当日推送正文，支持启停/测试/删除/拖拽排序；规则新增与修改统一由贾维斯工具维护', '[\"query_rules\",\"create_rule\",\"manage_rule\"]', 1),
   ('logs', '/logs', 'menu.logs', '运行日志', 'file-paste', 'operations', 0, 30, 'logs:view', 0, '运行日志记录表格：分页、筛选，点击单条查看日志详情', '[\"query_logs\",\"manage_logs\"]', 1),
   ('config', '/config', 'menu.config', '系统配置', 'setting', 'features', 0, 40, 'config:view', 0, '维护 hp_env_config 运行时配置、管理企业微信机器人与 AI 模型配置', '[\"query_config\",\"update_config\",\"query_webhooks\",\"manage_webhook\"]', 1),
   ('message-templates', '/message-templates', 'menu.messageTemplates', '消息模板', 'chat', 'features', 0, 50, 'templates:view', 0, '推送消息模板的增删改与预览', '[\"query_message_templates\"]', 1),
@@ -56,7 +56,7 @@ INSERT IGNORE INTO `hp_nav_items` (route_name, path, label_key, label_zh, icon, 
   ('ai-cost', '/ai-cost', 'menu.aiCost', 'AI 成本看板', 'chart-bubble', 'operations', 1, 120, 'ai-chat:view', 0, '按天 / 模型 / 工具三个维度聚合 LLM 调用成本与耗时', '[]', 1),
   ('ai-chat-admin', '/ai-chat-admin', 'menu.aiChatAdmin', 'AI 回话分析', 'chat-message', 'operations', 1, 130, 'ai-chat:view', 0, '', '[]', 1),
   ('ai-models', '/ai-models', 'menu.aiModels', 'AI 模型配置', 'robot', 'features', 1, 140, 'ai-models:view', 1, '', '[]', 1),
-  ('knowledge', '/knowledge', 'menu.knowledgeBase', '知识库管理', 'book', 'features', 1, 150, 'knowledge-base:view', 0, '', '[]', 1),
+  ('knowledge', '/knowledge', 'menu.knowledgeBase', '知识库管理', 'book', 'features', 0, 150, 'knowledge-base:view', 0, '只读查看知识文档、检索测试与重建索引；文档新建/编辑/删除/导入统一由贾维斯工具维护', '["query_knowledge","query_knowledge_docs","manage_knowledge"]', 1),
   ('database', '/database', 'menu.database', '数据库管理', 'server', 'operations', 1, 160, 'database:view', 1, '查看 MySQL 连接状态、库表结构与数据预览，执行 SQL，并用 helper_database.sql 重建全库（仅超级管理员）', '[]', 1),
   ('i18n-messages', '/i18n-messages', 'menu.i18nMessages', '语言包管理', 'file-code', 'operations', 1, 170, '', 0, '浏览 hp_i18n_messages 中的中英文案（所有登录用户可查看），超管可编辑并让前端语言包立即生效', '[]', 1),
   ('external-data', '/external-data', 'menu.externalData', '外部数据', 'server', 'operations', 1, 180, 'cache:view', 0, '浏览定时抓取写入的最终结果：按数据源 / 榜单 / 时间槽查看批次与条目，可删除整批', '[]', 1),

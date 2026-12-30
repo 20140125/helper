@@ -15,8 +15,6 @@ import {
   createConfigHandlers,
   createRbacHandlers,
   createApiManagementHandlers,
-  createGreetingsHandlers,
-  createReminderQuotesHandlers,
   mergeHandlerRegistries,
 } from '@/utils/handler-registry';
 import { BaseModel } from '@/models/base-model';
@@ -228,8 +226,6 @@ export class AutoFormPlaygroundModel extends BaseModel {
       getCategoryOptions: () =>
         this.apiCategories.value.map((c) => ({ label: c.name, value: c.category_key })),
     }),
-    createGreetingsHandlers(),
-    createReminderQuotesHandlers(),
     this.templatesStore.createHandlers(),
   ));
 

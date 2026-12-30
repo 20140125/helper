@@ -26,6 +26,7 @@ normalize_keyword() {
 }
 
 # 读取 hp_custom_rules 中所有 enabled=true 的规则，输出 "<归一化name>\t<id>\t<原始name>"
+# 按 sort_order, id 读取，与 Web 页拖拽排序一致；同序号按 id 兜底
 # 静默降级：规则表无数据 / 数据库不可用 / jq 不可用时，输出空（不会报错，退化为"只有静态关键字"）
 # 注意：本函数可能被 lookup_script 频繁调用（每次关键字路由都会走一次），因此
 #   日志只记录"异常降级"和"首次读取"，避免刷屏。首次读取的统计由调用方打印。
@@ -41,7 +42,7 @@ read_custom_rule_entries() {
             log_warn "jq 不可用，跳过 custom_rules.json 解析（动态关键字将为空）"
         return 0
     fi
-    db_query "SELECT rule_key AS id, name, enabled FROM hp_custom_rules ORDER BY id" | jq -r '.[] | select(.enabled == 1) | [.name, .id] | @tsv' 2>/dev/null \
+    db_query "SELECT rule_key AS id, name, enabled FROM hp_custom_rules ORDER BY sort_order, id" | jq -r '.[] | select(.enabled == 1) | [.name, .id] | @tsv' 2>/dev/null \
         | while IFS=$'\t' read -r name id; do
             [[ -n "$name" && -n "$id" ]] || continue
             local norm

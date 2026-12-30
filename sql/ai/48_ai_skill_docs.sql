@@ -1873,7 +1873,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - `source: auto` 只是「是否含中文字符」的二选一判断，不是真实语种识别；日/韩/法文等会误判为 `en`，需显式指定 `source`。
 - 译文可能包含接口限额警告，命中时工具返回 `ok:false`，不要把警告当译文展示。
 - 语言码无白名单校验，写错会由接口返回无结果，如实反馈。', '{"type":"object","required":["text"],"properties":{"text":{"type":"string","description":"待翻译内容（≤500 字符）"},"source":{"type":"string","description":"源语言代码，默认 auto（自动识别）"},"target":{"type":"string","description":"目标语言代码，默认 zh-CN（英文填 en）"}}}', '["cache:view"]', 1, 0),
-  ('trigger_script', '执行 `scripts/` 下的 `.sh` 脚本取数，只返回文本内容、不生图，不传 `script_name` 返回清单。「今天天气怎么样 / 查一下热搜」时用；只列清单用 `list_scripts`，定时需求用 `create_rule`。执行时 `script_name`、`user_consent_phrase` 必填，还需 `trigger:*:edit` 或 `skill-map:edit`。', 'action', '["trigger_script"]', '# trigger_script
+  ('trigger_script', '执行 `scripts/` 下的 `.sh` 脚本取数，只回文本、不生图，不传 `script_name` 返回清单。「今天天气怎么样 / 今天有新股上市吗」时用（新股走 `ipo_calendar.sh`）；只列清单用 `list_scripts`，定时需求用 `create_rule`。执行需 `user_consent_phrase` 与 `trigger:*:edit`。', 'action', '["trigger_script"]', '# trigger_script
 
 执行 `scripts/` 与 `scripts/tools/` 下的 `.sh` 脚本取数，是脚本执行与取数的唯一入口；不传 `script_name` 时只读返回清单。
 
@@ -1882,6 +1882,7 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 - 需要脚本取数后用正常文字内容作答（工具只回显数据文本，不生成图片卡片）；
 - 不确定有哪些脚本可跑时先取清单。
 - 要当日 A 股收盘数据 / 收盘复盘 → `script_name: a_share_close.sh`，用返回的快照生成复盘正文（不推送企微，正文超字符限制）。
+- 要今日新股申购 / 公布中签 / 上市名单 → `script_name: ipo_calendar.sh`，stdout 即播报正文；无事件时 stdout 为空，答「今日无新股事件」，别当失败。
 
 ## 何时不用
 - 纯查询用 `query_config`、`query_logs`、`query_rules` 等只读工具；
@@ -1909,7 +1910,8 @@ Web 服务运行状态只读快照：并发取两段进程状态并给 `running`
 
 ## 注意事项
 - 副作用工具，Schema 权限码 `trigger:view` 只决定可见性；执行另需 `trigger:*:edit` 或 `skill-map:edit`。
-- 工具脚本强制文本模式：不渲染 PNG、不入库 `hp_card_images`、不返回 `image_url`；用户要图片时如实说明只提供文字内容。', '{"type":"object","properties":{"script_name":{"type":"string","description":"脚本名（不含路径），如 birthday_reminder.sh / weather_card_gen.sh；不传则返回可用脚本清单"},"user_consent_phrase":{"type":"string","description":"执行时必填：从用户原话中摘录、能体现执行意图的短语，禁止编造"},"args":{"type":"array","items":{"type":"string"},"maxItems":8,"description":"可选：脚本位置参数，仅当脚本需要入参时传（如二维码内容、图表 JSON）"}}}', '["trigger:view"]', 1, 0),
+- 工具脚本强制文本模式：不渲染 PNG、不入库 `hp_card_images`、不返回 `image_url`；用户要图片时如实说明只提供文字内容。
+- `ipo_calendar.sh` 在文本模式下只回显正文、不推送企微；每日 09:10 定时播报由 `create_rule` 的规则负责，别在对话里重复调 `send_wecom_message`。', '{"type":"object","properties":{"script_name":{"type":"string","description":"脚本名（不含路径），如 birthday_reminder.sh / weather_card_gen.sh；不传则返回可用脚本清单"},"user_consent_phrase":{"type":"string","description":"执行时必填：从用户原话中摘录、能体现执行意图的短语，禁止编造"},"args":{"type":"array","items":{"type":"string"},"maxItems":8,"description":"可选：脚本位置参数，仅当脚本需要入参时传（如二维码内容、图表 JSON）"}}}', '["trigger:view"]', 1, 0),
   ('update_api_item_doc', '把审批通过的 Markdown 说明写回 `hp_api_items.doc_markdown`。为接口补说明走审批时用；查 `item_key` 用 `list_apis`。`item_key`、`doc_markdown` 必填，首字符须为 `#`、≤65536 字节；属 `MUTATION_TOOLS`，须超管通过后执行，需 `api-management:edit`。', 'mutation', '["update_api_item_doc"]', '# update_api_item_doc
 
 把审批通过的 Markdown 说明写回 `hp_api_items.doc_markdown`，只更新文档列与 `updated_at`；用于给接口补使用说明。
@@ -2100,5 +2102,21 @@ SET `content` = REPLACE(
       '$.properties.group.description', '单条写入时的分组；给 id 时可省略；items 元素未给 group 时作为公共分组')
 WHERE `name` = 'manage_greetings'
   AND `content` LIKE '%元素字段与顶层单条参数一致%';
+
+-- trigger_script：补齐新股日历取数入口，同步存量说明书的索引与正文
+-- 只命中含收盘快照旧文案且尚无新股日历的行，管理页人工改过的不覆盖；重复执行无副作用
+UPDATE `hp_ai_skill_docs`
+SET `description` = REPLACE(`description`,
+      '执行 `scripts/` 下的 `.sh` 脚本取数，只返回文本内容、不生图，不传 `script_name` 返回清单。「今天天气怎么样 / 查一下热搜」时用；只列清单用 `list_scripts`，定时需求用 `create_rule`。执行时 `script_name`、`user_consent_phrase` 必填，还需 `trigger:*:edit` 或 `skill-map:edit`。',
+      '执行 `scripts/` 下的 `.sh` 脚本取数，只回文本、不生图，不传 `script_name` 返回清单。「今天天气怎么样 / 今天有新股上市吗」时用（新股走 `ipo_calendar.sh`）；只列清单用 `list_scripts`，定时需求用 `create_rule`。执行需 `user_consent_phrase` 与 `trigger:*:edit`。'),
+    `content` = REPLACE(
+      REPLACE(`content`,
+        '- 要当日 A 股收盘数据 / 收盘复盘 → `script_name: a_share_close.sh`，用返回的快照生成复盘正文（不推送企微，正文超字符限制）。',
+        '- 要当日 A 股收盘数据 / 收盘复盘 → `script_name: a_share_close.sh`，用返回的快照生成复盘正文（不推送企微，正文超字符限制）。\n- 要今日新股申购 / 公布中签 / 上市名单 → `script_name: ipo_calendar.sh`，stdout 即播报正文；无事件时 stdout 为空，答「今日无新股事件」，别当失败。'),
+      '- 工具脚本强制文本模式：不渲染 PNG、不入库 `hp_card_images`、不返回 `image_url`；用户要图片时如实说明只提供文字内容。',
+      '- 工具脚本强制文本模式：不渲染 PNG、不入库 `hp_card_images`、不返回 `image_url`；用户要图片时如实说明只提供文字内容。\n- `ipo_calendar.sh` 在文本模式下只回显正文、不推送企微；每日 09:10 定时播报由 `create_rule` 的规则负责，别在对话里重复调 `send_wecom_message`。')
+WHERE `name` = 'trigger_script'
+  AND `content` LIKE '%要当日 A 股收盘数据%'
+  AND `content` NOT LIKE '%ipo_calendar.sh%';
 
 SET SESSION sql_mode = @old_sql_mode;

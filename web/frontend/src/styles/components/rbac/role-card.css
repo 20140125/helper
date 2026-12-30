@@ -25,3 +25,7 @@
   flex-wrap: wrap;
   gap: 4px;
 }
+
+:deep(.entity-card) {
+  cursor: pointer;
+}

@@ -69,19 +69,6 @@ export class RulesStore {
   }
 
   /**
-   * 创建新规则
-   * @param {RulePayload} payload - 规则创建参数
-   * @returns {Promise<Rule>}
-   * @description 创建新规则并添加到规则列表
-   */
-  addRule = async (payload: RulePayload): Promise<Rule> => {
-    const { data: { rule } } = await this.ruleService.createRule(payload);
-    this.rules.value.push(rule);
-        this.messagePlugin.success(useLocaleStore().t.common.createSuccess);
-    return rule;
-  }
-
-  /**
    * 编辑规则
    * @param {string} id - 规则ID
    * @param {Partial<RulePayload>} payload - 规则更新参数

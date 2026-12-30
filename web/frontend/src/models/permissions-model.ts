@@ -1,19 +1,14 @@
 import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { RbacService } from '@/services/rbac-service';
-import { usePlaygroundStore } from '@/stores/playground';
-import { type PermissionMeta, type PermissionGroup, PermissionType, type IPermissionFormData, type PermissionUpdatePayload } from '@/types/rbac';
-import { enhanceFields, type HandlerRegistry } from '@/utils/field-enhancer';
-import { createRbacHandlers } from '@/utils/handler-registry';
-import { FormMode } from '@/constants/form';
+import { type PermissionMeta, type PermissionGroup } from '@/types/rbac';
 import { BaseModel } from '@/models/base-model';
-import { PermissionFormData } from '@/data/initiate-data';
 import type { TableColumn } from '@/types/table';
-import type { AutoFormField } from '@/types/auto-form';
+import type { TableRowData } from 'tdesign-vue-next';
 
 /**
  * 权限列表页面数据模型类
- * @description 管理系统全量权限码的展示逻辑，按分组归类呈现
+ * @description 管理系统全量权限码的只读展示逻辑，按分组归类呈现并支持查看详情
  */
 export class PermissionsModel extends BaseModel {
   // ==============================
@@ -23,23 +18,9 @@ export class PermissionsModel extends BaseModel {
   /**
    * RBAC 服务实例
    * @type {RbacService}
-   * @description 用于权限元信息的增删改查接口调用
+   * @description 用于权限元信息列表接口调用
    */
   rbacService: RbacService = new RbacService();
-
-  /**
-   * Playground 模板全局存储实例
-   * @type {ReturnType<typeof usePlaygroundStore>}
-   * @description 缓存全量模板，避免重复请求
-   */
-  playgroundStore: ReturnType<typeof usePlaygroundStore> = usePlaygroundStore();
-
-  /**
-   * 从 JSON 加载的原始字段模板缓存
-   * @type {Ref<Record<string, unknown[]>>}
-   * @description key 为模板 id，使用 ref 确保响应式更新
-   */
-  rawTemplates: Ref<Record<string, unknown[]>> = ref({});
 
   // ==============================
   // 状态变量（ref）
@@ -60,48 +41,18 @@ export class PermissionsModel extends BaseModel {
   searchKeyword: Ref<string> = ref('');
 
   /**
-   * 权限抽屉显隐状态
+   * 详情抽屉显隐状态
    * @type {Ref<boolean>}
-   * @description 控制新建/编辑权限抽屉的展开
+   * @description 控制权限详情只读抽屉的展开
    */
-  permissionDrawerVisible: Ref<boolean> = ref(false);
+  detailDrawerVisible: Ref<boolean> = ref(false);
 
   /**
-   * 权限抽屉提交状态
-   * @type {Ref<boolean>}
-   * @description 是否正在提交保存
+   * 当前查看的权限详情
+   * @type {Ref<PermissionMeta | null>}
+   * @description 关闭抽屉时清空，避免下次打开闪现旧数据
    */
-  permissionDrawerSaving: Ref<boolean> = ref(false);
-
-  /**
-   * 是否为编辑模式
-   * @type {Ref<boolean>}
-   * @description false 表示新增模式，true 表示编辑模式
-   */
-  isEditing: Ref<boolean> = ref(false);
-
-  /**
-   * 抽屉当前模式
-   * @type {ComputedRef<FormMode>}
-   * @description isEditing 为 true 时为 Edit，否则为 Create
-   */
-  permissionFormMode: ComputedRef<FormMode> = computed(
-    () => (this.isEditing.value ? FormMode.Edit : FormMode.Create),
-  );
-
-  /**
-   * 表单数据
-   * @type {Ref<IPermissionFormData>}
-   * @description auto-form 组件的 v-model 绑定值；_isEditing 为内部标记供 handler 判断
-   */
-  permissionFormData: Ref<IPermissionFormData> = ref({ ...PermissionFormData });
-
-  /**
-   * auto-form 组件实例引用
-   * @type {Ref<{ validate: () => Promise<boolean | Record<string, unknown>> } | null>}
-   * @description 用于提交前调用 validate() 验证表单
-   */
-  formRef: Ref<{ validate: () => Promise<boolean | Record<string, unknown>> } | null> = ref(null);
+  detailPermission: Ref<PermissionMeta | null> = ref(null);
 
   // ==============================
   // 静态数据
@@ -117,45 +68,15 @@ export class PermissionsModel extends BaseModel {
     return [
       { colKey: 'code', title: t.colPermCode, width: 260 },
       { colKey: 'type', title: t.colType, width: 100 },
-      { colKey: 'label', title: t.colName, width: 160 },
+      { colKey: 'label', title: t.colName, width: 200 },
       { colKey: 'route', title: t.colRoute, width: 200 },
       { colKey: 'description', title: t.colDesc, ellipsis: true },
-      { colKey: 'actions', title: t.colActions, width: 100, fixed: 'right' },
     ];
   });
 
   // ==============================
   // 计算属性
   // ==============================
-
-  /**
-   * RBAC handler 注册表（供 field-enhancer 替换 $handler:rbac.xxx）
-   */
-  private get rbacHandlers(): HandlerRegistry {
-    return createRbacHandlers({
-      getPermissionMetas: () => this.permissionMetas.value,
-      getRoles: () => [],
-    });
-  }
-
-  /**
-   * 从缓存获取指定模板并增强
-   * @param {string} id - 模板 id
-   * @returns {AutoFormField[]} 增强后的字段配置
-   */
-  private getEnhancedFields(id: string): AutoFormField[] {
-    const raw = this.rawTemplates.value[id];
-    if (!raw || raw.length === 0) return [];
-    return enhanceFields(raw, this.rbacHandlers);
-  }
-
-  /**
-   * 权限表单的 auto-form 字段配置（从 JSON 模板增强）
-   * @type {ComputedRef<AutoFormField[]>}
-   */
-  permissionFormFields: ComputedRef<AutoFormField[]> = computed(
-    () => this.getEnhancedFields('rbac-permission-form'),
-  );
 
   /**
    * 按分组归类的权限列表
@@ -216,33 +137,13 @@ export class PermissionsModel extends BaseModel {
   // ==============================
 
   /**
-   * 设置表单 auto-form ref
-   */
-  setFormRef = (el: unknown): void => {
-    this.formRef.value = el as { validate: () => Promise<boolean | Record<string, unknown>> } | null;
-  };
-
-  /**
    * 加载权限元信息
+   * @returns {Promise<void>} 列表加载完成
    */
   loadPermissions = async (): Promise<void> => {
     this.pageLoading.value = true;
     try {
-      const templateIds = ['rbac-permission-form'];
-
-      const [{ data: { permissionMetas } }] = await Promise.all([
-        this.rbacService.fetchPermissions(),
-        this.playgroundStore.fetchTemplates(),
-      ]);
-
-      // 从全局 playground store 缓存中按 id 提取所需的模板 fields
-      templateIds.forEach((id) => {
-        const fields = this.playgroundStore.getFieldsById(id);
-        if (fields.length > 0) {
-          this.rawTemplates.value[id] = fields;
-        }
-      });
-
+      const { data: { permissionMetas } } = await this.rbacService.fetchPermissions();
       this.permissionMetas.value = permissionMetas;
     } catch (e) {
       MessagePlugin.error(e instanceof Error ? e.message : this.localeStore.t.rbac.loadPermsFailed);
@@ -252,129 +153,32 @@ export class PermissionsModel extends BaseModel {
   };
 
   /**
-   * 打开新增权限抽屉
+   * 表格行点击
+   * @param {TableRowData} context - TDesign 行点击事件上下文
+   * @returns {void}
    */
-  openCreateDrawer = (): void => {
-    this.isEditing.value = false;
-    this.permissionFormData.value = { ...PermissionFormData };
-    this.permissionDrawerVisible.value = true;
+  onRowClick = (context: TableRowData): void => {
+    this.openDetail(context.row as unknown as PermissionMeta);
   };
 
   /**
-   * 打开编辑权限抽屉
+   * 打开权限详情抽屉
+   * @param {PermissionMeta} permission - 被点击的权限行（详情已随列表返回）
+   * @returns {void}
    */
-  openEditDrawer = (permission: PermissionMeta): void => {
-    this.isEditing.value = true;
-    this.permissionFormData.value = {
-      ...permission,
-      route_select: permission.type === PermissionType.Edit ? (permission.group_id ?? '') : '',
-      _isEditing: true,
-    };
-    this.permissionDrawerVisible.value = true;
+  openDetail = (permission: PermissionMeta): void => {
+    this.detailPermission.value = permission;
+    this.detailDrawerVisible.value = true;
   };
 
   /**
-   * 关闭权限抽屉
+   * 关闭权限详情抽屉
+   * @returns {void}
+   * @description 同步清空详情数据，避免下次打开时闪现旧内容
    */
-  closeDrawer = (): void => {
-    this.permissionDrawerVisible.value = false;
-  };
-
-  /**
-   * 验证表单数据
-   */
-  private validateFormData = async (): Promise<boolean> => {
-    if (this.formRef.value) {
-      const result = await this.formRef.value.validate();
-      return result === true;
-    }
-    return true;
-  };
-
-  /**
-   * 验证权限类型
-   */
-  private validatePermissionType = (type: PermissionType): type is PermissionType => {
-    const permType = String(type ?? '').trim() as PermissionType;
-    return permType === PermissionType.View || permType === PermissionType.Edit;
-  };
-
-  /**
-   * 构建权限基础数据
-   * @param {IPermissionFormData} form - 表单数据
-   * @param {PermissionType} permType - 权限类型
-   * @returns {PermissionUpdatePayload} 不含 code 的权限载荷
-   */
-  private buildPermissionBaseData = (form: IPermissionFormData, permType: PermissionType): PermissionUpdatePayload => {
-    const routeValue = permType === PermissionType.Edit
-      ? String(form.route_select ?? '').trim()
-      : String(form.route ?? '').trim();
-
-    return {
-      group_id: String(form.group_id ?? '').trim(),
-      group_name: String(form.group_name ?? '').trim(),
-      label: String(form.label ?? '').trim(),
-      description: String(form.description ?? '').trim(),
-      type: permType,
-      ...(routeValue ? { route: routeValue } : {}),
-    };
-  };
-
-  /**
-   * 处理权限创建或更新
-   */
-  private handlePermissionOperation = async (
-    editing: boolean,
-    code: string,
-    baseData: PermissionUpdatePayload
-  ): Promise<void> => {
-    try {
-      const res = editing
-        ? await this.rbacService.updatePermission(code, baseData)
-        : await this.rbacService.createPermission({ code, ...baseData });
-
-      if (res.code === 0) {
-        MessagePlugin.success(editing ? this.localeStore.t.rbac.permUpdateSuccess : this.localeStore.t.rbac.permCreateSuccess);
-        this.permissionDrawerVisible.value = false;
-        await this.loadPermissions();
-      } else {
-        MessagePlugin.error(res.message || (editing ? this.localeStore.t.rbac.updateFailed : this.localeStore.t.rbac.createFailed));
-      }
-    } catch (e) {
-      MessagePlugin.error(e instanceof Error ? e.message : (editing ? this.localeStore.t.rbac.updateFailed : this.localeStore.t.rbac.createFailed));
-    }
-  };
-
-  /**
-   * 提交权限表单（根据 isEditing 自动选择新增/编辑）
-   */
-  submitPermission = async (): Promise<void> => {
-    // 表单验证
-    const isValid = await this.validateFormData();
-    if (!isValid) return;
-
-    const form = this.permissionFormData.value;
-    const editing = this.isEditing.value;
-
-    // 权限类型验证
-    if (!this.validatePermissionType(form.type)) {
-      MessagePlugin.warning(this.localeStore.t.rbac.typeRequired);
-      return;
-    }
-
-    const permType = String(form.type ?? '').trim() as PermissionType;
-    const baseData = this.buildPermissionBaseData(form, permType);
-
-    this.permissionDrawerSaving.value = true;
-    try {
-      await this.handlePermissionOperation(
-        editing,
-        String(form.code ?? '').trim(),
-        baseData
-      );
-    } finally {
-      this.permissionDrawerSaving.value = false;
-    }
+  closeDetail = (): void => {
+    this.detailDrawerVisible.value = false;
+    this.detailPermission.value = null;
   };
 
   // ==============================

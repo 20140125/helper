@@ -153,6 +153,7 @@ const router = createRouter({
         menuGroup: 'features',
       } satisfies RouteMeta,
     },
+    // 文档内容的创建/修改已落地贾维斯（manage_knowledge），菜单入口收起，仅保留直连 URL 兜底
     {
       path: '/knowledge',
       name: 'knowledge',
@@ -160,7 +161,7 @@ const router = createRouter({
       meta: {
         label: 'menu.knowledgeBase',
         icon: 'book',
-        inMenu: true,
+        inMenu: false,
         menuGroup: 'features',
       } satisfies RouteMeta,
     },

@@ -6,7 +6,6 @@ import type {
   KnowledgeImportResponse,
   KnowledgeReindexResponse,
   KnowledgeSearchResponse,
-  KnowledgeDocFormData,
 } from '@/types/knowledge';
 
 // ==============================
@@ -15,7 +14,7 @@ import type {
 
 /**
  * 知识库管理服务类
- * @description 封装知识库文档的增删改查、索引重建与检索测试接口
+ * @description 封装知识库文档的列表/导入/删除、索引重建与检索测试接口；正文的新建与修改由贾维斯 manage_knowledge 工具承接
  */
 export class KnowledgeService extends BaseService {
   /**
@@ -31,7 +30,7 @@ export class KnowledgeService extends BaseService {
    * 读取知识文档正文
    * @param {string} docPath - 文档相对路径（系统文档与用户文档均可读）
    * @returns {Promise<KnowledgeDocContentResponse>} 文档正文响应
-   * @description 编辑抽屉打开前读取完整正文，避免仅凭列表元信息回填
+   * @description 详情抽屉打开前读取完整正文，避免仅凭列表元信息回填
    */
   fetchDocContent = async (docPath: string): Promise<KnowledgeDocContentResponse> => {
     return this.get<KnowledgeDocContentResponse>(`/knowledge/docs/${encodeURIComponent(docPath)}`);
@@ -45,27 +44,6 @@ export class KnowledgeService extends BaseService {
    */
   importDoc = async (docPath: string): Promise<KnowledgeImportResponse> => {
     return this.post<KnowledgeImportResponse>(`/knowledge/docs/${encodeURIComponent(docPath)}/import`);
-  };
-
-  /**
-   * 新建知识文档
-   * @param {{ name: string; content: string }} payload - 文档名与 Markdown 正文
-   * @returns {Promise<KnowledgeDocResponse>} 新建文档响应
-   * @description 文档写入用户知识目录后自动触发索引失效
-   */
-  createDoc = async (payload: KnowledgeDocFormData): Promise<KnowledgeDocResponse> => {
-    return this.post<KnowledgeDocResponse>('/knowledge/docs', payload);
-  };
-
-  /**
-   * 更新可编辑知识文档
-   * @param {string} docPath - 可编辑文档相对路径
-   * @param {{ content: string }} payload - 新的 Markdown 正文
-   * @returns {Promise<KnowledgeDocResponse>} 更新后的文档响应
-   * @description 覆盖写入指定文档并触发索引失效；只读系统文档由后端拒绝修改
-   */
-  updateDoc = async (docPath: string, payload: { content: string }): Promise<KnowledgeDocResponse> => {
-    return this.put<KnowledgeDocResponse>(`/knowledge/docs/${encodeURIComponent(docPath)}`, payload);
   };
 
   /**

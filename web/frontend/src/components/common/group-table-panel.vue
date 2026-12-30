@@ -15,6 +15,7 @@
       stripe
       size="medium"
       :bordered="bordered"
+      @row-click="$emit('row-click', $event)"
     >
       <template v-for="(_, name) in $slots" #[name]="slotProps">
         <slot :name="name" v-bind="slotProps ?? {}" />
@@ -27,6 +28,12 @@ import CardPanel from '@/components/common/card-panel.vue';
 import EmptyState from '@/components/common/empty-state.vue';
 import type { TableColumn } from '@/types/table';
 import type { IconTheme } from '@/types/theme';
+import type { TableRowData } from 'tdesign-vue-next';
+
+defineEmits<{
+  /** 点击表格行，透传 TDesign 行事件上下文 */
+  (e: 'row-click', context: TableRowData): void;
+}>();
 
 withDefaults(defineProps<{
   /** 面板标题（分组名） */

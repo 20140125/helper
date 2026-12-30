@@ -44,7 +44,7 @@ export interface KnowledgeOverviewResponse {
 }
 
 /**
- * 文档写入响应
+ * 文档删除响应
  */
 export interface KnowledgeDocResponse {
   code: number;
@@ -86,16 +86,4 @@ export interface KnowledgeSearchResponse {
   code: number;
   data: { hits: KnowledgeHit[] };
   message: string;
-}
-
-/**
- * 文档编辑表单数据
- */
-export interface KnowledgeDocFormData {
-  /** AutoForm v-model 所需的索引签名 */
-  [key: string]: unknown;
-  /** 文档名（可省略 .md 后缀） */
-  name: string;
-  /** Markdown 正文 */
-  content: string;
 }
