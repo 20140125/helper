@@ -1,4 +1,4 @@
-import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
+import type { ToolResult } from '@/types/ai-chat';
 import {
   AMAP_BASE,
   NO_AMAP_KEY_MSG,
@@ -182,7 +182,7 @@ const forwardGeocode = async (key: string, params: GeocodeParams): Promise<ToolR
 };
 
 /**
- * amap_geocode 工具实现（地址 ↔ 坐标）
+ * amap_geocode 内部实现（地址 ↔ 坐标）
  * @description 正向（地址→坐标）与逆地理（坐标→地址）二合一：
  *   - "XX 的经纬度是多少""把这个地址转成坐标" → address
  *   - "113.93,22.53 是哪儿""这个坐标对应什么地址" → location
@@ -193,19 +193,17 @@ const forwardGeocode = async (key: string, params: GeocodeParams): Promise<ToolR
  *   - "113.93,22.53 是什么地方"     → { location: '113.93,22.53' }
  *   - "深圳市民中心在哪（要坐标）"   → { address: '深圳市民中心', city: '深圳' }
  */
-export const amapGeocodeTool: ToolImplementation = {
-  invoke: async (args): Promise<ToolResult> => {
-    const key = getAmapKey();
-    if (!key) {
-      return { ok: false, data: NO_AMAP_KEY_MSG };
-    }
+/** 内部实现：由 `amap_search` 按 action 分派调用 */
+export const invokeGeocode = async (args: Record<string, unknown>): Promise<ToolResult> => {  const key = getAmapKey();
+  if (!key) {
+    return { ok: false, data: NO_AMAP_KEY_MSG };
+  }
 
-    const params = parseParams(args);
-    const invalid = validateParams(params);
-    if (invalid) return invalid;
+  const params = parseParams(args);
+  const invalid = validateParams(params);
+  if (invalid) return invalid;
 
-    return params.location
-      ? reverseGeocode(key, params.location)
-      : forwardGeocode(key, params);
-  },
+  return params.location
+    ? reverseGeocode(key, params.location)
+    : forwardGeocode(key, params);
 };

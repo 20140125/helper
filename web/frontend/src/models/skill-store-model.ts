@@ -15,7 +15,7 @@ export type SkillStoreStatusFilter = 'all' | 'installed' | 'uninstalled';
 /**
  * 技能库管理页 Model（唯一技能页面）
  * @description 一个技能一张卡片：列表、安装 / 卸载（只切换 enabled，不删数据）、只读详情；
- *   改说明 / 正文统一由贾维斯 update_skill_doc 工具经审批完成，页面不再提供编辑入口
+ *   改说明 / 正文统一由贾维斯 manage_skill_docs 工具经审批完成，页面不再提供编辑入口
  */
 export class SkillStoreModel extends BaseModel {
   /**

@@ -2,7 +2,7 @@
  * 技能库管理页类型
  * @description 对应后端 `/api/skill-store`；技能与说明书共用 `hp_ai_skill_docs` 一张表，
  *   未安装技能是 enabled=0 / is_system=0 的说明书行，安装 / 卸载只是启停该行，
- *   装卸完成后贾维斯内存快照立即刷新；改说明 / 正文由贾维斯 update_skill_doc 工具经审批完成
+ *   装卸完成后贾维斯内存快照立即刷新；改说明 / 正文由贾维斯 manage_skill_docs 工具经审批完成
  */
 
 /** 工具入参 JSON Schema（真源 hp_ai_skill_docs.parameters） */

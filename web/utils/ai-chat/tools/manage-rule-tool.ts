@@ -61,7 +61,7 @@ const parseParams = (args: Record<string, unknown>): RuleParams => ({
  * @returns {ToolResult | null} 非法时返回错误结果，合法返回 null
  */
 const validateParams = (params: RuleParams): ToolResult | null => {
-  if (!params.ruleId) return { ok: false, data: 'rule_id 不能为空：先用 query_rules 查到规则 ID' };
+  if (!params.ruleId) return { ok: false, data: 'rule_id 不能为空：先用 query_cache 查 hp_custom_rules 表拿规则 ID' };
   if (!['update', 'toggle', 'delete'].includes(params.action)) {
     return { ok: false, data: `action 必须是 update / toggle / delete，当前为 ${params.action || '空'}` };
   }
@@ -242,7 +242,7 @@ export const manageRuleTool: ToolImplementation = {
     const rules = await readRules();
     const idx = rules.findIndex((r) => r.id === params.ruleId);
     if (idx === -1) {
-      return { ok: false, data: `未找到规则 ${params.ruleId}：请用 query_rules 重新确认 ID` };
+      return { ok: false, data: `未找到规则 ${params.ruleId}：请用 query_cache 查 hp_custom_rules 表重新确认 ID` };
     }
 
     const mutation: RuleMutation = {

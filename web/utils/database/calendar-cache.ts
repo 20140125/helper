@@ -6,7 +6,7 @@
  *   - 原 api_responses/ 下的「API 原始响应归档」已随 11 张 hp_cache_res_* 分类表下线，
  *     这里改为读外部数据最终结构层 hp_external_batch / hp_external_item：
  *     每个抓取批次映射为一个「文件」，正文是该批次的最终条目，时间取 fetched_at；
- *   - 对外函数名与返回结构保持不变，query_cache / query_api_responses 工具无需改动引用。
+ *   - 对外函数名与返回结构保持不变，query_cache 工具无需改动引用。
  */
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from './connection';

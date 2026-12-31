@@ -41,7 +41,7 @@ const parseParams = (args: Record<string, unknown>): ConfigParams => ({
  * @returns {ToolResult | null} 非法时返回错误结果，合法返回 null
  */
 const validateKey = (key: string): ToolResult | null => {
-  if (!key) return { ok: false, data: 'key 不能为空：先用 query_config 查看可修改的配置键' };
+  if (!key) return { ok: false, data: 'key 不能为空：先用 query_cache 查 hp_env_config 表确认配置键' };
   if (!/^[A-Za-z0-9_]+$/.test(key)) {
     return { ok: false, data: `key 只能包含字母数字下划线，当前为 ${key}` };
   }

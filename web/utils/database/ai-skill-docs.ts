@@ -204,7 +204,7 @@ export const deleteAiSkillDocRow = async (name: string): Promise<boolean> => {
  * @param {boolean} enabled - true=安装（启用），false=卸载（停用）
  * @returns {Promise<void>}
  * @description 技能库与本表共用一份数据：安装 / 卸载只是切换 enabled，正文不复制；
- *   内置说明书（is_system=1）可由 update_skill_doc 改正文，但不能安装 / 卸载。
+ *   内置说明书（is_system=1）可由 manage_skill_docs 的 action=update 改正文，但不能安装 / 卸载。
  */
 export const setAiSkillDocEnabled = async (name: string, enabled: boolean): Promise<void> => {
   await getPool().query(

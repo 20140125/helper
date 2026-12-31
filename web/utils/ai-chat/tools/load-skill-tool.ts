@@ -12,7 +12,7 @@ const MAX_BODY_CHARS = 8000;
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
  *   - "都有哪几个技能可以用？"                         → {}
- *   - "系统里配了哪些规则"                              → { name: 'query_rules' }
+ *   - "系统里配了哪些规则"                              → { name: 'query_cache' }
  *   - "9527 服务起不来了，帮我排查"                     → { name: 'query_service_status' }
  */
 export const loadSkillTool: ToolImplementation = {

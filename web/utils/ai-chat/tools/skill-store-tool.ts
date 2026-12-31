@@ -111,7 +111,7 @@ const handleInstall = async (name: string): Promise<ToolResult> => {
     return { ok: false, data: `技能库里没有可安装的技能 "${name}"。可用：${installable}` };
   }
   if (doc.isSystem) {
-    return { ok: false, data: `技能 ${name} 是内置说明书，不支持覆盖安装；改说明 / 正文用 update_skill_doc` };
+    return { ok: false, data: `技能 ${name} 是内置说明书，不支持覆盖安装；改说明 / 正文用 manage_skill_docs 的 action=update` };
   }
   if (!doc.enabled) await setAiSkillDocEnabled(name, true);
   await refreshAiSkillDocs();

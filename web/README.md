@@ -260,14 +260,14 @@ Type (types/*.ts)               TypeScript 类型定义（interface 归此处）
 
 贾维斯通过 `load_skill` 按需加载的操作说明书，正文与 frontmatter 元数据全部存 `hp_ai_skill_docs`；Web「技能库」页（`/skill-store`）一个技能一张卡片，只读详情 + 安装 / 卸载（只切换 `enabled`，卸载不删数据），改说明 / 正文由贾维斯工具走审批。
 
-- **在贾维斯中维护**：新建由 `create_skill_doc`、改说明 / 正文由 `update_skill_doc`，两者都走人工审批（字段白名单 + 超管在「AI 审批」页通过后写库），用法见各自说明书；Web 页只保留查看详情、启用 / 停用（即安装 / 卸载）与刷新，写入成功后后端立即刷新技能与工具快照，下一次对话即生效，不用改代码、重启或发版
+- **在贾维斯中维护**：新建与改说明 / 正文统一由 `manage_skill_docs`（`action=create|update`），都走人工审批（字段白名单 + 超管在「AI 审批」页通过后写库），用法见各自说明书；Web 页只保留查看详情、启用 / 停用（即安装 / 卸载）与刷新，写入成功后后端立即刷新技能与工具快照，下一次对话即生效，不用改代码、重启或发版
 - **运行时零文件依赖**：仓库里不再保留 `SKILL.md` 副本，初始化数据由 `sql/ai/48_ai_skill_docs.sql` 种子导入；服务启动时从库载入，并用 10 秒轮询兜底外部直连改库（页面点「刷新」即可）
 - **字段即分发控制**：`effect`（read / action / mutation）决定巡检与群消息能否注入，`tools` 支持「工具 → 技能」反查，因此这些元数据单独成列而不是塞进正文
 - **下拉选项分两处维护**：`GET /api/ai-skill-docs` 与 `GET /api/ai-skill-docs/options` 都返回副作用等级（`hp_ai_skill_dict`，库内可改）与贾维斯工具清单（代码注册表 `web/utils/ai-chat/tools`）；列表接口随数据一并返回，避免编辑表单依赖第二次请求导致下拉为空。写入校验同样按这两处比对，工具名需在代码注册表中已注册
 - **技能与说明书共用本表**：全部技能由 48 号种子播种，安装 = 启用该行、卸载 = 停用该行，正文始终只有一份；专题卡、多步套路与单工具别名模板等重复说明书全部删除，现在 53 个底层工具各一份说明书、全部可装卸
 - **通用能力机制已下线**：4 个方向通用入口（`data_read` / `data_write` / `project_read` / `action_run`）、`_capability-runner.ts` 与所有 capability 配置块、能力目录行全部删除；53 个底层工具各对应一份独立说明书入库，默认已安装、可卸载，正文只声明工具与参数
 - **AI 帮写接口保留**：`POST /api/skill-store/ai-draft` 仍可让 LLM 依据参数 Schema 生成说明与正文草稿（只返回不写库），前端编辑抽屉已下线
-- **改正文的约束**：`update_skill_doc` 只放开 `description` / `content` 两列，复用 `validateAiSkillDocBody` 校验并刷新技能与工具快照，工具名、参数 Schema、权限码与启用状态不变；`POST /api/skill-store/update` 接口与权限码保留供其他调用方
+- **改正文的约束**：`manage_skill_docs` 的 `action=update` 只放开 `description` / `content` 两列，复用 `validateAiSkillDocBody` 校验并刷新技能与工具快照，工具名、参数 Schema、权限码与启用状态不变；`POST /api/skill-store/update` 接口与权限码保留供其他调用方
 - **技能说明完整可读**：每份说明书的 `description` 即完整工具描述（列已改 TEXT，不再截断），正文包含参数语义表与调用步骤；详情页头部与说明书正文都展示完整内容
 - **工具参数真源在库里**：`hp_ai_skill_docs` 每行自带 `parameters`（function calling 入参 Schema）与 `required_permissions`（工具权限码），由 48 号种子播种，启动时由 `tool-schemas.ts` 载入内存快照并 10 秒轮询；`hp_ai_tools` 表已下线，代码里的 `*-tool.ts` 只剩 `invoke`，技能库详情页的「参数」区由结构化数据渲染
 - **种子幂等**：48 号脚本用 `CREATE TABLE IF NOT EXISTS` + `INSERT IGNORE`，全库重建不删表，也不会覆盖页面里已改过的技能

@@ -8,7 +8,7 @@ import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 const newId = (): string => `webhook_${Date.now()}`;
 
 /**
- * 对 Webhook URL 做脱敏（与 query_webhooks 保持一致）
+ * 对 Webhook URL 做脱敏（与 query_cache 查 hp_webhooks 时一致）
  * @param {string} url - 原始 URL
  * @returns {string} 脱敏后的 URL
  */
@@ -151,7 +151,7 @@ const updateWebhook = async (m: WebhookMutation): Promise<ToolResult> => {
   const id = paramText(m.args.id);
   const idx = m.webhooks.findIndex((w) => w.id === id);
   if (idx === -1) {
-    return { ok: false, data: `Webhook 不存在：${id || '(空)'}；先调 query_webhooks 查 id` };
+    return { ok: false, data: `Webhook 不存在：${id || '(空)'}；先用 query_cache 查 hp_webhooks 表拿 id` };
   }
   const existing = m.webhooks[idx];
   if (typeof m.args.url === 'string' && m.args.url.includes('*')) {
@@ -184,7 +184,7 @@ const deleteWebhook = async (m: WebhookMutation): Promise<ToolResult> => {
   const target = m.webhooks.find((w) => w.id === id);
   const filtered = m.webhooks.filter((w) => w.id !== id);
   if (!target) {
-    return { ok: false, data: `Webhook 不存在：${id || '(空)'}；先调 query_webhooks 查 id` };
+    return { ok: false, data: `Webhook 不存在：${id || '(空)'}；先用 query_cache 查 hp_webhooks 表拿 id` };
   }
   await writeWebhooks(filtered);
   return buildDeleteResult(id, target);
@@ -199,7 +199,7 @@ const HANDLERS: Record<string, WebhookHandler> = {
 
 /**
  * manage_webhook 工具实现（企微机器人写能力）
- * @description query_webhooks 只能看（且 URL 脱敏），增删改此前只能去 Web「系统配置」页。
+ * @description query_cache 查 hp_webhooks 只能看（且 URL 脱敏），增删改此前只能去 Web「系统配置」页。
  *   本工具补齐 create / update / delete，并纳入增删改白名单——严格模式下会先建审批单。
  *   写回时沿用 routes/webhooks.ts 的口径：url 含 `*` 视为脱敏串，拒绝保存。
  *

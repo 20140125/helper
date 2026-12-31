@@ -93,8 +93,6 @@ export const WELCOME_TASK_PATH: Record<string, string> = {
 /** 工具名 → 显示图标（TDesign 图标名） */
 export const TOOL_NAME_ICON: Record<string, string> = {
   query_logs: 'file-paste',
-  query_rules: 'filter',
-  query_reminder_quotes: 'chat',
   trigger_script: 'play-circle',
   list_apis: 'api',
   send_wecom_message: 'send',

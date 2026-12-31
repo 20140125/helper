@@ -245,7 +245,7 @@ cd web && npm run lint:fix
 - [ ] `CHANGELOG` 已记录本次变更
 - [ ] 提交信息符合 Conventional Commits 规范
 
-> 数据库唯一真源、全库备份下载、接口鉴权与 9527 构建托管等实现细节，见 `web/README.md`；贾维斯的技能说明书由 `create_skill_doc` / `update_skill_doc` 工具经人工审批维护，正文与工具参数 Schema 同存 `hp_ai_skill_docs`，Web「技能库」页（`/skill-store`）只读详情 + 装卸；改动后同步 `sql/ai/48_ai_skill_docs.sql` 种子。
+> 数据库唯一真源、全库备份下载、接口鉴权与 9527 构建托管等实现细节，见 `web/README.md`；贾维斯的技能说明书由 `manage_skill_docs` 工具经人工审批维护，正文与工具参数 Schema 同存 `hp_ai_skill_docs`，Web「技能库」页（`/skill-store`）只读详情 + 装卸；改动后同步 `sql/ai/48_ai_skill_docs.sql` 种子。
 
 ---
 

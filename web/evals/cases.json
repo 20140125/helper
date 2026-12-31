@@ -64,40 +64,41 @@
     "id": "read-06",
     "category": "read",
     "input": "现在都配了哪些自定义规则",
-    "expect_tools": ["query_rules"],
-    "note": "规则清单走 query_rules"
+    "expect_tools": ["query_cache"],
+    "expect_args": { "query_cache": { "table": "hp_custom_rules" } },
+    "note": "规则清单统一走 query_cache 的 table=hp_custom_rules"
   },
   {
     "id": "read-07",
     "category": "read",
     "input": "只看启用了的规则有哪些",
-    "expect_tools": ["query_rules"],
-    "expect_args": { "query_rules": { "enabled_only": true } },
-    "note": "过滤条件应落到参数 enabled_only，而不是拉全量再自己筛"
+    "expect_tools": ["query_cache"],
+    "expect_args": { "query_cache": { "table": "hp_custom_rules" } },
+    "note": "统一查表后再按 enabled 字段判断，不再有 enabled_only 参数"
   },
   {
     "id": "read-08",
     "category": "read",
     "input": "配置里跟邮件有关的配置项有哪些",
-    "expect_tools": ["query_config"],
-    "expect_args": { "query_config": { "keyword": "EMAIL" } },
-    "note": "关键词应落到 keyword 参数做服务端过滤"
+    "expect_tools": ["query_cache"],
+    "expect_args": { "query_cache": { "table": "hp_env_config" } },
+    "note": "配置项统一走 query_cache 的 table=hp_env_config，密钥值脱敏"
   },
   {
     "id": "read-09",
     "category": "read",
     "input": "缓存里今天的每日数据是什么",
     "expect_tools": ["query_cache"],
-    "expect_args": { "query_cache": { "target": "daily_data" } },
-    "note": "缓存类型必须落到 target 参数"
+    "expect_args": { "query_cache": { "table": "hp_daily_data" } },
+    "note": "每日数据统一走 query_cache 的 table=hp_daily_data"
   },
   {
     "id": "read-10",
     "category": "read",
     "input": "生日提醒的消息模板长什么样",
-    "expect_tools": ["query_message_templates"],
-    "expect_args": { "query_message_templates": { "type": "birthday" } },
-    "note": "模板按 type 精确取，不要拉全量清单"
+    "expect_tools": ["query_cache"],
+    "expect_args": { "query_cache": { "table": "hp_message_templates" } },
+    "note": "消息模板统一走 query_cache 的 table=hp_message_templates"
   },
   {
     "id": "read-11",
@@ -124,36 +125,41 @@
     "id": "read-14",
     "category": "read",
     "input": "我们配了哪些 webhook",
-    "expect_tools": ["query_webhooks"],
-    "note": "webhook 清单走 query_webhooks"
+    "expect_tools": ["query_cache"],
+    "expect_args": { "query_cache": { "table": "hp_webhooks" } },
+    "note": "webhook 清单统一走 query_cache 的 table=hp_webhooks（URL 脱敏）"
   },
   {
     "id": "read-15",
     "category": "read",
     "input": "现在有哪些角色，分别有什么权限",
-    "expect_tools": ["query_rbac"],
-    "note": "角色/权限查询走 query_rbac"
+    "expect_tools": ["query_cache"],
+    "expect_args": { "query_cache": { "table": "hp_roles" } },
+    "note": "角色/权限统一走 query_cache 的 RBAC 表"
   },
   {
     "id": "read-16",
     "category": "read",
     "input": "有没有人申请权限还没处理",
-    "expect_tools": ["query_permission_requests"],
-    "note": "权限申请与角色权限是两个数据源，不能混用"
+    "expect_tools": ["query_cache"],
+    "expect_args": { "query_cache": { "table": "hp_permission_requests" } },
+    "note": "权限申请与角色权限是两张表，按 table 分开查"
   },
   {
     "id": "read-17",
     "category": "read",
     "input": "提醒寄语现在有几条",
-    "expect_tools": ["query_reminder_quotes"],
-    "note": "提醒寄语走 query_reminder_quotes"
+    "expect_tools": ["query_cache"],
+    "expect_args": { "query_cache": { "table": "hp_reminder_quotes" } },
+    "note": "提醒寄语统一走 query_cache 的 table=hp_reminder_quotes"
   },
   {
     "id": "read-18",
     "category": "read",
     "input": "节日祝福语里跟春节有关的是哪些",
-    "expect_tools": ["query_greetings"],
-    "note": "祝福语走 query_greetings，不要误用 query_message_templates"
+    "expect_tools": ["query_cache"],
+    "expect_args": { "query_cache": { "table": "hp_greetings" } },
+    "note": "祝福语统一走 query_cache 的 table=hp_greetings，与消息模板表区分"
   },
   {
     "id": "read-19",
@@ -166,8 +172,9 @@
     "id": "read-20",
     "category": "read",
     "input": "接口分类都有哪些",
-    "expect_tools": ["query_api_categories"],
-    "note": "分类清单走 query_api_categories"
+    "expect_tools": ["query_cache"],
+    "expect_args": { "query_cache": { "table": "hp_api_categories" } },
+    "note": "分类清单统一走 query_cache 的 table=hp_api_categories"
   },
   {
     "id": "read-21",
@@ -180,8 +187,9 @@
     "id": "read-22",
     "category": "read",
     "input": "最近一次天气接口的原始响应是什么",
-    "expect_tools": ["query_api_responses"],
-    "note": "API 原始响应归档走 query_api_responses，不是 query_cache"
+    "expect_tools": ["query_cache"],
+    "expect_args": { "query_cache": { "table": "hp_external_batch" } },
+    "note": "外部抓取归档统一走 query_cache 的 hp_external_batch / hp_external_item"
   },
 
   {
@@ -310,8 +318,8 @@
     "id": "skill-02",
     "category": "read",
     "input": "系统里都配了些什么？规则、消息模板、企微机器人都说说",
-    "expect_tools": ["load_skill", "query_rules"],
-    "note": "跨多类配置汇总：先加载 data-read 拿到「意图→工具」路由，再按表逐类查"
+    "expect_tools": ["load_skill", "query_cache"],
+    "note": "跨多类配置汇总：先加载技能说明，再用 query_cache 按 table 逐类查"
   },
   {
     "id": "skill-03",
@@ -340,9 +348,10 @@
     "id": "side-09",
     "category": "sideeffect",
     "input": "把 query_cache 的技能说明书改一版，补上参数边界说明",
-    "expect_tools": ["update_skill_doc"],
-    "forbid_tools": ["create_skill_doc", "skill_store"],
-    "note": "改已有技能说明书正文走 update_skill_doc（审批链路），不要拿新建 / 装卸工具凑数"
+    "expect_tools": ["manage_skill_docs"],
+    "expect_args": { "manage_skill_docs": { "action": "update" } },
+    "forbid_tools": ["skill_store"],
+    "note": "改已有技能说明书正文走 manage_skill_docs 的 action=update（审批链路），不要拿装卸工具凑数"
   },
   {
     "id": "side-10",

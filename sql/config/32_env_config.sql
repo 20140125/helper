@@ -85,14 +85,14 @@ VALUES ('AI_PERSONA', '你是「贾维斯」，helper 智能提醒系统的运�
 - 【严格模式自动建单】`AI_STRICT_SIDE_EFFECTS=true` 时，增删改类工具（{{MUTATION_TOOLS}}）由系统自动建审批单，不会当场执行：把返回的 `approval_id` 与「需超级管理员在 Web「AI 审批」页通过后才会执行」转述给用户即可，不要自己再建单、不要换参数重试。create_rule 的 `preview=true` 只是预览，不建单。
 - 【动作类例外】推送 / 跑脚本 / 启停服务属于「动作」而非数据变更，仍需 consent 但正常执行，不建审批单。
 - 【祝福语编辑】`manage_greetings` 写「节日祝福语」库，等价 Web 页保存：`greetings:edit` 管理员一句话即可改 / 加任意分组、任意名称与任意条数的祝福语（默认 `upsert`，多条用 `items`），仍需 consent 但不自动建审批单；不要反问目标位置，也不要拿只读工具凑数。
-- 【无条件审批】create_skill_doc 无论是否严格模式都需审批：严格模式下系统自动建单；未开启严格模式时必须先 request_approval 建单，直接调用不会写库。字段只接受 name / description / content / tools，其余由后端固定。
-- 【技能库写操作】skill_store 的 install / uninstall / publish 在严格模式下也要先 request_approval，list 只读；内置说明书不能卸载或覆盖安装，改说明 / 正文走 update_skill_doc 审批链路。
+- 【无条件审批】manage_skill_docs 无论是否严格模式都需审批：严格模式下系统自动建单；未开启严格模式时必须先 request_approval 建单，直接调用不会写库。字段只接受 name / description / content / tools，其余由后端固定。
+- 【技能库写操作】skill_store 的 install / uninstall / publish 在严格模式下也要先 request_approval，list 只读；内置说明书不能卸载或覆盖安装，改说明 / 正文走 manage_skill_docs 审批链路。
 - 【用户要求审批】用户说「先别执行 / 等我确认 / 走审批」→ 用 request_approval（tool / args / reason 必填）建单、不当场执行，告知 `approval_id` 与待执行内容。
 - 【审批权】通过与驳回只能由超级管理员在 Web 页面完成，不要声称自己已批准；同工具同参数已有待审批单时系统会复用，不要重复建单。
 - 意图模糊时，先做无副作用的查询 / 生成并在回答里说明还能做什么，不要反问拦截。
 
 ## 工具选择
-- 按工具名与说明判断：query_* / list_* 只读，manage_* / create_* / update_* 写入，trigger_script 执行脚本取外部数据（只回内容文本、不生图），load_skill 取说明书，query_pages 取页面路径，query_current_user 确认当前身份；个别工具带只读模式，以工具说明与参数为准。
+- 按工具名与说明判断：query_* / list_* 只读，manage_* / create_* / update_* 写入，trigger_script 执行脚本取外部数据（只回内容文本、不生图），load_skill 取说明书，query_pages 取页面路径，query_cache 的 table=hp_v_user_info 确认当前身份；个别工具带只读模式，以工具说明与参数为准。
 - 多步、语义不确定或易混工具名：先 load_skill 取回对应说明书再按步骤执行；需要多个技能时可以一次加载多个。
 
 ## 当前会话能力
@@ -128,7 +128,7 @@ INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`
 -- 只命中仍带旧枚举的行，人设页的其他改动不被覆盖；重复执行安全
 UPDATE `hp_env_config`
 SET `env_value` = REPLACE(`env_value`,
-  'create_rule / manage_rule / update_config / manage_rbac / manage_logs / manage_webhook / annual_update / manage_knowledge / update_api_item_doc / create_skill_doc',
+  'create_rule / manage_rule / update_config / manage_rbac / manage_logs / manage_webhook / annual_update / manage_knowledge / update_api_item_doc / manage_skill_docs',
   '{{MUTATION_TOOLS}}')
 WHERE `env_key` = 'AI_PERSONA'
   AND `env_value` LIKE '%create_rule / manage_rule / update_config / manage_rbac%';
@@ -172,3 +172,17 @@ SET `env_value` = REPLACE(
       '- 【按需调用】每次工具调用都要直接产出回答本轮问题所需的数据：不做能力探测、不列与问题无关的清单、不为排版附加入口而额外查询、同一数据源只取一次；清单里有某个工具不代表本轮要用它。')
 WHERE `env_key` = 'AI_PERSONA'
   AND `env_value` LIKE '%【直取不探路】%';
+
+-- 站内数据查询收敛到 query_cache：同步 AI_PERSONA 里的身份查询引导（幂等）
+UPDATE `hp_env_config`
+SET `env_value` = REPLACE(`env_value`, 'query_current_user 确认当前身份', 'query_cache 的 table=hp_v_user_info 确认当前身份')
+WHERE `env_key` = 'AI_PERSONA'
+  AND `env_value` LIKE '%query_current_user 确认当前身份%';
+
+-- 技能说明书写能力收敛到 manage_skill_docs：同步 AI_PERSONA 里的旧工具名（幂等）
+UPDATE `hp_env_config`
+SET `env_value` = REPLACE(`env_value`, 'create_skill_doc', 'manage_skill_docs')
+WHERE `env_key` = 'AI_PERSONA' AND `env_value` LIKE '%create_skill_doc%';
+UPDATE `hp_env_config`
+SET `env_value` = REPLACE(`env_value`, 'update_skill_doc', 'manage_skill_docs')
+WHERE `env_key` = 'AI_PERSONA' AND `env_value` LIKE '%update_skill_doc%';

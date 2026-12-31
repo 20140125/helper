@@ -1,228 +1,365 @@
-import {
-  readPermissionRequests,
-  readApiCategories,
-} from '@/routes/utils';
-import {
-  readGreetingsFromDb,
-  readTemplatesFromDb,
-} from '@/utils/database/content-library';
-import {
-  readCalendarCacheJson,
-  listApiResponseFilesFromDb,
-  listDailyDataFilesFromDb,
-} from '@/utils/database/calendar-cache';
-import { readPermissionMetas, readRbacConfig } from '@/utils/rbac';
-import { readUsers } from '@/utils/auth';
+import { isAdminEmail } from '@/utils/auth';
 import { getPool } from '@/utils/database/connection';
 import type { RowDataPacket } from 'mysql2';
-import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
+import type { ToolImplementation, ToolResult, ToolContext } from '@/types/ai-chat';
 
 // ──────────────────────────
-// query_cache 工具实现
+// query_cache 工具实现：站内数据查询的唯一入口
 // 触发示例（仅供维护者参考，不会发送给 LLM）：
-//   - "缓存里有哪些节假日数据？"                   → { target: 'holiday' }
-//   - "看一下权限配置"                            → { target: 'rbac' }
-//   - "消息模板有哪些？"                          → { target: 'message_templates' }
-//   - "今天的数据缓存是什么？"                     → { target: 'daily_data', date: '2026-05-25' }
-//   - "天气 API 响应缓存"                        → { target: 'api_response', filename: 'weather_深圳_2026-05.json' }
-//   - "守护进程的发送状态"                         → { target: 'daemon_sent_state' }
-//   - "列出所有可用的缓存类型"                     → {}（list 模式）
+//   - "库里有哪些表我能查？"                       → {}（清单模式，返回按权限裁剪的表清单）
+//   - "看一下 hp_holiday_data 表的数据"             → { table: 'hp_holiday_data', limit: 50 }
+//   - "角色权限配置"                               → { table: 'hp_role_permissions' }
+//   - "有哪些祝福语提到了立春"                      → { table: 'hp_greetings', keyword: '立春' }
 // ──────────────────────────
 
+/** 合法表名：仅字母、数字、下划线，避免拼接 SQL 时注入（与 database/schema.ts 同口径） */
+const TABLE_NAME_PATTERN = /^[A-Za-z0-9_]+$/;
+
+/** 单次返回行数上限与默认值 */
+const TABLE_MAX_ROWS = 200;
+const TABLE_DEFAULT_ROWS = 20;
+
+/** offset 上限，避免超大偏移拖慢查询 */
+const MAX_OFFSET = 100_000;
+
+/** 单个单元格最大字符数，超长截断以免撑爆模型上下文 */
+const MAX_CELL_CHARS = 3000;
+
+/** 未显式映射的表统一按数据库管理页权限放行 */
+const DEFAULT_TABLE_PERMISSION = 'database:view';
+
+/** 清单里表示「只需登录态、无需权限码」的标识 */
+const LOGIN_ONLY_PERMISSION = 'login';
+
 /**
- * query_cache 支持的目标类型
- *
- * 说明：以下数据已有专用查询工具，故不纳入本工具，避免 LLM 重复查询：
- *  - api_items       → list_apis
- *  - reminder_quotes → query_reminder_quotes
- *  - custom_rules    → query_rules
+ * 表 → 所需权限码白名单
+ * @description 按业务模块对齐 Web 页面权限码，超级管理员不受此表约束；
+ *              未登记的表回落到 `database:view`（数据库管理页权限）。
  */
-const CACHE_TARGETS = [
-  'holiday',
-  'permission_metas',
-  'permission_requests',
-  'rbac',
-  'api_categories',
-  'message_templates',
-  'month_config',
-  'greetings',
-  'daily_data',
-  'api_response',
-  'users',
-  'daemon_sent_state',
-] as const;
-
-type CacheTarget = (typeof CACHE_TARGETS)[number];
-
-/** 构建 list 模式的返回结果 */
-const buildCacheListResult = (): ToolResult => ({
-  ok: true,
-  data: {
-    available_targets: [...CACHE_TARGETS],
-    description: {
-      holiday: '节假日数据（含调休，数据来自数据库）',
-      permission_metas: '权限码元信息列表（数据来自数据库，非 .cache JSON）',
-      permission_requests: '权限申请记录列表（数据来自数据库，非 .cache JSON）',
-      rbac: '角色权限配置（roles + userRoles，数据来自数据库，非 .cache JSON）',
-      api_categories: 'API 接口分类（数据来自数据库，非 .cache JSON）',
-      message_templates: '消息模板配置（数据来自数据库，非 .cache JSON）',
-      month_config: '月份配置（数据来自数据库）',
-      greetings: '节日祝福语（数据来自数据库，建议用 keyword 过滤）',
-      daily_data: '每日数据缓存（需指定 date 参数，数据来自数据库）',
-      api_response: 'API 响应缓存（需指定 filename 或用 list 模式，数据来自数据库）',
-      users: '用户数据（含管理员标识、首次/最近登录时间，数据来自数据库，非 .cache JSON）',
-      daemon_sent_state: '守护进程各类提醒的最近发送日期（数据来自数据库）',
-    },
-  },
-  summary: `当前支持 ${CACHE_TARGETS.length} 种缓存查询`,
-});
-
-/** 处理已改为直连业务表的 target：按表查询，不再经缓存键 */
-const handleTableTarget = async (label: string, sql: string): Promise<ToolResult> => {
-  const rows = (await getPool().query<RowDataPacket[]>(sql))[0];
-  return { ok: true, data: rows, summary: `${label}：数据来自业务表` };
-};
-
-/** 处理已迁库的 target：直接读数据库，不再读 .cache 下的 JSON 文件 */
-const handleDbCacheTarget = async (target: string): Promise<ToolResult> => {
-  let data: unknown;
-  if (target === 'message_templates') {
-    data = await readTemplatesFromDb();
-  } else if (target === 'permission_metas') {
-    data = await readPermissionMetas();
-  } else if (target === 'rbac') {
-    data = await readRbacConfig();
-  } else if (target === 'permission_requests') {
-    data = await readPermissionRequests();
-  } else if (target === 'api_categories') {
-    data = await readApiCategories();
-  } else {
-    data = (await readUsers()).users;
-  }
-  return { ok: true, data, summary: '数据来自数据库' };
-};
-
-/** 处理 greetings（支持 keyword 过滤 + limit） */
-const handleGreetings = async (keyword: string, limitNum: number): Promise<ToolResult> => {
-  const raw = await readGreetingsFromDb();
-  const filtered = keyword
-    ? raw.filter((item) => item.name.toLowerCase().includes(keyword)
-      || item.content.toLowerCase().includes(keyword))
-    : raw;
-  const slice = filtered.slice(0, limitNum);
-  return {
-    ok: true,
-    data: { items: slice, total: filtered.length, returned: slice.length },
-    summary: `祝福语共 ${raw.length} 条，匹配 ${filtered.length} 条，返回 ${slice.length} 条（数据来自数据库）`,
-  };
+const TABLE_PERMISSION_MAP: Record<string, string> = {
+  // 身份与个人偏好（只需登录态，行数据收敛到本人）
+  hp_v_user_info: LOGIN_ONLY_PERMISSION,
+  hp_ai_chat_skins: LOGIN_ONLY_PERMISSION,
+  hp_user_appearance: LOGIN_ONLY_PERMISSION,
+  // 权限体系
+  hp_permissions: 'rbac:permissions:view',
+  hp_roles: 'rbac:roles:view',
+  hp_role_permissions: 'rbac:roles:view',
+  hp_user_roles: 'rbac:users:view',
+  hp_users: 'rbac:users:view',
+  hp_permission_requests: 'rbac:requests:view',
+  // 系统配置（密钥值按行脱敏）
+  hp_env_config: 'config:view',
+  // 消息中心与人工客服
+  hp_announcements: 'messages:view',
+  hp_user_push_preferences: 'messages:view',
+  hp_support_seats: 'messages:support',
+  // 界面与表单配置
+  hp_playground_templates: 'playground:view',
+  hp_ai_chat_skin_presets: 'ai-chat:view',
+  // API 与分类
+  hp_api_items: 'api-management:view',
+  hp_api_permissions: 'api-management:view',
+  hp_api_categories: 'api-category:view',
+  // 内容、模板与祝福语
+  hp_greetings: 'greetings:view',
+  hp_message_templates: 'templates:view',
+  hp_template_names: 'templates:view',
+  hp_template_styles: 'templates:view',
+  hp_reminder_quotes: 'reminder-quotes:view',
+  hp_knowledge_docs: 'knowledge-base:view',
+  // 规则、触发器与日志
+  hp_custom_rules: 'rules:view',
+  hp_rule_push_logs: 'rules:view',
+  hp_rule_webhooks: 'rules:view',
+  hp_webhooks: 'webhook:view',
+  hp_trigger_runs: 'trigger:view',
+  hp_trigger_scripts: 'trigger:view',
+  hp_run_logs: 'logs:view',
+  // AI 配置与运行数据
+  hp_ai_skill_docs: 'ai-skill-docs:view',
+  hp_ai_skill_dict: 'ai-skill-docs:view',
+  hp_ai_model_configs: 'ai-models:view',
+  hp_ai_run_traces: 'ai-chat:view',
+  hp_ai_inspection_state: 'ai-chat:view',
+  // 缓存与日历数据（卡片图片本体为二进制，只回元数据）
+  hp_card_images: 'cache:view',
+  hp_external_batch: 'cache:view',
+  hp_external_item: 'cache:view',
+  hp_cache_amap_geocode: 'cache:view',
+  hp_cache_dailyword_library: 'cache:view',
+  hp_daily_data: 'cache:view',
+  hp_holiday_data: 'cache:view',
+  hp_month_config: 'cache:view',
+  hp_daemon_sent_state: 'cache:view',
+  hp_runtime_state: 'cache:view',
+  // 数据库运维
+  hp_database_audit_logs: 'database:view',
+  hp_database_backup_scripts: 'database:view',
 };
 
 /**
- * 解析 daily_data 查询日期（非法入参回落今天）
- * @param dateArg - 工具入参
- * @returns {string} YYYY-MM-DD
+ * 禁止访问的高敏表
+ * @description 验证码、会话/消息正文、长期记忆与审批单等个人数据不进可查清单，
+ *              超级管理员也不例外；要看这些能力请用各自专用工具。
  */
-const resolveDailyDate = (dateArg: unknown): string =>
-  (typeof dateArg === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateArg)
-    ? dateArg
-    : new Date().toISOString().slice(0, 10));
+const EXCLUDED_TABLES = new Set([
+  'hp_verification_codes',
+  'hp_ai_approvals',
+  'hp_ai_conversations',
+  'hp_ai_messages',
+  'hp_ai_chat_shares',
+  'hp_ai_memory_items',
+  'hp_ai_memory_hits',
+  'hp_chat_conversations',
+  'hp_chat_messages',
+  'hp_support_sessions',
+  'hp_user_messages',
+]);
 
-/** 处理 daily_data（支持指定 date，找不到时列出可用文件） */
-const handleDailyData = async (dateArg: unknown): Promise<ToolResult> => {
-  const date = resolveDailyDate(dateArg);
-  const data = await readCalendarCacheJson(`daily_data_${date}.json`);
-  if (data === null) {
-    const files = await listDailyDataFilesFromDb();
-    return {
-      ok: true,
-      data: { requested_date: date, found: false, available_files: files },
-      summary: `未找到 ${date} 的每日数据，可用文件共 ${files.length} 个（数据来自数据库）`,
-    };
-  }
-  return {
-    ok: true,
-    data: { date, content: data },
-    summary: `${date} 的每日数据（数据来自数据库）`,
-  };
+/** 按登录身份收敛行数据的表：表名 → 用户标识列（非超管只暴露本人行） */
+const SELF_FILTER_COLUMNS: Record<string, string> = {
+  hp_v_user_info: 'email',
+  hp_ai_chat_skins: 'user',
+  hp_user_appearance: 'user',
+  hp_user_push_preferences: 'user_email',
+  hp_ai_run_traces: 'user',
 };
 
-/** 处理 api_response（支持列出所有文件或读取指定文件） */
-const handleApiResponse = async (filenameArg: unknown): Promise<ToolResult> => {
-  const filename = typeof filenameArg === 'string' ? filenameArg.trim() : '';
-  const files = await listApiResponseFilesFromDb();
-  if (!filename) {
-    return {
-      ok: true,
-      data: { available_files: files, total: files.length },
-      summary: `API 响应缓存共 ${files.length} 个文件，请指定 filename 查看具体内容（数据来自数据库）`,
-    };
+/**
+ * 敏感列名特征：命中即返回脱敏占位符，绝不明文返回给 LLM / 会话
+ * @description key / token / secret 用 (^|_)...(_|$) 边界写法，避免误伤 max_tokens、date_key 等非敏感列
+ */
+const SENSITIVE_COLUMN_PATTERN = /password|passwd|cookie|credential|api_?key|private_key|verification_code|auth_code|session_id|webhook|dsn|(^|_)(key|token|secret)(_|$)/i;
+
+/** 敏感配置键名特征（与系统配置页同口径：命中即脱敏 env_value） */
+const SENSITIVE_CONFIG_KEY_PATTERN = /SECRET|PASSWORD|PASSWD|PASS(_|$)|CREDENTIAL|COOKIE|DSN|WEBHOOK|AUTH|SIGN|(^|_)(KEY|TOKEN)(_|$)/i;
+
+/** 列名不含敏感特征、但值可能带凭据的列（按表登记） */
+const CREDENTIAL_COLUMNS_BY_TABLE: Record<string, string[]> = {
+  hp_webhooks: ['url'],
+};
+
+/** 标志列：不脱敏，便于模型识别哪些值被隐藏 */
+const NEVER_MASK_COLUMNS = new Set(['is_secret']);
+
+/** 脱敏占位符（与系统配置页同口径） */
+const MASKED = '***（已脱敏）';
+
+/** information_schema 读到的一张表/视图 */
+interface DbTableInfo {
+  name: string;
+  type: 'table' | 'view';
+  comment: string;
+  approx_rows: number;
+}
+
+/** 清单模式对外暴露的一张可查表 */
+type VisibleTable = DbTableInfo & { required_permission: string };
+
+/** 读取当前连接库的全部表与视图（新增表无需改代码即自动纳入清单） */
+const readDatabaseTables = async (): Promise<DbTableInfo[]> => {
+  const [rows] = await getPool().query<RowDataPacket[]>(
+    `SELECT TABLE_NAME, TABLE_TYPE, TABLE_COMMENT, TABLE_ROWS
+     FROM information_schema.TABLES
+     WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME`,
+  );
+  return rows.map((row) => ({
+    name: String(row.TABLE_NAME ?? row.table_name ?? ''),
+    type: row.TABLE_TYPE === 'VIEW' ? 'view' : 'table',
+    comment: String(row.TABLE_COMMENT ?? row.table_comment ?? ''),
+    approx_rows: Number(row.TABLE_ROWS ?? row.table_rows ?? 0),
+  }));
+};
+
+/** 查某张表所需的权限码 */
+const requiredPermissionFor = (name: string): string =>
+  TABLE_PERMISSION_MAP[name] ?? DEFAULT_TABLE_PERMISSION;
+
+/**
+ * 判断当前管理员能否查某张表
+ * @description 超级管理员全放开；其余管理员按 `ctx.userPermissions` 命中表所需权限码，
+ *              身份视图只需登录态（行数据另行收敛到本人）
+ */
+const canViewTable = (name: string, ctx: ToolContext): boolean =>
+  isAdminEmail(ctx.userEmail ?? '')
+  || requiredPermissionFor(name) === LOGIN_ONLY_PERMISSION
+  || (ctx.userPermissions ?? []).includes(requiredPermissionFor(name));
+
+/** 按权限裁剪并标注所需权限码，同时去掉高敏表 */
+const buildVisibleTables = (tables: DbTableInfo[], ctx: ToolContext): VisibleTable[] => tables
+  .filter((item) => !EXCLUDED_TABLES.has(item.name) && canViewTable(item.name, ctx))
+  .map((item) => ({ ...item, required_permission: requiredPermissionFor(item.name) }));
+
+/** 结构化后的行数据及本次命中情况 */
+interface SanitizedRows {
+  rows: Record<string, unknown>[];
+  maskedColumns: string[];
+  truncatedColumns: string[];
+}
+
+/**
+ * 脱敏 + 截断行数据
+ * @description 配置表按 is_secret / 键名特征隐藏 env_value；敏感列与凭据列一律隐藏；
+ *              超长文本截断、二进制列只回字节数，避免图片本体等大字段撑爆上下文
+ */
+const sanitizeRows = (rows: RowDataPacket[], tableName: string): SanitizedRows => {
+  const maskedColumns = new Set<string>();
+  const truncatedColumns = new Set<string>();
+  const credentialColumns = new Set(CREDENTIAL_COLUMNS_BY_TABLE[tableName] ?? []);
+  const isConfigTable = tableName === 'hp_env_config';
+  const result = rows.map((row) => {
+    const secretConfig = isConfigTable
+      && (Number(row.is_secret) === 1 || SENSITIVE_CONFIG_KEY_PATTERN.test(String(row.env_key ?? '')));
+    const out: Record<string, unknown> = {};
+    Object.entries(row).forEach(([column, value]) => {
+      const shouldMask = (isConfigTable && column === 'env_value' && secretConfig)
+        || (!isConfigTable && !NEVER_MASK_COLUMNS.has(column)
+          && (credentialColumns.has(column) || SENSITIVE_COLUMN_PATTERN.test(column)));
+      if (shouldMask && value !== null && value !== undefined) {
+        out[column] = MASKED;
+        maskedColumns.add(column);
+      } else if (Buffer.isBuffer(value)) {
+        out[column] = `（二进制数据 ${value.length} 字节，已隐藏）`;
+        truncatedColumns.add(column);
+      } else if (typeof value === 'string' && value.length > MAX_CELL_CHARS) {
+        out[column] = `${value.slice(0, MAX_CELL_CHARS)}…（已截断）`;
+        truncatedColumns.add(column);
+      } else {
+        out[column] = value;
+      }
+    });
+    return out;
+  });
+  return { rows: result, maskedColumns: [...maskedColumns], truncatedColumns: [...truncatedColumns] };
+};
+
+/** keyword 仅对本页行的字符串值做大小写不敏感子串过滤 */
+const filterRows = (rows: Record<string, unknown>[], keyword: string): Record<string, unknown>[] => {
+  if (!keyword) return rows;
+  return rows.filter((row) => Object.values(row).some(
+    (value) => typeof value === 'string' && value.toLowerCase().includes(keyword),
+  ));
+};
+
+/** 解析 limit（默认 20，上限 200） */
+const parseTableLimit = (value: unknown): number =>
+  Math.min(Math.max(Math.trunc(Number(value)) || TABLE_DEFAULT_ROWS, 1), TABLE_MAX_ROWS);
+
+/** 解析 offset（默认 0，上限 100000） */
+const parseTableOffset = (value: unknown): number =>
+  Math.min(Math.max(Math.trunc(Number(value)) || 0, 0), MAX_OFFSET);
+
+/** 按表名返回分页行数据（唯一查询路径） */
+const handleTableQuery = async (args: Record<string, unknown>, ctx: ToolContext): Promise<ToolResult> => {
+  const name = typeof args.table === 'string' ? args.table.trim() : '';
+  if (!TABLE_NAME_PATTERN.test(name)) {
+    return { ok: false, data: '表名不合法：仅支持字母、数字与下划线，且必须是当前库的表或视图' };
   }
-  const safe = !filename.includes('..') && !filename.includes('/') && !filename.includes('\\');
-  const data = safe ? await readCalendarCacheJson(`api_responses/${filename}`) : null;
-  if (data === null) {
+
+  const tables = await readDatabaseTables();
+  const visible = buildVisibleTables(tables, ctx);
+  const info = tables.find((item) => item.name === name);
+  if (!info) {
     return {
       ok: false,
-      data: `文件 "${filename}" 不存在。可用文件：${files.join('、')}`,
+      data: `表 "${name}" 不存在于当前数据库。可用表：${visible.map((t) => t.name).join('、')}`,
     };
   }
+  if (EXCLUDED_TABLES.has(name)) {
+    return {
+      ok: false,
+      data: `表 "${name}" 涉及验证码 / 会话消息 / 审批单等敏感数据，不通过本工具查询；可查表见清单模式（不传 table）`,
+    };
+  }
+  const requiredPermission = requiredPermissionFor(name);
+  if (!canViewTable(name, ctx)) {
+    return {
+      ok: false,
+      data: `无权查询 ${name}（需 ${requiredPermission} 权限码）。当前可查表：${visible.map((t) => t.name).join('、')}`,
+    };
+  }
+
+  const limit = parseTableLimit(args.limit);
+  const offset = parseTableOffset(args.offset);
+  const keyword = typeof args.keyword === 'string' ? args.keyword.toLowerCase().trim() : '';
+  const selfColumn = SELF_FILTER_COLUMNS[name];
+  const selfOnly = Boolean(selfColumn) && !isAdminEmail(ctx.userEmail ?? '');
+  // 按用户标识列收敛到本人；多取一行判断 has_more，返回时截回 limit
+  const where = selfOnly ? ` WHERE \`${selfColumn}\` = ?` : '';
+  const params = selfOnly ? [ctx.userEmail ?? ''] : [];
+  const [raw] = await getPool().query<RowDataPacket[]>(
+    `SELECT * FROM \`${name}\`${where} LIMIT ${limit + 1} OFFSET ${offset}`, params,
+  );
+  const hasMore = raw.length > limit;
+  const { rows: safeRows, maskedColumns, truncatedColumns } = sanitizeRows(raw.slice(0, limit), name);
+  const rows = filterRows(safeRows, keyword);
+  const hint = selfOnly && safeRows.length === 0
+    ? `；当前登录邮箱 ${ctx.userEmail || '未知'} 在该表中没有本人记录`
+    : keyword && rows.length === 0
+      ? '；本页无匹配，可加大 limit 或用 next_offset 翻页继续找'
+      : '';
   return {
     ok: true,
-    data,
-    summary: `API 响应缓存：${filename}（数据来自数据库）`,
+    data: {
+      table: name,
+      table_type: info.type,
+      table_comment: info.comment,
+      required_permission: requiredPermission,
+      self_only: selfOnly,
+      rows,
+      fetched: safeRows.length,
+      returned: rows.length,
+      keyword,
+      limit,
+      offset,
+      has_more: hasMore,
+      next_offset: hasMore ? offset + limit : null,
+      masked_columns: maskedColumns,
+      truncated_columns: truncatedColumns,
+      hint: hint.replace(/^；/, ''),
+    },
+    summary: `${name} 取回 ${safeRows.length} 行、返回 ${rows.length} 行（limit=${limit}, offset=${offset}）`
+      + `${keyword ? `，keyword 仅在本页过滤` : ''}`
+      + `${selfOnly ? '，已按当前登录身份收敛到本人' : ''}`
+      + `${hasMore ? `，还有更多数据可用 next_offset=${offset + limit} 翻页` : '，已到末页'}`
+      + `${maskedColumns.length ? `，已脱敏字段：${maskedColumns.join('、')}` : ''}`
+      + `${truncatedColumns.length ? `，已截断字段：${truncatedColumns.join('、')}` : ''}`
+      + hint,
   };
 };
 
-/** target → handler 映射表（消除 if-else 分支） */
-const CACHE_HANDLER_MAP: Record<string, (args: Record<string, unknown>, keyword: string, limitNum: number) => ToolResult | Promise<ToolResult>> = {
-  // 简单缓存键读取（直接读数据库）
-  holiday: () => handleTableTarget('节假日数据',
-    "SELECT date_key, DATE_FORMAT(date, '%Y-%m-%d') AS date, name, is_holiday, wage, rest, is_after, target, year FROM hp_holiday_data ORDER BY date_key"),
-  permission_metas: () => handleDbCacheTarget('permission_metas'),
-  permission_requests: () => handleDbCacheTarget('permission_requests'),
-  rbac: () => handleDbCacheTarget('rbac'),
-  api_categories: () => handleDbCacheTarget('api_categories'),
-  message_templates: () => handleDbCacheTarget('message_templates'),
-  month_config: () => handleTableTarget('月份配置',
-    'SELECT month, name, name_cn, days, description, is_leap_year, year FROM hp_month_config ORDER BY month'),
-  users: () => handleDbCacheTarget('users'),
-  daemon_sent_state: () => handleTableTarget('守护进程发送状态',
-    'SELECT state_key, state_value, updated_at FROM hp_daemon_sent_state ORDER BY state_key'),
-  // 特殊处理逻辑
-  greetings: (_args, keyword, limitNum) => handleGreetings(keyword, limitNum),
-  daily_data: (args) => handleDailyData(args.date),
-  api_response: (args) => handleApiResponse(args.filename),
-};
+/** 构建清单模式结果：按权限裁剪的数据表清单 + 用法与边界 */
+const buildListResult = (visibleTables: VisibleTable[], ctx: ToolContext): ToolResult => ({
+  ok: true,
+  data: {
+    available_tables: visibleTables,
+    table_count: visibleTables.length,
+    permission_scope: {
+      is_admin: isAdminEmail(ctx.userEmail ?? ''),
+      permissions: ctx.userPermissions ?? [],
+      default_permission: DEFAULT_TABLE_PERMISSION,
+    },
+    table_usage: {
+      table: '传 table 指定 available_tables 里的表名查行数据；不传 table 才返回本清单',
+      keyword: '对当前页行的字符串值做大小写不敏感子串过滤，只在本页生效；要精确条件就翻页或多取几行',
+      limit_offset: 'limit 默认 20、上限 200；offset 默认 0、上限 100000；has_more=true 时用 next_offset 续查',
+      permission: '每项标注 required_permission；超级管理员可查全部，其他管理员需持有对应权限码，未映射表需 database:view，login 表示只需登录态',
+      sensitive: '验证码 / 会话消息 / 审批单等高敏表已从清单排除；password / token / secret / webhook 等敏感列与配置密钥值一律脱敏；超长正文截断、二进制列只回字节数；按用户的表非超管只暴露本人行',
+    },
+  },
+  summary: `当前可查 ${visibleTables.length} 张数据表（按当前管理员权限裁剪），传 table 指定表名查数据`,
+});
 
 export const queryCacheTool: ToolImplementation = {
-  invoke: async (args): Promise<ToolResult> => {
-    const target = typeof args.target === 'string' ? args.target.trim() : '';
-
-    // list 模式：不传 target 时返回所有可用类型
-    if (!target) {
-      return buildCacheListResult();
+  invoke: async (args, ctx): Promise<ToolResult> => {
+    const table = typeof args.table === 'string' ? args.table.trim() : '';
+    try {
+      return table
+        ? await handleTableQuery(args, ctx)
+        : buildListResult(buildVisibleTables(await readDatabaseTables(), ctx), ctx);
+    } catch (err) {
+      return { ok: false, data: `查询数据表失败：${(err as Error).message}` };
     }
-
-    // 校验 target 是否合法
-    if (!CACHE_TARGETS.includes(target as CacheTarget)) {
-      return {
-        ok: false,
-        data: `不支持 target="${target}"，可用：${CACHE_TARGETS.join('、')}`,
-      };
-    }
-
-    const limitNum = Math.min(Math.max(Number(args.limit) || 20, 1), 200);
-    const keyword = typeof args.keyword === 'string' ? args.keyword.toLowerCase() : '';
-
-    // 从映射表获取处理函数并执行；数据库不可用时返回明确错误，不再回退文件
-    const handler = CACHE_HANDLER_MAP[target];
-    if (handler) {
-      try {
-        return await handler(args, keyword, limitNum);
-      } catch (err) {
-        return { ok: false, data: `查询缓存失败：${(err as Error).message}` };
-      }
-    }
-
-    return { ok: false, data: `target="${target}" 未实现` };
   },
 };

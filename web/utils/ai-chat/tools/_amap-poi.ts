@@ -1,4 +1,4 @@
-import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
+import type { ToolResult } from '@/types/ai-chat';
 import {
   AMAP_BASE,
   NO_AMAP_KEY_MSG,
@@ -253,7 +253,7 @@ const POI_HANDLERS: Record<PoiMode, PoiHandler> = {
 };
 
 /**
- * amap_poi 工具实现
+ * amap_poi 内部实现
  * @description 高德 POI 搜索：给 location 走「周边搜索」，不给则走「关键字搜索」。
  *              问"附近有什么吃的""最近的加油站/充电桩/停车场在哪""某商场怎么走"时用本工具，
  *              不要用模型知识编造商户名称与地址。
@@ -263,17 +263,15 @@ const POI_HANDLERS: Record<PoiMode, PoiHandler> = {
  *   - "深圳南山区的充电桩"          → { keywords: '充电桩', city: '深圳' }
  *   - "113.93,22.53 一公里内的咖啡" → { keywords: '咖啡', location: '113.93,22.53', radius: 1000 }
  */
-export const amapPoiTool: ToolImplementation = {
-  invoke: async (args): Promise<ToolResult> => {
-    const key = getAmapKey();
-    if (!key) {
-      return { ok: false, data: NO_AMAP_KEY_MSG };
-    }
+/** 内部实现：由 `amap_search` 按 action 分派调用 */
+export const invokePoi = async (args: Record<string, unknown>): Promise<ToolResult> => {  const key = getAmapKey();
+  if (!key) {
+    return { ok: false, data: NO_AMAP_KEY_MSG };
+  }
 
-    const params = parseParams(args);
-    const invalid = validateParams(params);
-    if (invalid) return invalid;
+  const params = parseParams(args);
+  const invalid = validateParams(params);
+  if (invalid) return invalid;
 
-    return POI_HANDLERS[searchMode(params)](key, params);
-  },
+  return POI_HANDLERS[searchMode(params)](key, params);
 };

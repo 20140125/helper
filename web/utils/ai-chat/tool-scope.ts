@@ -45,12 +45,12 @@ export interface ToolMatch {
   score: number;
 }
 
-/** 所有场景都保留的基础工具：说明书、委派、审批、当前用户身份、技能库（不参与语义重排） */
+/** 所有场景都保留的基础工具：说明书、委派、审批、通用数据查询、技能库（不参与语义重排） */
 export const BASE_TOOL_NAMES: string[] = [
   'load_skill',
   'delegate_task',
   'request_approval',
-  'query_current_user',
+  'query_cache',
   'skill_store',
 ];
 

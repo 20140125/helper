@@ -1,4 +1,4 @@
-import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
+import type { ToolResult } from '@/types/ai-chat';
 import { AMAP_BASE, NO_AMAP_KEY_MSG, getAmapKey, getAmapJson } from './_amap-shared';
 
 /** 行政区条目 */
@@ -133,7 +133,7 @@ const queryDistrict = async (key: string, params: DistrictParams): Promise<ToolR
 };
 
 /**
- * amap_district 工具实现（行政区划查询）
+ * amap_district 内部实现（行政区划查询）
  * @description 查省 / 市 / 区的行政编码（adcode）与中心坐标，对应高德 JS API 的 DistrictSearch。
  *   adcode 是后续天气、区划统计等接口的入参；用户问"XX 属于哪个区""深圳的 adcode"时用。
  *
@@ -141,17 +141,15 @@ const queryDistrict = async (key: string, params: DistrictParams): Promise<ToolR
  *   - "深圳的行政区划编码"        → { keywords: '深圳' }
  *   - "深圳南山区下面有哪些街道"  → { keywords: '南山区', subdistrict: 1 }
  */
-export const amapDistrictTool: ToolImplementation = {
-  invoke: async (args): Promise<ToolResult> => {
-    const key = getAmapKey();
-    if (!key) {
-      return { ok: false, data: NO_AMAP_KEY_MSG };
-    }
+/** 内部实现：由 `amap_search` 按 action 分派调用 */
+export const invokeDistrict = async (args: Record<string, unknown>): Promise<ToolResult> => {  const key = getAmapKey();
+  if (!key) {
+    return { ok: false, data: NO_AMAP_KEY_MSG };
+  }
 
-    const params = parseParams(args);
-    const invalid = validateParams(params);
-    if (invalid) return invalid;
+  const params = parseParams(args);
+  const invalid = validateParams(params);
+  if (invalid) return invalid;
 
-    return queryDistrict(key, params);
-  },
+  return queryDistrict(key, params);
 };

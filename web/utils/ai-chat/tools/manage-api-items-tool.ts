@@ -49,7 +49,7 @@ const invalid = (message: string): ToolResult => ({ ok: false, data: message });
 const checkCategory = (categoryKey: string, keys: string[]): ToolResult | null =>
   keys.includes(categoryKey)
     ? null
-    : invalid(`接口分类不存在：${categoryKey || '空'}（先用 query_api_categories 查 category_key）`);
+    : invalid(`接口分类不存在：${categoryKey || '空'}（先用 query_cache 查 hp_api_categories 表拿 category_key）`);
 
 /**
  * 校验公共字段长度与方法枚举

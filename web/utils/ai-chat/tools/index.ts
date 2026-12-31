@@ -52,7 +52,7 @@ export const loadTools = (): ToolImpl[] => {
   const seenNames = new Set<string>();
 
   files.forEach((file) => {
-    // 工具名由文件名推导：query-rbac-tool.ts → query_rbac（与 hp_ai_skill_docs.name 一致）
+    // 工具名由文件名推导：query-cache-tool.ts → query_cache（与 hp_ai_skill_docs.name 一致）
     const name = file.replace(/-tool\.(ts|js)$/, '').replace(/-/g, '_');
     let mod: Record<string, unknown>;
     try {

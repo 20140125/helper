@@ -27,7 +27,7 @@ const MAX_CONTENT_BYTES = 64 * 1024;
 export interface GreetingWrite {
   /** 写动作 */
   action: GreetingAction;
-  /** 指定条目 id（query_greetings 返回），可代替 group + name 定位 */
+  /** 指定条目 id（query_cache 查 hp_greetings 返回），可代替 group + name 定位 */
   id: string;
   /** 目标分组 */
   group: GreetingsGroup;
@@ -223,12 +223,12 @@ export const parseWrites = (args: Record<string, unknown>): WritesVerdict => {
 const locate = (items: GreetingItem[], write: GreetingWrite): number | string => {
   if (write.id) {
     const index = items.findIndex((i) => i.id === write.id);
-    return index === -1 ? `id 不存在：${write.id}，先用 query_greetings 查条目` : index;
+    return index === -1 ? `id 不存在：${write.id}，先用 query_cache 查 hp_greetings 表拿条目` : index;
   }
   if (write.group === 'birthday') {
     return write.action === 'upsert' || write.action === 'create'
       ? -1
-      : 'birthday 是模板池，update / delete 必须用 id 指定（先用 query_greetings 查）';
+      : 'birthday 是模板池，update / delete 必须用 id 指定（先用 query_cache 查 hp_greetings 表）';
   }
   return items.findIndex((i) => i.group === write.group && i.name === write.name);
 };

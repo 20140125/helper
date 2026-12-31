@@ -93,7 +93,7 @@ export const buildInspectionPrompt = (focus?: string): string => {
     '## 检查清单',
     '1. 守护进程与 Web 服务是否在运行（query_service_status / query_system_status）',
     '2. 最近日志里是否有 ERROR / WARN / 失败记录（query_logs）',
-    '3. 自定义提醒规则是否启用、今天是否有规则该触发却没触发（query_rules）',
+    '3. 自定义提醒规则是否启用、今天是否有规则该触发却没触发（query_cache 的 table=hp_custom_rules）',
     '4. 今天/明天是否为节假日或调休工作日（必须调用 query_workday：不传 date 即从今天开始；禁止凭模型知识推断日期与星期）',
     '',
     '## 输出要求',

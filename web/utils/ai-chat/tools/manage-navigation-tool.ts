@@ -102,7 +102,7 @@ const validateItemRefs = (
     return invalid(`菜单分组不存在：${item.groupKey}（先用 query_pages 或导航详情确认 group_key）`);
   }
   if (args.permissionCode !== undefined && item.permissionCode && !permissionCodes.has(item.permissionCode)) {
-    return invalid(`权限码不存在：${item.permissionCode}（先用 query_rbac 确认 hp_permissions 里的权限码）`);
+    return invalid(`权限码不存在：${item.permissionCode}（先用 query_cache 查 hp_permissions 表确认权限码）`);
   }
   return null;
 };

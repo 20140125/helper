@@ -1,4 +1,4 @@
-import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
+import type { ToolResult } from '@/types/ai-chat';
 import { AMAP_BASE, NO_AMAP_KEY_MSG, getAmapKey, getAmapJson } from './_amap-shared';
 
 /** 单条输入提示（只保留回答用得到的字段） */
@@ -122,7 +122,7 @@ const queryTips = async (key: string, params: InputtipsParams): Promise<ToolResu
 };
 
 /**
- * amap_inputtips 工具实现（地点输入提示）
+ * amap_inputtips 内部实现（地点输入提示）
  * @description 输入关键字给出候选地点（名称 + 所属区 + 详细地址），对应高德 JS API 的 AutoComplete。
  *   适合「帮我确认这个地点叫什么 / 有哪些候选」这类场景；要具体商户详情走 amap_poi。
  *
@@ -130,17 +130,15 @@ const queryTips = async (key: string, params: InputtipsParams): Promise<ToolResu
  *   - "深圳有哪些叫市民中心的地方"  → { keywords: '市民中心', city: '深圳' }
  *   - "孝感站的候选地点"            → { keywords: '孝感站' }
  */
-export const amapInputtipsTool: ToolImplementation = {
-  invoke: async (args): Promise<ToolResult> => {
-    const key = getAmapKey();
-    if (!key) {
-      return { ok: false, data: NO_AMAP_KEY_MSG };
-    }
+/** 内部实现：由 `amap_search` 按 action 分派调用 */
+export const invokeInputtips = async (args: Record<string, unknown>): Promise<ToolResult> => {  const key = getAmapKey();
+  if (!key) {
+    return { ok: false, data: NO_AMAP_KEY_MSG };
+  }
 
-    const params = parseParams(args);
-    const invalid = validateParams(params);
-    if (invalid) return invalid;
+  const params = parseParams(args);
+  const invalid = validateParams(params);
+  if (invalid) return invalid;
 
-    return queryTips(key, params);
-  },
+  return queryTips(key, params);
 };

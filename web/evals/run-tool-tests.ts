@@ -37,7 +37,7 @@ import { queryCacheTool } from '@/utils/ai-chat/tools/query-cache-tool';
 import { translateTool } from '@/utils/ai-chat/tools/translate-tool';
 import { loadSkillTool } from '@/utils/ai-chat/tools/load-skill-tool';
 import { skillStoreTool } from '@/utils/ai-chat/tools/skill-store-tool';
-import { updateSkillDocTool } from '@/utils/ai-chat/tools/update-skill-doc-tool';
+import { manageSkillDocsTool } from '@/utils/ai-chat/tools/manage-skill-docs-tool';
 import { manageNavigationTool } from '@/utils/ai-chat/tools/manage-navigation-tool';
 import { getAiSkillDocRow } from '@/utils/database/ai-skill-docs';
 import { manageGreetingsTool } from '@/utils/ai-chat/tools/manage-greetings-tool';
@@ -316,16 +316,140 @@ test('query_logs/lines 超范围被夹紧', async () => {
   assert.equal((zero.data as { lines?: number }).lines, 50, 'lines=0 走 falsy 回落到默认 50');
 });
 
-test('query_cache/非法 target 被拒绝且列出可用值', async () => {
-  const result = await invoke(queryCacheTool, { target: '../../.env' });
-  const text = expectFailureWithHint(result, '不支持 target');
-  assert.ok(text.includes('可用'), '失败信息应列出可用 target，便于 LLM 自我纠正');
-});
-
-test('query_cache/不传 target 走 list 模式', async () => {
+test('query_cache/不传 table 走清单模式', async () => {
   const result = await invoke(queryCacheTool, {});
   assert.equal(result.ok, true);
-  assert.ok(result.summary && result.summary.length > 0, 'list 模式应给出 summary');
+  assert.ok(result.summary && result.summary.length > 0, '清单模式应给出 summary');
+  assert.ok(!('available_targets' in (result.data as object)), '收敛后不再暴露 target 清单');
+});
+
+test('query_cache/非法表名被拒绝且给引导', async () => {
+  expectFailureWithHint(await invoke(queryCacheTool, { table: 'hp_holiday_data; DROP TABLE x' }), '表名不合法');
+});
+
+test('query_cache/list 模式按权限裁剪表清单', async () => {
+  const result = await invoke(queryCacheTool, {});
+  assert.equal(result.ok, true);
+  const data = result.data as {
+    available_tables?: Array<{ name: string; required_permission: string }>;
+    table_count?: number;
+    permission_scope?: { is_admin?: boolean };
+    table_usage?: Record<string, string>;
+  };
+  assert.ok(Array.isArray(data.available_tables), '清单模式应返回 available_tables');
+  assert.equal(data.table_count, data.available_tables.length, 'table_count 应与清单长度一致');
+  assert.equal(data.permission_scope?.is_admin, false, '评测用户不是超管');
+  assert.ok(data.table_usage?.permission, '应说明权限规则，便于 LLM 理解可见范围');
+  const names = data.available_tables.map((t) => t.name);
+  assert.ok(!names.includes('hp_verification_codes'), '高敏表不得进入清单');
+  assert.ok(data.available_tables.every((t) => t.required_permission), '每张可见表都应标注所需权限码');
+});
+
+test('query_cache/敏感表与无权限表均给可恢复提示', async () => {
+  const sensitive = expectFailureWithHint(
+    await invoke(queryCacheTool, { table: 'hp_verification_codes' }), '敏感数据');
+  assert.ok(sensitive.includes('清单模式'), '应告诉调用方去哪看可查表');
+
+  const denied = await invoke(queryCacheTool, { table: 'hp_holiday_data' }, []);
+  const text = expectFailureWithHint(denied, 'cache:view');
+  assert.ok(text.includes('无权查询') && text.includes('当前可查表'), '无权时应给出权限码与可查表');
+});
+
+test('query_cache/通用查表返回分页与脱敏元信息', async () => {
+  const result = await invoke(queryCacheTool, { table: 'hp_holiday_data', limit: 2 });
+  assert.equal(result.ok, true, `查表应成功：${String(result.data).slice(0, 120)}`);
+  const data = result.data as {
+    table?: string; rows?: unknown[]; limit?: number; offset?: number;
+    has_more?: boolean; next_offset?: number | null; masked_columns?: string[];
+  };
+  assert.equal(data.table, 'hp_holiday_data');
+  assert.equal(data.limit, 2, 'limit 应生效');
+  assert.equal(data.offset, 0, 'offset 默认 0');
+  assert.ok(Array.isArray(data.rows) && data.rows.length <= 2, '返回行数不得超过 limit');
+  assert.equal(typeof data.has_more, 'boolean');
+  assert.ok(Array.isArray(data.masked_columns), '应给出脱敏字段清单');
+  if (data.has_more) assert.equal(data.next_offset, 2, '翻页游标应为 offset + limit');
+});
+
+test('query_cache/敏感列脱敏且不误伤普通列', async () => {
+  const models = await invoke(queryCacheTool, { table: 'hp_ai_model_configs', limit: 3 }, ['ai-models:view']);
+  assert.equal(models.ok, true);
+  const modelData = models.data as { returned?: number; rows?: Record<string, unknown>[]; masked_columns?: string[] };
+  if ((modelData.returned ?? 0) > 0) {
+    assert.ok(modelData.masked_columns?.includes('api_key'), 'api_key 应脱敏');
+    assert.ok(!modelData.masked_columns?.includes('max_tokens'), 'max_tokens 不应被 token 规则误伤');
+    assert.equal(modelData.rows?.[0]?.api_key, '***（已脱敏）');
+  }
+
+  const hooks = await invoke(queryCacheTool, { table: 'hp_webhooks', limit: 3 }, ['webhook:view']);
+  assert.equal(hooks.ok, true);
+  const hookData = hooks.data as { returned?: number; rows?: Record<string, unknown>[] };
+  if ((hookData.returned ?? 0) > 0) {
+    assert.equal(hookData.rows?.[0]?.url, '***（已脱敏）', 'webhook 地址列可能带密钥，必须脱敏');
+  }
+});
+
+test('query_cache/keyword 只在本页过滤且给出可恢复提示', async () => {
+  const result = await invoke(queryCacheTool, { table: 'hp_greetings', keyword: '不存在的祝福语XYZ', limit: 5 }, ['greetings:view']);
+  assert.equal(result.ok, true);
+  const data = result.data as { fetched?: number; returned?: number; hint?: string; keyword?: string };
+  assert.equal(data.keyword, '不存在的祝福语xyz', 'keyword 归一化后小写，匹配大小写不敏感');
+  assert.ok((data.fetched ?? 0) >= (data.returned ?? 0), '返回行数不应超过本页取回行数');
+  assert.equal(data.returned, 0, '本页无匹配时返回空行');
+  assert.ok(data.hint?.includes('本页无匹配'), 'hint 应提示可翻页或加大 limit');
+});
+
+test('query_cache/配置密钥值脱敏且键名保留', async () => {
+  const result = await invoke(queryCacheTool, { table: 'hp_env_config', limit: 10 }, ['config:view']);
+  assert.equal(result.ok, true);
+  const data = result.data as { rows?: Record<string, unknown>[]; masked_columns?: string[] };
+  assert.ok(data.masked_columns?.includes('env_value'), '密钥值应脱敏');
+  if ((data.rows?.length ?? 0) > 0) {
+    assert.ok(data.rows?.[0]?.env_key, 'env_key 应保留，否则模型无法回答配置了什么');
+    assert.ok(!data.masked_columns?.includes('env_key'), '键名不应被脱敏');
+  }
+});
+
+test('query_cache/身份视图收敛到本人', async () => {
+  const result = await invoke(queryCacheTool, { table: 'hp_v_user_info' }, []);
+  assert.equal(result.ok, true, '身份视图只需登录态，无需权限码');
+  const data = result.data as { self_only?: boolean; required_permission?: string; hint?: string };
+  assert.equal(data.self_only, true);
+  assert.equal(data.required_permission, 'login');
+  assert.ok(data.hint?.includes('没有本人记录'), '本人无记录时要给明确反馈');
+});
+
+test('query_cache/系统公告按 messages:view 放行', async () => {
+  const denied = await invoke(queryCacheTool, { table: 'hp_announcements' }, []);
+  expectFailureWithHint(denied, 'messages:view');
+
+  const ok = await invoke(queryCacheTool, { table: 'hp_announcements' }, ['messages:view']);
+  assert.equal(ok.ok, true);
+  const data = ok.data as { table?: string; required_permission?: string; rows?: Record<string, unknown>[] };
+  assert.equal(data.table, 'hp_announcements');
+  assert.equal(data.required_permission, 'messages:view');
+  assert.ok(Array.isArray(data.rows));
+});
+
+test('query_cache/二进制列只回字节数', async () => {
+  const result = await invoke(queryCacheTool, { table: 'hp_card_images', limit: 2 }, ['cache:view']);
+  assert.equal(result.ok, true);
+  const data = result.data as { rows?: Record<string, unknown>[]; truncated_columns?: string[] };
+  assert.ok(data.truncated_columns?.includes('image_data'), 'image_data 应标记隐藏');
+  (data.rows ?? []).forEach((row) => {
+    assert.ok(typeof row.image_data === 'string', '图片本体不得返回 Buffer');
+    assert.ok(String(row.image_data).includes('已隐藏'), '应给出隐藏提示');
+  });
+});
+
+test('query_cache/按用户的表非超管只暴露本人行', async () => {
+  for (const table of ['hp_user_appearance', 'hp_ai_chat_skins', 'hp_user_push_preferences', 'hp_ai_run_traces']) {
+    const result = await invoke(queryCacheTool, { table }, ['ai-chat:view', 'messages:view']);
+    assert.equal(result.ok, true, `${table} 应可查`);
+    const data = result.data as { self_only?: boolean; rows?: Record<string, unknown>[] };
+    assert.equal(data.self_only, true, `${table} 应收敛到本人`);
+    assert.equal(data.rows?.length, 0, '评测邮箱在库中没有本人记录，不应看到他人数据');
+  }
 });
 
 test('translate/空文本被拒绝', async () => {
@@ -415,9 +539,9 @@ test('load_skill/技能名大小写与连字符容错', async () => {
 });
 
 test('skill-docs/frontmatter 解析 tools 声明', () => {
-  const raw = ['---', 'name: demo', 'description: 一句话', 'tools:', '  - query_rules', '  - manage_rule', '---', '', '正文'].join('\n');
+  const raw = ['---', 'name: demo', 'description: 一句话', 'tools:', '  - query_cache', '  - manage_rule', '---', '', '正文'].join('\n');
   const { front } = parseSkillFrontmatter(raw);
-  assert.deepEqual(front.tools, ['query_rules', 'manage_rule']);
+  assert.deepEqual(front.tools, ['query_cache', 'manage_rule']);
 });
 
 test('skill-docs/tools 声明必须是真实存在的工具', () => {
@@ -479,24 +603,39 @@ test('skill-store/安装后进入技能索引，卸载后移除', async () => {
 // 5d. 技能说明书改正文：审批守卫与防御
 // ──────────────────────────
 
-test('update-skill-doc/必须走审批且审批人需 ai-skill-docs:edit', async () => {
+test('manage-skill-docs/action 必填且只认 create / update', async () => {
+  expectFailureWithHint(await invoke(manageSkillDocsTool, {}), 'action 必须是');
+  expectFailureWithHint(
+    await invoke(manageSkillDocsTool, { action: 'delete', name: 'query_pages' }), 'action 必须是',
+  );
+});
+
+test('manage-skill-docs/create 同样必须走审批', async () => {
+  const text = expectFailureWithHint(
+    await invoke(manageSkillDocsTool, { action: 'create', name: 'x', description: 'x', content: '# x' }),
+    '必须走人工审批',
+  );
+  assert.ok(text.includes('manage_skill_docs') && text.includes('action="create"'), '应指向新工具与对应 action');
+});
+
+test('manage-skill-docs/必须走审批且审批人需 ai-skill-docs:edit', async () => {
   const args = { name: 'query_pages', description: '查页面', content: '# query_pages' };
   const approved: ToolContext = {
     userEmail: 'test@local', userPermissions: ALL_PERMISSION_CODES, viaApproval: true,
   };
   expectFailureWithHint(
-    await invoke(updateSkillDocTool, args), '必须走人工审批',
+    await invoke(manageSkillDocsTool, { action: 'update', ...args }), '必须走人工审批',
   );
   expectFailureWithHint(
-    await updateSkillDocTool.invoke(args, { ...approved, userPermissions: [] }), 'ai-skill-docs:edit',
+    await manageSkillDocsTool.invoke({ action: 'update', ...args }, { ...approved, userPermissions: [] }), 'ai-skill-docs:edit',
   );
-  expectFailureWithHint(await updateSkillDocTool.invoke({}, approved), 'name 必填');
+  expectFailureWithHint(await manageSkillDocsTool.invoke({ action: 'update' }, approved), 'name 必填');
   expectFailureWithHint(
-    await updateSkillDocTool.invoke({ ...args, name: 'no_such_skill' }, approved), '不存在',
+    await manageSkillDocsTool.invoke({ action: 'update', ...args, name: 'no_such_skill' }, approved), '不存在',
   );
 });
 
-test('update-skill-doc/只改两列并刷新快照', async () => {
+test('manage-skill-docs/只改两列并刷新快照', async () => {
   const ctx: ToolContext = {
     userEmail: 'test@local', userPermissions: ALL_PERMISSION_CODES, viaApproval: true,
   };
@@ -504,13 +643,13 @@ test('update-skill-doc/只改两列并刷新快照', async () => {
   const origin = await getAiSkillDocRow(name);
   assert.ok(origin, '测试前置：query_pages 说明书应存在');
   expectFailureWithHint(
-    await updateSkillDocTool.invoke({ name, description: origin.description, content: origin.content }, ctx),
+    await manageSkillDocsTool.invoke({ action: 'update', name, description: origin.description, content: origin.content }, ctx),
     '没有变化',
   );
-  const nextContent = `${origin.content}\n\n<!-- eval: update_skill_doc -->`;
+  const nextContent = `${origin.content}\n\n<!-- eval: manage_skill_docs -->`;
   try {
-    const written = await updateSkillDocTool.invoke(
-      { name, description: origin.description, content: nextContent }, ctx,
+    const written = await manageSkillDocsTool.invoke(
+      { action: 'update', name, description: origin.description, content: nextContent }, ctx,
     );
     assert.equal(written.ok, true, '审批上下文应能写入');
     const data = written.data as { name: string; bytes: number };
@@ -522,8 +661,8 @@ test('update-skill-doc/只改两列并刷新快照', async () => {
     assert.equal(row?.effect, origin.effect, '副作用等级不变');
     assert.deepEqual(row?.tools, origin.tools, '工具清单不变');
   } finally {
-    await updateSkillDocTool.invoke(
-      { name, description: origin.description, content: origin.content }, ctx,
+    await manageSkillDocsTool.invoke(
+      { action: 'update', name, description: origin.description, content: origin.content }, ctx,
     );
   }
 });
@@ -694,7 +833,7 @@ const runAll = async (filter: string): Promise<TestResult[]> => {
 // ──────────────────────────
 
 /** 新增的地图类工具名（与 tools/ 下的实现一一对应） */
-const AMAP_TOOL_NAMES = ['amap_geocode', 'amap_inputtips', 'amap_district', 'amap_static_map'];
+const AMAP_TOOL_NAMES = ['amap_search', 'amap_route', 'amap_static_map'];
 
 test('amap/新工具已注册且 schema 完整', () => {
   AMAP_TOOL_NAMES.forEach((name) => {
@@ -719,33 +858,28 @@ const requireAmapKey = (): void => {
   if (!process.env.AMAP_KEY?.trim()) skip('未配置 AMAP_KEY');
 };
 
-test('amap_geocode/缺少入参时给可恢复提示', async () => {
-  requireAmapKey();
-  const tool = findTool('amap_geocode');
+test('amap_search/action 非法时给可恢复提示', async () => {
+  const tool = findTool('amap_search');
   assert.ok(tool);
-  expectFailureWithHint(await invoke(tool, {}), 'address');
+  const text = expectFailureWithHint(await invoke(tool, {}), 'action 必须是');
+  assert.ok(text.includes('geocode') && text.includes('poi'), '应列出可用动作');
 });
 
-test('amap_geocode/坐标格式非法时给可恢复提示', async () => {
+test('amap_search/geocode 缺少入参或坐标非法时给可恢复提示', async () => {
   requireAmapKey();
-  const tool = findTool('amap_geocode');
+  const tool = findTool('amap_search');
   assert.ok(tool);
+  expectFailureWithHint(await invoke(tool, { action: 'geocode' }), 'address');
   // 传非坐标字符串：应被拦下而不是打接口
-  expectFailureWithHint(await invoke(tool, { location: '深圳北站' }), '经度,纬度');
+  expectFailureWithHint(await invoke(tool, { action: 'geocode', location: '深圳北站' }), '经度,纬度');
 });
 
-test('amap_inputtips/缺少关键字时给可恢复提示', async () => {
+test('amap_search/inputtips 与 district 缺少关键字时给可恢复提示', async () => {
   requireAmapKey();
-  const tool = findTool('amap_inputtips');
+  const tool = findTool('amap_search');
   assert.ok(tool);
-  expectFailureWithHint(await invoke(tool, { city: '深圳' }), 'keywords');
-});
-
-test('amap_district/缺少关键字时给可恢复提示', async () => {
-  requireAmapKey();
-  const tool = findTool('amap_district');
-  assert.ok(tool);
-  expectFailureWithHint(await invoke(tool, {}), 'keywords');
+  expectFailureWithHint(await invoke(tool, { action: 'inputtips', city: '深圳' }), 'keywords');
+  expectFailureWithHint(await invoke(tool, { action: 'district' }), 'keywords');
 });
 
 test('amap_static_map/缺少位置或尺寸格式非法时给可恢复提示', async () => {

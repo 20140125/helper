@@ -69,7 +69,7 @@ const parsePermissions = async (
   const allowed = new Set<string>(await readAllPermissionCodes());
   const unknown = arr.filter((p) => !allowed.has(p));
   if (unknown.length > 0) {
-    return { ok: false, reason: `未知权限码：${unknown.join('、')}（先用 query_rbac 查已登记的权限码）` };
+    return { ok: false, reason: `未知权限码：${unknown.join('、')}（先用 query_cache 查 hp_permissions 表核对已登记权限码）` };
   }
   return { ok: true, list: arr as Permission[] };
 };

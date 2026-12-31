@@ -8,7 +8,7 @@ import { runSubAgent } from '../sub-agent';
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
  *   - "把最近三天日志里的报错摘出来"  → { task: '从系统日志中提取最近三天的 ERROR 记录，按次数排序', allowed_tools: ['query_logs'] }
- *   - "看看哪些规则没启用"             → { task: '列出所有 enabled=false 的自定义规则及其名称', allowed_tools: ['query_rules'] }
+ *   - "看看哪些规则没启用"             → { task: '列出所有 enabled=false 的自定义规则及其名称', allowed_tools: ['query_cache'] }
  */
 export const delegateTaskTool: ToolImplementation = {
   invoke: async (args, ctx): Promise<ToolResult> => {

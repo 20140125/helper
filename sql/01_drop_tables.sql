@@ -46,7 +46,7 @@ DROP TABLE IF EXISTS `hp_permission_requests`;
 DROP TABLE IF EXISTS `hp_api_categories`;
 
 -- ──────────────── 旧版本遗留表 / 视图清理（初始化时一并清理，不再重建） ────────────────
--- 已下线的便捷视图，仅 hp_v_user_info 仍由 query_current_user 工具使用
+-- 已下线的便捷视图，仅 hp_v_user_info 仍由 query_cache 工具使用
 DROP VIEW IF EXISTS `hp_v_role_permissions`;
 DROP VIEW IF EXISTS `hp_v_rule_details`;
 DROP VIEW IF EXISTS `hp_v_holidays_2026`;

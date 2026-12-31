@@ -693,8 +693,7 @@ export const SIDE_EFFECT_TOOLS: string[] = [
   'update_api_item_doc',
   'manage_api_items',
   'manage_api_categories',
-  'create_skill_doc',
-  'update_skill_doc',
+  'manage_skill_docs',
   // 祝福语库编辑：与 Web 页保存同源，串行执行且允许挂审批（不算严格模式强制建单的增删改）
   'manage_greetings',
   // 技能库：安装 / 卸载会改库，串行执行且允许挂审批（严格模式在工具内部拦）
@@ -724,8 +723,7 @@ export const MUTATION_TOOLS: string[] = [
   'update_api_item_doc',
   'manage_api_items',
   'manage_api_categories',
-  'create_skill_doc',
-  'update_skill_doc',
+  'manage_skill_docs',
   'manage_navigation',
 ];
 
