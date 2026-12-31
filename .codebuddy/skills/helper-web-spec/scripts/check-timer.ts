@@ -104,15 +104,15 @@ function checkFile(filePath: string): TimerInfo[] {
       const type = intervalMatch ? 'setInterval' : 'setTimeout';
       const lineNum = i + 1;
 
-      // 检查是否有清理代码
-      const hasCleanup = checkCleanup(lines, varName);
+      // 清理行号即判定结果：必须落在卸载钩子作用域内
+      const cleanupLine = findCleanupLine(lines, varName);
 
       timers.push({
         file: filePath,
         line: lineNum,
         type,
-        hasCleanup,
-        cleanupLine: hasCleanup ? findCleanupLine(lines, varName) : undefined,
+        hasCleanup: cleanupLine !== undefined,
+        cleanupLine,
       });
     }
   }
@@ -120,37 +120,30 @@ function checkFile(filePath: string): TimerInfo[] {
   return timers;
 }
 
-// 检查是否有清理代码
-// 判定口径：存在卸载钩子调用（排除 import 行）+ 存在针对该变量的 clearXXX 调用。
-// 旧实现把 `import { onUnmounted }` 也当作钩子起点，遇到第一个 `})` 就停止扫描，
-// 且只认 onUnmounted，导致用 onBeforeUnmount 或单行写法的合规组件被误报。
-function checkCleanup(lines: string[], varName: string): boolean {
-  const cleanupPatterns = [
-    new RegExp(`clearInterval\\s*\\(\\s*${varName}\\s*\\)`),
-    new RegExp(`clearTimeout\\s*\\(\\s*${varName}\\s*\\)`),
-  ];
-
-  const hasUnmountHook = lines.some(
-    (line) => !/^\s*import\b/.test(line) && /(?:onUnmounted|onBeforeUnmount)\s*\(/.test(line),
-  );
-  if (!hasUnmountHook) {
-    return false;
-  }
-
-  return lines.some((line) => cleanupPatterns.some((pattern) => pattern.test(line)));
-}
-
-// 查找清理代码的行号
+// 定位卸载钩子内的清理代码行号（找不到即视为未清理）
+// 判定口径：排除 import 行后找 onUnmounted / onBeforeUnmount 调用，
+// 只在钩子作用域内（单行写法或钩子行之后的若干行）查找针对该变量的 clearXXX。
+// 旧实现把 `import { onUnmounted }` 当钩子起点、遇首个 `})` 即停；
+// 中间版本虽修了误报，却把防抖用的 clearXXX 也算清理，报告行号指向错误位置。
 function findCleanupLine(lines: string[], varName: string): number | undefined {
-  const cleanupPatterns = [
-    new RegExp(`clearInterval\\s*\\(\\s*${varName}\\s*\\)`),
-    new RegExp(`clearTimeout\\s*\\(\\s*${varName}\\s*\\)`),
-  ];
+  const cleanupPattern = new RegExp(`clear(?:Interval|Timeout)\\s*\\(\\s*${varName}\\s*\\)`);
+  const hookPattern = /(?:onUnmounted|onBeforeUnmount)\s*\(/;
 
   for (let i = 0; i < lines.length; i++) {
-    for (const pattern of cleanupPatterns) {
-      if (pattern.test(lines[i])) {
-        return i + 1;
+    if (/^\s*import\b/.test(lines[i]) || !hookPattern.test(lines[i])) {
+      continue;
+    }
+    // 单行写法：onUnmounted(() => { if (timer) clearTimeout(timer); });
+    if (cleanupPattern.test(lines[i])) {
+      return i + 1;
+    }
+    // 多行写法：从钩子行往后找，遇到下一个顶层声明或块结束即停止
+    for (let j = i + 1; j < lines.length; j++) {
+      if (cleanupPattern.test(lines[j])) {
+        return j + 1;
+      }
+      if (/^\s*(?:const|let|function|export|class)\b/.test(lines[j]) || /^\}\);?\s*$/.test(lines[j])) {
+        break;
       }
     }
   }

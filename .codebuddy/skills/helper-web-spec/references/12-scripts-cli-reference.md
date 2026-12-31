@@ -399,7 +399,7 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 - `setInterval` 返回值必须保存
 - `setTimeout` 返回值必须保存
 - 保存的 timer 必须在 `onUnmounted` / `onBeforeUnmount` 中清理（`clearInterval`/`clearTimeout`）
-- 判定口径：存在卸载钩子调用（排除 `import` 行）+ 存在针对该变量的 `clearXXX` 调用；单行写法与钩子写在定时器之前都能识别
+- 判定口径：排除 `import` 行后定位 `onUnmounted` / `onBeforeUnmount` 调用，只在钩子作用域内（单行写法或钩子行之后的若干行）找针对该变量的 `clearXXX`；防抖用的 `clearXXX` 不算卸载清理，输出的「清理于行」即钩子内实际清理行
 
 ---
 
@@ -511,7 +511,7 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 - Model 类应继承 `BaseModel`
 - Service 类应继承 `BaseService`
 - Model 不应直接调用 HTTP 请求（应通过 Service）
-- Service 不应包含业务逻辑（应在 Model）
+- Service 不应包含业务逻辑（应在 Model）；此项为启发式检查，规则用正则字面量书写，避免字符串里 `\.` 被 JS 吞掉转义后把 `skill-store` 等普通字符串误判为 `store.`
 - 建议添加工厂函数 `createXxxModel` / `createXxxService`
 
 ---

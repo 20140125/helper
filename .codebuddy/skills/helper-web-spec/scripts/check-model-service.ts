@@ -156,17 +156,18 @@ function checkServiceFile(filePath: string): LayerIssue[] {
   }
 
   // 检查是否包含业务逻辑（简单的启发式检查）
-  const businessLogicPatterns = [
-    'if.*total.*>.*0',
-    'items\.value',
-    'state\.',
-    'store\.',
+  // 用正则字面量：字符串里的 '\.' 会被 JS 吞掉转义，退化成通配点，
+  // 旧写法因此把 '/skill-store' 当成 store. 业务逻辑，Service 每个请求行都被误报。
+  const businessLogicPatterns: RegExp[] = [
+    /if.*total.*>.*0/,
+    /\bitems\.value\b/,
+    /(?<![\w-])state\./,
+    /(?<![\w-])store\./,
   ];
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    for (const pattern of businessLogicPatterns) {
-      const regex = new RegExp(pattern);
+    for (const regex of businessLogicPatterns) {
       if (regex.test(line) && !line.trim().startsWith('//')) {
         issues.push({
           file: filePath,
