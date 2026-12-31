@@ -199,7 +199,7 @@ cd web && npm run lint
 cd web && npm run lint:fix
 ```
 
-提交前与构建前会自动跑阻断式规范巡检（`npm run lint` + `npm run lint:style`，见 [README](README.md)「提交前 / 构建前规范巡检」）；clone 后执行一次 `bash docker/install-git-hooks.sh` 安装提交钩子，CI 的构建阶段也会跑同一组检查。
+提交前与构建前会自动跑阻断式规范巡检（ESLint + `.codebuddy/skills/helper-web-spec/scripts/` 的 7 个 `check-*.ts`，见 [README](README.md)「提交前 / 构建前规范巡检」）；clone 后执行一次 `bash docker/install-git-hooks.sh` 安装提交钩子，CI 的构建阶段也会跑同一组检查。
 
 ---
 

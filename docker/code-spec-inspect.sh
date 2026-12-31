@@ -5,7 +5,8 @@
 #
 # 功能说明：
 #   1. 由 .githooks/pre-commit 与 web/frontend 的 prebuild 钩子调用
-#   2. 依次执行 npm run lint（ESLint）与 npm run lint:style（字段级写法 / JSDoc）
+#   2. 依次执行 ESLint 与 .codebuddy/skills/helper-web-spec/scripts 下 7 个 check-*.ts
+#      （经 web/package.json 的 lint:* 别名调用）
 #   3. 任一失败即以非零码退出，阻止提交 / 构建；CI 由流水线显式巡检，钩子跳过
 #
 # 说明：本脚本运行在 git 钩子与 npm 生命周期中，数据库可能尚未就绪，
@@ -29,6 +30,18 @@ log() {
     printf '[spec-inspect] %s\n' "$1"
 }
 
+# ESLint + helper-web-spec 的全套巡检别名，顺序按「快 → 慢」排列，失败即停止
+INSPECT_TASKS=(
+    lint
+    lint:style
+    lint:timer
+    lint:route
+    lint:import-order
+    lint:model-service
+    lint:a11y
+    lint:unused
+)
+
 # 执行规范巡检
 # 参数：
 #   $1 - 触发来源（pre-commit / prebuild / manual）
@@ -50,12 +63,15 @@ run_inspection() {
         return 1
     fi
 
-    if ! (cd "${ROOT_DIR}/web" && npm run lint && npm run lint:style); then
-        log "❌ 规范巡检未通过，已阻止${source}"
-        log "   修复：cd web && npm run lint:fix（ESLint）；字段级写法按 references/11 手工修正"
-        log "======================================"
-        return 1
-    fi
+    for task in "${INSPECT_TASKS[@]}"; do
+        log "▶ ${task}"
+        if ! (cd "${ROOT_DIR}/web" && npm run "$task"); then
+            log "❌ 规范巡检未通过（${task}），已阻止${source}"
+            log "   修复：cd web && npm run lint:fix（ESLint）；巡检脚本按 references/12 的 --fix / 手工修正"
+            log "======================================"
+            return 1
+        fi
+    done
 
     log "✅ 规范巡检通过"
     log "======================================"

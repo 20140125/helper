@@ -104,7 +104,7 @@ docker compose -f docker/manage.compose down      # 停止（面板数据卷保�
 
 ### 提交前 / 构建前规范巡检（阻断）
 
-`docker/code-spec-inspect.sh` 依次跑 `cd web && npm run lint`（ESLint）与 `npm run lint:style`（字段级写法 / JSDoc），任一失败即阻止 `git commit` / `npm run build`：
+`docker/code-spec-inspect.sh` 依次跑 ESLint 与 `.codebuddy/skills/helper-web-spec/scripts/` 下 7 个 `check-*.ts`（走 `web/package.json` 的 `lint:*` 别名：`lint:style` / `lint:unused` / `lint:timer` / `lint:route` / `lint:import-order` / `lint:model-service` / `lint:a11y`），任一失败即阻止 `git commit` / `npm run build`，全量约 2 分钟：
 
 ```bash
 bash docker/install-git-hooks.sh          # clone 后执行一次，仓库级 core.hooksPath → .githooks/
@@ -112,7 +112,7 @@ bash docker/code-spec-inspect.sh manual  # 手动自检
 ```
 
 - 触发点：`.githooks/pre-commit`（版本库内，安装脚本会保留平台已有钩子）、`web/frontend/package.json` 的 `prebuild`，以及 CI `web:build` 阶段显式补的同一组检查；钩子在 CI 中自动跳过，避免重复执行。
-- 依赖未装（`web/node_modules` 缺失）时巡检报错并阻断。ESLint 违规先用 `cd web && npm run lint:fix`，字段级写法 / JSDoc 按 `.codebuddy/skills/helper-web-spec/references/11-vue-props-emits-comments.md` 手工修正。
+- 依赖未装（`web/node_modules` 缺失）时巡检报错并阻断。ESLint 违规先用 `cd web && npm run lint:fix`；`lint:import-order` / `lint:route` / `lint:unused` 支持 `--fix`（先 `--dry-run` 预览），其余按 `references/12-scripts-cli-reference.md` 手工修正。
 
 ---
 

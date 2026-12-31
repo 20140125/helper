@@ -7,11 +7,11 @@ import { useStatusStore } from '@/stores/status';
 import { useRulesStore } from '@/stores/rules';
 import { useBootstrapStore } from '@/stores/bootstrap';
 import { useNavigationStore } from '@/stores/navigation';
-import type { Permission } from '@/types/permission';
 import { getRuleTypeLabel, getWeekdays } from '@/constants/rules';
 import { BaseModel } from '@/models/base-model';
 import { formatUptimeSeconds, formatBytesUsage } from '@/utils/format';
 import { groupRulesByType } from '@/utils/rules';
+import type { Permission } from '@/types/permission';
 
 /**
  * 仪表盘页面数据模型类

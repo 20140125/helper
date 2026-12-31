@@ -157,9 +157,15 @@ web:build:
     - npm ci --prefer-offline
     - cd frontend && npm ci --prefer-offline && cd ..
   script:
-    - echo "🔍 构建前规范巡检（lint + lint:style）..."
+    - echo "🔍 构建前规范巡检（ESLint + helper-web-spec 7 个 check-*.ts）..."
     - npm run lint
     - npm run lint:style
+    - npm run lint:unused
+    - npm run lint:timer
+    - npm run lint:route
+    - npm run lint:import-order
+    - npm run lint:model-service
+    - npm run lint:a11y
     - echo "🏗️ 构建前端资源..."
     - cd frontend && npm run build
     - echo "✅ 构建完成"

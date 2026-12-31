@@ -398,7 +398,8 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 **检查规则:**
 - `setInterval` 返回值必须保存
 - `setTimeout` 返回值必须保存
-- 保存的 timer 必须在 `onUnmounted` 中清理（`clearInterval`/`clearTimeout`）
+- 保存的 timer 必须在 `onUnmounted` / `onBeforeUnmount` 中清理（`clearInterval`/`clearTimeout`）
+- 判定口径：存在卸载钩子调用（排除 `import` 行）+ 存在针对该变量的 `clearXXX` 调用；单行写法与钩子写在定时器之前都能识别
 
 ---
 

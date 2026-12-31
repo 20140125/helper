@@ -121,32 +121,23 @@ function checkFile(filePath: string): TimerInfo[] {
 }
 
 // 检查是否有清理代码
+// 判定口径：存在卸载钩子调用（排除 import 行）+ 存在针对该变量的 clearXXX 调用。
+// 旧实现把 `import { onUnmounted }` 也当作钩子起点，遇到第一个 `})` 就停止扫描，
+// 且只认 onUnmounted，导致用 onBeforeUnmount 或单行写法的合规组件被误报。
 function checkCleanup(lines: string[], varName: string): boolean {
   const cleanupPatterns = [
     new RegExp(`clearInterval\\s*\\(\\s*${varName}\\s*\\)`),
     new RegExp(`clearTimeout\\s*\\(\\s*${varName}\\s*\\)`),
   ];
 
-  // 查找 onUnmounted
-  let inOnUnmounted = false;
-  for (const line of lines) {
-    if (line.includes('onUnmounted')) {
-      inOnUnmounted = true;
-    }
-    if (inOnUnmounted) {
-      for (const pattern of cleanupPatterns) {
-        if (pattern.test(line)) {
-          return true;
-        }
-      }
-      // 如果遇到下一个函数或返回，结束检查
-      if (line.includes('})') || line.includes('return') || line.includes('function ')) {
-        break;
-      }
-    }
+  const hasUnmountHook = lines.some(
+    (line) => !/^\s*import\b/.test(line) && /(?:onUnmounted|onBeforeUnmount)\s*\(/.test(line),
+  );
+  if (!hasUnmountHook) {
+    return false;
   }
 
-  return false;
+  return lines.some((line) => cleanupPatterns.some((pattern) => pattern.test(line)));
 }
 
 // 查找清理代码的行号
