@@ -232,7 +232,6 @@ function fixImportOrder(filePath: string, imports: ImportStatement[], dryRun: bo
     logInfo('-'.repeat(60));
   } else {
     fs.writeFileSync(filePath, newContent, 'utf-8');
-    logSuccess(`已修复: ${relativePath}`);
   }
 
   return true;
@@ -277,17 +276,22 @@ function main(): void {
     process.exit(0);
   }
 
-  logInfo(`发现 ${filesWithIssues.length} 个文件导入顺序不规范:\n`);
+  // --fix 已改掉的问题不再重复报，只报修不了的残留
+  const appliedFix = options.fix && !options.dryRun;
+  if (!appliedFix) logInfo(`发现 ${filesWithIssues.length} 个文件导入顺序不规范:\n`);
 
   let fixedCount = 0;
+  const failedFiles: string[] = [];
   for (const { file, imports } of filesWithIssues) {
     const relativePath = path.relative(process.cwd(), file);
-    logInfo(`文件: ${relativePath}`);
-
     const sorted = sortImports(imports);
-    for (let i = 0; i < imports.length; i++) {
-      if (imports[i].text !== sorted[i].text) {
-        logWarning(`  Line ${imports[i].startLine}: ${imports[i].category} -> 应移到 ${IMPORT_ORDER.indexOf(sorted[i].category) + 1} 位置`);
+
+    if (!appliedFix) {
+      logInfo(`文件: ${relativePath}`);
+      for (let i = 0; i < imports.length; i++) {
+        if (imports[i].text !== sorted[i].text) {
+          logWarning(`  Line ${imports[i].startLine}: ${imports[i].category} -> 应移到 ${IMPORT_ORDER.indexOf(sorted[i].category) + 1} 位置`);
+        }
       }
     }
 
@@ -295,31 +299,17 @@ function main(): void {
     if (options.fix || options.dryRun) {
       const fixed = fixImportOrder(file, imports, options.dryRun);
       if (fixed) fixedCount++;
+      else failedFiles.push(relativePath);
     }
   }
 
-  // 总结
-  logInfo('\n' + '='.repeat(60));
-  logInfo('导入顺序规范:');
-  IMPORT_ORDER.forEach((cat, idx) => {
-    logInfo(`  ${idx + 1}. ${cat}`);
-  });
-
-  if (options.fix || options.dryRun) {
-    logInfo('='.repeat(60));
-    if (options.dryRun) {
-      logWarning(`[Dry Run] 将修复 ${fixedCount} 个文件`);
-      logInfo('添加 --fix 参数实际执行修复');
-    } else {
-      logSuccess(`已修复 ${fixedCount} 个文件`);
-    }
-  } else {
-    logInfo('='.repeat(60));
-    logWarning('添加 --fix 参数可以自动修复');
-    logInfo('添加 --dry-run 参数可以预览修复内容');
+  // 与 check-unused 对齐：--dry-run 只预览不算通过；--fix 只有全部文件都修好才放行，
+  // 否则把修不了的残留静默当成通过
+  const remaining = filesWithIssues.length - fixedCount;
+  if (appliedFix && remaining > 0) {
+    logWarning(`未能自动修复: ${failedFiles.join(', ')}`);
   }
-
-  process.exit(options.fix || options.dryRun ? 0 : 1);
+  process.exit(appliedFix && remaining === 0 ? 0 : 1);
 }
 
 main();

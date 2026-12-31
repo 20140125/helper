@@ -37,7 +37,7 @@ function parseArgs(): ParsedArgs {
       printUsage();
       process.exit(0);
     } else if (arg === '--fix' || arg === '--dry-run') {
-      logWarning(`本脚本只做检查，不支持 ${arg}；分层问题请按下方提示手动调整`);
+      logWarning(`本脚本只做检查，不支持 ${arg}`);
     } else if (!arg.startsWith('-')) {
       result.targets.push(arg);
     }
@@ -279,18 +279,9 @@ function main(): void {
       const icon = issue.severity === 'error' ? '❌' : '⚠️';
       logWarning(`  Line ${issue.line}: ${icon} [${issue.rule}] ${issue.message}`);
     }
-
-    // 给出可执行的修复指引（不改写文件）
-    const inheritIssues = issues.filter(i => i.rule === 'model-extends-base' || i.rule === 'service-extends-base');
-    if (inheritIssues.length > 0) {
-      logInfo('  修复指引: 让类继承对应基类并在构造函数里注入依赖');
-      logInfo('    Model   → export class XxxModel extends BaseModel { constructor(private svc: XxxService) { super(); } }');
-      logInfo('    Service → export class XxxService extends BaseService { ... }');
-    }
   }
 
   // 总结
-  logInfo('='.repeat(60));
   const errorCount = allIssues.filter((i) => i.severity === 'error').length;
   const warningCount = allIssues.filter((i) => i.severity === 'warning').length;
 
@@ -300,10 +291,6 @@ function main(): void {
     const summary = `发现 ${errorCount} 个错误, ${warningCount} 个警告`;
     if (errorCount > 0) logError(summary);
     else logWarning(summary);
-    logInfo('分层规范:');
-    logInfo('  - Model: 业务逻辑 + 状态管理，继承 BaseModel');
-    logInfo('  - Service: 纯 HTTP 请求，继承 BaseService');
-    logInfo('  - View: 模板渲染，调用 Model');
   }
 
   if (errorCount > 0) {

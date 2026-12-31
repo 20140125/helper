@@ -21,9 +21,12 @@ shell:lint:
   script:
     - echo "🔍 检查 Shell 脚本语法..."
     - find scripts/ -name "*.sh" -not -path "scripts/.env*" | xargs shellcheck --severity=error
+    - shellcheck --severity=error docker/code-spec-inspect.sh .githooks/pre-commit
   rules:
     - changes:
         - scripts/**/*.sh
+        - docker/code-spec-inspect.sh
+        - .githooks/pre-commit
 
 shell:syntax:
   stage: lint
@@ -32,7 +35,7 @@ shell:syntax:
     - echo "🔍 验证所有脚本 bash -n 语法..."
     - |
       FAILED=0
-      for f in $(find scripts/ -name "*.sh"); do
+      for f in $(find scripts/ -name "*.sh") docker/code-spec-inspect.sh .githooks/pre-commit; do
         if ! bash -n "$f" 2>&1; then
           echo "❌ 语法错误: $f"
           FAILED=1
@@ -46,6 +49,8 @@ shell:syntax:
   rules:
     - changes:
         - scripts/**/*.sh
+        - docker/code-spec-inspect.sh
+        - .githooks/pre-commit
 
 web:lint:
   stage: lint
@@ -157,7 +162,7 @@ web:build:
     - npm ci --prefer-offline
     - cd frontend && npm ci --prefer-offline && cd ..
   script:
-    - echo "🔍 构建前规范巡检（ESLint + helper-web-spec 7 个 check-*.ts）..."
+    - echo "🔍 构建前规范巡检（ESLint + vue-tsc + helper-web-spec 7 个 check-*.ts）..."
     - bash ../docker/code-spec-inspect.sh ci
     - echo "🏗️ 构建前端资源..."
     - cd frontend && npm run build

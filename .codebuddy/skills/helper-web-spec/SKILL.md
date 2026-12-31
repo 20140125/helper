@@ -102,7 +102,7 @@ description: "helper 项目 web/ 目录全栈开发规范 + 配套自动化工�
 | `scripts/add-i18n.ts` | 扫描中文硬编码并按文件归类，输出 i18n key 建议 | 国际化清理、输出待入库 key 建议 |
 | `scripts/check-unused.ts` | 基于 TypeScript AST 检查未使用的 import（**前端 + 后端全覆盖**） | 清理冗余、瘦身 bundle |
 
-脚本同目录的 `tsconfig.json` 为 ts-node 专用配置（CommonJS + transpileOnly），**不要**使用项目根 tsconfig。`lint:unused` 另有 `lint:unused:changed`（`--changed`）增量别名：只查 git 变更的 `web/` 下 TS/Vue 文件，供提交前 / 构建前巡检使用；CI 走全量 `lint:unused`。7 个 `check-*.ts` 统一通过 `logger.ts` 的 `logProgress` 上报进度：统一巡检（`SPEC_INSPECT=1`）下只发 `__SPEC_PROGRESS__` 事件，由 `docker/code-spec-inspect.sh` 合并渲染一条总进度条，脚本自身只报结果与告警；单独调用时自己画文件级进度条（约 10 行采样 + 100% 汇总行）。
+脚本同目录的 `tsconfig.json` 为 ts-node 专用配置（CommonJS + transpileOnly），**不要**使用项目根 tsconfig。`lint:unused` 另有 `lint:unused:changed`（`--changed`）增量别名：只查 git 变更的 `web/` 下 TS/Vue 文件，供提交前 / 构建前巡检使用；变更清单用 `-z` NUL 分隔 + `-c core.quotePath=false` 取回，中文、空格路径不会被 git 转义破坏，CI 走全量 `lint:unused`。7 个 `check-*.ts` 统一通过 `logger.ts` 的 `logProgress` 上报进度：统一巡检（`SPEC_INSPECT=1`）下只发 `__SPEC_PROGRESS__` 事件，由 `docker/code-spec-inspect.sh` 吞掉事件、只按任务落定一条总进度条（每项任务完成一条，9 项等权 11% → 100%，不用 `\r` 原地刷新，终端与 CI 表现一致），脚本自身只报结果与告警；巡检输出只保留问题定位（文件:行 + 具体违规）与需人工处理的残留，不再输出规范/规则清单、修复示例、`--fix` 提示和修复计数；单独调用时自己画文件级进度条（约 10 行采样 + 100% 汇总行）。巡检共 9 项：除 7 个 `check-*.ts` 外，还有 `lint`（ESLint，带 `--max-warnings 0`，warning 也阻断）与 `typecheck`（`vue-tsc --noEmit` 前端类型检查，无自动修复）。
 
 ### 公共模块（scripts/lib/）
 
@@ -128,6 +128,8 @@ description: "helper 项目 web/ 目录全栈开发规范 + 配套自动化工�
 
 - ✅ 支持：`check-unused`（按 specifier 精确删除）、`check-import-order`（重排，保留分节注释）、`check-route`（补 kebab-case 与 meta.label）
 - 🚫 只检查不改写：`check-code-style`（正则改 props/emits 会写坏文件）、`check-model-service`、`check-a11y`、`check-timer`；可自动修复的问题统一走 `npm run auto-fix`（项目 ESLint）
+
+`docker/code-spec-inspect.sh` 巡检失败时会自动对上表 ✅ 的项跑一次 `--fix` 再复检（`ci` 来源不改写，`pre-commit` 下重新暂存修复文件），复检仍有残留才阻断（日志提示「剩余问题见上方 文件:行」）；修复命令见 `references/12-scripts-cli-reference.md`「巡检项与自动修复」。
 
 **典型用法**（完整参数与所有场景示例见 `references/12-scripts-cli-reference.md`）：
 

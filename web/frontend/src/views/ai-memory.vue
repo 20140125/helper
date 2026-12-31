@@ -53,8 +53,9 @@
       <div v-if="filteredItems.length === 0" class="empty-tip">
         {{ t.aiMemory.noItems }}
       </div>
-      <t-table
+      <paginated-table
         v-else
+        v-model:page="page"
         :data="filteredItems"
         :columns="columns"
         row-key="id"
@@ -74,7 +75,7 @@
             @confirm="removeItem(row.id)"
           />
         </template>
-      </t-table>
+      </paginated-table>
     </card-panel>
 
     <memory-recall-panel
@@ -102,6 +103,7 @@ import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
 import { useAiMemoryModel } from '@/models/ai-memory-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import PaginatedTable from '@/components/common/paginated-table.vue';
 import MemoryRecallPanel from '@/components/ai-memory/memory-recall-panel.vue';
 import MemoryHitDetailDrawer from '@/components/ai-memory/memory-hit-detail-drawer.vue';
 
@@ -112,6 +114,7 @@ const {
   items,
   selectedUser,
   keyword,
+  page,
   recallQuery,
   recallHits,
   recallPerformed,

@@ -92,7 +92,7 @@ interface FileCheckResult {
 function collectChangedFiles(): string[] | null {
   const runGit = (gitArgs: string[]): string => {
     try {
-      return execFileSync('git', ['-C', PROJECT_ROOT, ...gitArgs], {
+      return execFileSync('git', ['-C', PROJECT_ROOT, '-c', 'core.quotePath=false', ...gitArgs], {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
       });
@@ -105,13 +105,13 @@ function collectChangedFiles(): string[] | null {
     return null;
   }
 
+  // -z 以 NUL 分隔且关闭 git 的引号/八进制转义，中文、空格等路径不会被 quotePath 破坏
   const listed = [
-    ...runGit(['diff', '--name-only', 'HEAD', '--']).split('\n'),
-    ...runGit(['ls-files', '--others', '--exclude-standard']).split('\n'),
+    ...runGit(['diff', '--name-only', '-z', 'HEAD', '--']).split('\0'),
+    ...runGit(['ls-files', '--others', '--exclude-standard', '-z']).split('\0'),
   ];
   const files = new Set<string>();
-  for (const raw of listed) {
-    const rel = raw.trim();
+  for (const rel of listed) {
     if (!rel.startsWith('web/') || !/\.(ts|tsx|vue)$/.test(rel)) continue;
     const abs = path.join(PROJECT_ROOT, rel);
     if (fs.existsSync(abs)) files.add(abs);
@@ -504,6 +504,13 @@ function checkUnusedImportsWithTextAnalysis(file: string, scriptContent: string)
   // 匹配 import { ... } from '...' 或 import defaultExport from '...'
   // 支持混合导入：import { value, type Type } from '...'
   const importRegex = /import\s+(?!type\s)(?:(\w+)|{([^}]+)})\s+from\s+['"]([^'"]+)['"]/gm;
+  // scriptContent 只是 <script> 块内容，getLineNumber 得到的是块内局部行号；
+  // --fix 按整文件行号定位，这里用 import 语句原文在整文件里反查真实行号
+  const scriptStart = content.search(/<script/);
+  const globalLine = (statement: string, localLine: number): number => {
+    const index = content.indexOf(statement, scriptStart === -1 ? 0 : scriptStart);
+    return index === -1 ? localLine : getLineNumber(content, index);
+  };
   let match: RegExpExecArray | null;
   while ((match = importRegex.exec(scriptContent)) !== null) {
     const moduleSpecifier = match[3];
@@ -513,7 +520,7 @@ function checkUnusedImportsWithTextAnalysis(file: string, scriptContent: string)
       const name = match[1];
       // 检查是否在脚本或模板中被使用
       if (!isUsedInScriptOrTemplate(scriptContent, match[0], name, templateContent)) {
-        const line = getLineNumber(scriptContent, match.index);
+        const line = globalLine(match[0], getLineNumber(scriptContent, match.index));
         unusedImports.push({
           name,
           kind: 'default',
@@ -540,7 +547,7 @@ function checkUnusedImportsWithTextAnalysis(file: string, scriptContent: string)
         
         // 检查是否在脚本或模板中被使用
         if (!isUsedInScriptOrTemplate(scriptContent, match[0], alias, templateContent)) {
-          const line = getLineNumber(scriptContent, match.index);
+          const line = globalLine(match[0], getLineNumber(scriptContent, match.index));
           unusedImports.push({
             name: alias,
             kind: 'named',
@@ -617,11 +624,16 @@ function pascalToKebab(pascal: string): string {
  * 现在按 specifier 精确移除：只去掉这一个名字，删完为空才整行删除；
  * 跨行 import 无法安全定位，跳过并提示手动处理。
  *
- * @returns true=文件已修改（或 dry-run 下有可修项）
+ * @returns modified=文件已修改（或 dry-run 下有可修项），skipped=无法自动修复的导入数
  */
-function removeUnusedImports(filePath: string, unusedImports: UnusedImport[], dryRun: boolean): boolean {
+interface FixResult {
+  modified: boolean;
+  skipped: number;
+}
+
+function removeUnusedImports(filePath: string, unusedImports: UnusedImport[], dryRun: boolean): FixResult {
   const content = readText(filePath);
-  if (!content) return false;
+  if (!content) return { modified: false, skipped: unusedImports.length };
 
   const relativePath = displayPath(filePath);
   const lines = content.split('\n');
@@ -651,10 +663,8 @@ function removeUnusedImports(filePath: string, unusedImports: UnusedImport[], dr
 
     if (plan.type === 'delete') {
       lines.splice(lineIndex, 1);
-      logWarning(`已删除导入行: ${relativePath}:${unused.line} — ${unused.name}`);
     } else {
       lines[lineIndex] = plan.text;
-      logWarning(`已移除导入: ${relativePath}:${unused.line} — ${unused.name}`);
     }
     modified = true;
   }
@@ -663,12 +673,11 @@ function removeUnusedImports(filePath: string, unusedImports: UnusedImport[], dr
     logWarning(`跳过（需手动处理）: ${relativePath} ${reason}`);
   }
 
-  if (modified && !dryRun) {
-    if (!overwriteText(filePath, lines.join('\n'))) return false;
-    logSuccess(`已修复: ${relativePath}`);
+  if (modified && !dryRun && !overwriteText(filePath, lines.join('\n'))) {
+    return { modified: false, skipped: unusedImports.length };
   }
 
-  return modified;
+  return { modified, skipped: skipped.length };
 }
 
 type RemovalPlan =
@@ -686,6 +695,10 @@ function planImportRemoval(line: string, unused: UnusedImport): RemovalPlan {
   }
 
   const brace = line.match(/\{([^}]*)\}/);
+  // `import {` 在本行没有闭合 `}` 时是跨行 import，删整行会把其余 specifier 一起删掉
+  if (line.includes('{') && !brace) {
+    return { type: 'skip', reason: '跨行 import 无法安全定位' };
+  }
   // 默认导入 / 命名空间导入 / 副作用导入：整行都归它，直接删整行
   if (!brace || brace.index === undefined) {
     return { type: 'delete' };
@@ -747,25 +760,24 @@ function main(): void {
   }
 
   logInfo(`检查未使用的导入和未注册的组件: ${targets.join(', ')}`);
-  logInfo('='.repeat(60));
 
   const files = collectFiles(targets);
   logInfo(`找到 ${files.length} 个文件`);
 
   let totalUnused = 0;
   let totalUnregistered = 0;
+  let skippedCount = 0;
   const results: FileCheckResult[] = [];
 
   for (let i = 0; i < files.length; i++) {
     const file = files[i];
     logProgress(i + 1, files.length, file);
-    const relativePath = path.relative(path.join(__dirname, '../../'), file);
 
     if (file.endsWith('.vue')) {
       const { unusedImports, unregisteredComponents } = checkVueFile(file);
       if (unusedImports.length > 0 || unregisteredComponents.length > 0) {
         results.push({
-          file: relativePath,
+          file,
           unusedImports,
           unregisteredComponents,
         });
@@ -785,35 +797,35 @@ function main(): void {
     }
   }
 
-  // 输出结果
-  logInfo('\n' + '='.repeat(60));
-
+  // 输出结果：只报问题定位与需人工处理的残留；--fix 已改掉的问题不再重复报
   if (results.length === 0) {
     logSuccess('没有发现未使用的导入或未注册的组件！');
   } else {
-    let fixedCount = 0;
+    const appliedFix = fix && !dryRun;
     for (let i = 0; i < results.length; i++) {
       const result = results[i];
-      logInfo(`文件: ${displayPath(result.file)}`);
-
-      // 输出未使用的导入
-      if (result.unusedImports.length > 0) {
+      const reportImports = result.unusedImports.length > 0 && !appliedFix;
+      const reportComponents = result.unregisteredComponents.length > 0;
+      if (reportImports || reportComponents) {
+        logInfo(`文件: ${displayPath(result.file)}`);
+      }
+      if (reportImports) {
         for (let j = 0; j < result.unusedImports.length; j++) {
           const item = result.unusedImports[j];
           const nameStr = item.propertyName ? `${item.propertyName} as ${item.name}` : item.name;
           logWarning(`   未使用: ${nameStr} (from "${item.module}") [line ${item.line}]`);
         }
-
-        // 执行修复
-        if (fix || dryRun) {
-          // result.file 已是扫描得到的绝对路径，不要再用 path.resolve 基于 cwd 拼一次
-          const fixed = removeUnusedImports(result.file, result.unusedImports, dryRun);
-          if (fixed) fixedCount++;
-        }
       }
 
-      // 输出未注册的组件
-      if (result.unregisteredComponents.length > 0) {
+      // 执行修复；跨行 import 等修不了的由 removeUnusedImports 自行点名
+      if ((fix || dryRun) && result.unusedImports.length > 0) {
+        // result.file 已是扫描得到的绝对路径，不要再用 path.resolve 基于 cwd 拼一次
+        const fixed = removeUnusedImports(result.file, result.unusedImports, dryRun);
+        skippedCount += fixed.skipped;
+      }
+
+      // 未注册的组件无法自动修复，始终点名
+      if (reportComponents) {
         for (let j = 0; j < result.unregisteredComponents.length; j++) {
           const comp = result.unregisteredComponents[j];
           logWarning(`   使用了但未导入: ${comp.name} [template line ${comp.line}]`);
@@ -821,26 +833,14 @@ function main(): void {
       }
     }
 
-    logInfo('\n' + '='.repeat(60));
-    logWarning(`共发现 ${totalUnused} 个未使用的导入, ${totalUnregistered} 个未注册的组件`);
-    logInfo('提示:');
-    logInfo('   - 未使用的导入可以使用 IDE 的 "Organize Imports" 功能自动清理');
-    logInfo('   - 未注册的组件需要在 script 中导入并注册（或使用 script setup）');
-
-    if (fix || dryRun) {
-      logInfo('='.repeat(60));
-      if (dryRun) {
-        logWarning(`[Dry Run] 将修复 ${fixedCount} 个文件`);
-        logInfo('添加 --fix 参数实际执行修复');
-      } else {
-        logSuccess(`已修复 ${fixedCount} 个文件`);
-      }
+    if (!appliedFix) {
+      logWarning(`共 ${totalUnused} 个未使用的导入, ${totalUnregistered} 个未注册的组件`);
     }
   }
 
-  // 退出码：只在「没执行修复」时才以 1 结束 ——
-  // 旧实现永远退出 0，接进 CI 等于没接
-  if ((totalUnused > 0 || totalUnregistered > 0) && !fix) {
+  // 退出码：没执行修复、或 --fix 后仍有跳过的导入 / 未注册组件时以 1 结束；
+  // 否则 --fix 会把「跨行 import 修不了」这类残留静默当成通过
+  if ((totalUnused > 0 || totalUnregistered > 0) && (!fix || totalUnregistered > 0 || skippedCount > 0)) {
     process.exit(1);
   }
 }

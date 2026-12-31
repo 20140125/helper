@@ -8,6 +8,7 @@
 
 - [📦 工具列表](#-工具列表)
 - [🚀 调用方式](#-调用方式)
+- [🛠️ 巡检项与自动修复](#-巡检项与自动修复)
 - [🚀 工具详解](#-工具详解)
   - [生成类脚本](#生成类脚本)
     - [1. generate-component.ts - 组件生成器](#1-generate-componentts---组件生成器)
@@ -74,9 +75,9 @@ npm run auto-fix -- --dry-run               # 预览自动修复
 
 ### 📊 进度输出
 
-整套巡检只有**一条总进度条**，由 `docker/code-spec-inspect.sh` 渲染：`[████░░░░░░░░░░░░░░] 35%  3/8 ▶ lint:timer  42/134 当前文件`，8 项任务等权 + 当前任务文件进度折算百分比；完成帧带耗时，失败时带「第 i/8 项」。7 个 `check-*.ts` 只发 `__SPEC_PROGRESS__ <已审查> <总数> <文件>` 事件（`logger.ts` 的 `logProgress` 在 `SPEC_INSPECT=1` 时输出），自身只打印结果与告警，事件行由外层吞掉。
+整套巡检只有**一条总进度条**，由 `docker/code-spec-inspect.sh` 按任务落定：`[██████░░░░░░░░░░░░░░] 33%  3/9 ✅ lint:timer（1s）`，9 项任务等权（ESLint、7 个 `check-*.ts`、`typecheck`），每项任务完成只输出这一条（11% → 100%），同一任务不会重复出现；失败时带「第 i/9 项」。7 个 `check-*.ts` 只发 `__SPEC_PROGRESS__ <已审查> <总数> <文件>` 事件（`logger.ts` 的 `logProgress` 在 `SPEC_INSPECT=1` 时输出），自身只打印结果与告警（问题定位 + 需人工处理的残留，不含规范清单、修复示例、`--fix` 提示与修复计数），事件行与 npm 命令回显由外层吞掉，不再渲染文件级进度，终端只留问题定位与结果行。
 
-- TTY 终端：进度条用 `\r\033[K` 原地刷新；插入日志行时先清行、打印日志、再重画进度条，整轮结束后换行落定。`CI` / 非 TTY：按每 10% 采样打印进度行，便于流水线回溯。
+- 进度条稳定落定成行，不用 `\r` / 光标控制原地刷新：IDE 内置终端会折叠或清掉刷新帧，导致进度条整轮不可见；逐事件或按百分比采样又会让同一任务出现多条。终端、IDE 终端与 `CI` / 非 TTY 表现一致，便于流水线回溯。
 - 单独跑 `npm run lint:*`（无 `SPEC_INSPECT=1`）时脚本仍自己画文件级进度条（约 10 行采样 + 100% 汇总行）；CI `web:build` 阶段统一调 `bash ../docker/code-spec-inspect.sh ci`，同样是这一条总进度条。
 - 绝对路径自动折成相对 `web/` 的展示路径；进度只做展示，不改变检查结果与退出码。
 
@@ -90,6 +91,23 @@ npx ts-node \
 ```
 
 `-P` 指向脚本目录的 `tsconfig.json`，**必填**——否则 ts-node 会用 `web/tsconfig.json`，模板字符串里的 vue 路径会被错误解析。
+
+### 🛠️ 巡检项与自动修复
+
+`docker/code-spec-inspect.sh` 对失败项**先自动修一次再复检**，复检仍有残留才阻断（日志提示「剩余问题见上方 文件:行」），修复命令见下表。各脚本口径统一：`--fix` 只有把问题全部修好才放行，`--dry-run` 只预览不算通过，修不了的残留仍 `exit(1)`。
+
+| 巡检项 | 巡检自动修复 | 命令（`cd web` 后执行，用于手工排查 / 预览） |
+|------|------|------|
+| `lint` | ❌ 只报错 | `npm run lint:fix`（ESLint） |
+| `lint:style` | ❌ 只报错 | `npm run auto-fix -- --dry-run` 预览 → `npm run auto-fix`；其余按第 5 节手工修正 |
+| `lint:route` / `lint:import-order` / `lint:unused` / `lint:unused:changed` | ✅ 自动跑一次 `--fix` 再复检原任务 | `npm run <巡检项> -- --dry-run` 预览 → `npm run <巡检项> -- --fix` |
+| `typecheck` | ❌ 只报错 | 按 `vue-tsc` 报错在 `web/frontend/src` 手工修正，`cd web && npm run typecheck` 复验 |
+| `lint:timer` / `lint:model-service` / `lint:a11y` | ❌ 只做检查，`--fix` 已停用 | 按第 7 / 10 / 11 节手工修正 |
+
+- `typecheck` 走 `web/frontend` 的 `vue-tsc --noEmit`（前端 `tsconfig.json` 含 `noUnusedLocals`），能发现 `.vue` 的 `<script setup>` 里解构不存在的属性、未使用局部变量等 `tsc --noEmit`（只覆盖后端）与 ESLint 看不到的类型错误；需要 `web/frontend/node_modules` 已装，巡检启动时会检查。
+- 自动修复范围就是上表 ✅ 的 4 个别名（`FIXABLE_TASKS`）；`--fix` 返回非零也可能是「部分修好、个别需手动处理」，因此一律再跑一次原任务确认，复检通过才继续本轮巡检进度条。
+- `ci` 来源只校验不改写；`pre-commit` 下用 `git diff --name-only -z` 前后对比，只把本轮 `--fix` 改到的已跟踪文件重新 `git add`，避免提交里仍是修复前内容，其它未暂存改动与未跟踪文件不受影响。
+- `lint:route` 的 `--fix` 后会复查所有原本有问题的文件再给退出码；`lint:import-order` 有文件修不了会点名提示；`check-unused.ts` 的跨行 import 与未注册组件会跳过并保留非零退出码。
 
 ---
 
@@ -344,10 +362,10 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 ```
 
 **选项:**
-- `--changed` - 增量检查：`git diff --name-only HEAD` + 未跟踪文件，只取 `web/` 下的 `.ts` / `.tsx` / `.vue` 且仍存在的文件；无变更直接通过，git 不可用时回退全量避免假阴性。提交前 / 构建前由 `docker/code-spec-inspect.sh` 自动切到 `lint:unused:changed`，CI 仍跑全量 `lint:unused`
-- `--fix` - 移除未使用的导入：按 specifier 精确删除，不再整行删除（避免连带删掉同一行仍在使用的导入）；跨行 import 会跳过并提示手动处理
-- `--dry-run` - 预览将要删除的导入
-- 退出码：存在未使用导入/未注册组件且未执行 `--fix` 时以 1 结束，便于接入 CI 门禁
+- `--changed` - 增量检查：`git diff --name-only -z HEAD` + `git ls-files --others --exclude-standard -z`，两条 `git` 命令都带 `-c core.quotePath=false`：`-z` 以 NUL 分隔且关闭引号/八进制转义，中文、空格等路径不会被 `quotePath` 破坏；只取 `web/` 下的 `.ts` / `.tsx` / `.vue` 且仍存在的文件；无变更直接通过，git 不可用时回退全量避免假阴性。提交前 / 构建前由 `docker/code-spec-inspect.sh` 自动切到 `lint:unused:changed`，CI 仍跑全量 `lint:unused`
+- `--fix` - 移除未使用的导入：按 specifier 精确删除，不再整行删除（避免连带删掉同一行仍在使用的导入）；可与 `--changed` 组合（`npm run lint:unused:changed -- --fix`），`.vue` 报告的 `[line X]` 是整文件行号（`<script>` 块内局部行号会反查换算），修复按该行定位；跨行 import 会跳过并提示手动处理
+- `--dry-run` - 预览将要删除的导入（同样可与 `--changed` 组合，先预览再 `--fix`）
+- 退出码：存在未使用导入/未注册组件且未执行 `--fix` 时以 1 结束；`--fix` 后若仍有跳过的导入或未注册组件，同样以 1 结束，不会把修不了的残留当成通过
 
 **前置要求:**
 `web/devDependencies` 已包含 `typescript`，**无需额外安装**。如果在脱离 `web/` 的环境运行，确保 `npx typescript` 可用：
@@ -395,7 +413,7 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 ```
 
 **选项:**
-- 本脚本只做检查：`--fix` / `--dry-run` 已停用（旧版宣称支持，实际从未实现，只会打印一行提示）
+- 本脚本只做检查：`--fix` / `--dry-run` 已停用（旧版宣称支持，实际从未实现，只会打印一行提示）；失败时逐条列出缺少清理的 文件:行，由人工在 `onUnmounted` 中补 `clearXXX`，不再输出修复示例、规范清单或 `--fix` 提示
 
 **示例:**
 ```bash
@@ -411,7 +429,8 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 - `setInterval` 返回值必须保存
 - `setTimeout` 返回值必须保存
 - 保存的 timer 必须在 `onUnmounted` / `onBeforeUnmount` 中清理（`clearInterval`/`clearTimeout`）
-- 判定口径：排除 `import` 行后定位 `onUnmounted` / `onBeforeUnmount` 调用，只在钩子作用域内（单行写法或钩子行之后的若干行）找针对该变量的 `clearXXX`；防抖用的 `clearXXX` 不算卸载清理，输出的「清理于行」即钩子内实际清理行
+- 判定口径：排除 `import` 行后定位 `onUnmounted` / `onBeforeUnmount` 调用，只在钩子作用域内（单行写法或钩子行之后的若干行）找针对该变量的 `clearXXX`；防抖用的 `clearXXX` 不算卸载清理
+- 输出：全部合规时只打一行 `✅ 所有 N 个 timer 都已正确清理（M 个文件）`；只有缺少清理的 timer 才逐条列 `ℹ 文件:` 与 `❌ Line X: ... -> 缺少清理代码!` 并 `exit(1)`，避免合规明细被误读成待修复清单（旧版的「清理于行」明细与「建议修复方法」示例均已移除）
 
 ---
 
@@ -432,8 +451,8 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 ```
 
 **选项:**
-- `--fix` - 自动修复（实验性）
-- `--dry-run` - 预览修复内容，不实际修改文件
+- `--fix` - 自动修复（实验性）：kebab-case 路由名与缺失的 `meta.label` 占位；写完后会复查所有原本有问题的文件，仍有违规则 `exit(1)`，未覆盖的问题按本文档手工修正
+- `--dry-run` - 预览修复内容，不实际修改文件（仍按原有问题数给退出码，不算通过）
 
 **示例:**
 ```bash
@@ -447,8 +466,9 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 
 **检查规则:**
 - 路由 name 应使用 kebab-case 命名
-- 路由组件应使用动态导入 `() => import()` 实现懒加载
-- 建议包含 `meta.title` 用于 i18n
+- `meta` 对象建议包含 `meta.label` 用于 i18n
+- 不检查动态导入（项目使用顶部 import + 变量引用的路由组件模式）
+- 退出码：上述任一违规都会 `exit(1)`（两类均为可自动修复项）；`--fix` 复查所有原本有问题的文件后无违规才放行，`--dry-run` 仍阻断
 
 ---
 
@@ -469,8 +489,8 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 ```
 
 **选项:**
-- `--fix` - 自动修复导入顺序（重排时会保留 import 之间的分节注释与空行）
-- `--dry-run` - 预览修复内容，不实际修改文件
+- `--fix` - 自动修复导入顺序（重排时会保留 import 之间的分节注释与空行）；全部文件修好才 `exit(0)`，有文件修不了会点名提示并 `exit(1)`
+- `--dry-run` - 预览修复内容，不实际修改文件（不算通过，仍 `exit(1)`）
 
 **示例:**
 ```bash
@@ -633,7 +653,7 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 
 **选项:**
 - `--dry-run` - 仅扫描，不输出修复建议
-- `--fix` - 尝试自动修复（实验性功能，目前仅打印提示）
+- `--fix` - 按建议 key 替换硬编码中文并补 i18n 导入（实验性功能，不再打印修复提示）
 
 **示例:**
 ```bash
@@ -680,6 +700,8 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
   }
 }
 ```
+
+> 上面 13 条是本 skill 自带工具的别名。巡检入口还会用到 `web/package.json` 的 ESLint 别名：`lint`（`eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint --max-warnings 0`，按文件内容哈希缓存，且 warning 也阻断）与 `lint:fix`（`eslint . --fix`，不带缓存）；另有 `typecheck`（`npm --prefix frontend run typecheck`，即前端 `vue-tsc --noEmit`）与 `lint:unused:changed` 增量别名，见第 6 节。
 
 使用：
 ```bash

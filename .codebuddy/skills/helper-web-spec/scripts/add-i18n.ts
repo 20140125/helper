@@ -10,7 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import { FRONTEND_SRC } from './lib/paths';
 import { scanFiles as scanSourceFiles } from './lib/fs';
-import { logInfo, logSuccess, logWarning, logError } from './logger';
+import { logInfo, logSuccess, logError } from './logger';
 
 interface I18nFinding {
   /** 相对项目根目录的文件路径 */
@@ -388,10 +388,6 @@ function main(): void {
 
   // 执行自动修复
   if (fix && !dryRun) {
-    logInfo('\n' + '='.repeat(60));
-    logInfo('开始自动修复...');
-    
-    let fixedFiles = 0;
     const fileSet = new Set<string>();
     
     for (let i = 0; i < allResults.length; i++) {
@@ -416,21 +412,11 @@ function main(): void {
           }
           
           fs.writeFileSync(filePath, content, 'utf-8');
-          fixedFiles++;
-          logSuccess(`已修复: ${result.file}`);
         } catch (error) {
           logError(`修复失败 ${result.file}: ${error}`);
         }
       }
     }
-    
-    logSuccess(`共修复 ${fixedFiles} 个文件`);
-  } else if (dryRun) {
-    logInfo('\n' + '='.repeat(60));
-    logWarning("添加 --fix 参数可以自动修复");
-  } else {
-    logInfo('\n' + '='.repeat(60));
-    logWarning('添加 --fix 参数可以自动修复（实验性功能）');
   }
 }
 

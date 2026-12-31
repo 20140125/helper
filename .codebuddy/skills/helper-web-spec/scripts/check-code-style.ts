@@ -551,9 +551,6 @@ function main(): void {
   }
 
   // 输出结果
-  logInfo('\n检查结果:');
-  logInfo('='.repeat(60));
-
   if (allErrors.length === 0) {
     logSuccess('所有文件符合规范！');
     process.exit(0);
@@ -581,13 +578,6 @@ function main(): void {
   // 不改写文件：props/emits 结构靠正则改写风险太高 ——
   // `interface Props { a: { b: string } }` 的非贪婪匹配会在内层 } 处截断，直接把文件写坏。
   // 可自动修复的问题已统一交给项目 ESLint（npm run auto-fix）。
-  logInfo('='.repeat(60));
-  if (options.fix || options.dryRun) {
-    logWarning('本脚本已停用 --fix / --dry-run，只做检查不做改写');
-  }
-  logInfo('修复渠道:');
-  logInfo('  - 可自动修复的问题 → npm run auto-fix（走项目 ESLint 规则）');
-  logInfo('  - props/emits 写法与注释 → 按 references/11-vue-props-emits-comments.md 手动调整');
 
   // 走到这里说明存在风格问题
   process.exit(1);

@@ -177,15 +177,20 @@ function main(): void {
     issuesByFile.get(issue.file)!.push(issue);
   }
 
+  const fixedFiles: string[] = [];
+  // --fix 已改掉的问题不再重复报，修复后只由下方复查结果点名残留
+  const reportIssues = !options.fix;
   for (const [file, issues] of issuesByFile) {
     const relativePath = path.relative(process.cwd(), file);
-    logInfo(`文件: ${relativePath}`);
+    if (reportIssues) {
+      logInfo(`文件: ${relativePath}`);
 
-    for (const issue of issues) {
-      if (issue.severity === 'error') {
-        logError(`Line ${issue.line}: ${issue.message}`);
-      } else {
-        logWarning(`Line ${issue.line}: ${issue.message}`);
+      for (const issue of issues) {
+        if (issue.severity === 'error') {
+          logError(`Line ${issue.line}: ${issue.message}`);
+        } else {
+          logWarning(`Line ${issue.line}: ${issue.message}`);
+        }
       }
     }
 
@@ -214,7 +219,6 @@ function main(): void {
               } else {
                 lines[lineIndex] = line.replace(oldName, newName);
                 lineModified = true;
-                logSuccess(`已修复: ${relativePath}:${issue.line} - ${oldName} -> ${newName}`);
               }
             }
           }
@@ -248,7 +252,7 @@ function main(): void {
         if (injectedCount > 0) {
           content = newContent;
           modified = true;
-          logSuccess(`已修复: ${relativePath} - 为 ${injectedCount} 个 meta 添加占位 label（请补全 i18n key）`);
+          logWarning(`${relativePath}: 注入 ${injectedCount} 个占位 label，需补全 i18n key`);
         } else {
           logWarning(`未能自动修复 ${relativePath} 的 meta.label，请手动添加`);
         }
@@ -260,22 +264,32 @@ function main(): void {
     // 写入文件
     if (modified && !options.dryRun) {
       fs.writeFileSync(file, content, 'utf-8');
+      fixedFiles.push(file);
     }
   }
 
-  // 总结
-  const errorCount = allIssues.filter((i) => i.severity === 'error').length;
-  const warningCount = allIssues.filter((i) => i.severity === 'warning').length;
+  // 总结：--fix 后复查已改动文件，避免用修复前的 issue 快照误报失败或掩盖残留；
+  // --dry-run 不改文件，仍按原问题数判定
+  const finalIssues: RouteIssue[] = [...allIssues];
+  if (fixedFiles.length > 0) {
+    finalIssues.length = 0;
+    for (const file of issuesByFile.keys()) {
+      finalIssues.push(...checkRouteFile(file));
+    }
+  }
+  const errorCount = finalIssues.filter((i) => i.severity === 'error').length;
+  const warningCount = finalIssues.filter((i) => i.severity === 'warning').length;
 
-  logInfo(`发现 ${errorCount} 个错误, ${warningCount} 个警告`);
-
-  if (allIssues.length > 0 && !options.fix && !options.dryRun) {
-    logInfo('\n提示:');
-    logInfo('  添加 --fix 参数可以尝试自动修复（实验性）');
-    logInfo('  添加 --dry-run 参数可以预览修复内容');
+  // 修复后只复查出的问题再报一次定位，避免把已自动修好的旧问题当成待办
+  if (fixedFiles.length > 0) {
+    for (const issue of finalIssues) {
+      logWarning(`仍需处理: ${path.relative(process.cwd(), issue.file)}:${issue.line} ${issue.message}`);
+    }
   }
 
-  if (errorCount > 0) {
+  // 两类 issue（kebab-case 命名、meta.label 建议）都是可自动修复的规则违规；
+  // 旧实现只看 errorCount，而本脚本从不产生 error，导致巡检里这项永远放行
+  if (errorCount > 0 || warningCount > 0) {
     process.exit(1);
   } else {
     process.exit(0);

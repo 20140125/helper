@@ -198,58 +198,27 @@ function main(): void {
 
   let problemCount = 0;
 
+  // 合规明细容易被当成待修复清单：只逐条列出真正缺少清理的 timer
   for (const [file, timers] of timersByFile) {
+    const problems = timers.filter((timer) => !timer.hasCleanup);
+    if (problems.length === 0) {
+      continue;
+    }
     const relativePath = path.relative(process.cwd(), file);
     logInfo(`文件: ${relativePath}`);
 
-    for (const timer of timers) {
-      if (timer.hasCleanup) {
-        logSuccess(`Line ${timer.line}: ${timer.type} -> 清理于行 ${timer.cleanupLine}`);
-      } else {
-        logError(`Line ${timer.line}: ${timer.type} -> 缺少清理代码!`);
-        problemCount++;
-
-        // 执行修复（实验性）
-        if (options.fix || options.dryRun) {
-          if (options.dryRun) {
-            logInfo(`[Dry Run] 将添加 onUnmounted 清理代码: ${relativePath}:${timer.line}`);
-          } else {
-            logInfo(`自动添加 onUnmounted 清理功能正在开发中: ${relativePath}:${timer.line}`);
-            logInfo(`建议手动添加: onUnmounted(() => { clear${timer.type === 'setInterval' ? 'Interval' : 'Timeout'}(${timer.type === 'setInterval' ? 'interval' : 'timeout'}Id); });`);
-          }
-        }
-      }
+    for (const timer of problems) {
+      logError(`Line ${timer.line}: ${timer.type} -> 缺少清理代码!`);
+      problemCount++;
     }
   }
 
   // 总结
   if (problemCount > 0) {
-    logWarning(`发现 ${problemCount} 处潜在的 timer 内存泄漏风险!`);
-    
-    if (!options.fix && !options.dryRun) {
-      logInfo('\n建议修复方法:');
-      logInfo('  1. 保存 setTimeout/setInterval 的返回值');
-      logInfo('  2. 在 onUnmounted 中调用 clearTimeout/clearInterval');
-      logInfo('示例:');
-      logInfo(`\
-  import { onUnmounted } from 'vue';
-
-  const timer = setInterval(() => {
-    // do something
-  }, 1000);
-
-  onUnmounted(() => {
-    clearInterval(timer);
-  });
-`);
-      logInfo('提示:');
-      logInfo('  添加 --fix 参数可以尝试自动修复（实验性）');
-      logInfo('  添加 --dry-run 参数可以预览修复内容');
-    }
-    
+    logWarning(`发现 ${problemCount} 处缺少清理的 timer（见上述 文件:行）`);
     process.exit(1);
   } else {
-    logSuccess('所有 timer 都已正确清理');
+    logSuccess(`所有 ${allTimers.length} 个 timer 都已正确清理（${timersByFile.size} 个文件）`);
     process.exit(0);
   }
 }

@@ -232,11 +232,6 @@ function main(): void {
   const warningCount = allIssues.filter((i) => i.severity === 'warning').length;
 
   logInfo(`发现 ${errorCount} 个错误, ${warningCount} 个警告`);
-  logInfo('无障碍检查规则:');
-  logInfo('  - img-alt: 图片必须有 alt 属性');
-  logInfo('  - button-aria-label: 按钮应有 aria-label 或文字');
-  logInfo('  - input-label: 输入框应有 label 或 aria-label');
-  logInfo('  - link-meaningful: 链接应有意义明确的文本');
 
   if (errorCount > 0) {
     process.exit(1);

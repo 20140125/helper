@@ -1,4 +1,4 @@
-import { computed, onMounted, onBeforeUnmount, ref, type Ref, type ComputedRef } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, watch, type Ref, type ComputedRef } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { AiMemoryService } from '@/services/ai-memory-service';
@@ -65,6 +65,20 @@ export class AiMemoryModel extends BaseModel {
    * @description 按记忆正文与来源会话做本地过滤
    */
   keyword: Ref<string> = ref('');
+
+  /**
+   * 记忆表格当前页码
+   * @type {Ref<number>}
+   * @description 本地分页；搜索词或重新加载列表后归回第一页，避免停在中段看不到结果
+   */
+  page: Ref<number> = ref(1);
+
+  /**
+   * 搜索词分页复位的停止函数
+   * @type {ReturnType<typeof watch>}
+   * @description 类实例化时（setup 期间）创建，beforeUnmount 中显式停止；关键词变化时回到第一页
+   */
+  private keywordWatcher = watch(this.keyword, () => { this.page.value = 1; });
 
   /**
    * 召回验证的模拟提问
@@ -220,6 +234,7 @@ export class AiMemoryModel extends BaseModel {
       const res = await this.service.fetchMemory(this.selectedUser.value || undefined);
       this.items.value = res.data.memory.items;
       this.currentUser.value = res.data.memory.user;
+      this.page.value = 1;
     } catch {
       MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
     } finally {
@@ -331,9 +346,10 @@ export class AiMemoryModel extends BaseModel {
     void this.loadMemory();
   };
 
-  /** 页面卸载时清理 resize 监听 */
+  /** 页面卸载时清理 resize 监听与搜索词监听 */
   beforeUnmount = (): void => {
     this.stopResizeListener();
+    this.keywordWatcher();
   };
 }
 

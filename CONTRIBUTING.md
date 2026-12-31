@@ -71,6 +71,7 @@ cd frontend && npm install
 
 # 5. 验证脚本语法
 find scripts/ -name "*.sh" | xargs -I{} bash -n {}
+bash -n docker/code-spec-inspect.sh .githooks/pre-commit
 echo "✅ 语法检查通过"
 ```
 
@@ -179,7 +180,7 @@ main "$@"
 
 **关键规范：**
 
-- ✅ 所有脚本必须通过 `bash -n` 语法检查
+- ✅ 所有脚本必须通过 `bash -n` 语法检查，CI 的 `shell:lint` 还会跑 `shellcheck --severity=error`；范围含 `scripts/` 下的 `.sh`、`docker/code-spec-inspect.sh` 与 `.githooks/pre-commit`
 - ✅ 使用 `log_info`、`log_warning`、`log_error` 统一日志输出
 - ✅ 使用 `${PROJECT_DIR}` 替代硬编码路径
 - ✅ 函数名使用 `snake_case`
@@ -192,14 +193,17 @@ main "$@"
 Web 部分（TypeScript/Vue）遵循项目内置 ESLint 规范（详见 [.codebuddy/skills/helper-web-spec/SKILL.md](/.codebuddy/skills/helper-web-spec/SKILL.md)）：
 
 ```bash
-# 运行代码检查
+# 运行代码检查（内容哈希缓存 + --max-warnings 0，warning 也会阻断）
 cd web && npm run lint
 
-# 自动修复
+# 前端类型检查（vue-tsc，覆盖 .vue 的 script setup）
+cd web && npm run typecheck
+
+# 自动修复（不带缓存）
 cd web && npm run lint:fix
 ```
 
-提交前与构建前会自动跑阻断式规范巡检（ESLint + `.codebuddy/skills/helper-web-spec/scripts/` 的 7 个 `check-*.ts`，见 [README](README.md)「提交前 / 构建前规范巡检」）；clone 后执行一次 `bash docker/install-git-hooks.sh` 安装提交钩子，CI 的构建阶段也会跑同一组检查。
+提交前与构建前会自动跑阻断式规范巡检（ESLint + `.codebuddy/skills/helper-web-spec/scripts/` 的 7 个 `check-*.ts`，见 [README](README.md)「提交前 / 构建前规范巡检」）；巡检共 9 项，另含前端类型检查 `typecheck`（`vue-tsc --noEmit`，需 `web/frontend/node_modules`）；失败项若实现了 `--fix` 会先自动修一次再复检（`pre-commit` 下重新暂存修复文件，CI 只校验不改写），仍有残留才阻断；clone 后执行一次 `bash docker/install-git-hooks.sh` 安装提交钩子，CI 的构建阶段也会跑同一组检查。
 
 ---
 
@@ -211,9 +215,11 @@ cd web && npm run lint:fix
    ```bash
    # 验证脚本语法
    find scripts/ -name "*.sh" | xargs -I{} bash -n {}
+   bash -n docker/code-spec-inspect.sh .githooks/pre-commit
 
    # 验证 Web 代码
    cd web && npm run lint
+   cd web && npm run typecheck
    ```
 4. **提交代码**，遵循提交规范
 5. **创建 MR**，填写以下信息：
@@ -226,7 +232,7 @@ cd web && npm run lint:fix
 
 提交 MR 前，请确认以下事项：
 
-- [ ] 代码通过 `bash -n` 语法检查
+- [ ] 代码通过 `bash -n` 语法检查与 `shellcheck --severity=error`，范围含 `docker/code-spec-inspect.sh`、`.githooks/pre-commit`
 - [ ] 新增脚本已加载 `project_config.sh` 和 `log_utils.sh`
 - [ ] 无硬编码路径，使用 `${PROJECT_DIR}` 变量
 - [ ] 相关文档已同步更新（知识库文档内容、`scripts/README.md`、`web/README.md`、根目录 `README.md`）

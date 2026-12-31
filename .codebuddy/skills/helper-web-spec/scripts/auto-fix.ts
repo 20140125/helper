@@ -218,11 +218,6 @@ function main(): void {
       logSuccess('🎉 全部问题已清除');
     }
   }
-
-  logInfo('='.repeat(60));
-  if (base.total > 0) {
-    logInfo('提示：Props/Emits 写法与注释属项目规范（非 ESLint 能力），用 npm run lint:style 巡检后按 references/11 修正');
-  }
 }
 
 main();

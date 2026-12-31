@@ -104,7 +104,7 @@ docker compose -f docker/manage.compose down      # 停止（面板数据卷保�
 
 ### 提交前 / 构建前规范巡检（阻断）
 
-`docker/code-spec-inspect.sh` 依次跑 ESLint 与 `.codebuddy/skills/helper-web-spec/scripts/` 下 7 个 `check-*.ts`（走 `web/package.json` 的 `lint:*` 别名：`lint:style` / `lint:unused` / `lint:timer` / `lint:route` / `lint:import-order` / `lint:model-service` / `lint:a11y`），任一失败即阻止 `git commit` / `npm run build`，全量约 2 分钟：
+`docker/code-spec-inspect.sh` 依次跑 ESLint、前端类型检查（`vue-tsc --noEmit`）与 `.codebuddy/skills/helper-web-spec/scripts/` 下 7 个 `check-*.ts`（走 `web/package.json` 的 `lint:*` / `typecheck` 别名：`lint:style` / `lint:unused` / `lint:timer` / `lint:route` / `lint:import-order` / `lint:model-service` / `lint:a11y`），共 9 项；失败项若支持 `--fix` 会先自动修一次并复检，仍有残留才阻止 `git commit` / `npm run build`，提交前约 15 秒（含 `typecheck` 约 10 秒），CI 跑 `lint:unused` 全量时约 2 分钟：
 
 ```bash
 bash docker/install-git-hooks.sh          # clone 后执行一次，仓库级 core.hooksPath → .githooks/
@@ -112,9 +112,11 @@ bash docker/code-spec-inspect.sh manual  # 手动自检
 ```
 
 - 触发点：`.githooks/pre-commit`（版本库内，安装脚本会保留平台已有钩子）、`web/frontend/package.json` 的 `prebuild`，以及 CI `web:build` 阶段显式补的同一组检查；钩子在 CI 中自动跳过，避免重复执行。
-- 进度可见：整轮只有一条总进度条（`[████░░░░] 35%  3/8 ▶ lint:timer  42/134 当前文件`），8 项任务等权 + 当前任务文件进度折算；TTY 原地刷新、CI / 非 TTY 按 10% 采样打印，各巡检脚本只报结果与告警。
-- 最耗时的 `lint:unused`（TypeScript AST）在提交前 / 构建前走 `lint:unused:changed`，只查 `web/` 下变更的 `.ts` / `.tsx` / `.vue`（含未跟踪文件）；CI 仍跑全量，避免增量漏检。
-- 依赖未装（`web/node_modules` 缺失）时巡检报错并阻断。ESLint 违规先用 `cd web && npm run lint:fix`；`lint:import-order` / `lint:route` / `lint:unused` 支持 `--fix`（先 `--dry-run` 预览），其余按 `references/12-scripts-cli-reference.md` 手工修正。
+- 进度可见：只有一条总进度条按任务推进（`[██████░░░░░░░░░░░░░░] 33%  3/9 ✅ lint:timer（1s）`），每项任务完成只落定一条（9 项等权，11% → 100%），同一任务不会重复出现；文件级进度事件由巡检脚本吞掉，不用 `\r` 原地刷新（IDE 内置终端会折叠刷新帧），终端与 CI 表现一致，各巡检脚本只报结果与告警。
+- 最耗时的 `lint:unused`（TypeScript AST）在提交前 / 构建前走 `lint:unused:changed`，只查 `web/` 下变更的 `.ts` / `.tsx` / `.vue`（含未跟踪文件）；变更清单用 `-z` NUL 分隔 + `core.quotePath=false`，中文 / 空格路径同样覆盖；CI 仍跑全量，避免增量漏检。
+- `npm run lint` 的 ESLint 检查按文件内容哈希缓存（`--cache --cache-strategy content`，缓存在 `web/node_modules/.cache/eslint`），只重查内容有变的文件，并带 `--max-warnings 0`（`@typescript-eslint/no-unused-vars` 等 warning 也阻断）；`lint:fix` 不走缓存。前端类型错误由 `typecheck`（`vue-tsc --noEmit`）单独把关，`npm run build` 的 `tsc --noEmit` 只覆盖后端。
+- 失败时日志给出「第 i/9 项」并提示「剩余问题见上方 文件:行」；手工修复命令：`lint` → `npm run lint:fix`，`lint:style` → `npm run auto-fix`（先 `--dry-run` 预览），`lint:import-order` / `lint:route` / `lint:unused`（含 `lint:unused:changed`）→ 先 `-- --dry-run` 再 `-- --fix`；`lint:timer` / `lint:model-service` / `lint:a11y` 只做检查，按 `references/12-scripts-cli-reference.md` 手工修正；`typecheck` 按 `vue-tsc` 报错在 `web/frontend/src` 手工修正后跑 `cd web && npm run typecheck` 复验，无自动修复。依赖未装（缺 `web/node_modules` 或 `web/frontend/node_modules/.bin/vue-tsc`）时巡检报错并阻断。
+- 自动修复：`lint:import-order` / `lint:route` / `lint:unused`（含 `lint:unused:changed`）失败后会先自动跑一次 `--fix` 再复检，复检通过就继续、仍有残留才阻断并给出上面的命令；`pre-commit` 下自动修复的文件会重新暂存（避免提交旧内容），CI 来源只校验不改写。
 
 ---
 
