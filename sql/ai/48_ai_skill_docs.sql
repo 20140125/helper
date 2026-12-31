@@ -755,7 +755,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - `create` 也接受 `style` 且不 trim；`name` / `url` 会 trim，`update` 未传字段沿用原值。', '{"type":"object","required":["action"],"properties":{"id":{"type":"string","description":"Webhook ID（update / delete 必填），先用 query_cache 查"},"url":{"type":"string","description":"完整 Webhook 地址（create 必填；update 可选，不能是脱敏串）"},"name":{"type":"string","description":"机器人名称（create 必填；update 可选）"},"style":{"type":"string","description":"消息风格（update 时可选）"},"action":{"enum":["create","update","delete"],"type":"string","description":"操作类型：create / update / delete"}}}', '["webhook:edit"]', 1, 0),
   ('query_cache', '按 `table` 查当前管理员权限可见的数据表，不传 `table` 返回表清单（含各表所需权限码）。「看看库里有哪些表 / 查某张表的数据」时用；判定今天是否上班用 `query_workday`。`keyword` 只在本页行内过滤，`limit` 默认 20、上限 200，`offset` 翻页；需 `cache:view`，只读。', 'read', '["query_cache"]', '# query_cache
 
-站内数据查询唯一入口：按 `table` 读当前权限可见的数据表，典型场景是「有哪些角色」「配了哪些规则」「看看节假日数据」。
+库内业务表查询唯一入口：按 `table` 读当前权限可见的数据表，典型场景是「有哪些角色」「配了哪些规则」「看看节假日数据」。本人历史会话 / 运行日志 / 项目文档 / 脚本取数等非表型数据用各自专用工具（`query_conversations` / `query_logs` / `query_knowledge` / `trigger_script`）。
 
 ## 何时使用
 - 要查规则、模板、祝福语、寄语、角色权限、接口分类、Webhook、配置键值等站内数据 → 先不传 `table` 看 `available_tables`，再按 `table` 查对应表。
@@ -1827,7 +1827,7 @@ SET `content` = REPLACE(`content`,
       '- 要改菜单显隐 / 分组 / 页面注册项 → `manage_navigation`（走审批）；本工具只读，也不按当前用户权限裁剪结果。')
 WHERE `name` = 'query_pages' AND `content` LIKE '%本工具不改菜单显隐、不新增页面%';
 
--- query_cache：站内数据查询收敛为单一 table 路径，清理已合并工具的说明书行
+-- query_cache：库内业务表查询收敛为单一 table 路径，清理已合并工具的说明书行
 DELETE FROM `hp_ai_skill_docs` WHERE `name` IN (
   'query_rbac', 'query_api_categories', 'query_message_templates', 'query_permission_requests', 'query_greetings', 'query_reminder_quotes', 'query_rules', 'query_webhooks', 'query_api_responses', 'query_config', 'query_current_user');
 
@@ -1836,7 +1836,7 @@ UPDATE `hp_ai_skill_docs`
 SET `description` = '按 `table` 查当前管理员权限可见的数据表，不传 `table` 返回表清单（含各表所需权限码）。「看看库里有哪些表 / 查某张表的数据」时用；判定今天是否上班用 `query_workday`。`keyword` 只在本页行内过滤，`limit` 默认 20、上限 200，`offset` 翻页；需 `cache:view`，只读。',
     `content` = '# query_cache
 
-站内数据查询唯一入口：按 `table` 读当前权限可见的数据表，典型场景是「有哪些角色」「配了哪些规则」「看看节假日数据」。
+库内业务表查询唯一入口：按 `table` 读当前权限可见的数据表，典型场景是「有哪些角色」「配了哪些规则」「看看节假日数据」。本人历史会话 / 运行日志 / 项目文档 / 脚本取数等非表型数据用各自专用工具（`query_conversations` / `query_logs` / `query_knowledge` / `trigger_script`）。
 
 ## 何时使用
 - 要查规则、模板、祝福语、寄语、角色权限、接口分类、Webhook、配置键值等站内数据 → 先不传 `table` 看 `available_tables`，再按 `table` 查对应表。
@@ -1873,6 +1873,11 @@ SET `description` = '按 `table` 查当前管理员权限可见的数据表，�
 - 报错可恢复：「无权查询」给出所需权限码与当前可查表；「表不存在」列出可用表；「涉及敏感数据」不要换表名重试。',
     `parameters` = '{"type":"object","properties":{"table":{"type":"string","description":"按表名查数据：取清单模式 available_tables 里的 name，仅字母数字下划线；不传返回表清单"},"keyword":{"type":"string","description":"对当前页行的字符串值做大小写不敏感子串过滤，不跨页"},"limit":{"type":"number","description":"返回条数，默认 20、上限 200"},"offset":{"type":"number","description":"翻页偏移量，默认 0、上限 100000；has_more=true 时用 next_offset 续查"}}}'
 WHERE `name` = 'query_cache' AND (`parameters` LIKE '%"target"%' OR `description` LIKE '%按 `target` 查 12 类数据%');
+
+-- query_cache：首句口径收窄为「库内业务表」，非表型数据指向专用工具（只命中旧措辞，幂等）
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`, '站内数据查询唯一入口：按 `table` 读当前权限可见的数据表，典型场景是「有哪些角色」「配了哪些规则」「看看节假日数据」。', '库内业务表查询唯一入口：按 `table` 读当前权限可见的数据表，典型场景是「有哪些角色」「配了哪些规则」「看看节假日数据」。本人历史会话 / 运行日志 / 项目文档 / 脚本取数等非表型数据用各自专用工具（`query_conversations` / `query_logs` / `query_knowledge` / `trigger_script`）。')
+WHERE `name` = 'query_cache' AND `content` LIKE '%站内数据查询唯一入口：%';
 
 -- 其它说明书里对已合并工具的交叉引用统一改指 query_cache 的表名（只命中旧措辞，幂等）
 UPDATE `hp_ai_skill_docs`
@@ -2102,5 +2107,52 @@ SET `description` = REPLACE(REPLACE(`description`, '`amap_poi`', '`amap_search` 
     `content` = REPLACE(REPLACE(`content`, '`amap_poi`', '`amap_search` 的 `action=poi`'), 'amap_poi', 'amap_search'),
     `parameters` = REPLACE(REPLACE(`parameters`, '`amap_poi`', '`amap_search` 的 `action=poi`'), 'amap_poi', 'amap_search')
 WHERE `description` LIKE '%amap_poi%' OR `content` LIKE '%amap_poi%' OR `parameters` LIKE '%amap_poi%';
+
+-- 收窄 query_cache 返回体积：精简清单、keyword 筛表、columns 列裁剪、单次体积预算（幂等，只命中不含 columns 参数的旧行）
+UPDATE `hp_ai_skill_docs`
+SET `description` = '按 `table` 查当前管理员权限可见的数据表，不传 `table` 返回精简表清单（可用 `keyword` 按表名/注释筛选）。「看看库里有哪些表 / 查某张表的数据」时用；判定今天是否上班用 `query_workday`。查表时用 `columns` 只取需要的列，`limit` 默认 20、上限 100，单次结果按体积上限裁剪，`truncated_by_budget=true` 时用 `columns` 或 `next_offset` 续查；需 `cache:view`，只读。',
+    `content` = '# query_cache
+
+库内业务表查询唯一入口：按 `table` 读当前权限可见的数据表，典型场景是「有哪些角色」「配了哪些规则」「看看节假日数据」。本人历史会话 / 运行日志 / 项目文档 / 脚本取数等非表型数据用各自专用工具（`query_conversations` / `query_logs` / `query_knowledge` / `trigger_script`）。
+
+## 何时使用
+- 要查规则、模板、祝福语、寄语、角色权限、接口分类、Webhook、配置键值等站内数据 → 先不传 `table` 看 `available_tables`，再按 `table` 查对应表。
+- 要查外部抓取批次 → `table=hp_external_batch` / `hp_external_item`；要查配置 → `table=hp_env_config`（密钥值脱敏）。
+- 要查本人身份 → `table=hp_v_user_info`（只需登录态，非超管只返回本人一行）；要查系统公告 → `table=hp_announcements`（需 `messages:view`）。
+
+## 何时不用
+- 判定今天/明天是否上班、连续多日节假日与调休 → `query_workday`（走脚本，不用模型推断日期）。
+- 要执行只读 SQL、看表结构 → Web「数据库管理」页；本工具只按表名取行，不接 SQL。
+- 查接口地址与入参 → `list_apis`；查运行日志 → `query_logs`；查项目文档 → `query_knowledge`。
+
+## 用法
+- 两种模式：不传 `table` 返回精简清单 `available_tables`（每项含 name / comment / required_permission）、`table_count` / `total_visible_tables` / `list_keyword`、`permission_scope` 与 `table_usage`；传 `table` 返回行数据。
+- 清单模式传 `keyword` 可按表名 / 注释 / 权限码筛出少量相关表，比整份清单更省上下文；`total_visible_tables` 是可见表总数，不代表本次只列出这些表。
+- 结果含 `table` / `table_type` / `columns` / `available_columns` / `rows` / `fetched` / `returned` / `limit` / `offset` / `has_more` / `next_offset` / `truncated_by_budget` / `masked_columns` / `truncated_columns` / `hint`。
+- 查表时用 `columns` 只取回答所需的列（列名看 `available_columns`），单次结果按体积上限裁剪；`truncated_by_budget=true` 时优先用 `columns` 缩小列，或用 `next_offset` 续查，不要重复整表核对。
+- `keyword` 在查表模式只对当前页行的字符串值做子串过滤，不跨页；`has_more=true` 时带 `next_offset` 再调一次。
+
+## 参数说明
+
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `table` | string | 否 | 清单模式返回的表名，仅字母数字下划线；不传走清单模式 |
+| `keyword` | string | 否 | 清单模式按表名 / 注释 / 权限码筛选表；查表模式只做本页行内子串过滤 |
+| `columns` | array | 否 | 只取这些列，最多 10 列，列名见结果的 `available_columns` |
+| `limit` | number | 否 | 默认 20、上限 100 |
+| `offset` | number | 否 | 默认 0、上限 100000，翻页用 `next_offset` |
+
+## 步骤
+1. 不确定表名时不传 `table`，优先带 `keyword` 缩小清单，按 `available_tables` 的 `name` / `comment` / `required_permission` 选表。
+2. 只带 `table`，能用 `columns` 就只取需要的列（必要时加 `keyword` / `limit` / `offset`）。
+3. `truncated_by_budget=true` 先改用 `columns` 缩小列；`has_more=true` 用 `next_offset` 翻页；`hint` 有内容时按其提示处理。
+
+## 注意事项
+- 只读，需 `cache:view` 才下发；超级管理员可查全部非排除表，其他管理员按 `required_permission` 权限码逐表硬校验，未映射表需 `database:view`，`login` 表示只需登录态；按用户标识列的表非超管只暴露本人行。
+- 验证码 / 会话消息 / 审批单等高敏表已从清单排除，超管也不例外；`password` / `token` / `secret` / `webhook` 等敏感列、`hp_env_config` 的密钥值一律脱敏；超长正文截断、二进制列只回字节数。
+- 单次结果有体积上限，超出会按行截断并置 `truncated_by_budget=true`、`next_offset` 指向未返回的第一行；此时用 `columns` 缩小列或续查，不要反复整表重取。
+- 报错可恢复：「无权查询」给出所需权限码与当前可查表；「表不存在」列出可用表；「列名不存在」给出可用列；「涉及敏感数据」不要换表名重试。',
+    `parameters` = '{"type":"object","properties":{"table":{"type":"string","description":"按表名查数据：取清单模式 available_tables 里的 name，仅字母数字下划线；不传返回表清单"},"keyword":{"type":"string","description":"清单模式按表名/注释/权限码筛选表；查表模式对当前页行的字符串值做大小写不敏感子串过滤，不跨页"},"columns":{"type":"array","items":{"type":"string"},"description":"只取这些列（最多 10 列，列名见查表结果的 available_columns）；能显著缩小返回体积、避免无关列干扰"},"limit":{"type":"number","description":"返回条数，默认 20、上限 100"},"offset":{"type":"number","description":"翻页偏移量，默认 0、上限 100000；has_more=true 时用 next_offset 续查"}}}'
+WHERE `name` = 'query_cache' AND `parameters` NOT LIKE '%"columns"%';
 
 SET SESSION sql_mode = @old_sql_mode;

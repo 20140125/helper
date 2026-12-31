@@ -452,6 +452,61 @@ test('query_cache/按用户的表非超管只暴露本人行', async () => {
   }
 });
 
+test('query_cache/清单精简且 keyword 可缩小清单', async () => {
+  const all = await invoke(queryCacheTool, {});
+  const allData = all.data as {
+    available_tables?: Record<string, unknown>[]; table_count?: number; total_visible_tables?: number;
+  };
+  assert.ok(allData.available_tables?.every((t) => !('type' in t) && !('approx_rows' in t)), '清单不应带表元数据');
+  assert.equal(allData.total_visible_tables, allData.table_count, '不带 keyword 时列出全部可见表');
+
+  const filtered = await invoke(queryCacheTool, { keyword: 'holiday' });
+  const data = filtered.data as {
+    available_tables?: Array<{ name: string }>; table_count?: number; total_visible_tables?: number;
+  };
+  assert.ok((data.table_count ?? 0) < (allData.table_count ?? 0), 'keyword 应缩小清单');
+  assert.equal(data.total_visible_tables, allData.total_visible_tables, '可见表总数不受 keyword 影响');
+  assert.ok(data.available_tables?.some((t) => t.name === 'hp_holiday_data'), '应命中节假日表');
+});
+
+test('query_cache/columns 只取所需列并拒绝非法列名', async () => {
+  const result = await invoke(queryCacheTool, { table: 'hp_holiday_data', columns: ['date_key', 'name'], limit: 5 });
+  assert.equal(result.ok, true);
+  const data = result.data as {
+    columns?: string[]; available_columns?: string[]; rows?: Record<string, unknown>[];
+  };
+  assert.deepEqual(data.columns, ['date_key', 'name'], '结果应标明本次返回的列');
+  assert.ok(data.available_columns?.includes('is_holiday'), '应给出全表列名供下一轮精确选列');
+  assert.ok(data.rows?.every((row) => Object.keys(row).length === 2), '每行只应包含指定列');
+
+  const bad = expectFailureWithHint(
+    await invoke(queryCacheTool, { table: 'hp_holiday_data', columns: ['date_key; DROP'] }), '列名不存在');
+  assert.ok(bad.includes('可用列'), '非法列名应给出可用列清单');
+  expectFailureWithHint(
+    await invoke(queryCacheTool, {
+      table: 'hp_holiday_data',
+      columns: Array.from({ length: 11 }, (_, i) => `col${i}`),
+    }), '最多');
+});
+
+test('query_cache/单次结果按体积上限截断并给续查游标', async () => {
+  const result = await invoke(queryCacheTool, { table: 'hp_holiday_data', limit: 100 });
+  assert.equal(result.ok, true);
+  const data = result.data as {
+    rows?: Record<string, unknown>[]; fetched?: number; next_offset?: number | null;
+    truncated_by_budget?: boolean; hint?: string;
+  };
+  assert.ok(JSON.stringify(data.rows ?? []).length <= 6500, '行数据应落在体积预算内');
+  assert.equal(data.truncated_by_budget, true, '整表一次取回时应按体积上限截断');
+  assert.equal(data.next_offset, data.fetched, '续查游标应指向未返回的第一行');
+  assert.ok(data.hint?.includes('columns') && data.hint?.includes('next_offset'), 'hint 应给出恢复路径');
+
+  const lean = await invoke(queryCacheTool, { table: 'hp_holiday_data', limit: 100, columns: ['date_key', 'name'] });
+  const leanData = lean.data as { truncated_by_budget?: boolean; returned?: number };
+  assert.equal(leanData.truncated_by_budget, false, '只取所需列应一次拿全，无需翻页');
+  assert.ok((leanData.returned ?? 0) > (data.rows?.length ?? 0), '列裁剪后单次可返回更多行');
+});
+
 test('translate/空文本被拒绝', async () => {
   const result = await invoke(translateTool, { text: '   ' });
   expectFailureWithHint(result, '缺少待翻译内容');

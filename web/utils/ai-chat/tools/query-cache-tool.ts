@@ -4,7 +4,7 @@ import type { RowDataPacket } from 'mysql2';
 import type { ToolImplementation, ToolResult, ToolContext } from '@/types/ai-chat';
 
 // ──────────────────────────
-// query_cache 工具实现：站内数据查询的唯一入口
+// query_cache 工具实现：库内业务表查询的唯一入口（会话 / 日志 / 文档 / 脚本取数走各自专用工具）
 // 触发示例（仅供维护者参考，不会发送给 LLM）：
 //   - "库里有哪些表我能查？"                       → {}（清单模式，返回按权限裁剪的表清单）
 //   - "看一下 hp_holiday_data 表的数据"             → { table: 'hp_holiday_data', limit: 50 }
@@ -16,8 +16,17 @@ import type { ToolImplementation, ToolResult, ToolContext } from '@/types/ai-cha
 const TABLE_NAME_PATTERN = /^[A-Za-z0-9_]+$/;
 
 /** 单次返回行数上限与默认值 */
-const TABLE_MAX_ROWS = 200;
+const TABLE_MAX_ROWS = 100;
 const TABLE_DEFAULT_ROWS = 20;
+
+/** 单次返回行数据的体积上限（字符）；超出按行截断并用 next_offset 续查 */
+const MAX_PAGE_CHARS = 6000;
+
+/** columns 参数允许的最大列数 */
+const MAX_SELECTED_COLUMNS = 10;
+
+/** 列名校验：与表名同口径，避免拼接 SQL 时注入 */
+const COLUMN_NAME_PATTERN = /^[A-Za-z0-9_]+$/;
 
 /** offset 上限，避免超大偏移拖慢查询 */
 const MAX_OFFSET = 100_000;
@@ -154,8 +163,8 @@ interface DbTableInfo {
   approx_rows: number;
 }
 
-/** 清单模式对外暴露的一张可查表 */
-type VisibleTable = DbTableInfo & { required_permission: string };
+/** 清单模式对外暴露的一张可查表：只留选表必需字段，避免整包表元数据挤占上下文 */
+type VisibleTable = Pick<DbTableInfo, 'name' | 'comment'> & { required_permission: string };
 
 /** 读取当前连接库的全部表与视图（新增表无需改代码即自动纳入清单） */
 const readDatabaseTables = async (): Promise<DbTableInfo[]> => {
@@ -189,7 +198,28 @@ const canViewTable = (name: string, ctx: ToolContext): boolean =>
 /** 按权限裁剪并标注所需权限码，同时去掉高敏表 */
 const buildVisibleTables = (tables: DbTableInfo[], ctx: ToolContext): VisibleTable[] => tables
   .filter((item) => !EXCLUDED_TABLES.has(item.name) && canViewTable(item.name, ctx))
-  .map((item) => ({ ...item, required_permission: requiredPermissionFor(item.name) }));
+  .map((item) => ({
+    name: item.name,
+    comment: item.comment,
+    required_permission: requiredPermissionFor(item.name),
+  }));
+
+/** 读取一张表的合法列名（列裁剪的校验白名单，同时返回给模型供下一轮精确选列） */
+const readTableColumns = async (name: string): Promise<string[]> => {
+  const [rows] = await getPool().query<RowDataPacket[]>(
+    `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION`, [name],
+  );
+  return rows.map((row) => String(row.COLUMN_NAME ?? row.column_name ?? ''));
+};
+
+/** 解析 columns 参数：兼容数组与逗号分隔字符串，去重后返回列名 */
+const parseSelectedColumns = (value: unknown): string[] => {
+  const list = Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : typeof value === 'string' ? value.split(',') : [];
+  return [...new Set(list.map((item) => item.trim()).filter(Boolean))];
+};
 
 /** 结构化后的行数据及本次命中情况 */
 interface SanitizedRows {
@@ -242,7 +272,25 @@ const filterRows = (rows: Record<string, unknown>[], keyword: string): Record<st
   ));
 };
 
-/** 解析 limit（默认 20，上限 200） */
+/**
+ * 按体积预算裁剪本页行数据
+ * @param {Record<string, unknown>[]} rows - 脱敏后的行数据
+ * @returns {{ rows: Record<string, unknown>[]; truncated: boolean }} 实际返回行与是否发生裁剪
+ * @description 逐行累加 JSON 长度，超出 MAX_PAGE_CHARS 就停止；至少返回一行，避免翻页游标原地不动
+ */
+const clipRowsByBudget = (rows: Record<string, unknown>[]): { rows: Record<string, unknown>[]; truncated: boolean } => {
+  let used = 0;
+  let kept = 0;
+  for (const row of rows) {
+    const size = JSON.stringify(row).length;
+    if (kept > 0 && used + size > MAX_PAGE_CHARS) break;
+    used += size;
+    kept += 1;
+  }
+  return { rows: rows.slice(0, kept), truncated: kept < rows.length };
+};
+
+/** 解析 limit（默认 20，上限 100） */
 const parseTableLimit = (value: unknown): number =>
   Math.min(Math.max(Math.trunc(Number(value)) || TABLE_DEFAULT_ROWS, 1), TABLE_MAX_ROWS);
 
@@ -283,22 +331,54 @@ const handleTableQuery = async (args: Record<string, unknown>, ctx: ToolContext)
   const limit = parseTableLimit(args.limit);
   const offset = parseTableOffset(args.offset);
   const keyword = typeof args.keyword === 'string' ? args.keyword.toLowerCase().trim() : '';
+  const availableColumns = await readTableColumns(name);
+  const requestedColumns = parseSelectedColumns(args.columns);
+  if (requestedColumns.length > MAX_SELECTED_COLUMNS) {
+    return { ok: false, data: `columns 最多 ${MAX_SELECTED_COLUMNS} 列，请只选回答所需的列` };
+  }
+  const invalidColumns = requestedColumns.filter(
+    (column) => !COLUMN_NAME_PATTERN.test(column) || !availableColumns.includes(column),
+  );
+  if (invalidColumns.length > 0) {
+    return { ok: false, data: `列名不存在或不合法：${invalidColumns.join('、')}。可用列：${availableColumns.join('、')}` };
+  }
+  // hp_env_config 的脱敏判定依赖 env_key / is_secret，列裁剪时补进查询、返回前剔除
+  const helperColumns = requestedColumns.length > 0 && name === 'hp_env_config'
+    ? ['env_key', 'is_secret'].filter((column) => availableColumns.includes(column) && !requestedColumns.includes(column))
+    : [];
+  const projection = requestedColumns.length > 0
+    ? [...requestedColumns, ...helperColumns].map((column) => `\`${column}\``).join(', ')
+    : '*';
   const selfColumn = SELF_FILTER_COLUMNS[name];
   const selfOnly = Boolean(selfColumn) && !isAdminEmail(ctx.userEmail ?? '');
   // 按用户标识列收敛到本人；多取一行判断 has_more，返回时截回 limit
   const where = selfOnly ? ` WHERE \`${selfColumn}\` = ?` : '';
   const params = selfOnly ? [ctx.userEmail ?? ''] : [];
   const [raw] = await getPool().query<RowDataPacket[]>(
-    `SELECT * FROM \`${name}\`${where} LIMIT ${limit + 1} OFFSET ${offset}`, params,
+    `SELECT ${projection} FROM \`${name}\`${where} LIMIT ${limit + 1} OFFSET ${offset}`, params,
   );
-  const hasMore = raw.length > limit;
-  const { rows: safeRows, maskedColumns, truncatedColumns } = sanitizeRows(raw.slice(0, limit), name);
+  const { rows: sanitized, maskedColumns, truncatedColumns } = sanitizeRows(raw.slice(0, limit), name);
+  // 体积预算作用于脱敏后的数据；next_offset 指向未返回的第一行，保证翻页不重不漏
+  const { rows: safeRows, truncated: truncatedByBudget } = clipRowsByBudget(
+    helperColumns.length > 0
+      ? sanitized.map((row) => {
+        const out = { ...row };
+        helperColumns.forEach((column) => delete out[column]);
+        return out;
+      })
+      : sanitized,
+  );
   const rows = filterRows(safeRows, keyword);
-  const hint = selfOnly && safeRows.length === 0
+  const nextOffset = offset + safeRows.length;
+  const hasMore = raw.length > limit || truncatedByBudget;
+  const baseHint = selfOnly && safeRows.length === 0
     ? `；当前登录邮箱 ${ctx.userEmail || '未知'} 在该表中没有本人记录`
     : keyword && rows.length === 0
       ? '；本页无匹配，可加大 limit 或用 next_offset 翻页继续找'
       : '';
+  const hint = `${baseHint}${truncatedByBudget
+    ? `；结果超过单次体积上限，已按行截断；可用 columns 只取需要的列，或用 next_offset=${nextOffset} 续查`
+    : ''}`.replace(/^；/, '');
   return {
     ok: true,
     data: {
@@ -307,6 +387,8 @@ const handleTableQuery = async (args: Record<string, unknown>, ctx: ToolContext)
       table_comment: info.comment,
       required_permission: requiredPermission,
       self_only: selfOnly,
+      columns: requestedColumns.length > 0 ? requestedColumns : availableColumns,
+      available_columns: availableColumns,
       rows,
       fetched: safeRows.length,
       returned: rows.length,
@@ -314,50 +396,74 @@ const handleTableQuery = async (args: Record<string, unknown>, ctx: ToolContext)
       limit,
       offset,
       has_more: hasMore,
-      next_offset: hasMore ? offset + limit : null,
+      next_offset: hasMore ? nextOffset : null,
+      truncated_by_budget: truncatedByBudget,
       masked_columns: maskedColumns,
       truncated_columns: truncatedColumns,
-      hint: hint.replace(/^；/, ''),
+      hint,
     },
     summary: `${name} 取回 ${safeRows.length} 行、返回 ${rows.length} 行（limit=${limit}, offset=${offset}）`
+      + `${requestedColumns.length > 0 ? `，按 columns 只取 ${requestedColumns.length} 列` : ''}`
       + `${keyword ? `，keyword 仅在本页过滤` : ''}`
       + `${selfOnly ? '，已按当前登录身份收敛到本人' : ''}`
-      + `${hasMore ? `，还有更多数据可用 next_offset=${offset + limit} 翻页` : '，已到末页'}`
+      + `${hasMore ? `，还有更多数据可用 next_offset=${nextOffset} 翻页` : '，已到末页'}`
+      + `${truncatedByBudget ? '，已按体积上限截断，可用 columns 缩小列' : ''}`
       + `${maskedColumns.length ? `，已脱敏字段：${maskedColumns.join('、')}` : ''}`
       + `${truncatedColumns.length ? `，已截断字段：${truncatedColumns.join('、')}` : ''}`
-      + hint,
+      + (hint ? `；${hint}` : ''),
   };
 };
 
-/** 构建清单模式结果：按权限裁剪的数据表清单 + 用法与边界 */
-const buildListResult = (visibleTables: VisibleTable[], ctx: ToolContext): ToolResult => ({
-  ok: true,
-  data: {
-    available_tables: visibleTables,
-    table_count: visibleTables.length,
-    permission_scope: {
-      is_admin: isAdminEmail(ctx.userEmail ?? ''),
-      permissions: ctx.userPermissions ?? [],
-      default_permission: DEFAULT_TABLE_PERMISSION,
+/**
+ * 构建清单模式结果：按权限裁剪的精简表清单 + 用法与边界
+ * @param {VisibleTable[]} visibleTables - 当前权限可见的全部表
+ * @param {ToolContext} ctx - 调用上下文
+ * @param {string} keyword - 按表名 / 注释筛选清单的关键词（空串表示不过滤）
+ * @returns {ToolResult} 清单结果
+ * @description keyword 只影响清单展示，total_visible_tables 始终给出可见总数，避免模型误判库里只有几张表
+ */
+const buildListResult = (visibleTables: VisibleTable[], ctx: ToolContext, keyword: string): ToolResult => {
+  const matched = keyword
+    ? visibleTables.filter((table) => `${table.name} ${table.comment} ${table.required_permission}`.toLowerCase().includes(keyword))
+    : visibleTables;
+  return {
+    ok: true,
+    data: {
+      available_tables: matched,
+      table_count: matched.length,
+      total_visible_tables: visibleTables.length,
+      list_keyword: keyword,
+      permission_scope: {
+        is_admin: isAdminEmail(ctx.userEmail ?? ''),
+        // 不再整包回传权限码列表：清单已按权限裁剪且逐表标注 required_permission，只给数量即可
+        permission_count: (ctx.userPermissions ?? []).length,
+        default_permission: DEFAULT_TABLE_PERMISSION,
+      },
+      table_usage: {
+        table: '传 table 指定 available_tables 里的表名查行数据；不传 table 才返回本清单',
+        keyword: '清单模式按表名 / 注释 / 权限码筛选表；查表模式只对当前页行的字符串值做子串过滤，不跨页',
+        columns: '查表时传 columns 只取需要的列（最多 10 列），可用列名见结果的 available_columns',
+        limit_offset: 'limit 默认 20、上限 100；offset 默认 0、上限 100000；has_more=true 时用 next_offset 续查',
+        budget: '单次结果按体积上限裁剪，truncated_by_budget=true 时用 columns 缩小列或 next_offset 续查',
+        permission: '每项标注 required_permission；超级管理员可查全部，其他管理员需持有对应权限码，未映射表需 database:view，login 表示只需登录态',
+        sensitive: '验证码 / 会话消息 / 审批单等高敏表已从清单排除；password / token / secret / webhook 等敏感列与配置密钥值一律脱敏；超长正文截断、二进制列只回字节数；按用户的表非超管只暴露本人行',
+      },
+      hint: keyword && matched.length === 0 ? `没有表匹配 "${keyword}"，去掉 keyword 看完整清单` : '',
     },
-    table_usage: {
-      table: '传 table 指定 available_tables 里的表名查行数据；不传 table 才返回本清单',
-      keyword: '对当前页行的字符串值做大小写不敏感子串过滤，只在本页生效；要精确条件就翻页或多取几行',
-      limit_offset: 'limit 默认 20、上限 200；offset 默认 0、上限 100000；has_more=true 时用 next_offset 续查',
-      permission: '每项标注 required_permission；超级管理员可查全部，其他管理员需持有对应权限码，未映射表需 database:view，login 表示只需登录态',
-      sensitive: '验证码 / 会话消息 / 审批单等高敏表已从清单排除；password / token / secret / webhook 等敏感列与配置密钥值一律脱敏；超长正文截断、二进制列只回字节数；按用户的表非超管只暴露本人行',
-    },
-  },
-  summary: `当前可查 ${visibleTables.length} 张数据表（按当前管理员权限裁剪），传 table 指定表名查数据`,
-});
+    summary: keyword
+      ? `当前可查 ${visibleTables.length} 张表，按 keyword=${keyword} 列出 ${matched.length} 张；传 table 指定表名查数据`
+      : `当前可查 ${visibleTables.length} 张数据表（按当前管理员权限裁剪），传 table 指定表名查数据，或用 keyword 缩小清单`,
+  };
+};
 
 export const queryCacheTool: ToolImplementation = {
   invoke: async (args, ctx): Promise<ToolResult> => {
     const table = typeof args.table === 'string' ? args.table.trim() : '';
+    const listKeyword = typeof args.keyword === 'string' ? args.keyword.toLowerCase().trim() : '';
     try {
       return table
         ? await handleTableQuery(args, ctx)
-        : buildListResult(buildVisibleTables(await readDatabaseTables(), ctx), ctx);
+        : buildListResult(buildVisibleTables(await readDatabaseTables(), ctx), ctx, listKeyword);
     } catch (err) {
       return { ok: false, data: `查询数据表失败：${(err as Error).message}` };
     }
