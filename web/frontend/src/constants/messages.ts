@@ -17,3 +17,17 @@ export const MESSAGE_TYPE_ICON: Record<string, string> = {
   chat: 'chat',
   wecom: 'logo-wecom',
 };
+
+/** 公告级别 → 标签主题，与消息卡片标题行图标共用配色 */
+export const ANNOUNCEMENT_LEVEL_THEME: Record<string, TagTheme> = {
+  info: 'primary',
+  warning: 'warning',
+  critical: 'danger',
+};
+
+/** 公告级别 → 标题行图标 */
+export const ANNOUNCEMENT_LEVEL_ICON: Record<string, string> = {
+  info: 'info-circle',
+  warning: 'notification',
+  critical: 'error-circle',
+};

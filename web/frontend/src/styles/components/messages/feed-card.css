@@ -1,0 +1,133 @@
+@import "@/styles/common.css";
+
+/* ===== 消息中心 feed 卡片：我的消息 / 系统公告共用，默认只显示标题行，展开后才渲染 Markdown 正文 ===== */
+/* 背景图模式下不叠底色，靠边框、卡片间隔与左侧主题色括弧区分消息 */
+.feed-card {
+  position: relative;
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  border-radius: 10px;
+  background: transparent;
+}
+
+/* 括弧随卡片高度伸展，折叠时贴标题行、展开后仍贴整张卡片；公告与我的消息共用 */
+.feed-card::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: -1px;
+  width: 12px;
+  border: 2px solid var(--accent-primary, #6366f1);
+  border-right: 0;
+  border-radius: 10px 0 0 10px;
+  pointer-events: none;
+}
+
+/* 折叠头与正文由 collapsible-section 渲染，需 :deep 穿透子组件作用域 */
+:deep(.feed-card__head) {
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+/* 类型图标替代 pill 标签，按消息类型 / 公告级别沿用原有主题色 */
+:deep(.feed-card__type-icon) {
+  flex-shrink: 0;
+  font-size: 16px;
+}
+
+:deep(.feed-card__type-icon--warning) {
+  color: var(--accent-amber, #e37318);
+}
+
+:deep(.feed-card__type-icon--danger) {
+  color: var(--accent-red, #d94560);
+}
+
+:deep(.feed-card__type-icon--success) {
+  color: var(--accent-green, #2ba471);
+}
+
+:deep(.feed-card__type-icon--primary) {
+  color: var(--accent-primary, #6366f1);
+}
+
+:deep(.feed-card__title) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+:deep(.feed-card__time) {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+:deep(.feed-card__toggle) {
+  color: var(--text-muted);
+}
+
+/* 展开后才出现，与折叠箭头同处标题行，不叠底色以免背景图模式下出现色块 */
+:deep(.feed-card__copy) {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  outline: none;
+}
+
+:deep(.feed-card__copy:hover),
+:deep(.feed-card__copy:focus-visible) {
+  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.14);
+  color: var(--text-primary);
+}
+
+:deep(.feed-card__copy:focus-visible) {
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-primary-rgb, 99, 102, 241), 0.75);
+}
+
+:deep(.feed-card__copy.is-copied) {
+  color: var(--accent-green, #2ba471);
+}
+
+:deep(.feed-card__body) {
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+  color: var(--text-secondary, var(--text-primary));
+}
+
+:deep(.feed-card__body .markdown-body p:first-child) {
+  margin-top: 0;
+}
+
+.feed-card__foot {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+  :deep(.feed-card__head) {
+    padding: 10px 12px;
+  }
+
+  :deep(.feed-card__body) {
+    padding: 10px 12px 12px;
+  }
+}

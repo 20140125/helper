@@ -157,8 +157,8 @@
   color: var(--text-muted);
 }
 
-/* 公告卡片与消息卡片各自独立成组件，样式见 components/messages/ 下同名 CSS */
-.message-list {
+/* 公告与我的消息共用同一套 feed 卡片，列表间距与卡片样式见 components/messages/feed-card.css */
+.feed-card-list {
   gap: 12px;
 }
 

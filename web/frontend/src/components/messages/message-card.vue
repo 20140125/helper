@@ -1,24 +1,25 @@
 <template>
-  <article class="message-card" :class="{ 'message-card--unread': !item.is_read }">
+  <article class="feed-card" :class="{ 'feed-card--unread': !item.is_read }">
     <collapsible-section
       v-model:expanded="expanded"
       :label="`${item.title} · ${expanded ? t.messages.collapse : t.messages.expand}`"
-      header-class="message-card__head u-collapsible-header"
-      body-class="message-card__body"
-      toggle-class="message-card__toggle u-row-toggle"
+      header-class="feed-card__head u-collapsible-header"
+      body-class="feed-card__body"
+      toggle-class="feed-card__toggle u-row-toggle"
     >
       <template #header>
         <t-icon
           :name="MESSAGE_TYPE_ICON[item.type] ?? 'mail'"
-          :class="['message-card__type-icon', `message-card__type-icon--${MESSAGE_TYPE_THEME[item.type] ?? 'primary'}`]"
+          :class="['feed-card__type-icon', `feed-card__type-icon--${MESSAGE_TYPE_THEME[item.type] ?? 'primary'}`]"
           :title="typeLabel"
           :aria-label="typeLabel"
         />
-        <strong class="message-card__title">{{ item.title }}</strong>
-        <span class="message-card__time">{{ item.created_at }}</span>
+        <strong class="feed-card__title">{{ item.title }}</strong>
+        <span class="feed-card__time">{{ item.created_at }}</span>
         <button
+          v-if="expanded"
           type="button"
-          class="message-card__copy"
+          class="feed-card__copy"
           :class="{ 'is-copied': copied }"
           :title="t.common.copy"
           :aria-label="t.common.copy"
@@ -35,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import { MessagePlugin } from 'tdesign-vue-next';
 import CollapsibleSection from '@/components/common/collapsible-section.vue';
 import { MESSAGE_TYPE_ICON, MESSAGE_TYPE_THEME } from '@/constants/messages';
@@ -51,14 +52,16 @@ const props = defineProps<{
   t: Locale;
 }>();
 
-/** 正文是否展开，默认收起只显示标题部分 */
-const expanded = ref(false);
+/** 是否展开（v-model:expanded，Vue 3.4+ defineModel 语法糖，由父页面统一控制一次只展开一张卡片） */
+const expanded = defineModel<boolean>('expanded', { default: false });
 
 /** 最近一次是否复制成功，用于图标就地变 check */
 const copied = ref(false);
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
-/** 复制原始 Markdown 正文，成功就地把图标变 check；阻止冒泡以免连带展开/收起卡片 */
+onUnmounted(() => { if (copiedTimer) clearTimeout(copiedTimer); });
+
+/** 复制原始 Markdown 正文，成功就地把图标变 check；按钮仅在展开后展示，阻止冒泡以免连带收起卡片 */
 const copyContent = async (): Promise<void> => {
   const ok = await writeClipboard(props.item.content);
   if (!ok) {
@@ -70,8 +73,6 @@ const copyContent = async (): Promise<void> => {
   copiedTimer = setTimeout(() => { copied.value = false; }, 1200);
 };
 
-onBeforeUnmount(() => { if (copiedTimer) clearTimeout(copiedTimer); });
-
 /** 类型图标的无障碍名称：复用已有的推送偏好文案，不再暴露 rule / chat 技术标识 */
 const typeLabel = computed(() => {
   if (props.item.type === 'rule') return props.t.messages.prefRule;
@@ -82,5 +83,5 @@ const typeLabel = computed(() => {
 </script>
 
 <style scoped>
-@import "@/styles/components/messages/message-card.css";
+@import "@/styles/components/messages/feed-card.css";
 </style>

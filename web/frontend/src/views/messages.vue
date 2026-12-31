@@ -55,8 +55,15 @@
                 </t-button>
               </div>
 
-              <div v-if="overview?.announcements?.length" class="feed-list flex-col flex">
-                <announcement-card v-for="item in overview.announcements" :key="item.id" :item="item" :t="t" />
+              <div v-if="overview?.announcements?.length" class="feed-card-list flex-col flex">
+                <announcement-card
+                  v-for="item in overview.announcements"
+                  :key="item.id"
+                  :item="item"
+                  :t="t"
+                  :expanded="expandedCardKey === 'announcement-' + item.id"
+                  @update:expanded="(value: boolean) => setExpandedCard('announcement', item.id, value)"
+                />
               </div>
               <div v-else class="empty-state empty-tip">
                 <t-icon name="notification" size="28px" />
@@ -94,8 +101,15 @@
                     {{ t.messages.markAllRead }}
                   </t-button>
                 </div>
-                <div v-if="messages.length" class="message-list flex-col flex">
-                  <message-card v-for="item in messages" :key="item.id" :item="item" :t="t" />
+                <div v-if="messages.length" class="feed-card-list flex-col flex">
+                  <message-card
+                    v-for="item in messages"
+                    :key="item.id"
+                    :item="item"
+                    :t="t"
+                    :expanded="expandedCardKey === 'inbox-' + item.id"
+                    @update:expanded="(value: boolean) => setExpandedCard('inbox', item.id, value)"
+                  />
                 </div>
                 <div v-else class="empty-state empty-tip">
                   <t-icon name="mail" size="28px" />
@@ -551,6 +565,28 @@ const messageTabs = computed(() => [
 
 /** 切换标签页；三个面板常驻 DOM，聊天滚动容器不会因切换被销毁 */
 const switchTab = (value: string): void => { tab.value = value; };
+
+/** 当前展开的卡片 key：公告与我的消息共用，保证一次只能展开一张查看 */
+const expandedCardKey = ref<string | null>(null);
+
+/** 切换标签时收起已展开的卡片，避免隐藏面板里残留展开态 */
+watch(tab, () => { expandedCardKey.value = null; });
+
+/**
+ * 展开 / 收起卡片：展开新卡片自动收起上一张
+ * @param {string} kind - 列表类型（announcement / inbox）
+ * @param {number} id - 卡片 ID
+ * @param {boolean} value - 目标展开状态
+ * @returns {void} 无返回值
+ */
+const setExpandedCard = (kind: 'announcement' | 'inbox', id: number, value: boolean): void => {
+  const key = `${kind}-${id}`;
+  if (value) {
+    expandedCardKey.value = key;
+  } else if (expandedCardKey.value === key) {
+    expandedCardKey.value = null;
+  }
+};
 
 /**
  * 左右方向键在标签间移动焦点，保持原生 tablist 的键盘操作习惯
