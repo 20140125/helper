@@ -40,7 +40,7 @@ export const listTables = async (): Promise<DatabaseTable[]> => {
   if (!config) throw new Error('数据库未配置');
   const result = await executeSql(
     `SELECT TABLE_NAME, TABLE_TYPE, ENGINE, TABLE_ROWS, TABLE_COLLATION,
-            TABLE_COMMENT, DATA_LENGTH, INDEX_LENGTH
+            TABLE_COMMENT, DATA_LENGTH, INDEX_LENGTH, DATA_FREE
      FROM information_schema.TABLES
      WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME`,
     [config.database],
@@ -55,6 +55,7 @@ export const listTables = async (): Promise<DatabaseTable[]> => {
     comment: String(row[5] ?? ''),
     dataSize: Number(row[6] ?? 0),
     indexSize: Number(row[7] ?? 0),
+    dataFree: Number(row[8] ?? 0),
   }));
 };
 

@@ -1,6 +1,8 @@
 import type { TableColumn } from '@/types/table';
 import type { SqlExecution } from '@/types/database';
 
+export { exportResultCsv } from './csv';
+
 /**
  * 把 SQL 结果的列名转换成表格列配置
  * @description colKey 使用序号列名，避免 `COUNT(*)` 等含特殊字符的列名被 t-table 当成路径解析

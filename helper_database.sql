@@ -118,6 +118,9 @@ SOURCE sql/ai/50_ai_memory_hits.sql;
 -- ──────────────── 数据库备份脚本正文（Web 下载按钮执行，仅超管可见） ────────────────
 SOURCE sql/database/50_database_backup_scripts.sql;
 
+-- ──────────────── 数据库管理操作审计日志（累积证据，不随全库初始化删除） ────────────────
+SOURCE sql/database/56_database_audit_logs.sql;
+
 -- 技能库不再单独建表：可安装技能是 hp_ai_skill_docs 里 enabled=0 / is_system=0 的说明书行，
 -- 模板由 48 号种子播种，安装 / 卸载只是启停该行；旧库遗留的 hp_ai_skill_packages 由 01 号脚本清理。
 

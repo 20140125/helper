@@ -22,6 +22,46 @@
         <template #icon><t-icon name="play-circle" /></template>
         {{ t.database.executeBtn }}
       </t-button>
+      <t-button variant="outline" :disabled="!sqlModel.trim() || running" @click="emit('explain')">
+        <template #icon><t-icon name="chart-bar" /></template>
+        {{ t.database.sqlExplainBtn }}
+      </t-button>
+      <t-popup
+        v-model:visible="historyOpen"
+        trigger="click"
+        placement="bottom-left"
+        :overlay-style="{ width: '360px', maxHeight: '320px', overflow: 'auto', padding: '6px' }"
+      >
+        <t-button variant="outline">
+          <template #icon><t-icon name="history" /></template>
+          {{ t.database.sqlHistoryBtn }}
+        </t-button>
+        <template #content>
+          <div v-if="history.length === 0" class="db-sql-history-empty">
+            {{ t.database.sqlHistoryEmpty }}
+          </div>
+          <template v-else>
+            <div
+              v-for="(item, index) in history"
+              :key="index"
+              class="db-sql-history-item"
+              :title="item"
+              @click="applyHistory(item)"
+            >{{ item }}</div>
+            <t-button size="small" variant="text" theme="danger" @click="clearHistory">
+              {{ t.database.sqlClearHistory }}
+            </t-button>
+          </template>
+        </template>
+      </t-popup>
+      <t-button v-if="canExport" variant="outline" @click="emit('export-csv')">
+        <template #icon><t-icon name="download" /></template>
+        {{ t.database.sqlExportBtn }}
+      </t-button>
+      <t-button v-if="running" theme="warning" variant="outline" @click="emit('cancel')">
+        <template #icon><t-icon name="close-circle" /></template>
+        {{ t.database.cancelBtn }}
+      </t-button>
       <span class="db-sql-hint">{{ t.database.sqlShortcutHint }}</span>
     </div>
 
@@ -70,6 +110,8 @@ const props = defineProps<{
   running: boolean;
   /** 是否允许执行写 SQL */
   canEdit: boolean;
+  /** 最近执行过的 SQL 语句 */
+  history: string[];
 }>();
 
 const emit = defineEmits<{
@@ -77,6 +119,16 @@ const emit = defineEmits<{
   (e: 'run-query'): void;
   /** 执行写 SQL */
   (e: 'execute'): void;
+  /** 取消当前正在执行的 SQL */
+  (e: 'cancel'): void;
+  /** 查看执行计划 */
+  (e: 'explain'): void;
+  /** 导出结果 CSV */
+  (e: 'export-csv'): void;
+  /** 回填一条历史 SQL */
+  (e: 'apply-history', sql: string): void;
+  /** 清空执行历史 */
+  (e: 'clear-history'): void;
 }>();
 
 /** SQL 编辑器内容（v-model:sql，Vue 3.4+ defineModel 语法糖） */
@@ -87,6 +139,24 @@ const sqlInitial = ref(sqlModel.value);
 
 /** 表名补全清单 */
 const tableNames = computed<string[]>(() => props.tables.map((table) => table.name));
+
+/** 历史弹层显隐 */
+const historyOpen = ref(false);
+
+/** 当前结果是否有可导出的行 */
+const canExport = computed<boolean>(() => Boolean(props.result) && props.rows.length > 0);
+
+/** 选中历史语句后回填并收起弹层 */
+const applyHistory = (sql: string): void => {
+  emit('apply-history', sql);
+  historyOpen.value = false;
+};
+
+/** 清空历史并收起弹层 */
+const clearHistory = (): void => {
+  emit('clear-history');
+  historyOpen.value = false;
+};
 
 /** 最近一次由编辑器输入产生的文本，用于区分父组件外部写入 */
 let editorText = sqlModel.value;

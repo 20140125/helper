@@ -3,7 +3,7 @@
 # card_utils 子模块：SVG 模板 & 文本出口
 # ======================================
 # 被 card_utils.sh 主入口 source，禁止直接执行
-# 依赖主入口导出的常量：CARD_WIDTH / CARD_FONT / CARD_WATERMARK
+# 依赖主入口导出的常量：CARD_WIDTH / CARD_FONT
 # 提供：svg_header / svg_footer / svg_list_row / render_card / calc_list_height
 # ======================================
 
@@ -22,14 +22,13 @@ svg_header() {
 EOF
 }
 
-# 生成 SVG 尾部（分隔线 + 数据来源 + 水印 + 闭合）
+# 生成 SVG 尾部（分隔线 + 数据来源 + 闭合）；PNG 出图已下线，不再输出水印文字
 # 参数: $1=高度 $2=数据来源文字
 svg_footer() {
   local h="$1" source="$2"
   cat <<EOF
   <line x1="70" y1="$((h-55))" x2="1010" y2="$((h-55))" stroke="#ffffff15" stroke-width="1"/>
   <text x="540" y="$((h-20))" font-family="${CARD_FONT}" font-size="22" fill="#ffffff50" text-anchor="middle">${source}</text>
-  <text x="1050" y="$((h-10))" font-family="${CARD_FONT}" font-size="18" fill="#ffffff25" text-anchor="end">${CARD_WATERMARK}</text>
 </svg>
 EOF
 }

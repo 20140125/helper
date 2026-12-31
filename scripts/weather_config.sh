@@ -31,7 +31,7 @@
 #   ZODIAC_SIGN         - 星座名称
 #
 # 作者：智能提醒系统
-# 更新：2026-11-28
+# 更新：2026-12-31
 # ======================================
 
 # ======================================
@@ -145,6 +145,54 @@ if [ -z "$JUHE_WEATHER_KEY" ]; then
 fi
 
 # ======================================
+# 企微 Markdown 兼容清洗（与 Web 侧 normalizeWecomMarkdown 同口径）
+# ======================================
+# 企微群机器人 markdown 不支持表格语法，| 表头与 |---| 分隔行会原样显示成乱文本。
+# 没有消息模板的数据由 LLM 排版（skill_text_llm.sh）后走本文件 / sender.sh 推送，
+# 这里把连续的 | 表格块统一转成「- **首列**：其余列用 · 连接」的列表行，
+# 表头与分隔行丢弃；非表格行原样保留。stdin 读入、stdout 输出，便于管道调用。
+# 参数：无（消息正文走 stdin）
+# ======================================
+normalize_wecom_markdown() {
+    python3 -c '
+import re, sys
+
+msg = sys.stdin.read()
+sep = re.compile(r"^\s*\|?[\s:-]*-[\s:|-]*\|?\s*$")
+
+def is_sep(line):
+    return bool(sep.match(line)) and "-" in line
+
+def convert(block):
+    out = []
+    has_sep = any(is_sep(line) for line in block)
+    for i, line in enumerate(block):
+        if is_sep(line) or (has_sep and i == 0):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        cells = [c for c in cells if c]
+        if not cells:
+            continue
+        out.append("- " + cells[0] if len(cells) == 1 else "- **" + cells[0] + "**：" + " · ".join(cells[1:]))
+    return out
+
+result, buffer = [], []
+for line in msg.split("\n"):
+    if re.match(r"^\s*\|", line):
+        buffer.append(line)
+    else:
+        if buffer:
+            result.extend(convert(buffer))
+            buffer = []
+        result.append(line)
+if buffer:
+    result.extend(convert(buffer))
+sys.stdout.write("\n".join(result))
+'
+}
+export -f normalize_wecom_markdown
+
+# ======================================
 # 通用企业微信消息发送函数
 # 遍历 WECOM_WEBHOOKS 中所有机器人逐一发送
 # 参数：$1 - 消息内容（Markdown 格式）
@@ -233,6 +281,9 @@ export -f _log_wecom_message_body
 # 参数：$1 - 消息内容（Markdown格式）
 send_wecom_message() {
     local message="$1"
+
+    # 企微不渲染 Markdown 表格：推送前统一转列表，留档 / 日志 / 发送都用清洗后的正文
+    message=$(printf '%s' "$message" | normalize_wecom_markdown)
 
     # 通用群发推送同步留档：交给 Web 端轮询分发到「我的消息」（wecom 频道，可单独关闭）。
     # 只镜像无受众区分的这些通用提醒；指定 webhookIds 的规则由 custom_rules/sender.sh 留档，

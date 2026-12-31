@@ -187,6 +187,17 @@ export interface CreateConversationPayload {
   title?: string;
 }
 
+/**
+ * 随消息附带的文档正文
+ * @description 只用于当前会话上下文分析，不写入知识库；知识库写入仍由 manage_knowledge 工具走审批
+ */
+export interface ChatDocument {
+  /** 文件名（含 .md 后缀） */
+  name: string;
+  /** Markdown 正文 */
+  content: string;
+}
+
 /** 发送消息请求体 */
 export interface SendMessagePayload {
   conversation_id?: string;
@@ -211,6 +222,8 @@ export interface SendMessagePayload {
   source?: string;
   /** 本轮随消息一起上传的图片（data:image/...;base64 形式的 Data URL） */
   images?: string[];
+  /** 本轮随消息附带的文档正文（不写知识库，仅作对话上下文） */
+  documents?: ChatDocument[];
 }
 
 /** LLM 服务提供方（前后端一致；custom 为用户在配置页新增的自定义模型） */

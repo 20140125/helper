@@ -284,7 +284,7 @@ export interface AutoFormField {
   maxlength?: number;
   /** 是否显示字数统计（input / textarea 有效，需配合 maxlength 使用） */
   showWordLimit?: boolean;
-  /** 是否显示清除按钮（input / select 有效） */
+  /** 是否显示清除按钮（input / select / time-picker 有效） */
   clearable?: boolean;
   /** 是否可搜索（select / multi-select / cascader / tree-select 有效），默认开启；显式传 false 可关闭 */
   filterable?: boolean;

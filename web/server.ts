@@ -118,7 +118,15 @@ app.use('/api/ai-chat/shares', express.json({ limit: '2mb' }));
 app.use(express.json());
 
 // uploads 目录始终提供静态文件访问（旧版背景文件保留，供兼容兜底）
-app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
+// 即便历史文件里残留 HTML / SVG，也用 nosniff + CSP sandbox 阻断同源脚本执行
+app.use('/uploads', express.static(path.join(__dirname, 'public/uploads'), {
+  dotfiles: 'deny',
+  index: false,
+  setHeaders: (res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  },
+}));
 
 // 技能卡片图片：图片本体已入库，优先由 handleCardImage 动态输出。
 // /card-images 是新地址，/skill-images 保留旧链接兼容；两者都在 /api 之外，无需登录态。

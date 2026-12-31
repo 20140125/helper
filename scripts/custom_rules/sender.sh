@@ -30,6 +30,12 @@ send_wecom_message() {
     local rule_name="${3:-}"
     local rule_id="${4:-}"
 
+    # 企微机器人不渲染 Markdown 表格：无模板数据经 LLM 排版后可能带表格，
+    # 推送前统一转列表（weather_config.sh 提供，与 Web 侧推送同一口径）
+    if declare -F normalize_wecom_markdown >/dev/null 2>&1; then
+        message=$(printf '%s' "$message" | normalize_wecom_markdown)
+    fi
+
     # 推送内容入库：作为长链接分发队列，无论企微推送成败都留档
     # 幂等失败重试 3 次：并发触发时 ts-node CLI 偶发启动/连接失败，静默丢记录会让详情页查不到当天正文
     if declare -F db_exec >/dev/null 2>&1; then

@@ -18,6 +18,10 @@ export {
 } from './calendar-cache';
 export { listTables, describeTable, previewTableRows } from './schema';
 export { runReadOnlyQuery, runWriteQuery } from './sql-runner';
+export { runConsoleQuery, cancelConsoleQuery } from './console';
+export { recordDatabaseAudit, listDatabaseAudits, hasRecentSuccessfulBackup } from './audit';
+export { getDatabaseHealth } from './health';
+export { getBackupStatus, verifyBackupFile } from './backup-status';
 export { listSqlScripts, readSqlScript, expandInitScript, initializeDatabase } from './scripts';
 export {
   listBackupScripts,

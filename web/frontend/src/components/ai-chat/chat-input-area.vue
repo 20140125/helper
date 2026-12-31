@@ -1,6 +1,11 @@
 <template>
   <div class="ai-chat-input">
-    <div class="ai-chat-input__box chat-ui-composer__box" :class="{ 'is-disabled': disabled }">
+    <div
+      class="ai-chat-input__box chat-ui-composer__box"
+      :class="{ 'is-disabled': disabled }"
+      @dragover.prevent
+      @drop.prevent="onDrop"
+    >
       <!-- 待发送图片缩略图：有附件时才出现，每张右上角带移除按钮 -->
       <div v-if="pendingImages.length > 0" class="ai-chat-input__attachments">
         <div v-for="(src, i) in pendingImages" :key="i" class="ai-chat-input__attachment">
@@ -16,6 +21,22 @@
           </button>
         </div>
       </div>
+      <!-- 待发送文档：本地读取的 md 正文随本轮消息提交，不写知识库 -->
+      <div v-if="pendingDocuments.length > 0" class="ai-chat-input__docs">
+        <div v-for="(doc, i) in pendingDocuments" :key="i" class="ai-chat-input__doc" :title="doc.name">
+          <t-icon name="file" size="14px" />
+          <span class="ai-chat-input__doc-name">{{ doc.name }}</span>
+          <button
+            type="button"
+            class="ai-chat-input__doc-remove"
+            :title="t.aiChat.removeDocument"
+            :aria-label="t.aiChat.removeDocument"
+            @click="onRemoveDocument(i)"
+          >
+            <t-icon name="close" size="12px" />
+          </button>
+        </div>
+      </div>
       <t-textarea
         ref="textareaRef"
         v-model="input"
@@ -26,25 +47,11 @@
         @focus="focused = true"
         @blur="focused = false"
         @keydown="onTextareaKeydown"
+        @paste="onPaste"
       />
       <div class="ai-chat-input__inline-bar">
         <div class="ai-chat-input__inline-bar-left flex items-center gap-2">
-          <!-- 工具开关：点击切换 enableTools -->
-          <t-tooltip :content="t.aiChat.enableTools" placement="top">
-            <button
-              type="button"
-              class="ai-chat-input__tool-btn"
-              :class="{ 'is-active': enableTools }"
-              :aria-label="t.aiChat.enableTools"
-              :aria-pressed="enableTools"
-              @click="enableTools = !enableTools"
-            >
-              <t-icon name="tools" />
-            </button>
-          </t-tooltip>
-
-          
-          <!-- 指定技能选择器：选中后本轮只跑该技能；选「自动」则由 AI 自行判断 -->
+          <!-- 指定能力选择器（工具恒开）：选「自动」由 AI 判断，或指定某个运维工具本轮只跑它 -->
           <t-popup
             v-model:visible="skillPopupOpen"
             trigger="click"
@@ -61,7 +68,7 @@
               :disabled="availableTools.length === 0"
             >
               <span v-if="currentSkillIcon" class="ai-chat-input__skill-emoji">{{ currentSkillIcon }}</span>
-              <t-icon v-else name="app" class="ai-chat-input__model-icon" />
+              <t-icon v-else name="tools" class="ai-chat-input__model-icon" />
               <span class="ai-chat-input__model-label">{{ currentSkillLabel }}</span>
               <t-icon name="chevron-down" class="ai-chat-input__model-caret" />
             </button>
@@ -130,14 +137,33 @@
             @change="onFileChange"
           />
 
-          <!-- 联网搜索开关：点击切换 enableWebSearch；仅在 enableTools=true 时可点击，
-               启用后 LLM 能看到 web_search 工具并按需调用智谱联网搜索 -->
+          <!-- 附加文档：选择或拖入 md，正文只随本轮消息发给贾维斯分析 -->
+          <t-tooltip :content="t.aiChat.attachDocument" placement="top">
+            <button
+              type="button"
+              class="ai-chat-input__tool-btn"
+              :class="{ 'is-active': pendingDocuments.length > 0 }"
+              :aria-label="t.aiChat.attachDocument"
+              @click="onPickDocument"
+            >
+              <t-icon name="file" />
+            </button>
+          </t-tooltip>
+          <input
+            ref="docInputRef"
+            type="file"
+            class="ai-chat-input__file hidden"
+            accept=".md,.markdown"
+            multiple
+            @change="onDocFileChange"
+          />
+
+          <!-- 联网搜索开关：点击切换 enableWebSearch；启用后 LLM 能看到 web_search 工具并按需调用智谱联网搜索 -->
           <t-tooltip :content="t.aiChat.enableWebSearch" placement="top">
             <button
               type="button"
               class="ai-chat-input__tool-btn"
               :class="{ 'is-active': enableWebSearch }"
-              :disabled="!enableTools"
               :aria-label="t.aiChat.enableWebSearch"
               :aria-pressed="enableWebSearch"
               @click="enableWebSearch = !enableWebSearch"
@@ -146,7 +172,7 @@
             </button>
           </t-tooltip>
 
-          <!-- 规划模式开关：点击切换 enablePlanning；仅在 enableTools=true 时可点击。
+          <!-- 规划模式开关：点击切换 enablePlanning。
                开启后 Agent 走 L3 流程：先产出执行计划 → 逐步调工具 → 收尾前自我反思，
                反思判定「未完成」时自动补跑，直到答透或达到反思轮次上限。 -->
           <t-tooltip :content="t.aiChat.enablePlanning" placement="top">
@@ -154,7 +180,6 @@
               type="button"
               class="ai-chat-input__tool-btn"
               :class="{ 'is-active': enablePlanning }"
-              :disabled="!enableTools"
               :aria-label="t.aiChat.enablePlanning"
               :aria-pressed="enablePlanning"
               @click="enablePlanning = !enablePlanning"
@@ -267,7 +292,7 @@
 import { computed, ref } from 'vue';
 import { INPUT_LENGTH_HINT_RATIO, MAX_INPUT_LENGTH } from '@/constants/ai-chat';
 import { displayModelId } from '@/utils/ai-model-config';
-import type { LlmModelOption, LlmModelGroupSection } from '@/types/ai-chat';
+import type { ChatDocument, LlmModelOption, LlmModelGroupSection } from '@/types/ai-chat';
 import type { Locale } from '@/types/locale';
 
 const props = defineProps<{
@@ -294,10 +319,17 @@ const emit = defineEmits<{
   (e: 'pick-images', files: File[]): void;
   /** 移除指定下标的待发送图片 */
   (e: 'remove-image', index: number): void;
+  /** 用户选择或拖入了文档文件，交由父组件（model）读取正文 */
+  (e: 'pick-documents', files: File[]): void;
+  /** 移除指定下标的待发送文档 */
+  (e: 'remove-document', index: number): void;
 }>();
 
 /** 隐藏的文件选择器（点击图片按钮时程序化唤起） */
 const fileInputRef = ref<HTMLInputElement | null>(null);
+
+/** 隐藏的文档选择器（点击附加文档按钮时程序化唤起） */
+const docInputRef = ref<HTMLInputElement | null>(null);
 
 /** 输入框组件 ref（TDesign textarea expose focus，供抽屉打开后自动聚焦） */
 const textareaRef = ref<{ focus: () => void } | null>(null);
@@ -307,9 +339,6 @@ const focused = ref(false);
 
 /** 输入框文本（v-model，Vue 3.4+ defineModel 语法糖） */
 const input = defineModel<string>('input', { required: true });
-
-/** 是否启用工具调用（v-model:enableTools，Vue 3.4+ defineModel 语法糖） */
-const enableTools = defineModel<boolean>('enableTools', { required: true });
 
 /** 是否启用联网搜索（v-model:enableWebSearch，Vue 3.4+ defineModel 语法糖） */
 const enableWebSearch = defineModel<boolean>('enableWebSearch', { required: true });
@@ -328,6 +357,9 @@ const pinnedSkill = defineModel<string>('pinnedSkill', { required: true });
 
 /** 待发送的图片 Data URL 列表（v-model:pendingImages，Vue 3.4+ defineModel 语法糖） */
 const pendingImages = defineModel<string[]>('pendingImages', { required: true });
+
+/** 待发送的文档正文（v-model:pendingDocuments，Vue 3.4+ defineModel 语法糖） */
+const pendingDocuments = defineModel<ChatDocument[]>('pendingDocuments', { required: true });
 
 /** 技能选择器下拉面板开关状态（局部 UI 状态） */
 const skillPopupOpen = ref(false);
@@ -490,6 +522,62 @@ const onFileChange = (): void => {
   if (fileInputRef.value) fileInputRef.value.value = '';
   if (files.length === 0) return;
   emit('pick-images', files);
+};
+
+/**
+ * 粘贴截图：从剪贴板提取图片文件，交给父组件压缩挂起
+ * @param {Event} event - 原生 paste 事件
+ * @returns {void}
+ * @description 与「选择图片」共用 attachImages 链路；不阻止默认粘贴，图文混排时文本仍可正常插入
+ */
+const onPaste = (event: Event): void => {
+  if (props.disabled || props.streaming) return;
+  const items = Array.from((event as ClipboardEvent).clipboardData?.items ?? []);
+  const files = items
+    .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => file !== null);
+  if (files.length === 0) return;
+  emit('pick-images', files);
+};
+
+/**
+ * 点击附加文档按钮：唤起隐藏的文件选择器
+ * @returns {void}
+ */
+const onPickDocument = (): void => {
+  docInputRef.value?.click();
+};
+
+/**
+ * 文档选择完成：把文件交给父组件读取正文
+ * @returns {void}
+ */
+const onDocFileChange = (): void => {
+  const files = Array.from(docInputRef.value?.files ?? []);
+  if (docInputRef.value) docInputRef.value.value = '';
+  if (files.length === 0) return;
+  emit('pick-documents', files);
+};
+
+/**
+ * 拖入文件：仅处理 md 文档交给父组件，图片拖入沿用剪贴板/选择图片链路
+ * @param {DragEvent} event - 原生 drop 事件
+ * @returns {void}
+ */
+const onDrop = (event: DragEvent): void => {
+  if (props.disabled || props.streaming) return;
+  const files = Array.from(event.dataTransfer?.files ?? []);
+  if (files.length > 0) emit('pick-documents', files);
+};
+
+/**
+ * 点击文档标签上的移除按钮
+ * @param {number} index - 待移除文档的下标
+ * @returns {void}
+ */
+const onRemoveDocument = (index: number): void => {
+  emit('remove-document', index);
 };
 
 /**

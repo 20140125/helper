@@ -51,7 +51,7 @@ INSERT IGNORE INTO `hp_api_permissions`
   ('/api/ai-chat-admin', 'ai-chat:view', 'ai-chat:view', NULL, 1),
   ('/api/ai-memory', 'ai-memory:view', 'ai-memory:edit', '["/recall"]', 1),
   ('/api/knowledge', 'knowledge-base:view', 'knowledge-base:edit', '["/search"]', 1),
-  ('/api/database', 'database:view', 'database:edit', '["/query"]', 1),
+  ('/api/database', 'database:view', 'database:edit', '["/query", "/cancel"]', 1),
   ('/api/amap-static-map', 'ai-chat:view', 'ai-chat:view', NULL, 1);
 
 -- ── md 技能说明书（幂等补充，见 sql/ai/48_ai_skill_docs.sql）──────────
@@ -69,6 +69,13 @@ INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, 
 -- ── 五级行政区划只读接口（配置页天气城市联动，复用 config:view）──
 INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES
   ('/api/city-areas', 'config:view', NULL, NULL, 1);
+
+-- ── 取消控制台 SQL 执行按 view 权限放行（存量库幂等补齐，不覆盖管理页其它配置）──
+UPDATE `hp_api_permissions`
+SET `read_paths` = JSON_ARRAY_APPEND(`read_paths`, '$', '/cancel')
+WHERE `path_prefix` = '/api/database'
+  AND `read_paths` IS NOT NULL
+  AND NOT JSON_CONTAINS(`read_paths`, '"/cancel"', '$');
 
 -- ── 贾维斯会话分享快照（最长前缀优先于 /api/ai-chat；读快照只需登录态，生成快照要 ai-chat:view）──
 INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES

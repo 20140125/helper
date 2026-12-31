@@ -112,6 +112,8 @@ DROP TABLE IF EXISTS `hp_app_background`;
 --       52 号脚本用 CREATE TABLE IF NOT EXISTS，见 sql/config/52_city_areas.sql
 -- 例外：hp_database_backup_scripts 是备份脚本正文真源（库内正文可由超管维护），同样不删除表；
 --       50 号脚本用 CREATE TABLE IF NOT EXISTS + ON DUPLICATE KEY UPDATE 只补缺失项，见 sql/database/50_database_backup_scripts.sql
+-- 例外：hp_database_audit_logs 是数据库管理页的操作审计证据，同样不删除表；
+--       56 号脚本用 CREATE TABLE IF NOT EXISTS，存量库由 docker/entrypoint.sh 启动时补建
 -- 例外：hp_ai_memory_hits 是记忆命中明细（逐轮累积的审计数据），同样不删除表；
 --       50 号脚本用 CREATE TABLE IF NOT EXISTS 建表，由 helper_database.sql / 容器启动补建，见 sql/ai/50_ai_memory_hits.sql
 -- 例外：hp_ai_chat_shares 是会话分享快照（只读链接的数据真源），同样不删除表；

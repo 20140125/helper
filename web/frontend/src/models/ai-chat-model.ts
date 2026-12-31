@@ -21,6 +21,9 @@ import {
   fileToCompressedDataUrl,
   pickImageFiles,
   MAX_ATTACHED_IMAGES,
+  MAX_ATTACHED_DOCUMENTS,
+  pickDocumentFiles,
+  readDocumentFile,
   buildConversationMarkdown,
   buildShareFileName,
   downloadMarkdownFile,
@@ -38,6 +41,7 @@ import type {
   AiToolMeta,
   ChatConversation,
   ChatConversationSummary,
+  ChatDocument,
   ChatMessage,
   LlmModelOption,
   UiMessage,
@@ -173,17 +177,18 @@ export class AiChatModel extends BaseModel {
   pendingImages: Ref<string[]> = ref([]);
 
   /**
+   * 待发送的文档附件
+   * @type {Ref<ChatDocument[]>}
+   * @description 本地 md 正文，发送时随消息提交给贾维斯分析；不写知识库、不触发审批
+   */
+  pendingDocuments: Ref<ChatDocument[]> = ref([]);
+
+  /**
    * 抽屉显示状态
    * @type {Ref<boolean>}
    * @description 控制 AI 助手抽屉的展开/收起；由触发按钮和关闭按钮共同维护
    */
   visible: Ref<boolean> = ref(false);
-
-  /**
-   * 是否启用工具调用
-   * @type {Ref<boolean>}
-   */
-  enableTools: Ref<boolean> = ref(true);
 
   /**
    * 是否允许 LLM 按需调用「联网搜索」工具
@@ -395,7 +400,7 @@ export class AiChatModel extends BaseModel {
     const hasText = this.input.value.trim().length > 0;
     return (
       !this.streaming.value
-      && (hasText || this.pendingImages.value.length > 0)
+      && (hasText || this.pendingImages.value.length > 0 || this.pendingDocuments.value.length > 0)
       && this.input.value.length <= MAX_INPUT_LENGTH
       && this.health.value?.healthy === true
     );
@@ -849,7 +854,7 @@ export class AiChatModel extends BaseModel {
    *   4) 调用底层流式接口，绑定事件处理器
    *   抽离动机：消除 sendMessage 与 regenerateAnswer 中重复的占位/启流逻辑，降低函数复杂度
    */
-  private startNewTurn = (text: string, images: string[] = []): void => {
+  private startNewTurn = (text: string, images: string[] = [], documents: ChatDocument[] = []): void => {
     this.uiMessages.value.push(this.makePlaceholder(ChatRole.User, text, false, images));
     this.uiMessages.value.push(this.makePlaceholder(ChatRole.Assistant, '', true));
     // 关键点：直接 push 普通对象后，闭包捕获的 `assistantMsg` 是「原始对象」，
@@ -863,13 +868,14 @@ export class AiChatModel extends BaseModel {
       {
         conversation_id: this.currentConversationId.value || undefined,
         message: text,
-        enable_tools: this.enableTools.value,
+        enable_tools: true,
         enable_web_search: this.enableWebSearch.value,
         enable_planning: this.enablePlanning.value,
         pinned_skill: this.pinnedSkill.value || undefined,
         model: this.currentModel.value || undefined,
         source: this.entrySource.value,
         images: images.length > 0 ? images : undefined,
+        documents: documents.length > 0 ? documents : undefined,
       },
       this.buildStreamHandlers(assistantMsg),
     );
@@ -1035,9 +1041,11 @@ export class AiChatModel extends BaseModel {
     if (!this.canSend.value) return;
     const text = this.input.value.trim();
     const images = [...this.pendingImages.value];
+    const documents = [...this.pendingDocuments.value];
     this.input.value = '';
     this.pendingImages.value = [];
-    this.startNewTurn(text, images);
+    this.pendingDocuments.value = [];
+    this.startNewTurn(text, images, documents);
   };
 
   /**
@@ -1070,6 +1078,45 @@ export class AiChatModel extends BaseModel {
         MessagePlugin.warning(tt.imageProcessFailed);
       }
     }
+  };
+
+  /**
+   * 添加待发送的文档附件
+   * @param {File[]} files - 用户选择 / 拖入的文件列表
+   * @description 本地读取 md 正文作为本轮上下文，不上传文件、不写知识库；
+   *   超限部分丢弃并提示，读取失败的单份跳过（不阻断其它文档）
+   */
+  attachDocuments = async (files: File[]): Promise<void> => {
+    const tt = this.localeStore.t.aiChat;
+    const docs = pickDocumentFiles(files);
+    if (docs.length === 0) {
+      MessagePlugin.warning(tt.docInvalid);
+      return;
+    }
+    const room = MAX_ATTACHED_DOCUMENTS - this.pendingDocuments.value.length;
+    if (room <= 0) {
+      MessagePlugin.warning(tt.docMaxCount.replace('{n}', String(MAX_ATTACHED_DOCUMENTS)));
+      return;
+    }
+    if (docs.length > room) {
+      MessagePlugin.warning(tt.docMaxCount.replace('{n}', String(MAX_ATTACHED_DOCUMENTS)));
+    }
+    for (const file of docs.slice(0, room)) {
+      try {
+        const doc = await readDocumentFile(file);
+        this.pendingDocuments.value = [...this.pendingDocuments.value, doc];
+      } catch {
+        MessagePlugin.warning(tt.docReadFailed);
+      }
+    }
+  };
+
+  /**
+   * 移除指定下标的待发送文档
+   * @param {number} index - 文档下标
+   */
+  removePendingDocument = (index: number): void => {
+    this.pendingDocuments.value = this.pendingDocuments.value.filter((_, i) => i !== index);
   };
 
   /**

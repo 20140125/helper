@@ -755,7 +755,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 
 ```
 daemon.sh  →  reminder_daemon.sh（按分钟轮询时间，触发各提醒）
-            →  annual_scheduler.sh（年度更新 + 日志清理）
+            →  annual_scheduler.sh（年度更新 + 按需全库备份）
 ```
 
 ```mermaid
@@ -773,7 +773,7 @@ graph TB
     rd -->|"周五 18:30"| weekly["weekly_summary.sh"]
     rd -->|"按规则时间"| rules["custom_rules.sh"]
     ann -->|"12-30/31 轮询"| update["annual_update.sh"]
-    ann -->|"每月 1/15 00:01"| clean["日志清理（保留 15 天）"]
+    web["web/server.ts"] -->|"启动 + 每 24 小时"| clean["日志清理（保留 15 天）"]
 ```
 
 完整时间表：
@@ -807,7 +807,7 @@ graph TB
 | 时间 | 任务 |
 |------|------|
 | 12月30/31 日（每 60 分钟检查） | `annual_update.sh` 年度数据更新：先判断次年数据是否已更新，未更新才获取并替换，完成即停 |
-| 每月 1/15 号 00:01 | 日志清理（保留 15 天） |
+| 启动 + 每 24 小时 | 日志清理（按 LOG_RETENTION_DAYS，默认 15 天） |
 
 ---
 
@@ -889,7 +889,7 @@ bash scripts/annual_update.sh [年份] [check|sync]   # check 只判断数据是
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：跑通第一个提醒](04-跑通第一个提醒.md) | [下一篇：Web 管理界面](06-Web管理界面.md)
-', 'e39bbe4660f6b03f01c86e1554fb9414370d3bf41371f9379101a5e4163e0261', 6041, '2026-12-30 14:00:00')
+', '8d9cc086b912bc3eea48caa2105b228162547058f60f20eff2d55647ede0d9f7', 6095, '2026-12-30 14:00:00')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 06-Web管理界面.md
@@ -3308,11 +3308,11 @@ bash scripts/tools/oil_price_card_gen.sh
 
 | 变量 | 默认 | 说明 |
 |------|------|------|
-| `CARD_WATERMARK` | 龙哥 | 卡片水印文字 |
 | `CARD_CURL_TIMEOUT` | 10 | 取数超时（秒） |
-| `CARD_FONT` | Noto Sans CJK SC | 字体 |
+| `CARD_TIMEZONE` | Asia/Shanghai | 取数脚本的日期 / 时间时区 |
+| `CARD_FONT` | Noto Sans CJK SC | 字体（代码常量，不在表单里） |
 
-在 Web「系统配置 → 卡片全局配置」修改（存 `hp_env_config`）。卡片脚本由 cron/Web 拉起时会自动加载（见 `card_utils.sh` 顶部）。
+在 Web「系统配置 → 卡片全局配置」修改（存 `hp_env_config`）。卡片脚本由 cron/Web 拉起时会自动加载（见 `card_utils.sh` 顶部）。PNG 出图与企微图片推送已下线，原「发送到企业微信」开关和「卡片水印」两项已清理，不再有消费者。
 
 ---
 
@@ -3391,12 +3391,12 @@ Web「运行日志」页按记录展示 `hp_run_logs`：可按来源类型 / 级
 
 ```bash
 mysql -h 127.0.0.1 -u helper -p helper -e \\
-  "SELECT logged_at, level, source, message FROM hp_run_logs WHERE level=''ERROR'' ORDER BY id DESC LIMIT 20;"
+  "SELECT logged_at, level, source, message FROM hp_run_logs WHERE level=''''ERROR'''' ORDER BY id DESC LIMIT 20;"
 ```
 
 常用来源名：`reminder_daemon`、`daily_data_manager`、`festival_greetings`、`birthday_reminder`、`fetch_real_weather`、`fetch_real_almanac`、`fetch_real_horoscope`、`history_today`、`workday_manager`、`monthly_reminder`、`annual_scheduler`、`web_server`、`web_access`、`tools`。命令也接受库里出现的任意来源名。
 
-日志清理：Web 启动时及每 24 小时按 `LOG_RETENTION_DAYS`（默认 15 天）删除过期记录；`annual_scheduler.sh` 另在每月 1/15 号 00:01 执行一次兜底清理。清空操作删除的是库记录，不可恢复。
+日志清理：Web 启动时及每 24 小时按 `LOG_RETENTION_DAYS`（默认 15 天）删除过期记录。清空操作删除的是库记录，不可恢复。
 
 ---
 
@@ -3418,7 +3418,7 @@ log_error "发送失败: ${reason}"
 
 | 函数 | 说明 |
 |------|------|
-| `log_info "msg" [''{"k":"v"}'']` | 一般信息，无图标；第二个参数为可选 JSON 上下文 |
+| `log_info "msg" [''''{"k":"v"}'''']` | 一般信息，无图标；第二个参数为可选 JSON 上下文 |
 | `log_success "msg"` | 自动加 ✅ |
 | `log_warning "msg"` | 自动加 ⚠️ |
 | `log_error "msg"` | 自动加 ❌ |
@@ -3469,7 +3469,7 @@ bash scripts/start_web.sh restart
 
 ```bash
 command -v mysql                               # shell 侧入库依赖 mysql 客户端
-grep -E ''^DB_(HOST|PORT|USER|NAME)='' web/.env # 连接参数是否齐全
+grep -E ''''^DB_(HOST|PORT|USER|NAME)='''' web/.env # 连接参数是否齐全
 bash scripts/view_logs.sh list                 # 有输出说明库可读
 bash scripts/start_web.sh restart              # Web 侧改动需重启进程才生效
 ```
@@ -3515,7 +3515,7 @@ bash scripts/daemon.sh restart                              # 多实例时重启
 
 **Q7 农历转换失败？** `pip3 install --upgrade lunar-python`。
 
-**Q8 时区不对？** `export TZ=''Asia/Hong_Kong''` 并写入 `~/.bashrc`。
+**Q8 时区不对？** `export TZ=''''Asia/Hong_Kong''''` 并写入 `~/.bashrc`。
 
 **Q9 每日数据读取失败？** 确认 `hp_daily_data` 里有当天日期的那一行 → `prefetch` 重新获取 → 脚本会自动降级实时 API。注意每日数据在 `hp_daily_data`、外部抓取结果在 `hp_external_batch` / `hp_external_item`，都是结构化业务表，**不是日志**，与 `hp_run_logs` 分开维护。
 
@@ -3541,7 +3541,7 @@ bash scripts/daemon.sh restart                              # 多实例时重启
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：信息卡片](10-信息卡片.md) | [下一篇：扩展开发](12-扩展开发.md)
-', '04be8412fc55659c164b9feb7387fb6eff7d038f53ea87b227c820c249dbc40f', 9762, '2026-11-28 20:01:52')
+', 'fb33e05977098ef026453227ed58f23d462f61c55f5eebfae91e732a0008135f', 9694, '2026-11-28 20:01:52')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 12-扩展开发.md
@@ -3842,7 +3842,7 @@ bash scripts/tools/workday_query.sh "$TOMORROW"    # 节假日/调休（读 hp_h
 运行时配置、规则、Webhook、RBAC、每日数据、外部抓取结果与知识库文档全在 MySQL 里，**备份数据库就等于备份了全部业务数据**；`web/.env` 只含 `DB_*` 引导连接。两种备份方式：
 
 - **按需下载**：仅超级管理员可在「数据库管理」页点「备份数据库」，执行 `hp_database_backup_scripts` 里的 `db://backup_mysql` 脚本，`mysqldump` 全库导出后由后端 gzip 流式下载（`GET /api/database/backup`）。服务器只产生 600 权限的临时脚本并立即清理，不落任何备份文件。
-- **服务器落盘定时备份**：默认不执行；在「系统配置 → 定时任务调度」设置 `SCHED_BACKUP_TIME`（HH:mm，存 `hp_env_config`）后，由 `scripts/backup_mysql.sh` 每日导出到 `backups/mysql/`，按 `BACKUP_RETENTION_DAYS` 清理。
+- **服务器落盘定时备份**：默认不执行；在「系统配置 → 系统任务调度」设置 `SCHED_BACKUP_TIME`（HH:mm，存 `hp_env_config`）后，由 `scripts/backup_mysql.sh` 每日导出到 `backups/mysql/`；保留天数同一分区的 `BACKUP_RETENTION_DAYS`（默认 7 天，1-365）维护，「数据库管理 → 备份与恢复」展示同一值。
 
 `web/.env.example`、`sql/` 建表与种子脚本都在仓库里，随代码版本管理即可，无需单独备份。
 
@@ -4440,9 +4440,8 @@ Crontab 保活：
 
 日志清理：
 
-- 集中在 `annual_scheduler.sh`，不要分散到各守护进程
-- 每月 1/15 号 00:01 清理
-- 用 `last_cleanup_month` 防止重复执行
+- 由 `web/server.ts` 在启动及每 24 小时按 `LOG_RETENTION_DAYS`（默认 15 天）删除过期记录
+- 不由守护进程 / 年度调度器重复触发
 
 ## 信息卡片脚本
 
@@ -4456,7 +4455,7 @@ Crontab 保活：
 - `log_*` 写 stderr 并入库，不产生日志文件，也不会污染 stdout。
 - SVG 禁止 emoji，用 Unicode 几何字符或实体引用。
 - 所有 `date` 显式加 `TZ=Asia/Shanghai`。
-- XML 特殊字符 `& < > " ''` 拼进 SVG 前必须转义。
+- XML 特殊字符 `& < > " ''''` 拼进 SVG 前必须转义。
 - 业务闸门（工作日才推、价格变动才推）由 cron 外层控制，脚本本身“调我就出图”。
 
 ## macOS 兼容踩坑
@@ -4493,7 +4492,7 @@ Crontab 保活：
 ## 维护原则
 
 本摘要是检索入口，不是规范唯一真相源。若完整规范更新，应同步更新本摘要；若两者冲突，以 `.codebuddy/skills/helper-scripts-spec/references/` 下的完整文档为准。
-', '934fd5de61669fa1b701395c9bb56187568741126128240b956cd1c555631f89', 10113, '2026-11-28 01:54:15')
+', 'f45de89ed4d1772af935a635e87637d2a3381903ad8148a191a3014235593a6f', 10131, '2026-11-28 01:54:15')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- web开发规范摘要.md

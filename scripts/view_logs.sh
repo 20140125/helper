@@ -20,8 +20,7 @@
 #   bash view_logs.sh clean        # 交互式清空日志
 #
 # 说明：日志唯一真源是 hp_run_logs，本工具不再读取/清空任何 .log 文件。
-#   非交互式按保留期清理（force_clean_logs）不作为子命令暴露，
-#   由 annual_scheduler.sh 定时 source view_logs/log_cleaner.sh 后调用。
+#   过期记录由 Web 服务按 LOG_RETENTION_DAYS 每日清理，本工具只提供交互式清空。
 #
 # 模块拆分：
 #   view_logs/log_config.sh    - 帮助信息与来源映射

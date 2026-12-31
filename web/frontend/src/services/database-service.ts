@@ -5,6 +5,10 @@ import type {
   DatabaseScriptResponse,
   DatabaseScriptsResponse,
   DatabaseSqlResponse,
+  DatabaseCancelResponse,
+  DatabaseAuditsResponse,
+  DatabaseBackupStatusResponse,
+  DatabaseVerifyResponse,
   DatabaseStatusResponse,
   DatabaseTablesResponse,
   DatabaseBackupDownload,
@@ -83,21 +87,45 @@ export class DatabaseService extends BaseService {
   /**
    * 执行只读 SQL 查询
    * @param {string} sql - SELECT / SHOW / DESCRIBE / EXPLAIN / WITH 语句
+   * @param {string} requestId - 本次执行标识，用于中途取消
    * @returns {Promise<DatabaseSqlResponse>} 查询结果
-   * @description 后端拒绝写入语句与多语句，并对无 LIMIT 的 SELECT 自动限流
+   * @description 后端强制外层 LIMIT、独立连接池与 30s 超时，前端超时留 5s 余量
    */
-  runQuery = async (sql: string): Promise<DatabaseSqlResponse> => {
-    return this.post<DatabaseSqlResponse>('/database/query', { sql });
+  runQuery = async (sql: string, requestId: string): Promise<DatabaseSqlResponse> => {
+    return this.post<DatabaseSqlResponse>('/database/query', { sql, requestId }, { timeout: 35000 });
   };
 
   /**
    * 执行写 SQL
    * @param {string} sql - 单条 DDL / DML 语句
+   * @param {string} requestId - 本次执行标识，用于中途取消
+   * @param {boolean} confirmed - 页面二次确认标记，后端强制校验
    * @returns {Promise<DatabaseSqlResponse>} 执行结果或受影响行数
    * @description 仅超级管理员且具备 database:edit 权限时可调用
    */
-  executeSql = async (sql: string): Promise<DatabaseSqlResponse> => {
-    return this.post<DatabaseSqlResponse>('/database/execute', { sql });
+  executeSql = async (sql: string, requestId: string, confirmed: boolean): Promise<DatabaseSqlResponse> => {
+    return this.post<DatabaseSqlResponse>('/database/execute', { sql, requestId, confirmed }, { timeout: 35000 });
+  };
+
+  /**
+   * 取消正在执行的 SQL
+   * @param {string} requestId - 与执行时传入的标识一致
+   * @returns {Promise<DatabaseCancelResponse>} 是否命中并终止了语句
+   * @description 后端按 requestId 找到 CONNECTION_ID 后执行 KILL QUERY
+   */
+  cancelQuery = async (requestId: string): Promise<DatabaseCancelResponse> => {
+    return this.post<DatabaseCancelResponse>('/database/cancel', { requestId });
+  };
+
+  /**
+   * 分页读取数据库操作审计记录
+   * @param {number} limit - 每页行数
+   * @param {number} offset - 偏移量
+   * @returns {Promise<DatabaseAuditsResponse>} 当前页记录与总条数
+   * @description 按时间倒序，用于「谁在什么时候执行了什么」追溯
+   */
+  fetchAudits = async (limit: number, offset: number): Promise<DatabaseAuditsResponse> => {
+    return this.get<DatabaseAuditsResponse>('/database/audits', { params: { limit, offset } });
   };
 
   /**
@@ -108,6 +136,25 @@ export class DatabaseService extends BaseService {
    */
   initialize = async (confirmName: string): Promise<DatabaseInitResponse> => {
     return this.post<DatabaseInitResponse>('/database/init', { confirmName }, { timeout: 120000 });
+  };
+
+  /**
+   * 读取定时备份配置与落盘备份清单
+   * @returns {Promise<DatabaseBackupStatusResponse>} 定时开关、保留天数与备份文件
+   * @description 对应 hp_env_config 的 SCHED_BACKUP_TIME / BACKUP_RETENTION_DAYS（与 scripts/backup_mysql.sh 共用）
+   */
+  fetchBackupStatus = async (): Promise<DatabaseBackupStatusResponse> => {
+    return this.get<DatabaseBackupStatusResponse>('/database/backup-status');
+  };
+
+  /**
+   * 校验一份落盘备份的完整性
+   * @param {string} name - 备份文件名（不含路径）
+   * @returns {Promise<DatabaseVerifyResponse>} gzip 完整性、解压体积与 sha256
+   * @description 流式解压校验，服务器不落任何临时文件
+   */
+  verifyBackup = async (name: string): Promise<DatabaseVerifyResponse> => {
+    return this.post<DatabaseVerifyResponse>('/database/verify-backup', { name }, { timeout: 70000 });
   };
 
   /**

@@ -9,14 +9,13 @@
   />
 
   <div class="space-y-7" :data-no-anchor="disableAnchor ? '' : undefined">
-    <!-- 页面标题区（整合自 page-header）：主操作走 actions 插槽，刷新走统一契约 -->
+    <!-- 页面标题区（整合自 page-header）：标准刷新走统一契约并排在最前，主操作走 actions 插槽 -->
     <div :class="['flex items-center gap-3 flex-wrap', $slots.actions || refreshLabel ? 'justify-between' : '']">
       <div class="min-w-0">
         <h1 class="page-title">{{ title }}</h1>
         <p class="page-subtitle">{{ subtitle }}</p>
       </div>
       <div v-if="$slots.actions || refreshLabel" class="flex items-center gap-3 flex-wrap">
-        <slot name="actions" />
         <t-button
           v-if="refreshLabel"
           variant="outline"
@@ -27,6 +26,7 @@
           <template #icon><t-icon name="refresh" /></template>
           {{ refreshLabel }}
         </t-button>
+        <slot name="actions" />
       </div>
     </div>
 

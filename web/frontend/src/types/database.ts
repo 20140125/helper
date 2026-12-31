@@ -1,3 +1,18 @@
+/** 数据库运行健康指标 */
+export interface DatabaseHealth {
+  uptimeSeconds: number;
+  threadsConnected: number;
+  maxConnections: number;
+  slowQueries: number;
+  qps: number;
+  dataSize: number;
+  indexSize: number;
+  dataFree: number;
+  sqlMode: string;
+  timeZone: string;
+  charset: string;
+}
+
 /** 数据库连接状态 */
 export interface DatabaseStatus {
   configured: boolean;
@@ -7,6 +22,8 @@ export interface DatabaseStatus {
   database: string;
   version: string;
   error: string;
+  /** 健康检查失败时为 null */
+  health?: DatabaseHealth | null;
 }
 
 /** 库表概要信息 */
@@ -19,6 +36,8 @@ export interface DatabaseTable {
   comment: string;
   dataSize: number;
   indexSize: number;
+  /** DATA_FREE：可回收的碎片空间（字节） */
+  dataFree: number;
 }
 
 /** 表字段信息 */
@@ -100,6 +119,33 @@ export interface DatabaseSqlResponse {
   message: string;
 }
 
+/** 数据库操作审计记录 */
+export interface DatabaseAuditLog {
+  id: number;
+  action: string;
+  actor: string;
+  statement: string;
+  status: 'success' | 'failed';
+  error: string;
+  affectedRows: number;
+  elapsedMs: number;
+  createdAt: string;
+}
+
+/** 审计列表响应 */
+export interface DatabaseAuditsResponse {
+  code: number;
+  data: { logs: DatabaseAuditLog[]; total: number };
+  message: string;
+}
+
+/** 取消 SQL 执行响应 */
+export interface DatabaseCancelResponse {
+  code: number;
+  data: { cancelled: boolean };
+  message: string;
+}
+
 /** 脚本清单响应 */
 export interface DatabaseScriptsResponse {
   code: number;
@@ -118,6 +164,45 @@ export interface DatabaseScriptResponse {
 export interface DatabaseInitResponse {
   code: number;
   data: { result: DatabaseInitResult };
+  message: string;
+}
+
+/** 落盘备份文件摘要 */
+export interface DatabaseBackupFileInfo {
+  name: string;
+  size: number;
+  createdAt: string;
+}
+
+/** 定时备份与落盘备份清单状态 */
+export interface DatabaseBackupStatus {
+  scheduleTime: string;
+  retentionDays: number;
+  directory: string;
+  files: DatabaseBackupFileInfo[];
+}
+
+/** 备份完整性校验结果 */
+export interface DatabaseBackupVerifyResult {
+  name: string;
+  valid: boolean;
+  bytes: number;
+  sha256: string;
+  elapsedMs: number;
+  message: string;
+}
+
+/** 备份状态响应 */
+export interface DatabaseBackupStatusResponse {
+  code: number;
+  data: { status: DatabaseBackupStatus };
+  message: string;
+}
+
+/** 备份校验响应 */
+export interface DatabaseVerifyResponse {
+  code: number;
+  data: { result: DatabaseBackupVerifyResult };
   message: string;
 }
 

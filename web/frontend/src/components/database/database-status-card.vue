@@ -19,12 +19,26 @@
     <p v-if="status && !status.configured" class="db-status-hint">
       {{ t.database.statusHint }}
     </p>
+
+    <div v-if="health" class="db-health">
+      <div class="db-sub-title">{{ t.database.statusHealthTitle }}</div>
+      <div class="db-health-grid">
+        <span>{{ t.database.statusUptime(uptimeDays) }}</span>
+        <span>{{ t.database.statusConnections(health.threadsConnected, health.maxConnections) }}</span>
+        <span>{{ t.database.statusSlowQueries(health.slowQueries) }}</span>
+        <span>{{ t.database.statusQps(health.qps) }}</span>
+        <span>{{ t.database.statusTableSize(sizeText, freeText) }}</span>
+        <span :title="health.sqlMode" class="db-health-ellipsis">{{ t.database.statusSqlMode(health.sqlMode) }}</span>
+        <span>{{ t.database.statusTimeZone(health.timeZone || '-', health.charset || '-') }}</span>
+      </div>
+    </div>
   </card-panel>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 import CardPanel from '@/components/common/card-panel.vue';
+import { formatSize } from '@/utils/format';
 import type { Locale } from '@/types/locale';
 import type { DatabaseStatus } from '@/types/database';
 
@@ -54,6 +68,18 @@ const tagTheme = computed<'success' | 'danger' | 'warning'>(() => {
 const hostText = computed(() =>
   props.status?.host ? `${props.status.host}:${props.status.port}` : '-',
 );
+
+/** 运行健康指标，采集失败时不渲染指标区 */
+const health = computed(() => props.status?.health ?? null);
+
+/** 运行时长（天） */
+const uptimeDays = computed(() => ((health.value?.uptimeSeconds ?? 0) / 86400).toFixed(1));
+
+/** 数据与索引体积 */
+const sizeText = computed(() => formatSize((health.value?.dataSize ?? 0) + (health.value?.indexSize ?? 0)));
+
+/** 可回收的碎片空间 */
+const freeText = computed(() => formatSize(health.value?.dataFree ?? 0));
 </script>
 
 <style scoped>

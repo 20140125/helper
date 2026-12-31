@@ -54,7 +54,7 @@ scripts/
 ├── ── 守护进程 ──
 ├── reminder_daemon.sh          # 主守护进程（定时调度所有提醒）
 ├── daemon.sh                   # 守护进程统一管理（start|stop|restart|status）
-├── annual_scheduler.sh         # 年度调度器（年末触发 + 日志清理 + 按需全库落盘备份，默认不执行）
+├── annual_scheduler.sh         # 年度调度器（年末触发 + 按需全库落盘备份，默认不执行）
 ├── backup_mysql.sh             # MySQL 全库服务器落盘备份（hp_env_config 开关，默认不执行）
 ├── backup_mysql_download.sh    # MySQL 全库备份下载流（正文存 hp_database_backup_scripts，Web 按钮执行）
 │
@@ -166,11 +166,11 @@ graph TB
     reminder_daemon -->|"周五 18:30"| weekly["weekly_summary.sh"]
     reminder_daemon -->|"定时"| custom["custom_rules.sh"]
 
-    annual_scheduler -->|"1/15 号 00:01"| log_clean["日志清理"]
     annual_scheduler -->|"12-30/31 轮询"| annual_update["annual_update.sh"]
 
     start_web -->|"启动"| web_server["web/server.ts :9527"]
     start_web -->|"启动"| web_launcher["web/web-launcher.ts :3001"]
+    web_server -->|"启动 + 每 24 小时"| log_clean["日志清理（保留 15 天）"]
 
     classDef entry fill:#ff6b6b,color:#fff,stroke:#c0392b
     classDef reminder fill:#6c5ce7,color:#fff,stroke:#5f27cd
@@ -378,7 +378,7 @@ cp web/.env.example web/.env
 | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_ENCRYPTION` / `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` | — | 登录验证码邮件配置 |
 | `AUTH_CODE_MAIL_SUBJECT` / `AUTH_CODE_MAIL_BRAND` / `AUTH_CODE_MAIL_SUBTITLE` / `AUTH_CODE_MAIL_CODE_LABEL` / `AUTH_CODE_MAIL_EXPIRY_HINT` / `AUTH_CODE_MAIL_CODE_COLOR` / `AUTH_CODE_TTL_MINUTES` | — | 不在 `.env` 配置：由系统配置页「登录验证码邮件」分区写入 `hp_env_config`，可实时预览邮件效果，保存后下一封验证码邮件即刻生效 |
 | `JWT_SECRET` | — | Web 管理界面 JWT 签名密钥 |
-| `SCHED_BACKUP_TIME` | — | 不在 `.env` 配置：由系统配置页写入 `hp_env_config`，默认不设置即不执行服务器落盘备份；设置 HH:mm 后每日触发。`BACKUP_RETENTION_DAYS` 保留天数默认 7、`BACKUP_DIR` 可覆盖备份目录 |
+| `SCHED_BACKUP_TIME` | — | 不在 `.env` 配置：由系统配置页写入 `hp_env_config`，默认不设置即不执行服务器落盘备份；设置 HH:mm 后每日触发。`BACKUP_RETENTION_DAYS`（默认 7 天）同在「系统任务调度」分区维护，`BACKUP_DIR` 可覆盖备份目录 |
 
 > Webhook 现由 Web 界面管理（数据存数据库 `hp_webhooks` / `hp_webhooks` 业务表），支持多机器人、按场景路由。
 
@@ -388,8 +388,8 @@ cp web/.env.example web/.env
 
 | 时间 | 任务 | 触发来源 |
 |------|------|----------|
-| 00:01（1/15 号） | 日志清理（保留 15 天） | `annual_scheduler.sh` |
-| 用户设置的时间 | MySQL 全库服务器落盘备份（保留 7 天，默认不执行） | `backup_mysql.sh`（`annual_scheduler.sh` 按 `hp_env_config.SCHED_BACKUP_TIME` 触发） |
+| 启动 + 每 24 小时 | 清理过期运行日志（保留 `LOG_RETENTION_DAYS` 天，默认 15） | `web/server.ts` |
+| 用户设置的时间 | MySQL 全库服务器落盘备份（按 `BACKUP_RETENTION_DAYS` 保留，默认 7 天；默认不执行） | `backup_mysql.sh`（`annual_scheduler.sh` 按 `hp_env_config.SCHED_BACKUP_TIME` 触发） |
 | 00:05 | 清理旧标记文件 | `reminder_daemon.sh` |
 | 01:00 | 预获取当天数据（天气/黄历/星座/历史，星座按周期闸门去重） | `daily_data_manager.sh prefetch` |
 | 07:55 | 备用数据预获取（保险机制） | `reminder_daemon.sh` |
@@ -426,13 +426,12 @@ cp web/.env.example web/.env
 | `SCHED_ANNUAL_POLL_SECONDS` | 60 | 年度调度器主循环节拍（秒） |
 | `SCHED_ANNUAL_UPDATE_DATE` / `_TIME` | 12-31 / 00:00 | 年度数据更新窗口最后一天及前一天 / 每日开始检查时间（时间点留空即停用） |
 | `SCHED_ANNUAL_UPDATE_INTERVAL_MINUTES` | 60 | 窗口内检查 / 重试间隔（分钟） |
-| `SCHED_LOG_CLEAN_DAYS` / `_TIME` | 01,15 / 00:01 | 日志保留期清理（每月哪几号；留空即停用） |
-| `LOG_RETENTION_DAYS` | 15 | 日志保留天数，过期记录按此值删除 |
+| `LOG_RETENTION_DAYS` | 15 | 日志保留天数，Web 服务启动及每 24 小时按此值删除过期记录 |
 
 Web 端「系统配置 → 系统任务调度」分区可直接修改这些键（写入 `hp_env_config`，脚本每轮循环重读）：时间点用时间选择器，
-日志清理日期是多选（每月哪几号），年度更新日期用月日选择器，全部必填。
+年度更新日期用月日选择器，全部必填。
 
-> 这里**只放不发消息的系统任务**（数据预取、日志清理、年度更新）与节拍参数。
+> 这里**只放不发消息的系统任务**（数据预取、年度更新）与节拍参数。
 > 所有推送类提醒（早安 / 节日节气 / 月度 / 倒计时 / 生日 / 午餐 / 下班 / 调休预告 / 每周总结）
 > 都在「定时提醒」规则里配（`hp_custom_rules` 业务表）。
 
@@ -496,6 +495,9 @@ bash scripts/tools/card.sh "github trending"
 - **排版统一交给 LLM**：`skill_text_llm.sh <技能key>` 内部跑 `bash tools/<key>.sh data`，把原始数据和业务名一起交给模型，
   直接产出可推送的 Markdown（15 行以内、禁止编造数值与日期）。没有解析器、也没有通用模板这一层
 - 新增技能默认就有文本形态，**不用再加任何解析规则或模板**
+- **企微不渲染 Markdown 表格**：`SKILL_TEXT_LLM_PROMPT` 已禁用表格、要求列表排版；推送前由
+  `weather_config.sh` 的 `normalize_wecom_markdown` 把漏网的表格块转成列表（Web 侧 `normalizeWecomMarkdown` 同口径），
+  没配消息模板的数据也不会把 `|` 与 `|---|` 原样发到群里
 - LLM 受限流 / 余额不足 / 网络异常失败 → 回退卡片模式；`SKILL_TEXT_LLM=false` 可整体关掉文本形态
 - 关闭方式：在「系统配置」页把 `SKILL_TEXT_LLM` 设为 `false`（存 `hp_env_config`）
 
@@ -503,8 +505,8 @@ bash scripts/tools/card.sh "github trending"
 
 - 卡片技能类的 template_id 与 `scripts/tools/` 下脚本文件名（去 .sh）一致，映射见 `scripts/custom_rules/runner.sh` 的 `TEMPLATE_SCRIPT_MAP`
 - 一个模板一条规则：runner 委托提醒类脚本时 export `RULE_TEMPLATE_ID`，脚本按当天状态判断但只发该模板（月初/月底、假期倒计时/进行中/最后一天、生日/生日倒计时各自独立），多条规则不会重复推送；手动触发脚本时无此变量，仍按当天状态全量判断
-- 卡片脚本由 runner 统一开 `PUSH_CARD_IMAGE=1` + `SKILL_CARD_SEND_ON_WECHAT=true` 闸门（脚本在子 shell 中执行，开关不外泄）；`weather_alert_card` 额外置 `CRON_MODE=1`，无异常天气时静默跳过
-- 卡片推送走 `msgtype=image`，发给**全部已配置 webhook**（规则上的 `webhookIds` 对卡片类不生效）
+- 卡片技能统一走 LLM 文本排版（PNG 出图 / `msgtype=image` 推送已下线）：无模板数据由 `skill_text_llm.sh` 排版成 Markdown 后走 `send_wecom_message`，尊重规则的 `webhookIds`；`weather_alert_card` 额外置 `CRON_MODE=1`，无异常天气时静默跳过
+- 企微不渲染 Markdown 表格，推送前由 `normalize_wecom_markdown` 把表格块转成列表（Web 侧 `normalizeWecomMarkdown` 同口径）
 - `qrcode`（content 必填）与 `diagram_card`（spec 必填）未纳入映射——参数无法在规则里表达
 - 定时推送实时数据时务必用 template_id，不要把数据写死进 `message`，否则每天推的都是旧数据
 

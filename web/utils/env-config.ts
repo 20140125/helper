@@ -19,6 +19,13 @@ export const DEFAULT_AUTH_CODE_KEY = 'DEFAULT_AUTH_CODE';
 export const SCHED_BACKUP_TIME_KEY = 'SCHED_BACKUP_TIME';
 
 /**
+ * 由数据库管理的配置项键名：MySQL 全库服务器落盘备份保留天数
+ * @description 默认 7 天（由 32 / 53 号种子写入）；可在「系统配置 → 系统任务调度」修改，
+ *   backup_mysql.sh 与数据库管理页「备份与恢复」共用
+ */
+export const BACKUP_RETENTION_DAYS_KEY = 'BACKUP_RETENTION_DAYS';
+
+/**
  * 由数据库管理的配置项键名：贾维斯完整 system prompt 正文
  * @description 多行文本只能存 hp_env_config.TEXT，不能写进 .env（.env 按行解析会被截断）；
  *   这是唯一真源，代码里不保留任何提示词正文，初始正文由 sql/config/32_env_config.sql 写入；
@@ -39,6 +46,12 @@ const ENV_CONFIG_SEEDS = [
     group: '定时任务',
     description: 'MySQL 全库服务器落盘备份时间（HH:mm）；留空即不执行，默认留空',
     sortOrder: 92,
+  },
+  {
+    key: BACKUP_RETENTION_DAYS_KEY,
+    group: '定时任务',
+    description: 'MySQL 全库服务器落盘备份保留天数（1-365，默认 7）',
+    sortOrder: 94,
   },
   {
     key: AI_PERSONA_KEY,

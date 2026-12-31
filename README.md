@@ -102,6 +102,18 @@ docker compose -f docker/manage.compose down      # 停止（面板数据卷保�
 - 首次在面板创建 Webhook 后，把 token 写进 `docker/webhook.env`（已 gitignore，创建时一次性展示）；未配置 / CI / 面板未运行时静默跳过，不会阻塞提交与构建，10 秒节流避免重复触发。
 - 触发返回 202 只代表已接受，结果在面板「活动中心」查看；project/restart 会重启 `mysql` + `app`。compose / Dockerfile 改动仍需 `docker compose up -d --build`。
 
+### 提交前 / 构建前规范巡检（阻断）
+
+`docker/code-spec-inspect.sh` 依次跑 `cd web && npm run lint`（ESLint）与 `npm run lint:style`（字段级写法 / JSDoc），任一失败即阻止 `git commit` / `npm run build`：
+
+```bash
+bash docker/install-git-hooks.sh          # clone 后执行一次，仓库级 core.hooksPath → .githooks/
+bash docker/code-spec-inspect.sh manual  # 手动自检
+```
+
+- 触发点：`.githooks/pre-commit`（版本库内，安装脚本会保留平台已有钩子）、`web/frontend/package.json` 的 `prebuild`，以及 CI `web:build` 阶段显式补的同一组检查；钩子在 CI 中自动跳过，避免重复执行。
+- 依赖未装（`web/node_modules` 缺失）时巡检报错并阻断。ESLint 违规先用 `cd web && npm run lint:fix`，字段级写法 / JSDoc 按 `.codebuddy/skills/helper-web-spec/references/11-vue-props-emits-comments.md` 手工修正。
+
 ---
 
 ## Web 管理界面
@@ -148,6 +160,7 @@ docker compose -f docker/manage.compose down      # 停止（面板数据卷保�
 | `WEATHER_CITY_NAME` | 天气查询城市（默认：深圳） |
 | `BIRTHDAY_LIST` | 生日配置列表 |
 | `SCHED_BACKUP_TIME` | 服务器落盘备份时间，留空即不执行 |
+| `BACKUP_RETENTION_DAYS` | 服务器落盘备份保留天数（默认 7 天，系统配置页维护） |
 | `WEB_PORT` | Web 界面端口（默认：9527） |
 
 > **Webhook 配置**已迁移到 Web 管理界面，启动后在「系统配置」页面添加机器人即可。

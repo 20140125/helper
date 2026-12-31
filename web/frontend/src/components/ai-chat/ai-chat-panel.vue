@@ -99,12 +99,12 @@
     <chat-input-area
       ref="inputAreaRef"
       v-model:input="input"
-      v-model:enable-tools="enableTools"
       v-model:enable-web-search="enableWebSearch"
       v-model:enable-planning="enablePlanning"
       v-model:current-model="currentModel"
       v-model:pinned-skill="pinnedSkill"
       v-model:pending-images="pendingImages"
+      v-model:pending-documents="pendingDocuments"
       :t="t"
       :disabled="!health?.healthy"
       :streaming="streaming"
@@ -115,6 +115,8 @@
       @stop="stopStreaming"
       @pick-images="attachImages"
       @remove-image="removePendingImage"
+      @pick-documents="attachDocuments"
+      @remove-document="removePendingDocument"
     />
   </div>
 </template>
@@ -156,7 +158,6 @@ const {
   currentConversationId,
   uiMessages,
   input,
-  enableTools,
   enableWebSearch,
   enablePlanning,
   streaming,
@@ -167,6 +168,9 @@ const {
   pendingImages,
   attachImages,
   removePendingImage,
+  pendingDocuments,
+  attachDocuments,
+  removePendingDocument,
   availableTools,
   welcomeExamples,
   welcomeTasks,

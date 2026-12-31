@@ -1,4 +1,9 @@
-import type { ChatContentPart } from '@/types/ai-chat';
+import {
+  MAX_DOCUMENTS_PER_MESSAGE,
+  MAX_DOCUMENT_CHARS,
+  type ChatContentPart,
+  type ChatDocument,
+} from '@/types/ai-chat';
 
 // ==============================
 // 多模态消息内容工具
@@ -65,14 +70,46 @@ export const sanitizeImageDataUrls = (images: unknown): string[] => {
 };
 
 /**
+ * 校验并清洗前端附带的文档
+ * @param {unknown} raw - 前端传入的 documents 字段
+ * @returns {ChatDocument[]} 合法的文档列表（非法项丢弃、正文截断、数量收敛）
+ * @description 文档只作为本轮对话上下文，不写知识库；严格限制数量与长度避免撑爆上下文
+ */
+export const sanitizeChatDocuments = (raw: unknown): ChatDocument[] => {
+  if (!Array.isArray(raw)) return [];
+  const docs: ChatDocument[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const doc = item as { name?: unknown; content?: unknown };
+    if (typeof doc.name !== 'string' || typeof doc.content !== 'string') continue;
+    const name = doc.name.replace(/[/\\\0]/g, '').slice(0, 120);
+    const content = doc.content.replace(/\0/g, '').slice(0, MAX_DOCUMENT_CHARS);
+    if (!name || !content.trim()) continue;
+    docs.push({ name, content });
+    if (docs.length >= MAX_DOCUMENTS_PER_MESSAGE) break;
+  }
+  return docs;
+};
+
+/**
  * 组装用户消息内容（纯文本 / 多模态）
  * @param {string} text - 用户输入的文本
  * @param {string[]} images - 随消息上传的图片 Data URL 列表
- * @returns {string | ChatContentPart[]} 无图片时直接返回文本字符串；有图片时返回内容片段数组
+ * @param {ChatDocument[]} documents - 随消息附带的文档正文
+ * @returns {string | ChatContentPart[]} 无图片时返回纯文本字符串（文档正文拼在其后）；有图片时返回内容片段数组
+ * @description 纯文档场景仍返回字符串，保持历史消息存储与前端渲染的既有契约
  */
-export const buildUserContent = (text: string, images: string[]): string | ChatContentPart[] => {
-  if (images.length === 0) return text;
-  const parts: ChatContentPart[] = [{ type: 'text', text }];
+export const buildUserContent = (
+  text: string,
+  images: string[],
+  documents: ChatDocument[] = [],
+): string | ChatContentPart[] => {
+  const docText = documents
+    .map((doc) => `\n\n【附件文档：${doc.name}】\n${doc.content}`)
+    .join('');
+  const combined = docText ? `${text}${docText}` : text;
+  if (images.length === 0) return combined;
+  const parts: ChatContentPart[] = [{ type: 'text', text: combined }];
   for (const url of images) {
     parts.push({ type: 'image_url', image_url: { url } });
   }

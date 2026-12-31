@@ -11,6 +11,9 @@
     @close="emit('close')"
   >
     <t-alert theme="error" :message="t.database.initWarning" />
+    <t-alert v-if="!backupReady" theme="warning" :message="t.database.initBackupRequired" />
+    <t-alert v-else theme="success" :message="t.database.initBackupReady" />
+    <p class="db-init-help">{{ impact }}</p>
     <p class="db-init-help">{{ t.database.initConfirmHelp(databaseName) }}</p>
     <auto-form v-model="formModel" :fields="fields" />
   </form-drawer>
@@ -30,6 +33,10 @@ defineProps<{
   fields: AutoFormField[];
   /** 当前数据库名（用于提示用户输入） */
   databaseName: string;
+  /** 初始化影响面摘要（表数、行数、体积） */
+  impact: string;
+  /** 本会话是否已成功下载全库备份 */
+  backupReady: boolean;
   /** 是否为移动端 */
   isMobile: boolean;
   /** 初始化提交中标记 */

@@ -30,7 +30,7 @@
 
 # ========== 加载数据库全局配置 ==========
 # 背景：卡片脚本多由 cron / Web 调度器启动，环境中不包含 hp_env_config 里的配置，
-# 导致用户在《系统配置 → 卡片全局配置》保存的水印/超时/时区不生效。这里集中加载一次，
+# 导致用户在《系统配置 → 卡片全局配置》保存的超时/时区不生效。这里集中加载一次，
 # 并用 _HELPER_ENV_LOADED 守卫幂等：如果 weather_config.sh 等上游脚本已加载过，则不重复加载。
 # ⚠️ 先保存调用方（cron / 规则 runner）显式传入的开关：
 # 加载数据库配置时会写入同名默认值，会把调用方传的值覆盖掉。
@@ -61,12 +61,11 @@ unset _CARD_ENV_CRON_MODE
 CARD_WIDTH=1080
 CARD_FONT="Noto Sans CJK SC, sans-serif"
 
-# 以下 4 项可由用户在 Web 表单（系统配置 → 卡片全局配置）调整，从同名 env 读取，
+# 以下 2 项可由用户在 Web 表单（系统配置 → 卡片全局配置）调整，从同名 env 读取，
 # env 未设置时均有合理默认值，避免破坏后端脚本能独立运行的能力。
-CARD_WATERMARK="${CARD_WATERMARK:-龙哥}"
 CARD_CURL_TIMEOUT="${CARD_CURL_TIMEOUT:-10}"
 CARD_TIMEZONE="${CARD_TIMEZONE:-Asia/Shanghai}"
-export CARD_WATERMARK CARD_CURL_TIMEOUT CARD_TIMEZONE
+export CARD_CURL_TIMEOUT CARD_TIMEZONE
 
 # 设计系统（色彩 / 字号 / 边距）——作为代码常量集中管理，不暴露给表单，
 # 避免终端用户误改后导致设计体系崩坏；后续 svg.sh 及业务脚本会逐步引用这些常量。
@@ -158,7 +157,7 @@ except Exception:
 #   1) datetime.sh       无外部依赖
 #   2) weather_data.sh   无外部依赖（被 alerts 复用）
 #   3) weather_alerts.sh 依赖 fetch_weather_shenzhen（来自 weather_data.sh）
-#   4) svg.sh            依赖全局常量 CARD_WIDTH / CARD_FONT / CARD_WATERMARK
+#   4) svg.sh            依赖全局常量 CARD_WIDTH / CARD_FONT
 #   5) misc.sh           无外部依赖
 #   6) city_map.sh       无外部依赖
 _CARD_UTILS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/card_utils"

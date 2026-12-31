@@ -15,6 +15,7 @@
 # 渲染策略（render_skill_text）：
 #   排版完全交给 LLM（贾维斯）：把 tools/<key>.sh data 的原始数据直接交给大模型，
 #   由它排版成 Markdown（见 skill_text_llm.sh）。不再有手写解析规则与通用模板。
+#   企微不渲染表格，提示词已禁用表格；漏网的表格由 normalize_wecom_markdown 在推送前转列表。
 #   关闭：SKILL_TEXT_LLM=false（关闭后本路径不产出，上层告警）
 #   模型被限流/余额不足/网络异常时同样告警，不再回退图片。
 #

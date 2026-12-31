@@ -28,6 +28,9 @@ VALUES ('WEATHER_CITY_AREA_CODE', '', '生日提醒配置', '天气城市搜索�
 -- 服务器落盘备份开关：默认不设置（留空即不执行），用户在系统配置页填写时间点后才运行
 INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
 VALUES ('SCHED_BACKUP_TIME', '', '定时任务', 'MySQL 全库服务器落盘备份时间（HH:mm）；留空即不执行，默认留空', 0, 92);
+-- 落盘备份保留天数：backup_mysql.sh 清理旧备份、数据库管理页展示共用，默认 7 天
+INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
+VALUES ('BACKUP_RETENTION_DAYS', '7', '定时任务', 'MySQL 全库服务器落盘备份保留天数（1-365，默认 7）', 0, 94);
 
 -- 旧版系统背景图配置键：图片本体已统一存 hp_card_images，按用户配置存
 -- hp_user_appearance.background_url（40 号表），此行仅为空值占位以兼容老配置页，运行时不再读取。

@@ -356,6 +356,29 @@ SELECT 'api_database_backup', c.id, '下载全库备份', 'GET', '/api/database/
        '仅超管：执行库内备份脚本，mysqldump 流式 gzip 下载，服务器不落备份文件', 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_database';
 
+-- ── 取消控制台 SQL 执行（幂等补充，复用 cat_database 分类）──
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_database_cancel', c.id, '取消 SQL 执行', 'POST', '/api/database/cancel',
+       '按 requestId 定位控制台连接并 KILL QUERY，终止正在执行的语句', 1, '2026-12-31 00:00:00', '2026-12-31 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_database';
+
+-- ── 数据库操作审计列表（幂等补充，复用 cat_database 分类）──
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_database_audits', c.id, '操作审计列表', 'GET', '/api/database/audits',
+       '分页读取 SQL / 初始化 / 备份操作的执行人、语句、结果与耗时', 1, '2026-12-31 00:00:00', '2026-12-31 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_database';
+
+-- ── 落盘备份状态与完整性校验（幂等补充，复用 cat_database 分类）──
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_database_backup_status', c.id, '定时备份状态', 'GET', '/api/database/backup-status',
+       '读取 SCHED_BACKUP_TIME、保留天数与 backups/mysql 下的备份清单', 1, '2026-12-31 00:00:00', '2026-12-31 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_database';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_database_verify_backup', c.id, '备份完整性校验', 'POST', '/api/database/verify-backup',
+       '流式 gunzip 校验指定备份，返回解压体积与 sha256，结果写操作审计', 1, '2026-12-31 00:00:00', '2026-12-31 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_database';
+
 -- ── AI 生成接口使用说明（幂等补充）──
 INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
 SELECT 'api_api_items_generate_doc', c.id, 'AI 生成接口使用说明', 'POST', '/api/api-management/items/:item_key/generate-doc',

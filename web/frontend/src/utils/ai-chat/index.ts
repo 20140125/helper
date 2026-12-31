@@ -75,6 +75,14 @@ export {
   pickImageFiles,
 } from './image-attachment';
 
+// 聊天文档附件（读取本地 md 正文作为本轮上下文）
+export {
+  MAX_ATTACHED_DOCUMENTS,
+  MAX_DOCUMENT_CHARS,
+  pickDocumentFiles,
+  readDocumentFile,
+} from './document-attachment';
+
 // 技能说明书正文截取
 export { extractSkillDocBody } from './skill-doc';
 

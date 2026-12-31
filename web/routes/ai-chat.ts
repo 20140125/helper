@@ -16,6 +16,7 @@ import {
   getAvailableModels,
   isVisionModel,
   sanitizeImageDataUrls,
+  sanitizeChatDocuments,
   buildUserContent,
   getAvailableTools,
   ALL_TOOLS,
@@ -65,6 +66,7 @@ import {
 } from './utils';
 import {
   DEFAULT_IMAGE_QUESTION,
+  DEFAULT_DOCUMENT_QUESTION,
   MAX_IMAGE_DATA_URL_CHARS,
   MAX_IMAGES_PER_MESSAGE,
   LLM_CONTEXT_MESSAGE_LIMIT,
@@ -74,6 +76,7 @@ import {
 import type {
   AgentRunTrace,
   ChatMessage,
+  ChatDocument,
   CreateConversationBody,
   SendMessageBody,
 } from '@/types/ai-chat';
@@ -730,7 +733,7 @@ const pumpAgentEventsToSse = async (
  */
 const parseSendBody = (
   req: Request,
-): { ok: true; body: { conversation_id?: string; message: string; enable_tools: boolean; enable_web_search: boolean; enable_planning: boolean; pinned_skill: string; model?: string; source: string; images: string[] } }
+): { ok: true; body: { conversation_id?: string; message: string; enable_tools: boolean; enable_web_search: boolean; enable_planning: boolean; pinned_skill: string; model?: string; source: string; images: string[]; documents: ChatDocument[] } }
   | { ok: false; message: string } => {
   const {
     conversation_id: convId,
@@ -744,6 +747,7 @@ const parseSendBody = (
     model,
     source: rawSource,
     images: rawImages,
+    documents: rawDocuments,
   } = (req.body ?? {}) as SendMessageBody;
 
   // 入口来源只接受白名单值，其余（含未传）按手输处理，避免外部写入任意字符串污染统计
@@ -761,8 +765,11 @@ const parseSendBody = (
     console.warn(`[ai-chat] 图片数量 ${allImages.length} 超过上限，仅保留前 ${MAX_IMAGES_PER_MESSAGE} 张`);
   }
 
-  // 允许「只发图片不打字」，此时必须有图片
-  if (!message?.trim() && images.length === 0) {
+  // 文档只作为本轮上下文：严格限制数量与正文长度，不写知识库、不触发审批
+  const documents = sanitizeChatDocuments(rawDocuments);
+
+  // 允许「只发图片 / 只附加文档不打字」，此时必须有附件
+  if (!message?.trim() && images.length === 0 && documents.length === 0) {
     return { ok: false, message: 'message 不能为空' };
   }
   return {
@@ -777,6 +784,7 @@ const parseSendBody = (
       model,
       source,
       images,
+      documents,
     },
   };
 };
@@ -796,7 +804,7 @@ router.post('/send', async (req: Request, res: Response) => {
   if (!parsed.ok) {
     return returnResponse(res, ErrorCode.BAD_REQUEST, {}, parsed.message);
   }
-  const { conversation_id: convId, message, enable_tools, enable_web_search, enable_planning, pinned_skill, source, images } = parsed.body;
+  const { conversation_id: convId, message, enable_tools, enable_web_search, enable_planning, pinned_skill, source, images, documents } = parsed.body;
 
   // 上传了图片但当前模型不支持看图 → 自动切到配置里首个支持看图的模型，并告知前端
   let model = parsed.body.model;
@@ -829,10 +837,10 @@ router.post('/send', async (req: Request, res: Response) => {
   }
 
   // 2) 将用户消息追加到会话（有图片时组装成多模态内容：文本片段 + 图片片段）
-  const userText = message || DEFAULT_IMAGE_QUESTION;
+  const userText = message || (documents.length > 0 ? DEFAULT_DOCUMENT_QUESTION : DEFAULT_IMAGE_QUESTION);
   conv.messages.push({
     role: 'user',
-    content: buildUserContent(userText, images),
+    content: buildUserContent(userText, images, documents),
     created_at: Date.now(),
   });
 

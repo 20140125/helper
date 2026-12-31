@@ -9,6 +9,8 @@
 #   3. 备份 gzip 压缩、权限 600、按天保留，目录已加入 .gitignore 绝不入库
 #   4. 由 hp_env_config.SCHED_BACKUP_TIME 控制：未设置就不执行（默认不设置）；
 #      用户设置时间后可由 annual_scheduler.sh 每日触发，也可手动执行
+#   5. 保留天数读 hp_env_config.BACKUP_RETENTION_DAYS（系统配置 → 系统任务调度，
+#      默认 7 天），与数据库管理页「备份与恢复」展示一致
 #
 # 使用方式：
 #   bash scripts/backup_mysql.sh
@@ -28,9 +30,14 @@ source "${PROJECT_DIR}/log_utils.sh"
 set -o pipefail
 umask 077
 
-# 备份目录与保留天数（可用环境变量覆盖）
+# 备份目录可由环境变量覆盖（web/utils/database/backup-status.ts 同口径）；
+# 保留天数由 hp_env_config 经 weather_config.sh → load_db_env_config 注入，缺省 / 非法回退 7
 BACKUP_DIR="${BACKUP_DIR:-${ROOT_DIR}/backups/mysql}"
 BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-7}"
+case "${BACKUP_RETENTION_DAYS}" in
+    ''|*[!0-9]*|0) BACKUP_RETENTION_DAYS=7 ;;
+esac
+[ "${BACKUP_RETENTION_DAYS}" -le 365 ] || BACKUP_RETENTION_DAYS=365
 
 # 临时文件（全局，供 EXIT trap 清理）；DUMP_ERR 暂存 mysqldump 的 stderr，随后入库
 CLIENT_CFG=""

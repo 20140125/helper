@@ -9,19 +9,17 @@
 #   2. 每年12月最后两天（默认 12-30、12-31）轮询年度更新（annual_update.sh）：
 #      先 check 判断次年数据是否已更新，未更新才 sync 获取并替换，替换完成不再执行；
 #      绝不在次年 1 月 1 日才跑（那时「当前年+1」已是下下年）
-#   3. 每月1号和15号 00:01 执行日志保留期清理（删除 hp_run_logs 里的过期记录）
-#   4. 后台运行，通过 daemon.sh 统一管理
+#   3. 后台运行，通过 daemon.sh 统一管理
 #
 # 调度可配置化：
-#   两个任务的日期 / 时间 / 开关与主循环节拍均可在 .env 中覆盖（见 schedule_config.sh），
+#   年度更新任务的日期 / 时间 / 开关与主循环节拍均可在 .env 中覆盖（见 schedule_config.sh），
 #   每轮循环开头重读一次，改完不用重启：
-#   SCHED_ANNUAL_POLL_SECONDS / SCHED_ANNUAL_UPDATE_{DATE,TIME,INTERVAL_MINUTES} /
-#   SCHED_LOG_CLEAN_{DAYS,TIME}；
+#   SCHED_ANNUAL_POLL_SECONDS / SCHED_ANNUAL_UPDATE_{DATE,TIME,INTERVAL_MINUTES}；
 #   SCHED_ANNUAL_UPDATE_DATE 是窗口最后一天（前一天同为窗口），
 #   SCHED_ANNUAL_UPDATE_TIME 是窗口内每天开始检查的时间（留空即停用），
 #   SCHED_ANNUAL_UPDATE_INTERVAL_MINUTES 是检查/重试间隔（默认 60 分钟）；
-#   保留天数由 LOG_RETENTION_DAYS 控制（默认 15 天），未配置则沿用默认值，
-#   时间点留空即停用对应任务
+#   时间点留空即停用对应任务；
+#   hp_run_logs 的过期记录由 Web 服务按 LOG_RETENTION_DAYS（默认 15 天）每日清理，不在本调度器内处理
 #
 # 服务器落盘备份例外：
 #   MySQL 全库备份由 hp_env_config.SCHED_BACKUP_TIME 控制（系统配置页维护），
@@ -50,9 +48,6 @@ source "${PROJECT_DIR}/log_utils.sh"
 
 # 引入调度配置（日期 / 时间 / 开关 / 节拍统一从 .env 读，支持热更新）
 source "${PROJECT_DIR}/schedule_config.sh"
-
-# 引入日志清理模块（提供 force_clean_logs：按保留天数删除库记录）
-source "${SCRIPT_DIR}/view_logs/log_cleaner.sh"
 
 # -----------------------------------------
 # 读取服务器落盘备份开关（hp_env_config.SCHED_BACKUP_TIME）
@@ -102,13 +97,9 @@ else
     annual_time_label='00:00'
 fi
 log_info "⏰ 年度更新: 窗口 $(sched_get SCHED_ANNUAL_UPDATE_DATE 12-31) 及前一天，每日 ${annual_time_label:-停用} 起每 $(sched_get SCHED_ANNUAL_UPDATE_INTERVAL_MINUTES 60) 分钟检查（时间点留空即停用）"
-log_info "🧹 日志清理: 每月 $(sched_get SCHED_LOG_CLEAN_DAYS '01,15') 号 $(sched_get SCHED_LOG_CLEAN_TIME 00:01)，保留 ${LOG_RETENTION_DAYS:-15} 天（时间点留空即停用）"
 backup_time_label="$(sched_backup_time)"
 log_info "💾 MySQL 全库备份: ${backup_time_label:-未启用（系统配置设置时间后生效）}（hp_env_config 控制，默认不执行）"
 log_info "======================================"
-
-# 记录上次执行日志清理的月份，避免重复执行
-last_cleanup_month=""
 
 # 记录上次执行全库备份的日期，避免同一天重复执行
 last_backup_date=""
@@ -129,31 +120,8 @@ while true; do
     # 获取当前日期和时间
     current_date=$(date '+%m-%d')
     current_time=$(date '+%H:%M')
-    current_day=$(date '+%d')
-    current_month=$(date '+%Y-%m')
     current_date_full=$(date '+%Y-%m-%d')
 
-    # 检查是否到日志清理的日期与时间（日期清单与时间可在 .env 配置）
-    clean_days=$(sched_get SCHED_LOG_CLEAN_DAYS '01,15')
-    if [ -n "${clean_days}" ] && [[ ",${clean_days}," == *",${current_day},"* ]] \
-        && sched_due SCHED_LOG_CLEAN_TIME 00:01; then
-        if [ "$last_cleanup_month" != "$current_month-$current_day" ]; then
-            log_info "🧹 触发日志清理任务！"
-            log_info "📅 当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
-            
-            # 执行日志清理（按 LOG_RETENTION_DAYS 删除 hp_run_logs 过期记录）
-            force_clean_logs
-            
-            # 记录本次已执行（月份+日期，避免同一天重复执行）
-            last_cleanup_month="$current_month-$current_day"
-            
-            log_success "日志清理任务执行完成"
-            
-            # 等待2分钟，避免重复执行
-            sleep 120
-        fi
-    fi
-    
     # 年度数据更新窗口：窗口最后一天及前一天（默认 12-31、12-30），
     # 窗口内先 check 判断目标年数据是否已更新，未更新才 sync 获取并替换
     annual_date=$(sched_get SCHED_ANNUAL_UPDATE_DATE 12-31)

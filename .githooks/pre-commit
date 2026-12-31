@@ -1,0 +1,13 @@
+#!/bin/bash
+# ======================================
+# 提交前规范巡检（阻断式）
+# ======================================
+#
+# 由 docker/install-git-hooks.sh 设置 core.hooksPath 后生效；
+# 巡检未通过时以非零码退出，git commit 会被中止。
+#
+# 作者：智能提醒系统
+# 更新：2026-12-31
+# ======================================
+
+exec bash "$(git rev-parse --show-toplevel)/docker/code-spec-inspect.sh" pre-commit

@@ -4,13 +4,12 @@
     :title="t.database.pageTitle"
     :subtitle="t.database.subtitle"
     :disable-anchor="true"
+    :refresh-label="t.database.refreshAll"
+    :refreshing="pageLoading"
+    @refresh="refreshAll"
   >
     <template #actions>
       <div class="flex items-center gap-2 flex-shrink-0">
-        <t-button variant="outline" size="large" :loading="pageLoading" @click="refreshAll">
-          <template #icon><t-icon name="refresh" /></template>
-          {{ t.database.refreshAll }}
-        </t-button>
         <t-button
           v-if="authStore.isAdmin"
           variant="outline"
@@ -21,6 +20,7 @@
           <template #icon><t-icon name="download" /></template>
           {{ t.database.backupBtn }}
         </t-button>
+        <t-divider v-if="authStore.isAdmin && canEdit()" layout="vertical" />
         <t-button
           v-if="canEdit()"
           theme="danger"
@@ -28,7 +28,7 @@
           size="large"
           @click="openInitDrawer"
         >
-          <template #icon><t-icon name="refresh" /></template>
+          <template #icon><t-icon name="rollback" /></template>
           {{ t.database.initBtn }}
         </t-button>
       </div>
@@ -44,11 +44,13 @@
       v-model:keyword="tableKeyword"
       v-model:tab="activeTab"
       :t="t"
+      :table-sort="tableSort"
       :tables="filteredTables"
       :selected-table="selectedTable"
       :schema="schema"
       :preview="preview"
       :offset="previewOffset"
+      :estimated-rows="estimatedRows"
       :schema-columns="schemaColumns"
       :index-columns="indexColumns"
       :index-rows="indexRows"
@@ -56,6 +58,8 @@
       :result-rows="previewRows"
       @select="selectTable"
       @change-page="changePage"
+      @toggle-sort="toggleTableSort"
+      @export-csv="exportPreviewCsv"
     />
 
     <database-sql-console
@@ -67,8 +71,14 @@
       :rows="queryRows"
       :running="running"
       :can-edit="canEdit()"
+      :history="sqlHistory"
       @run-query="runQuery"
       @execute="executeSql"
+      @cancel="cancelQuery"
+      @explain="explainQuery"
+      @export-csv="exportQueryCsv"
+      @apply-history="applySqlHistory"
+      @clear-history="clearSqlHistory"
     />
 
     <database-scripts-panel
@@ -80,6 +90,28 @@
       @select="selectScript"
     />
 
+    <database-audit-panel
+      :t="t"
+      :rows="auditRows"
+      :columns="auditColumns"
+      :total="auditTotal"
+      :offset="auditOffset"
+      :loading="auditsLoading"
+      @refresh="loadAudits"
+      @change-page="changeAuditPage"
+    />
+
+    <database-backup-panel
+      :t="t"
+      :status="backupStatus"
+      :verifying-name="verifyingName"
+      :verify-result="verifyResult"
+      :restore-command="restoreCommand"
+      @refresh="loadBackupStatus"
+      @verify="verifyBackup"
+      @copy-command="copyRestoreCommand"
+    />
+
     <database-init-drawer
       v-model:visible="initDrawerVisible"
       v-model:form-data="initFormData"
@@ -87,6 +119,8 @@
       :fields="initFields"
       :loading="initLoading"
       :database-name="databaseName"
+      :impact="initImpact"
+      :backup-ready="backupReady"
       :is-mobile="isMobile"
       @confirm="submitInit"
     />
@@ -100,6 +134,8 @@ import DatabaseStatusCard from '@/components/database/database-status-card.vue';
 import DatabaseTableBrowser from '@/components/database/database-table-browser.vue';
 import DatabaseSqlConsole from '@/components/database/database-sql-console.vue';
 import DatabaseScriptsPanel from '@/components/database/database-scripts-panel.vue';
+import DatabaseAuditPanel from '@/components/database/database-audit-panel.vue';
+import DatabaseBackupPanel from '@/components/database/database-backup-panel.vue';
 import DatabaseInitDrawer from '@/components/database/database-init-drawer.vue';
 
 const {
@@ -112,6 +148,8 @@ const {
   tables,
   filteredTables,
   tableKeyword,
+  tableSort,
+  toggleTableSort,
   selectedTable,
   schema,
   preview,
@@ -123,6 +161,11 @@ const {
   previewColumns,
   previewRows,
   sqlText,
+  sqlHistory,
+  applySqlHistory,
+  clearSqlHistory,
+  explainQuery,
+  exportQueryCsv,
   queryResult,
   running,
   queryColumns,
@@ -131,17 +174,36 @@ const {
   scriptKeyword,
   selectedScript,
   scriptContent,
+  auditsLoading,
+  auditRows,
+  auditColumns,
+  auditTotal,
+  auditOffset,
+  loadAudits,
+  changeAuditPage,
   initDrawerVisible,
   initLoading,
   initFormData,
+  backupStatus,
+  verifyingName,
+  verifyResult,
+  restoreCommand,
+  loadBackupStatus,
+  verifyBackup,
+  copyRestoreCommand,
   initFields,
   databaseName,
+  initImpact,
+  backupReady,
   canEdit,
   loadStatus,
   selectTable,
   changePage,
+  estimatedRows,
+  exportPreviewCsv,
   runQuery,
   executeSql,
+  cancelQuery,
   selectScript,
   openInitDrawer,
   submitInit,

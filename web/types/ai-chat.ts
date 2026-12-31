@@ -65,6 +65,26 @@ export const MAX_IMAGE_DATA_URL_CHARS = 8_000_000;
  */
 export const AI_CHAT_SEND_BODY_LIMIT = '32mb';
 
+/** 单条消息最多携带的文档数量 */
+export const MAX_DOCUMENTS_PER_MESSAGE = 2;
+
+/** 单个文档正文允许的最大字符数（控制上下文体积与 token 消耗） */
+export const MAX_DOCUMENT_CHARS = 60_000;
+
+/** 只附加文档、未输入文字时的兜底提问 */
+export const DEFAULT_DOCUMENT_QUESTION = '请阅读并分析附件文档';
+
+/**
+ * 随消息附带的文档正文
+ * @description 只用于当前会话上下文分析，不写入知识库；知识库写入仍由 manage_knowledge 工具走审批
+ */
+export interface ChatDocument {
+  /** 文件名（含 .md 后缀） */
+  name: string;
+  /** Markdown 正文 */
+  content: string;
+}
+
 /** 用户只上传图片、未输入文字时的兜底提问 */
 export const DEFAULT_IMAGE_QUESTION = '请看一下这张图片';
 
@@ -337,6 +357,11 @@ export interface SendMessageBody {
    *   并在当前模型不支持看图时自动切换到默认视觉模型。
    */
   images?: string[];
+  /**
+   * 本轮随消息附带的文档（可选）
+   * @description 只拼进当前会话的用户消息供分析，不写库、不触发知识库审批
+   */
+  documents?: ChatDocument[];
 }
 
 /** 创建会话请求体 */

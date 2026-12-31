@@ -2,7 +2,8 @@
 -- 53. 运行时配置数据（可重复执行，存量库升级时自动补齐）
 -- ============================================================
 -- 与 32 号初始化种子的区别：本文件的 INSERT 全部带 ON DUPLICATE KEY UPDATE，
---   只补齐缺失或空值的配置项，绝不覆盖配置页上用户已保存的值。
+--   只补齐缺失或空值的配置项，绝不覆盖配置页上用户已保存的值；例外是
+--   SKILL_TEXT_LLM_PROMPT 命中旧措辞的精确升级与末尾对已下线死配置键的清理。
 -- 由 helper_database.sql 统一加载（新库），也由 docker/entrypoint.sh 每次启动
 --   执行一次（存量库升级补种）。多行正文（CITY_SLUG_MAP / SKILL_TEXT_LLM_PROMPT 等）
 --   唯一真源是本文件，32 号种子不再重复保存。
@@ -424,9 +425,23 @@ VALUES ('HOLIDAY_TIPS', '{"advance_solemn": "✅ 提前安排好工作交接\\n�
   ON DUPLICATE KEY UPDATE `env_value` = IF(`env_value` = '' OR `env_value` IS NULL, VALUES(`env_value`), `env_value`);
 
 INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
-VALUES ('SKILL_TEXT_LLM_PROMPT', '{"sys": "你是企业微信群消息的排版助手。你的唯一职责是把给定的原始数据整理成易读的 Markdown 正文。\\n硬性约束：\\n1. 严禁编造、推测、修改、补充任何数值、日期、名称、链接——只能用原文里真实出现的内容；\\n2. 原文里没有的信息一律不许出现（尤其是日期与时间，绝不能自行推算或沿用训练数据里的日期）；\\n3. 不做点评、不写总结、不加\\"数据来源\\"之外的额外说明；\\n4. 只用 Markdown：一个 ## 标题，其余用列表或表格，不要用代码块包裹整篇；\\n5. 控制在 15 行以内，中文输出。", "user": "本条消息的业务名称是「{title}」。下面是它的原始数据（可能是 JSON 或文本）：\\n----\\n{payload}\\n----\\n请按上述要求输出排版后的消息正文。"}', 'AI/贾维斯', '技能文本 LLM 排版提示词（JSON：sys/user，user 支持 {title}/{payload}）', 0, 74)
+VALUES ('SKILL_TEXT_LLM_PROMPT', '{"sys": "你是企业微信群消息的排版助手。你的唯一职责是把给定的原始数据整理成易读的 Markdown 正文。\\n硬性约束：\\n1. 严禁编造、推测、修改、补充任何数值、日期、名称、链接——只能用原文里真实出现的内容；\\n2. 原文里没有的信息一律不许出现（尤其是日期与时间，绝不能自行推算或沿用训练数据里的日期）；\\n3. 不做点评、不写总结、不加\\"数据来源\\"之外的额外说明；\\n4. 只用企业微信机器人支持的 Markdown 子集：一个 ## 标题，其余一律用列表（可加粗、引用），严禁表格语法（企微不渲染表格，管道符会原样显示成乱文本），不要用代码块包裹整篇；\\n5. 多条同类数据每项一行，写成 - **名称**：值1 · 值2 …，字段名只用原文里出现过的；\\n6. 控制在 15 行以内，中文输出。", "user": "本条消息的业务名称是「{title}」。下面是它的原始数据（可能是 JSON 或文本）：\\n----\\n{payload}\\n----\\n请按上述要求输出排版后的消息正文。"}', 'AI/贾维斯', '技能文本 LLM 排版提示词（JSON：sys/user，user 支持 {title}/{payload}）', 0, 74)
   ON DUPLICATE KEY UPDATE `env_value` = IF(`env_value` = '' OR `env_value` IS NULL, VALUES(`env_value`), `env_value`);
+
+-- 存量库升级：仅把「允许表格」的旧提示词替换为禁用表格的新版（命中旧措辞才更新，
+-- 配置页上管理员自定义的提示词不受影响），与本文件 INSERT 的新值保持一致
+UPDATE `hp_env_config` SET `env_value` = '{"sys": "你是企业微信群消息的排版助手。你的唯一职责是把给定的原始数据整理成易读的 Markdown 正文。\\n硬性约束：\\n1. 严禁编造、推测、修改、补充任何数值、日期、名称、链接——只能用原文里真实出现的内容；\\n2. 原文里没有的信息一律不许出现（尤其是日期与时间，绝不能自行推算或沿用训练数据里的日期）；\\n3. 不做点评、不写总结、不加\\"数据来源\\"之外的额外说明；\\n4. 只用企业微信机器人支持的 Markdown 子集：一个 ## 标题，其余一律用列表（可加粗、引用），严禁表格语法（企微不渲染表格，管道符会原样显示成乱文本），不要用代码块包裹整篇；\\n5. 多条同类数据每项一行，写成 - **名称**：值1 · 值2 …，字段名只用原文里出现过的；\\n6. 控制在 15 行以内，中文输出。", "user": "本条消息的业务名称是「{title}」。下面是它的原始数据（可能是 JSON 或文本）：\\n----\\n{payload}\\n----\\n请按上述要求输出排版后的消息正文。"}'
+WHERE `env_key` = 'SKILL_TEXT_LLM_PROMPT' AND `env_value` LIKE '%其余用列表或表格%';
 
 INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
 VALUES ('AIR_QUALITY_LEVELS', '{"levels": [{"level": "优", "color": "#4CAF50", "bg1": "#1B3A2A", "bg2": "#0D2818", "advice": "空气质量令人满意，各类人群可正常活动", "max": 50}, {"level": "良", "color": "#8BC34A", "bg1": "#2A3A1B", "bg2": "#182810", "advice": "空气质量可接受，极少数人应减少户外活动", "max": 100}, {"level": "轻度污染", "color": "#FF9800", "bg1": "#3A2A1B", "bg2": "#281810", "advice": "儿童、老年人及心脏病患者应减少长时间户外活动", "max": 150}, {"level": "中度污染", "color": "#FF5722", "bg1": "#3A1B1B", "bg2": "#280D0D", "advice": "进一步加剧易感人群症状，应减少户外活动", "max": 200}, {"level": "重度污染", "color": "#9C27B0", "bg1": "#2E1B3A", "bg2": "#1A0D28", "advice": "所有人群应避免户外活动，减少开窗通风", "max": null}]}', '卡片工具', 'AQI 等级阈值、配色与健康建议（JSON levels，max 为上限，null 表示兜底档）', 0, 75)
   ON DUPLICATE KEY UPDATE `env_value` = IF(`env_value` = '' OR `env_value` IS NULL, VALUES(`env_value`), `env_value`);
+
+-- 服务器落盘备份保留天数：与 SCHED_BACKUP_TIME 同在「系统配置 → 系统任务调度」维护，
+-- backup_mysql.sh 清理旧备份与数据库管理页「备份与恢复」展示共用此值（默认 7 天）
+INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
+VALUES ('BACKUP_RETENTION_DAYS', '7', '定时任务', 'MySQL 全库服务器落盘备份保留天数（1-365，默认 7）', 0, 94)
+  ON DUPLICATE KEY UPDATE `env_value` = IF(`env_value` = '' OR `env_value` IS NULL, VALUES(`env_value`), `env_value`);
+
+-- 卡片 PNG 出图 / 企微图片推送下线后的遗留配置：已无任何消费者，存量库直接清理
+DELETE FROM `hp_env_config` WHERE `env_key` IN ('SKILL_CARD_SEND_ON_WECHAT', 'CARD_WATERMARK');

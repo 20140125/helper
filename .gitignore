@@ -14,6 +14,9 @@ web/public/
 # IDE / 插件运行时日志
 .codebuddy/logs
 
+# 安装钩子时从平台级 hooksPath 拷贝来的副本（.githooks/pre-commit 需入库）
+.githooks/prepare-commit-msg
+
 # HTTP 访问日志历史归档目录（不再写入）
 scripts/logs/
 

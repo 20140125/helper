@@ -203,11 +203,9 @@ export class ConfigModel extends BaseModel {
   /**
    * 卡片全局配置表单数据
    * @type {Ref<Record<string, unknown>>}
-   * @description 面向所有技能卡片生成逻辑生效
+   * @description 面向所有取数脚本的超时与时区生效
    */
   skillsMapForm: Ref<Record<string, unknown>> = ref({
-    SKILL_CARD_SEND_ON_WECHAT: false,
-    CARD_WATERMARK: '',
     CARD_CURL_TIMEOUT: '10',
     CARD_TIMEZONE: 'Asia/Shanghai',
   });
@@ -268,9 +266,8 @@ export class ConfigModel extends BaseModel {
     SCHED_ANNUAL_POLL_SECONDS: '60',
     SCHED_ANNUAL_UPDATE_DATE: '12-31',
     SCHED_ANNUAL_UPDATE_TIME: '23:59',
-    SCHED_LOG_CLEAN_DAYS: ['01', '15'],
-    SCHED_LOG_CLEAN_TIME: '00:01',
     SCHED_BACKUP_TIME: '',
+    BACKUP_RETENTION_DAYS: '7',
   });
 
   // ── auto-form ref（通过 sections 统一管理）────────────────────
@@ -720,10 +717,8 @@ export class ConfigModel extends BaseModel {
       BIRTHDAY_SEND_ON_BIRTHDAY: config.BIRTHDAY_SEND_ON_BIRTHDAY === 'true',
     };
 
-    // 卡片全局配置（SKILL_CARD_SEND_ON_WECHAT 为 switch 需转成 boolean）
+    // 卡片全局配置（取数超时与时区）
     this.skillsMapForm.value = {
-      SKILL_CARD_SEND_ON_WECHAT: config.SKILL_CARD_SEND_ON_WECHAT === 'true',
-      CARD_WATERMARK: config.CARD_WATERMARK ?? '龙哥',
       CARD_CURL_TIMEOUT: config.CARD_CURL_TIMEOUT ?? '10',
       CARD_TIMEZONE: config.CARD_TIMEZONE ?? 'Asia/Shanghai',
     };
@@ -763,12 +758,8 @@ export class ConfigModel extends BaseModel {
       REALTIME_PUSH_ENABLED: config.REALTIME_PUSH_ENABLED !== 'false',
     };
 
-    // 定时任务调度（时间留空即停用该任务；清理日期是逗号分隔字符串，回填成多选数组）
+    // 定时任务调度（时间留空即停用该任务）
     const asText = (v: unknown, fallback: string): string => String(v ?? fallback).replace(/^"|"$/g, '');
-    const asDays = (v: unknown, fallback: string): string[] => {
-      const raw = String(v ?? fallback).replace(/^"|"$/g, '').trim();
-      return raw ? raw.split(',').map((d) => d.trim()).filter(Boolean) : [];
-    };
     this.scheduleForm.value = {
       SCHED_POLL_SECONDS: asText(config.SCHED_POLL_SECONDS, '30'),
       SCHED_WINDOW_MINUTES: asText(config.SCHED_WINDOW_MINUTES, '2'),
@@ -777,9 +768,8 @@ export class ConfigModel extends BaseModel {
       SCHED_ANNUAL_POLL_SECONDS: asText(config.SCHED_ANNUAL_POLL_SECONDS, '60'),
       SCHED_ANNUAL_UPDATE_DATE: asText(config.SCHED_ANNUAL_UPDATE_DATE, '12-31'),
       SCHED_ANNUAL_UPDATE_TIME: asText(config.SCHED_ANNUAL_UPDATE_TIME, '23:59'),
-      SCHED_LOG_CLEAN_DAYS: asDays(config.SCHED_LOG_CLEAN_DAYS, '01,15'),
-      SCHED_LOG_CLEAN_TIME: asText(config.SCHED_LOG_CLEAN_TIME, '00:01'),
       SCHED_BACKUP_TIME: asText(config.SCHED_BACKUP_TIME, ''),
+      BACKUP_RETENTION_DAYS: asText(config.BACKUP_RETENTION_DAYS, '7'),
     };
   };
 
@@ -813,8 +803,6 @@ export class ConfigModel extends BaseModel {
       AMAP_JS_SECRET: String(amap.AMAP_JS_SECRET ?? ''),
       WEB_PORT: String(project.WEB_PORT ?? ''),
       VITE_PORT: String(project.VITE_PORT ?? ''),
-      SKILL_CARD_SEND_ON_WECHAT: skillsMap.SKILL_CARD_SEND_ON_WECHAT ? 'true' : 'false',
-      CARD_WATERMARK: String(skillsMap.CARD_WATERMARK ?? ''),
       CARD_CURL_TIMEOUT: String(skillsMap.CARD_CURL_TIMEOUT ?? ''),
       CARD_TIMEZONE: String(skillsMap.CARD_TIMEZONE ?? ''),
       MAIL_HOST: String(mail.MAIL_HOST ?? ''),
@@ -847,12 +835,9 @@ export class ConfigModel extends BaseModel {
       SCHED_ANNUAL_POLL_SECONDS: String(schedule.SCHED_ANNUAL_POLL_SECONDS ?? ''),
       SCHED_ANNUAL_UPDATE_DATE: String(schedule.SCHED_ANNUAL_UPDATE_DATE ?? ''),
       SCHED_ANNUAL_UPDATE_TIME: `"${String(schedule.SCHED_ANNUAL_UPDATE_TIME ?? '')}"`,
-      SCHED_LOG_CLEAN_DAYS: Array.isArray(schedule.SCHED_LOG_CLEAN_DAYS)
-        ? (schedule.SCHED_LOG_CLEAN_DAYS as string[]).join(',')
-        : String(schedule.SCHED_LOG_CLEAN_DAYS ?? ''),
-      SCHED_LOG_CLEAN_TIME: `"${String(schedule.SCHED_LOG_CLEAN_TIME ?? '')}"`,
-      // 该键存 hp_env_config（不是 .env），值不加引号，留空即关闭服务器落盘备份
+      // 这两键存 hp_env_config（不是 .env），值不加引号；时间留空即关闭服务器落盘备份
       SCHED_BACKUP_TIME: String(schedule.SCHED_BACKUP_TIME ?? ''),
+      BACKUP_RETENTION_DAYS: String(schedule.BACKUP_RETENTION_DAYS ?? ''),
     };
 
     // 生日字段（带格式转换）

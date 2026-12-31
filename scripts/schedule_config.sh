@@ -28,12 +28,10 @@
 #   SCHED_ANNUAL_UPDATE_DATE=12-31   年度数据更新窗口最后一天（MM-DD，连前一天共两天）
 #   SCHED_ANNUAL_UPDATE_TIME=00:00   窗口内每日开始检查时间（HH:mm，显式留空停用）
 #   SCHED_ANNUAL_UPDATE_INTERVAL_MINUTES=60  窗口内检查 / 重试间隔（分钟）
-#   SCHED_LOG_CLEAN_DAYS=01,15       日志保留期清理（每月哪几号，逗号分隔）
-#   SCHED_LOG_CLEAN_TIME=00:01
 #   SCHED_BACKUP_TIME                例外：MySQL 全库服务器落盘备份不再从 .env 读取，
 #                                    由 hp_env_config 表的同名字段控制，默认不设置即不执行
 #                                    （annual_scheduler.sh 每轮查库覆盖，backup_mysql.sh 也会校验）
-#   LOG_RETENTION_DAYS=15            日志保留天数（由 log_db.sh 读取，非 SCHED_ 前缀）
+#   LOG_RETENTION_DAYS=15            日志保留天数（Web 服务每日清理时读取，非 SCHED_ 前缀）
 #
 # 使用方式（需先 source project_config.sh 拿到 PROJECT_DIR）：
 #   source "${PROJECT_DIR}/schedule_config.sh"

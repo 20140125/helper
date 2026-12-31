@@ -196,5 +196,6 @@ export {
   extractMessageText,
   extractMessageImages,
   sanitizeImageDataUrls,
+  sanitizeChatDocuments,
   buildUserContent,
 } from './content';

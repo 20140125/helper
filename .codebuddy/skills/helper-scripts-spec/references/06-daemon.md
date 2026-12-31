@@ -89,21 +89,10 @@ done
 
 ---
 
-## 日志清理（annual_scheduler.sh 范式）
+## 日志清理（Web 服务范式）
 
-每月 1/15 号 00:01（避开整点洪峰），保留 15 天，用 `last_cleanup_month` 防重复：
-
-```bash
-if { [ "$current_day" = "01" ] || [ "$current_day" = "15" ]; } && [ "$current_time" = "00:01" ]; then
-    if [ "$last_cleanup_month" != "$current_month-$current_day" ]; then
-        clean_old_logs "${PROJECT_DIR}" 15
-        last_cleanup_month="$current_month-$current_day"
-        sleep 120
-    fi
-fi
-```
-
-日志清理集中在 `annual_scheduler.sh`，不分散到各守护进程——方便统一管理保留策略。
+`hp_run_logs` 过期记录由 `web/server.ts` 在启动时及每 24 小时按 `LOG_RETENTION_DAYS`（默认 15 天）统一清理，
+`annual_scheduler.sh` 不再包含日志清理任务，也不分散到各守护进程——避免重复触发、统一管理保留策略。
 
 ---
 

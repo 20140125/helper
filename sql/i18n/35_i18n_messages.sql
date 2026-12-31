@@ -677,13 +677,7 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'playground.schema.birthdayReminderTimeRequired', 'playground', '[\"playground\",\"schema\",\"birthdayReminderTimeRequired\"]', 'Send time is required', 'text', 660),
   ('en', 'playground.schema.birthdaySendOnBirthdayLabel', 'playground', '[\"playground\",\"schema\",\"birthdaySendOnBirthdayLabel\"]', 'Send on Birthday', 'text', 661),
   ('en', 'playground.schema.birthdaySendOnBirthdayRequired', 'playground', '[\"playground\",\"schema\",\"birthdaySendOnBirthdayRequired\"]', 'Send on birthday is required', 'text', 662),
-  ('en', 'playground.schema.skillCardSendToWechat', 'playground', '[\"playground\",\"schema\",\"skillCardSendToWechat\"]', 'Send to WeChat', 'text', 663),
   ('en', 'playground.schema.configSkillsMapLabel', 'playground', '[\"playground\",\"schema\",\"configSkillsMapLabel\"]', 'Skill Card Config', 'text', 664),
-  ('en', 'playground.schema.skillCardSendToWechatRequired', 'playground', '[\"playground\",\"schema\",\"skillCardSendToWechatRequired\"]', 'Send to WeChat is required', 'text', 665),
-  ('en', 'playground.schema.cardWatermarkLabel', 'playground', '[\"playground\",\"schema\",\"cardWatermarkLabel\"]', 'Card Watermark', 'text', 666),
-  ('en', 'playground.schema.cardWatermarkPlaceholder', 'playground', '[\"playground\",\"schema\",\"cardWatermarkPlaceholder\"]', 'Shown at the bottom-right of cards, e.g. Tom', 'text', 667),
-  ('en', 'playground.schema.cardWatermarkRequired', 'playground', '[\"playground\",\"schema\",\"cardWatermarkRequired\"]', 'Card watermark is required', 'text', 668),
-  ('en', 'playground.schema.cardWatermarkMax', 'playground', '[\"playground\",\"schema\",\"cardWatermarkMax\"]', 'Card watermark must be at most 16 characters', 'text', 669),
   ('en', 'playground.schema.cardCurlTimeoutLabel', 'playground', '[\"playground\",\"schema\",\"cardCurlTimeoutLabel\"]', 'Data Fetch Timeout', 'text', 670),
   ('en', 'playground.schema.cardCurlTimeoutPlaceholder', 'playground', '[\"playground\",\"schema\",\"cardCurlTimeoutPlaceholder\"]', 'Seconds, recommend 5-30', 'text', 671),
   ('en', 'playground.schema.cardCurlTimeoutHelp', 'playground', '[\"playground\",\"schema\",\"cardCurlTimeoutHelp\"]', 'Timeout (in seconds) for third-party API calls when generating cards, 1-99', 'text', 672),
@@ -812,13 +806,10 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'playground.schema.schedPrefetchBackupTimeLabel', 'playground', '[\"playground\",\"schema\",\"schedPrefetchBackupTimeLabel\"]', 'Backup prefetch time', 'text', 791),
   ('en', 'playground.schema.schedPrefetchBackupTimeHelp', 'playground', '[\"playground\",\"schema\",\"schedPrefetchBackupTimeHelp\"]', 'Runs only when today\'s cache file is missing, as a fallback for the nightly run', 'text', 792),
   ('en', 'playground.schema.schedAnnualPollSecondsLabel', 'playground', '[\"playground\",\"schema\",\"schedAnnualPollSecondsLabel\"]', 'Annual scheduler tick (seconds)', 'text', 793),
-  ('en', 'playground.schema.schedAnnualPollSecondsHelp', 'playground', '[\"playground\",\"schema\",\"schedAnnualPollSecondsHelp\"]', 'Check interval of the scheduler for annual update and log cleanup. Default 60', 'text', 794),
+  ('en', 'playground.schema.schedAnnualPollSecondsHelp', 'playground', '[\"playground\",\"schema\",\"schedAnnualPollSecondsHelp\"]', 'Check interval of the scheduler for annual update. Default 60', 'text', 794),
   ('en', 'playground.schema.schedAnnualUpdateDateLabel', 'playground', '[\"playground\",\"schema\",\"schedAnnualUpdateDateLabel\"]', 'Annual update date', 'text', 795),
   ('en', 'playground.schema.schedAnnualUpdateDateHelp', 'playground', '[\"playground\",\"schema\",\"schedAnnualUpdateDateHelp\"]', 'Month-day (MM-DD), default 12-31', 'text', 796),
   ('en', 'playground.schema.schedAnnualUpdateTimeLabel', 'playground', '[\"playground\",\"schema\",\"schedAnnualUpdateTimeLabel\"]', 'Annual update time', 'text', 797),
-  ('en', 'playground.schema.schedLogCleanDaysLabel', 'playground', '[\"playground\",\"schema\",\"schedLogCleanDaysLabel\"]', 'Log cleanup days', 'text', 798),
-  ('en', 'playground.schema.schedLogCleanDaysHelp', 'playground', '[\"playground\",\"schema\",\"schedLogCleanDaysHelp\"]', 'Which days of the month to clean, multi-select', 'text', 799),
-  ('en', 'playground.schema.schedLogCleanTimeLabel', 'playground', '[\"playground\",\"schema\",\"schedLogCleanTimeLabel\"]', 'Log cleanup time', 'text', 800),
   ('en', 'playground.schema.schedValueRequired', 'playground', '[\"playground\",\"schema\",\"schedValueRequired\"]', 'This field is required', 'text', 801),
   ('en', 'playground.schema.schedTimeRequired', 'playground', '[\"playground\",\"schema\",\"schedTimeRequired\"]', 'Please pick a time', 'text', 802),
   ('en', 'playground.schema.schedDateRequired', 'playground', '[\"playground\",\"schema\",\"schedDateRequired\"]', 'Please pick a date', 'text', 803),
@@ -2188,12 +2179,6 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
 INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
   ('zh', 'playground.schema.birthdaySendOnBirthdayRequired', 'playground', '[\"playground\",\"schema\",\"birthdaySendOnBirthdayRequired\"]', '生日当天发送不能为空', 'text', 662),
   ('zh', 'playground.schema.configSkillsMapLabel', 'playground', '[\"playground\",\"schema\",\"configSkillsMapLabel\"]', '卡片全局配置', 'text', 663),
-  ('zh', 'playground.schema.skillCardSendToWechat', 'playground', '[\"playground\",\"schema\",\"skillCardSendToWechat\"]', '发送到企业微信', 'text', 664),
-  ('zh', 'playground.schema.skillCardSendToWechatRequired', 'playground', '[\"playground\",\"schema\",\"skillCardSendToWechatRequired\"]', '发送到企业微信不能为空', 'text', 665),
-  ('zh', 'playground.schema.cardWatermarkLabel', 'playground', '[\"playground\",\"schema\",\"cardWatermarkLabel\"]', '卡片水印', 'text', 666),
-  ('zh', 'playground.schema.cardWatermarkPlaceholder', 'playground', '[\"playground\",\"schema\",\"cardWatermarkPlaceholder\"]', '出现在卡片右下角，例如：龙哥', 'text', 667),
-  ('zh', 'playground.schema.cardWatermarkRequired', 'playground', '[\"playground\",\"schema\",\"cardWatermarkRequired\"]', '卡片水印不能为空', 'text', 668),
-  ('zh', 'playground.schema.cardWatermarkMax', 'playground', '[\"playground\",\"schema\",\"cardWatermarkMax\"]', '卡片水印长度不能超过 16 个字符', 'text', 669),
   ('zh', 'playground.schema.cardCurlTimeoutLabel', 'playground', '[\"playground\",\"schema\",\"cardCurlTimeoutLabel\"]', '数据抓取超时', 'text', 670),
   ('zh', 'playground.schema.cardCurlTimeoutPlaceholder', 'playground', '[\"playground\",\"schema\",\"cardCurlTimeoutPlaceholder\"]', '单位：秒，建议 5-30', 'text', 671),
   ('zh', 'playground.schema.cardCurlTimeoutHelp', 'playground', '[\"playground\",\"schema\",\"cardCurlTimeoutHelp\"]', '生成卡片时调用第三方接口的超时秒数，1-99', 'text', 672),
@@ -2318,13 +2303,10 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'playground.schema.schedPrefetchBackupTimeLabel', 'playground', '[\"playground\",\"schema\",\"schedPrefetchBackupTimeLabel\"]', '备用预取时间', 'text', 791),
   ('zh', 'playground.schema.schedPrefetchBackupTimeHelp', 'playground', '[\"playground\",\"schema\",\"schedPrefetchBackupTimeHelp\"]', '仅当当天每日数据未入库时才跑，作为凌晨预取失败的兜底', 'text', 792),
   ('zh', 'playground.schema.schedAnnualPollSecondsLabel', 'playground', '[\"playground\",\"schema\",\"schedAnnualPollSecondsLabel\"]', '年度调度器节拍（秒）', 'text', 793),
-  ('zh', 'playground.schema.schedAnnualPollSecondsHelp', 'playground', '[\"playground\",\"schema\",\"schedAnnualPollSecondsHelp\"]', '负责年度数据更新与日志清理的调度器检查间隔，默认 60', 'text', 794),
+  ('zh', 'playground.schema.schedAnnualPollSecondsHelp', 'playground', '[\"playground\",\"schema\",\"schedAnnualPollSecondsHelp\"]', '负责年度数据更新的调度器检查间隔，默认 60', 'text', 794),
   ('zh', 'playground.schema.schedAnnualUpdateDateLabel', 'playground', '[\"playground\",\"schema\",\"schedAnnualUpdateDateLabel\"]', '年度更新日期', 'text', 795),
   ('zh', 'playground.schema.schedAnnualUpdateDateHelp', 'playground', '[\"playground\",\"schema\",\"schedAnnualUpdateDateHelp\"]', '月日（MM-DD），默认 12-31', 'text', 796),
   ('zh', 'playground.schema.schedAnnualUpdateTimeLabel', 'playground', '[\"playground\",\"schema\",\"schedAnnualUpdateTimeLabel\"]', '年度更新时间', 'text', 797),
-  ('zh', 'playground.schema.schedLogCleanDaysLabel', 'playground', '[\"playground\",\"schema\",\"schedLogCleanDaysLabel\"]', '日志清理日期', 'text', 798),
-  ('zh', 'playground.schema.schedLogCleanDaysHelp', 'playground', '[\"playground\",\"schema\",\"schedLogCleanDaysHelp\"]', '每月哪几号清理，可多选', 'text', 799),
-  ('zh', 'playground.schema.schedLogCleanTimeLabel', 'playground', '[\"playground\",\"schema\",\"schedLogCleanTimeLabel\"]', '日志清理时间', 'text', 800),
   ('zh', 'playground.schema.schedValueRequired', 'playground', '[\"playground\",\"schema\",\"schedValueRequired\"]', '该项不能为空', 'text', 801),
   ('zh', 'playground.schema.schedTimeRequired', 'playground', '[\"playground\",\"schema\",\"schedTimeRequired\"]', '请选择时间', 'text', 802),
   ('zh', 'playground.schema.schedDateRequired', 'playground', '[\"playground\",\"schema\",\"schedDateRequired\"]', '请选择日期', 'text', 803),
@@ -3233,6 +3215,144 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('zh', 'database.backupSuccess', 'database', '["database", "backupSuccess"]', '备份已开始下载', 'text', 6201)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
+-- ── 数据库管理页：取消执行中的 SQL ──────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'database.cancelBtn', 'database', '["database", "cancelBtn"]', 'Cancel Query', 'text', 6202),
+  ('zh', 'database.cancelBtn', 'database', '["database", "cancelBtn"]', '取消执行', 'text', 6202),
+  ('en', 'database.cancelSuccess', 'database', '["database", "cancelSuccess"]', 'Query cancelled', 'text', 6203),
+  ('zh', 'database.cancelSuccess', 'database', '["database", "cancelSuccess"]', '已取消当前 SQL 执行', 'text', 6203)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 数据库管理页：写 SQL 二次确认与操作审计面板 ──────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'database.executeConfirmTitle', 'database', '["database", "executeConfirmTitle"]', 'Confirm SQL Execution', 'text', 6210),
+  ('zh', 'database.executeConfirmTitle', 'database', '["database", "executeConfirmTitle"]', '确认执行写 SQL', 'text', 6210),
+  ('en', 'database.executeConfirmBtn', 'database', '["database", "executeConfirmBtn"]', 'Execute', 'text', 6211),
+  ('zh', 'database.executeConfirmBtn', 'database', '["database", "executeConfirmBtn"]', '确认执行', 'text', 6211),
+  ('en', 'database.executeConfirmBody', 'database', '["database", "executeConfirmBody"]', '(sql) => `About to execute: ${sql}`', 'function', 6212),
+  ('zh', 'database.executeConfirmBody', 'database', '["database", "executeConfirmBody"]', '(sql) => `即将执行：${sql}`', 'function', 6212),
+  ('en', 'database.executeRiskHint', 'database', '["database", "executeRiskHint"]', 'This statement modifies the database directly; DDL cannot be rolled back. The actor, SQL and result are recorded in the audit log.', 'text', 6213),
+  ('zh', 'database.executeRiskHint', 'database', '["database", "executeRiskHint"]', '写 SQL 会直接修改数据库，DDL 无法回滚；执行人、语句与结果将写入操作审计。', 'text', 6213),
+  ('en', 'database.auditTitle', 'database', '["database", "auditTitle"]', 'Audit Log', 'text', 6214),
+  ('zh', 'database.auditTitle', 'database', '["database", "auditTitle"]', '操作审计', 'text', 6214),
+  ('en', 'database.auditCount', 'database', '["database", "auditCount"]', '(n) => `${n} records`', 'function', 6215),
+  ('zh', 'database.auditCount', 'database', '["database", "auditCount"]', '(n) => `共 ${n} 条记录`', 'function', 6215),
+  ('en', 'database.auditColTime', 'database', '["database", "auditColTime"]', 'Time', 'text', 6216),
+  ('zh', 'database.auditColTime', 'database', '["database", "auditColTime"]', '时间', 'text', 6216),
+  ('en', 'database.auditColActor', 'database', '["database", "auditColActor"]', 'Actor', 'text', 6217),
+  ('zh', 'database.auditColActor', 'database', '["database", "auditColActor"]', '操作人', 'text', 6217),
+  ('en', 'database.auditColAction', 'database', '["database", "auditColAction"]', 'Action', 'text', 6218),
+  ('zh', 'database.auditColAction', 'database', '["database", "auditColAction"]', '操作', 'text', 6218),
+  ('en', 'database.auditColStatus', 'database', '["database", "auditColStatus"]', 'Status', 'text', 6219),
+  ('zh', 'database.auditColStatus', 'database', '["database", "auditColStatus"]', '结果', 'text', 6219),
+  ('en', 'database.auditColElapsed', 'database', '["database", "auditColElapsed"]', 'Duration', 'text', 6220),
+  ('zh', 'database.auditColElapsed', 'database', '["database", "auditColElapsed"]', '耗时', 'text', 6220),
+  ('en', 'database.auditColRows', 'database', '["database", "auditColRows"]', 'Rows', 'text', 6221),
+  ('zh', 'database.auditColRows', 'database', '["database", "auditColRows"]', '影响行数', 'text', 6221),
+  ('en', 'database.auditColStatement', 'database', '["database", "auditColStatement"]', 'Statement', 'text', 6222),
+  ('zh', 'database.auditColStatement', 'database', '["database", "auditColStatement"]', '语句摘要', 'text', 6222),
+  ('en', 'database.auditStatusSuccess', 'database', '["database", "auditStatusSuccess"]', 'Success', 'text', 6223),
+  ('zh', 'database.auditStatusSuccess', 'database', '["database", "auditStatusSuccess"]', '成功', 'text', 6223),
+  ('en', 'database.auditStatusFailed', 'database', '["database", "auditStatusFailed"]', 'Failed', 'text', 6224),
+  ('zh', 'database.auditStatusFailed', 'database', '["database", "auditStatusFailed"]', '失败', 'text', 6224),
+  ('en', 'database.auditNoLogs', 'database', '["database", "auditNoLogs"]', 'No audit records yet', 'text', 6225),
+  ('zh', 'database.auditNoLogs', 'database', '["database", "auditNoLogs"]', '暂无操作记录', 'text', 6225),
+  ('en', 'database.auditDetailTitle', 'database', '["database", "auditDetailTitle"]', 'SQL & Error Details', 'text', 6227),
+  ('zh', 'database.auditDetailTitle', 'database', '["database", "auditDetailTitle"]', 'SQL 原文与错误信息', 'text', 6227)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 数据库管理页：初始化前置备份与影响面提示 ──────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'database.initBackupRequired', 'database', '["database", "initBackupRequired"]', 'Download a full backup before initialization (valid for 30 minutes)', 'text', 6228),
+  ('zh', 'database.initBackupRequired', 'database', '["database", "initBackupRequired"]', '初始化前请先下载一次全库备份（30 分钟内有效）', 'text', 6228),
+  ('en', 'database.initBackupReady', 'database', '["database", "initBackupReady"]', 'Backup downloaded in this session', 'text', 6229),
+  ('zh', 'database.initBackupReady', 'database', '["database", "initBackupReady"]', '本会话已完成备份下载', 'text', 6229),
+  ('en', 'database.initImpactInfo', 'database', '["database", "initImpactInfo"]', '(tables, rows, size) => `${tables} tables, about ${rows} rows / ${size} MB will be dropped and rebuilt.`', 'function', 6230),
+  ('zh', 'database.initImpactInfo', 'database', '["database", "initImpactInfo"]', '(tables, rows, size) => `当前库共 ${tables} 张表，约 ${rows} 行 / ${size} MB；初始化将全部删除并重建。`', 'function', 6230)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 数据库管理页：运行健康指标与表清单排序 ──────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'database.statusHealthTitle', 'database', '["database", "statusHealthTitle"]', 'Runtime Metrics', 'text', 6231),
+  ('zh', 'database.statusHealthTitle', 'database', '["database", "statusHealthTitle"]', '运行指标', 'text', 6231),
+  ('en', 'database.statusUptime', 'database', '["database", "statusUptime"]', '(days) => `Uptime ${days} days`', 'function', 6232),
+  ('zh', 'database.statusUptime', 'database', '["database", "statusUptime"]', '(days) => `已运行 ${days} 天`', 'function', 6232),
+  ('en', 'database.statusConnections', 'database', '["database", "statusConnections"]', '(n, max) => `Connections ${n}/${max}`', 'function', 6233),
+  ('zh', 'database.statusConnections', 'database', '["database", "statusConnections"]', '(n, max) => `连接数 ${n}/${max}`', 'function', 6233),
+  ('en', 'database.statusSlowQueries', 'database', '["database", "statusSlowQueries"]', '(n) => `Slow queries ${n}`', 'function', 6234),
+  ('zh', 'database.statusSlowQueries', 'database', '["database", "statusSlowQueries"]', '(n) => `慢查询 ${n}`', 'function', 6234),
+  ('en', 'database.statusQps', 'database', '["database", "statusQps"]', '(n) => `Avg QPS ${n}`', 'function', 6235),
+  ('zh', 'database.statusQps', 'database', '["database", "statusQps"]', '(n) => `平均 QPS ${n}`', 'function', 6235),
+  ('en', 'database.statusTableSize', 'database', '["database", "statusTableSize"]', '(size, free) => `Table size ${size} / Fragmentation ${free}`', 'function', 6236),
+  ('zh', 'database.statusTableSize', 'database', '["database", "statusTableSize"]', '(size, free) => `表空间 ${size} / 碎片 ${free}`', 'function', 6236),
+  ('en', 'database.statusSqlMode', 'database', '["database", "statusSqlMode"]', '(mode) => `SQL Mode: ${mode || "-"}`', 'function', 6237),
+  ('zh', 'database.statusSqlMode', 'database', '["database", "statusSqlMode"]', '(mode) => `SQL Mode: ${mode || "-"}`', 'function', 6237),
+  ('en', 'database.statusTimeZone', 'database', '["database", "statusTimeZone"]', '(zone, charset) => `Timezone ${zone} / ${charset}`', 'function', 6238),
+  ('zh', 'database.statusTimeZone', 'database', '["database", "statusTimeZone"]', '(zone, charset) => `时区 ${zone} / ${charset}`', 'function', 6238),
+  ('en', 'database.tableSortByName', 'database', '["database", "tableSortByName"]', 'By name', 'text', 6239),
+  ('zh', 'database.tableSortByName', 'database', '["database", "tableSortByName"]', '按名称', 'text', 6239),
+  ('en', 'database.tableSortBySize', 'database', '["database", "tableSortBySize"]', 'By size', 'text', 6240),
+  ('zh', 'database.tableSortBySize', 'database', '["database", "tableSortBySize"]', '按体积', 'text', 6240),
+  ('en', 'database.tableMeta', 'database', '["database", "tableMeta"]', '(rows, size, free) => `${rows} rows · ${size} · free ${free}`', 'function', 6241),
+  ('zh', 'database.tableMeta', 'database', '["database", "tableMeta"]', '(rows, size, free) => `${rows} 行 · ${size} · 碎片 ${free}`', 'function', 6241)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 数据库管理页：SQL 执行历史 / EXPLAIN / 结果导出 ──────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'database.sqlHistoryBtn', 'database', '["database", "sqlHistoryBtn"]', 'History', 'text', 6242),
+  ('zh', 'database.sqlHistoryBtn', 'database', '["database", "sqlHistoryBtn"]', '执行历史', 'text', 6242),
+  ('en', 'database.sqlHistoryEmpty', 'database', '["database", "sqlHistoryEmpty"]', 'No recent SQL', 'text', 6243),
+  ('zh', 'database.sqlHistoryEmpty', 'database', '["database", "sqlHistoryEmpty"]', '暂无执行历史', 'text', 6243),
+  ('en', 'database.sqlClearHistory', 'database', '["database", "sqlClearHistory"]', 'Clear history', 'text', 6244),
+  ('zh', 'database.sqlClearHistory', 'database', '["database", "sqlClearHistory"]', '清空历史', 'text', 6244),
+  ('en', 'database.sqlExplainBtn', 'database', '["database", "sqlExplainBtn"]', 'Explain', 'text', 6245),
+  ('zh', 'database.sqlExplainBtn', 'database', '["database", "sqlExplainBtn"]', '执行计划', 'text', 6245),
+  ('en', 'database.explainOnlySelect', 'database', '["database", "explainOnlySelect"]', 'EXPLAIN is only available for SELECT / WITH statements', 'text', 6246),
+  ('zh', 'database.explainOnlySelect', 'database', '["database", "explainOnlySelect"]', '仅 SELECT / WITH 语句支持 EXPLAIN', 'text', 6246),
+  ('en', 'database.sqlExportBtn', 'database', '["database", "sqlExportBtn"]', 'Export CSV', 'text', 6247),
+  ('zh', 'database.sqlExportBtn', 'database', '["database", "sqlExportBtn"]', '导出 CSV', 'text', 6247),
+  ('en', 'database.exportEmpty', 'database', '["database", "exportEmpty"]', 'No rows to export', 'text', 6248),
+  ('zh', 'database.exportEmpty', 'database', '["database", "exportEmpty"]', '没有可导出的结果行', 'text', 6248),
+  ('en', 'database.previewTotalRows', 'database', '["database", "previewTotalRows"]', '(n) => `~${n} rows`', 'function', 6249),
+  ('zh', 'database.previewTotalRows', 'database', '["database", "previewTotalRows"]', '(n) => `约 ${n} 行`', 'function', 6249)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 数据库管理页：备份可观测与恢复演练 ──────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'database.backupPanelTitle', 'database', '["database", "backupPanelTitle"]', 'Backup & Restore', 'text', 6250),
+  ('zh', 'database.backupPanelTitle', 'database', '["database", "backupPanelTitle"]', '备份与恢复', 'text', 6250),
+  ('en', 'database.backupScheduleOn', 'database', '["database", "backupScheduleOn"]', '(time) => `Scheduled backup: daily at ${time}`', 'function', 6251),
+  ('zh', 'database.backupScheduleOn', 'database', '["database", "backupScheduleOn"]', '(time) => `定时备份：每日 ${time}`', 'function', 6251),
+  ('en', 'database.backupScheduleOff', 'database', '["database", "backupScheduleOff"]', 'Scheduled backup disabled (set SCHED_BACKUP_TIME in system config)', 'text', 6252),
+  ('zh', 'database.backupScheduleOff', 'database', '["database", "backupScheduleOff"]', '定时备份未启用（系统配置 SCHED_BACKUP_TIME 设置时间后生效）', 'text', 6252),
+  ('en', 'database.backupRetention', 'database', '["database", "backupRetention"]', '(days) => `Retention ${days} days`', 'function', 6253),
+  ('zh', 'database.backupRetention', 'database', '["database", "backupRetention"]', '(days) => `保留 ${days} 天`', 'function', 6253),
+  ('en', 'database.backupDirLabel', 'database', '["database", "backupDirLabel"]', '(dir) => `Directory ${dir}`', 'function', 6254),
+  ('zh', 'database.backupDirLabel', 'database', '["database", "backupDirLabel"]', '(dir) => `目录 ${dir}`', 'function', 6254),
+  ('en', 'database.backupFilesTitle', 'database', '["database", "backupFilesTitle"]', 'On-disk Backups', 'text', 6255),
+  ('zh', 'database.backupFilesTitle', 'database', '["database", "backupFilesTitle"]', '落盘备份文件', 'text', 6255),
+  ('en', 'database.backupNoFiles', 'database', '["database", "backupNoFiles"]', 'No on-disk backups yet (enable scheduled backup or run backup_mysql.sh)', 'text', 6256),
+  ('zh', 'database.backupNoFiles', 'database', '["database", "backupNoFiles"]', '暂无落盘备份（启用定时备份或手动执行 backup_mysql.sh 后可见）', 'text', 6256),
+  ('en', 'database.backupVerifyBtn', 'database', '["database", "backupVerifyBtn"]', 'Verify', 'text', 6257),
+  ('zh', 'database.backupVerifyBtn', 'database', '["database", "backupVerifyBtn"]', '校验', 'text', 6257),
+  ('en', 'database.backupVerifyOk', 'database', '["database", "backupVerifyOk"]', '(name, size, sha) => `${name} is intact: ${size} uncompressed, sha256=${sha}`', 'function', 6258),
+  ('zh', 'database.backupVerifyOk', 'database', '["database", "backupVerifyOk"]', '(name, size, sha) => `${name} 完整：解压 ${size}，sha256=${sha}`', 'function', 6258),
+  ('en', 'database.backupVerifyFail', 'database', '["database", "backupVerifyFail"]', '(name, msg) => `${name} is unusable: ${msg}`', 'function', 6259),
+  ('zh', 'database.backupVerifyFail', 'database', '["database", "backupVerifyFail"]', '(name, msg) => `${name} 不可用：${msg}`', 'function', 6259),
+  ('en', 'database.restoreTitle', 'database', '["database", "restoreTitle"]', 'Restore Drill', 'text', 6260),
+  ('zh', 'database.restoreTitle', 'database', '["database", "restoreTitle"]', '恢复演练指引', 'text', 6260),
+  ('en', 'database.restoreHint', 'database', '["database", "restoreHint"]', 'Restore overwrites all data in the target database. Always rehearse on an isolated test database first, download a current backup, and double-check the target name.', 'text', 6261),
+  ('zh', 'database.restoreHint', 'database', '["database", "restoreHint"]', '恢复会覆盖目标库全部数据，务必先在独立测试库演练；执行前先下载当前库备份并确认目标库名。', 'text', 6261),
+  ('en', 'database.restoreCommand', 'database', '["database", "restoreCommand"]', '(db) => `gunzip -c backups/mysql/<backup>.sql.gz | mysql -u <user> -p ${db}`', 'function', 6262),
+  ('zh', 'database.restoreCommand', 'database', '["database", "restoreCommand"]', '(db) => `gunzip -c backups/mysql/<备份文件>.sql.gz | mysql -u <user> -p ${db}`', 'function', 6262),
+  ('en', 'database.restoreCopyBtn', 'database', '["database", "restoreCopyBtn"]', 'Copy Command', 'text', 6263),
+  ('zh', 'database.restoreCopyBtn', 'database', '["database", "restoreCopyBtn"]', '复制命令', 'text', 6263),
+  ('en', 'database.restoreCopySuccess', 'database', '["database", "restoreCopySuccess"]', 'Command copied', 'text', 6264),
+  ('zh', 'database.restoreCopySuccess', 'database', '["database", "restoreCopySuccess"]', '命令已复制', 'text', 6264),
+  ('en', 'database.restoreCopyFailed', 'database', '["database", "restoreCopyFailed"]', 'Copy failed, please select the command manually', 'text', 6265),
+  ('zh', 'database.restoreCopyFailed', 'database', '["database", "restoreCopyFailed"]', '复制失败，请手动选择命令文本', 'text', 6265)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
 -- ── 定时任务调度：服务器落盘备份开关（默认留空不执行）──────────────
 INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
   ('en', 'playground.schema.schedBackupTimeLabel', 'playground', '["playground", "schema", "schedBackupTimeLabel"]', 'Server Backup Time', 'text', 6210),
@@ -3240,6 +3360,12 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'playground.schema.schedBackupTimeHelp', 'playground', '["playground", "schema", "schedBackupTimeHelp"]', 'Leave empty to disable server-side backups (default). Set HH:mm to run daily.', 'text', 6211),
   ('zh', 'playground.schema.schedBackupTimeHelp', 'playground', '["playground", "schema", "schedBackupTimeHelp"]', '留空即不执行服务器落盘备份（默认）；填写 HH:mm（如 03:00）后每天该时间执行', 'text', 6211),
   ('en', 'playground.schema.schedBackupTimePattern', 'playground', '["playground", "schema", "schedBackupTimePattern"]', 'Use HH:mm or leave empty', 'text', 6212),
+  ('en', 'playground.schema.backupRetentionLabel', 'playground', '["playground", "schema", "backupRetentionLabel"]', 'Backup Retention (days)', 'text', 6460) ,
+  ('zh', 'playground.schema.backupRetentionLabel', 'playground', '["playground", "schema", "backupRetentionLabel"]', '备份保留天数', 'text', 6460) ,
+  ('en', 'playground.schema.backupRetentionHelp', 'playground', '["playground", "schema", "backupRetentionHelp"]', 'How many days to keep server-side backups (1-365, default 7); shown in Database > Backup & Restore', 'text', 6461) ,
+  ('zh', 'playground.schema.backupRetentionHelp', 'playground', '["playground", "schema", "backupRetentionHelp"]', '服务器落盘备份保留天数（1-365，默认 7 天），与「数据库管理 → 备份与恢复」展示一致', 'text', 6461) ,
+  ('en', 'playground.schema.backupRetentionPattern', 'playground', '["playground", "schema", "backupRetentionPattern"]', 'Enter a number between 1 and 365', 'text', 6462) ,
+  ('zh', 'playground.schema.backupRetentionPattern', 'playground', '["playground", "schema", "backupRetentionPattern"]', '请输入 1-365 之间的天数', 'text', 6462) ,
   ('zh', 'playground.schema.schedBackupTimePattern', 'playground', '["playground", "schema", "schedBackupTimePattern"]', '请填写 HH:mm 格式时间或留空', 'text', 6212)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
 
@@ -3689,3 +3815,17 @@ UPDATE `hp_i18n_messages` SET `value` = '节日祝福语库里有哪些分类？
   WHERE `lang` = 'zh' AND `key_path` = 'aiChat.examples.4' AND `value` = '寄语库里有哪些生日寄语？';
 UPDATE `hp_i18n_messages` SET `value` = '运行日志页现在在菜单里吗？'
   WHERE `lang` = 'zh' AND `key_path` = 'aiChat.examples.5' AND `value` = '把运行日志页放回侧边栏菜单';
+
+-- ── 贾维斯输入区：附加 Markdown 文档（本轮上下文，不写知识库）──────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'aiChat.attachDocument', 'aiChat', '["aiChat", "attachDocument"]', 'Attach Markdown (analyzed in this turn)', 'text', 6384),
+  ('zh', 'aiChat.attachDocument', 'aiChat', '["aiChat", "attachDocument"]', '附加 Markdown 文档（随本轮消息分析）', 'text', 6384),
+  ('en', 'aiChat.removeDocument', 'aiChat', '["aiChat", "removeDocument"]', 'Remove document', 'text', 6385),
+  ('zh', 'aiChat.removeDocument', 'aiChat', '["aiChat", "removeDocument"]', '移除文档', 'text', 6385),
+  ('en', 'aiChat.docInvalid', 'aiChat', '["aiChat", "docInvalid"]', 'Please choose Markdown files', 'text', 6386),
+  ('zh', 'aiChat.docInvalid', 'aiChat', '["aiChat", "docInvalid"]', '请选择 .md / .markdown 文档', 'text', 6386),
+  ('en', 'aiChat.docMaxCount', 'aiChat', '["aiChat", "docMaxCount"]', 'You can attach up to {n} documents', 'text', 6387),
+  ('zh', 'aiChat.docMaxCount', 'aiChat', '["aiChat", "docMaxCount"]', '最多只能附加 {n} 个文档', 'text', 6387),
+  ('en', 'aiChat.docReadFailed', 'aiChat', '["aiChat", "docReadFailed"]', 'Failed to read the document (UTF-8 text required)', 'text', 6388),
+  ('zh', 'aiChat.docReadFailed', 'aiChat', '["aiChat", "docReadFailed"]', '文档读取失败，请确认是 UTF-8 文本', 'text', 6388)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
