@@ -148,6 +148,7 @@ async function* readSseStream(
  * @param {AbortSignal} [signal] - 终止信号
  * @param {string} [modelOverride] - 可选，指定模型 ID（不传则用 .env / 默认模型）
  * @param {(attempt: number, delayMs: number, reason: RetryReason) => void} [onRetry] - 重试前回调（429 / 网络异常重试时触发）
+ * @param {number} [maxTokensOverride] - 单次调用的输出预算覆盖值（收尾补写时放大，避免思考耗尽预算）
  * @returns {AsyncGenerator} 流式 delta 生成器
  * @description 每个 yield 包含 { content_delta?, tool_call_delta?, finish_reason? }
  */
@@ -157,8 +158,9 @@ export async function* chatCompletionStream(
   signal?: AbortSignal,
   modelOverride?: string,
   onRetry?: (attempt: number, delayMs: number, reason: RetryReason) => void,
+  maxTokensOverride?: number,
 ): AsyncGenerator<StreamYield> {
-  const body = await buildRequestBody(messages, tools, modelOverride, true);
+  const body = await buildRequestBody(messages, tools, modelOverride, true, maxTokensOverride);
   const resp = await requestChatCompletion(body, true, signal, onRetry, modelOverride);
   yield* readSseStream(resp.body!.getReader());
 }

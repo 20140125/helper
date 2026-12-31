@@ -146,6 +146,7 @@ async function* collectNonStreamingResult(
  * @param {ToolDefinition[] | undefined} toolDefs - 工具协议定义
  * @param {AbortSignal | undefined} signal - 终止信号
  * @param {string | undefined} model - 模型 ID
+ * @param {number | undefined} maxTokensOverride - 输出预算覆盖值（收尾补写时放大）
  * @returns {AsyncGenerator<AgentEvent, IterationStreamResult | null>} 中间事件流；abort 时返回 null
  */
 async function* streamOneIteration(
@@ -153,6 +154,7 @@ async function* streamOneIteration(
   toolDefs: ReturnType<typeof buildToolDefinitions> | undefined,
   signal: AbortSignal | undefined,
   model: string | undefined,
+  maxTokensOverride?: number,
 ): AsyncGenerator<AgentEvent, IterationStreamResult | null> {
   const partialToolCalls = new Map<number, { id: string; name: string; arguments: string }>();
   let assistantContent = '';
@@ -176,6 +178,7 @@ async function* streamOneIteration(
           const seconds = Math.ceil(delayMs / 1000);
           pendingNotices.push(`${cause}，正在重试第 ${attempt} 次（${seconds}s 后）…`);
         },
+        maxTokensOverride,
       )) {
         while (pendingNotices.length > 0) {
           yield { type: 'notice', message: pendingNotices.shift() as string };
@@ -199,7 +202,7 @@ async function* streamOneIteration(
       }
     } else {
       // 非流式调用：一次性获取完整响应，转为事件流
-      const result = await chatCompletion(conversationMessages, toolDefs, model);
+      const result = await chatCompletion(conversationMessages, toolDefs, model, signal, maxTokensOverride);
       const collected = yield* collectNonStreamingResult(result, partialToolCalls);
       assistantContent = collected.content;
       usage = collected.usage;
@@ -319,6 +322,12 @@ interface ToolExecOutcome {
 
 /** Trace 中参数/结果文本的最大长度，避免整页工具输出撑爆 hp_ai_run_traces.steps */
 const TRACE_TEXT_LIMIT = 2000;
+
+/** 收尾补写的最小输出预算：思考型模型可能把默认 4096 全用在 reasoning 上，需给正文留余量 */
+const FINAL_ANSWER_MIN_TOKENS = 8192;
+
+/** 收尾补写提示：禁用工具、打断反复校验，让模型直接写结论 */
+const FINAL_ANSWER_HINT = '上文已包含回答本轮问题所需的全部信息，请现在直接写出最终结论。不要再调用工具，不要重复大段推演或校验，不要在正文里输出思考过程。';
 
 /**
  * 截断追踪文本
@@ -771,6 +780,14 @@ async function* runLoopBody(
   }
 
   const maxIterations = input.maxIterations ?? MAX_AGENT_LOOP_ITERATIONS;
+  /** 当前轮下发给模型的工具清单；收尾补写时置空，禁止模型再调工具 */
+  let currentToolDefs = toolDefs;
+  /** 是否已尝试过收尾补写，避免空回答时反复重试 */
+  let finalAnswerAttempted = false;
+  /** 收尾补写的输出预算（至少 FINAL_ANSWER_MIN_TOKENS） */
+  let finalAnswerTokens: number | undefined;
+  /** 循环是否因迭代上限停在「最后一轮仍在调工具」（用于给出可见提示） */
+  let lastRoundHadToolCalls = false;
   for (let iteration = 0; iteration < maxIterations; iteration += 1) {
     if (signal?.aborted) {
       draft.error = '会话已被终止';
@@ -779,8 +796,11 @@ async function* runLoopBody(
       return;
     }
     draft.iterations += 1;
+    lastRoundHadToolCalls = false;
 
-    const streamResult = yield* streamOneIteration(conversationMessages, toolDefs, signal, model);
+    const streamResult = yield* streamOneIteration(
+      conversationMessages, currentToolDefs, signal, model, finalAnswerTokens,
+    );
     if (!streamResult) {
       // 客户端 abort 或上游错误，事件已 yield，直接结束。
       // 本轮已建的审批单一并作废：用户没看到任何回复，留着只会诱导重复申请。
@@ -812,6 +832,27 @@ async function* runLoopBody(
     draft.steps.push(iterationTrace);
 
     const toolCalls = buildToolCalls(streamResult.partialToolCalls);
+    // 思考型模型把输出预算全部用在 reasoning 上（finish_reason=length），或反复调工具却不写结论：
+    // 不落盘空 assistant 消息，禁用工具 + 放大预算，补一次「只输出结论」的调用。
+    // iteration + 1 < maxIterations 保证补写真的能跑到下一轮。
+    if (
+      toolCalls.length === 0
+      && !streamResult.assistantContent.trim()
+      && !finalAnswerAttempted
+      && iteration + 1 < maxIterations
+      && !signal?.aborted
+    ) {
+      finalAnswerAttempted = true;
+      currentToolDefs = undefined;
+      finalAnswerTokens = Math.max((await getLlmConfigForModel(model)).maxTokens, FINAL_ANSWER_MIN_TOKENS);
+      conversationMessages.push({
+        role: 'system',
+        content: FINAL_ANSWER_HINT,
+        created_at: Date.now(),
+      });
+      yield { type: 'notice', message: '本轮模型未输出结论，正在基于已有结果补写回答…' };
+      continue;
+    }
     const assistantMessage: ChatMessage = {
       role: 'assistant',
       content: streamResult.assistantContent,
@@ -824,6 +865,12 @@ async function* runLoopBody(
     lastAssistantMessage = assistantMessage;
 
     if (toolCalls.length === 0 || !enableTools) {
+      // 补写后仍没有正文：给出可见的错误状态，不再静默发 done 让用户只看到工具卡片
+      if (!streamResult.assistantContent.trim()) {
+        draft.error = '模型未输出正文（输出预算可能已被思考耗尽）';
+        yield { type: 'error', message: '模型本轮只完成了思考或工具调用，未生成回答。可调大模型的 max_tokens，或点击「重新回答」重试。' };
+        break;
+      }
       // ── L3 收尾：自我反思 ──
       // 模型已经给出「最终回答」但还没返回给用户，先让质检员判一次分：
       // 判定未完成时把缺口注入上下文并 continue（受 MAX_REFLECTION_ROUNDS 与迭代上限双重约束）。
@@ -872,6 +919,7 @@ async function* runLoopBody(
     }
 
     usedTools = true;
+    lastRoundHadToolCalls = true;
     // 只读工具并发、副作用工具串行；事件在内部按序 yield，UI 表现与串行一致
     const outcomes = yield* runToolCalls(toolCalls, context, allowedTools);
     for (const outcome of outcomes) {
@@ -893,6 +941,12 @@ async function* runLoopBody(
         }
       }
     }
+  }
+
+  // 迭代轮次耗尽且最后一轮仍在调工具：没有生成任何结论，明确告知用户而不是静默结束
+  if (lastRoundHadToolCalls) {
+    draft.error = '达到工具调用轮次上限，未生成结论';
+    yield { type: 'error', message: '本轮已达到工具调用轮次上限，未生成结论。请缩小问题范围，或点击「重新回答」重试。' };
   }
 
   // 收尾：计划里没跑到的步骤统一标记 skipped，避免前端一直显示「准备中」

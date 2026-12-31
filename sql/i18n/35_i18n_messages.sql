@@ -3827,5 +3827,9 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'aiChat.docMaxCount', 'aiChat', '["aiChat", "docMaxCount"]', 'You can attach up to {n} documents', 'text', 6387),
   ('zh', 'aiChat.docMaxCount', 'aiChat', '["aiChat", "docMaxCount"]', '最多只能附加 {n} 个文档', 'text', 6387),
   ('en', 'aiChat.docReadFailed', 'aiChat', '["aiChat", "docReadFailed"]', 'Failed to read the document (UTF-8 text required)', 'text', 6388),
-  ('zh', 'aiChat.docReadFailed', 'aiChat', '["aiChat", "docReadFailed"]', '文档读取失败，请确认是 UTF-8 文本', 'text', 6388)
+  ('zh', 'aiChat.docReadFailed', 'aiChat', '["aiChat", "docReadFailed"]', '文档读取失败，请确认是 UTF-8 文本', 'text', 6388),
+  ('en', 'aiChat.incompleteAnswer', 'aiChat', '["aiChat", "incompleteAnswer"]', 'No answer was generated; only thinking or tool calls finished', 'text', 6389),
+  ('zh', 'aiChat.incompleteAnswer', 'aiChat', '["aiChat", "incompleteAnswer"]', '本轮只完成了思考或工具调用，没有生成结论', 'text', 6389),
+  ('en', 'aiChat.continueGenerate', 'aiChat', '["aiChat", "continueGenerate"]', 'Continue', 'text', 6390),
+  ('zh', 'aiChat.continueGenerate', 'aiChat', '["aiChat", "continueGenerate"]', '继续生成', 'text', 6390)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);

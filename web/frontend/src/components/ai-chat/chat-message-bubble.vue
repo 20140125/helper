@@ -95,6 +95,13 @@
       <div v-else-if="m.streaming && m.tool_calls.length === 0" class="msg__placeholder">
         <span class="msg__cursor">▍</span>
       </div>
+      <div v-else-if="incompleteAnswer" class="msg__incomplete">
+        <t-icon name="info-circle" />
+        <span>{{ t.aiChat.incompleteAnswer }}</span>
+        <t-button variant="outline" size="small" @click="onRegenerate">
+          {{ t.aiChat.continueGenerate }}
+        </t-button>
+      </div>
 
       <!--
         动作按钮 + token 用量：左右布局
@@ -446,6 +453,18 @@ watch([renderedContent, () => props.m.streaming], (cur, prev) => {
 }, { immediate: true, flush: 'post' });
 
 onBeforeUnmount(unmountAllPreviewers);
+
+/**
+ * 是否处于「思考 / 工具已完成但没有正文」的未完成态
+ * @type {import('vue').ComputedRef<boolean>}
+ * @description 思考预算耗尽或达到迭代上限时会落盘空 assistant 消息，而常规动作条依赖非空正文；
+ *   此时就地给出可见状态与「继续生成」入口，复用重新回答路径，避免出现无从下手的空白气泡
+ */
+const incompleteAnswer = computed(() => {
+  if (props.m.role !== ChatRole.Assistant || props.m.streaming) return false;
+  if (props.m.content && props.m.content.trim()) return false;
+  return Boolean(props.m.reasoning) || props.m.tool_calls.length > 0;
+});
 
 /**
  * AI 消息是否展示「复制 / 重新回答」动作条

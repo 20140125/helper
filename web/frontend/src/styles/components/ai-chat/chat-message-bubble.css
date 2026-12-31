@@ -137,6 +137,20 @@
   font-size: 12px;
 }
 
+/* ===== 未完成态（思考/工具已完成但无正文）：状态与继续入口必须可见 ===== */
+.msg__incomplete {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border: 1px solid rgba(224, 164, 88, 0.3);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 /* ===== 模型思考过程卡片（宽度策略与计划卡片一致） ===== */
 .msg__reasoning {
   width: auto;

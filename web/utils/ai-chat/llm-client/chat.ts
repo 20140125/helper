@@ -8,6 +8,7 @@ import type { UsageInfo } from './stream';
  * @param {ToolDefinition[]} [tools] - 可选工具列表
  * @param {string} [modelOverride] - 可选，指定模型 ID（不传则用 .env / 默认模型）
  * @param {AbortSignal} [signal] - 可选终止信号（规划/反思等辅助调用需要响应客户端断开）
+ * @param {number} [maxTokensOverride] - 单次调用的输出预算覆盖值（收尾补写时放大，避免思考耗尽预算）
  * @returns {Promise<{ content: string; tool_calls?: ChatMessage['tool_calls']; media_urls?: string[]; usage?: UsageInfo }>} 模型响应
  * @description 对于文生图/文生视频模型，content 可能为空，媒体 URL 在 media_urls 中
  *   兼容两种返回格式：
@@ -19,13 +20,14 @@ export const chatCompletion = async (
   tools?: ToolDefinition[],
   modelOverride?: string,
   signal?: AbortSignal,
+  maxTokensOverride?: number,
 ): Promise<{
   content: string;
   tool_calls?: ChatMessage['tool_calls'];
   media_urls?: string[];
   usage?: UsageInfo;
 }> => {
-  const body = await buildRequestBody(messages, tools, modelOverride, false);
+  const body = await buildRequestBody(messages, tools, modelOverride, false, maxTokensOverride);
   const resp = await requestChatCompletion(body, false, signal, undefined, modelOverride);
   const json = (await resp.json()) as {
     choices?: Array<{

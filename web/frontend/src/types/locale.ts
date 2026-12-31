@@ -1398,6 +1398,8 @@ export interface Locale {
     docInvalid: string;
     docMaxCount: string;
     docReadFailed: string;
+    incompleteAnswer: string;
+    continueGenerate: string;
     approvalResultNotice: (arg0: unknown) => string;
     shareTitle: string;
     shareHint: string;

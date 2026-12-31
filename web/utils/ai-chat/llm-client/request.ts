@@ -68,6 +68,7 @@ const stripInternalFields = (messages: ChatMessage[]): ChatMessage[] => {
  * @param {ToolDefinition[] | undefined} tools - 工具列表
  * @param {string | undefined} modelOverride - 指定模型 ID
  * @param {boolean} stream - 是否为流式
+ * @param {number} [maxTokensOverride] - 单次调用的输出预算覆盖值（收尾补写时放大，避免思考耗尽预算）
  * @returns {Promise<ChatCompletionRequest>} 请求体
  */
 export const buildRequestBody = async (
@@ -75,6 +76,7 @@ export const buildRequestBody = async (
   tools: ToolDefinition[] | undefined,
   modelOverride: string | undefined,
   stream: boolean,
+  maxTokensOverride?: number,
 ): Promise<ChatCompletionRequest> => {
   // 按 modelOverride 反查 provider，保证 maxTokens 取的是该 provider 的运行配置
   const cfg = await getLlmConfigForModel(modelOverride);
@@ -87,7 +89,7 @@ export const buildRequestBody = async (
     model: upstreamModel,
     messages: stripInternalFields(messages),
     stream,
-    max_tokens: cfg.maxTokens,
+    max_tokens: maxTokensOverride ?? cfg.maxTokens,
     temperature: 0.7,
   };
   if (stream) {
