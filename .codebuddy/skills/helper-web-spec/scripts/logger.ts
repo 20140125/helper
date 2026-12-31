@@ -61,15 +61,21 @@ export function progressBar(current: number, total: number, width = BAR_WIDTH): 
 
 /**
  * 巡检文件级进度：进度条 +「已审查 / 总数」+ 当前文件
- * TTY 下每帧回车刷新，到采样点换行落定（快脚本也能留下 10 行左右进度）；
- * 非 TTY / CI 下只打印采样行；最后输出 100% 汇总行
+ * SPEC_INSPECT=1（统一巡检）时只发 __SPEC_PROGRESS__ 事件，外层汇总成一条总进度条，
+ * 脚本自身只输出结果与告警；单独调用时 TTY 每帧刷新 + 采样落定、非 TTY 抽样、末尾汇总。
  */
 export function logProgress(current: number, total: number, file: string): void {
   if (total <= 0) return;
+  const display = path.isAbsolute(file) ? path.relative(process.cwd(), file) : file;
+
+  if (process.env.SPEC_INSPECT === '1') {
+    console.log(`__SPEC_PROGRESS__ ${current} ${total} ${display}`);
+    return;
+  }
+
   const interactive = Boolean(process.stdout.isTTY) && !process.env.CI;
   const every = Math.max(1, Math.ceil(total / PROGRESS_SAMPLES));
   const sampled = current === 1 || current === total || current % every === 0;
-  const display = path.isAbsolute(file) ? path.relative(process.cwd(), file) : file;
   const prefix = `🔍 ${progressBar(current, total)} (${current}/${total})`;
   const frame = `${prefix} ${display}`;
 
