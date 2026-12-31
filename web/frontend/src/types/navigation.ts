@@ -67,6 +67,11 @@ export interface NavigationResponse {
   message: string;
 }
 
+/** 导航只读详情（分组或页面入口） */
+export type NavigationDetail =
+  | { kind: 'group'; group: NavGroup }
+  | { kind: 'item'; item: NavItem };
+
 /** 权限码下拉选项（来自 hp_permissions） */
 export interface PermissionCodeOption {
   /** 权限码 */

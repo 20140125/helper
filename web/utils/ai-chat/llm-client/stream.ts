@@ -159,6 +159,6 @@ export async function* chatCompletionStream(
   onRetry?: (attempt: number, delayMs: number, reason: RetryReason) => void,
 ): AsyncGenerator<StreamYield> {
   const body = await buildRequestBody(messages, tools, modelOverride, true);
-  const resp = await requestChatCompletion(body, true, signal, onRetry);
+  const resp = await requestChatCompletion(body, true, signal, onRetry, modelOverride);
   yield* readSseStream(resp.body!.getReader());
 }

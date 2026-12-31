@@ -6,15 +6,14 @@
 
     四段式信息架构（从上到下）：
     1) Header（极简）：图标 + 标题 + 副标题，纵向占比收紧到 ~80px，把空间让给下面
-    2) 能力卡片网格：把「日志/规则/寄语库/脚本/企微」等核心能力做成 2x3 卡片，
-       既是产品介绍，也是快捷入口（点击即发对应 prompt）
-    3) 全部能力（可展开）：按工具前缀分组列出当前用户可用的全部工具，点击即指定该能力
-    4) 最近会话（仅当有历史时）：列出最近 2 条会话，给"打开抽屉就想接着上次聊"的用户
-       一条最短路径——不需要再去 header 翻历史会话图标
+    2) 最近会话（仅回访用户）：只列最近 2 条有内容的会话，排在能力卡之前，给"接着上次聊"一条最短路径
+    3) 能力卡片网格：把「日志/规则/寄语库/脚本/企微」等核心能力做成 2x3 卡片，
+       既是产品介绍，也是能力域入口（点击把该域示例问法预填到输入框，不直接发送）
+    4) 全部能力（可展开）：按用户场景分组 + 搜索 + 最近使用排序，点击即指定该能力
     5) 状态提示已合并到 header 副标题：用真实工具数 + 常用入口数描述系统能力
 
     交互协议：
-    - select-example: 点击能力卡片，发送对应 prompt（与 chat-quick-examples 协议一致，复用父组件 sendExample）
+    - fill-input: 点击能力卡片，把对应 prompt 预填到输入框（chips 仍走 select-example 直接发问）
     - select-conversation: 点击最近会话，恢复该会话（父组件接到后调用 selectConversation）
     - select-tool: 点击全部能力中的工具，父组件指定 pinnedSkill 并聚焦输入框
     -----------------------------------------------------------------
@@ -35,7 +34,58 @@
       </p>
     </header>
 
-    <!-- ===== 2) 能力卡片网格 ===== -->
+    <!-- ===== 1.5) 今日待办：由审批 / 巡检 / 统计接口聚合，点击直达对应页面 ===== -->
+    <section v-if="taskViews.length" class="ai-chat-welcome__section flex flex-col gap-2">
+      <div class="ai-chat-welcome__tasks-head">
+        <h4 class="ai-chat-welcome__section-title">
+          {{ t.aiChat.welcomeTasksTitle(taskViews.length) }}
+        </h4>
+        <span class="ai-chat-welcome__tasks-hint">{{ t.aiChat.welcomeTasksHint }}</span>
+      </div>
+      <div class="ai-chat-welcome__task-list">
+        <button
+          v-for="task in taskViews"
+          :key="task.kind"
+          type="button"
+          class="ai-chat-welcome__task"
+          @click="emit('navigate', task.path)"
+        >
+          <t-icon :name="task.icon" size="14px" class="ai-chat-welcome__task-icon" />
+          <span class="ai-chat-welcome__task-label">{{ task.label }}</span>
+          <t-icon name="chevron-right" size="12px" class="ai-chat-welcome__task-arrow" />
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== 2) 最近会话：回访用户优先恢复对话，首访用户此区不渲染 ===== -->
+    <section v-if="recentConversations.length > 0" class="ai-chat-welcome__section flex flex-col gap-2">
+      <h4 class="ai-chat-welcome__section-title">{{ t.aiChat.welcomeRecentTitle }}</h4>
+      <div class="ai-chat-welcome__recent-list flex-col flex gap-1">
+        <button
+          v-for="c in recentConversations"
+          :key="c.id"
+          type="button"
+          class="ai-chat-welcome__recent-item"
+          :title="c.title"
+          :aria-label="`${t.aiChat.welcomeRecentContinue} · ${c.title}`"
+          @click="emit('select-conversation', c.id)"
+        >
+          <t-icon name="chat" size="14px" class="ai-chat-welcome__recent-icon u-muted-icon" />
+          <span class="ai-chat-welcome__recent-title">{{ c.title }}</span>
+          <span class="ai-chat-welcome__recent-meta">
+            {{ c.message_count }}{{ t.aiChat.messagesUnit }}
+            <span class="ai-chat-welcome__recent-dot opacity-60">·</span>
+            {{ formatRelative(c.updated_at) }}
+          </span>
+          <span class="ai-chat-welcome__recent-continue">
+            {{ t.aiChat.welcomeRecentContinue }}
+            <t-icon name="chevron-right" size="12px" />
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== 3) 能力卡片网格 ===== -->
     <section class="ai-chat-welcome__section flex flex-col gap-2">
       <h4 class="ai-chat-welcome__section-title">{{ t.aiChat.welcomeCapabilitiesTitle }}</h4>
       <div class="ai-chat-welcome__grid">
@@ -44,19 +94,26 @@
           :key="i"
           type="button"
           class="ai-chat-welcome__card"
-          :title="cap.prompt"
-          @click="emit('select-example', cap.prompt)"
+          :title="t.aiChat.welcomeCapabilityHint"
+          :aria-label="`${cap.title} · ${t.aiChat.welcomeCapabilityHint}`"
+          @click="emit('fill-input', cap.prompt)"
         >
           <t-icon :name="cap.icon" size="18px" class="ai-chat-welcome__card-icon" />
           <div class="ai-chat-welcome__card-text">
-            <div class="ai-chat-welcome__card-title">{{ cap.title }}</div>
+            <div class="ai-chat-welcome__card-title">
+              {{ cap.title }}
+              <span v-if="isSideEffect(cap)" class="ai-chat-welcome__card-badge">
+                {{ t.aiChat.welcomeCapabilityConfirm }}
+              </span>
+            </div>
             <div class="ai-chat-welcome__card-desc">{{ cap.desc }}</div>
           </div>
+          <t-icon name="edit" size="12px" class="ai-chat-welcome__card-edit" aria-hidden="true" />
         </button>
       </div>
     </section>
 
-    <!-- ===== 3) 全部能力：按工具前缀分组，默认收起避免铺满首屏 ===== -->
+    <!-- ===== 3) 全部能力：按用户场景分组 + 搜索，默认收起避免铺满首屏 ===== -->
     <section v-if="tools.length > 0" class="ai-chat-welcome__section flex flex-col gap-2">
       <div class="ai-chat-welcome__all-head">
         <h4 class="ai-chat-welcome__section-title">{{ t.aiChat.welcomeAllCapabilities }}</h4>
@@ -70,63 +127,53 @@
           <t-icon :name="allOpen ? 'chevron-up' : 'chevron-down'" size="12px" />
         </button>
       </div>
-      <!-- 能力域目录：默认只显示分组摘要，展开某组才列出该组工具，避免一次性铺 37 个技术标识 -->
-      <div v-if="allOpen" class="ai-chat-welcome__tool-groups">
-        <div v-for="group in toolGroups" :key="group.key" class="ai-chat-welcome__tool-group">
-          <button
-            type="button"
-            class="ai-chat-welcome__group-head"
-            :aria-expanded="isGroupOpen(group.key)"
-            @click="toggleGroup(group.key)"
-          >
-            <t-icon :name="groupIcon(group.key)" size="14px" class="ai-chat-welcome__group-icon" />
-            <span class="ai-chat-welcome__group-name">{{ group.key }}</span>
-            <span class="ai-chat-welcome__group-count">{{ group.tools.length }}</span>
-            <t-icon
-              :name="isGroupOpen(group.key) ? 'chevron-up' : 'chevron-down'"
-              size="12px"
-              class="ai-chat-welcome__group-chevron"
-            />
-          </button>
-          <div v-if="isGroupOpen(group.key)" class="ai-chat-welcome__group-tools">
+      <template v-if="allOpen">
+        <p class="ai-chat-welcome__all-hint">{{ t.aiChat.welcomeAllCapabilitiesHint }}</p>
+        <t-input
+          v-model="toolSearch"
+          clearable
+          size="small"
+          :placeholder="t.aiChat.welcomeToolSearch"
+        >
+          <template #prefix-icon><t-icon name="search" /></template>
+        </t-input>
+        <p v-if="toolSearch.trim() && !toolGroups.length" class="ai-chat-welcome__all-hint">
+          {{ t.aiChat.welcomeToolSearchEmpty }}
+        </p>
+        <div v-else class="ai-chat-welcome__tool-groups">
+          <div v-for="group in toolGroups" :key="group.key" class="ai-chat-welcome__tool-group">
             <button
-              v-for="tool in group.tools"
-              :key="tool.name"
               type="button"
-              class="ai-chat-welcome__tool-item"
-              :title="tool.name"
-              :aria-label="tool.name"
-              @click="emit('select-tool', tool.name)"
+              class="ai-chat-welcome__group-head"
+              :aria-expanded="isGroupOpen(group.key)"
+              @click="toggleGroup(group.key)"
             >
-              <span class="ai-chat-welcome__tool-desc">{{ toolLabel(tool) }}</span>
-              <span class="ai-chat-welcome__tool-name">{{ tool.name }}</span>
+              <t-icon :name="groupIcon(group.key)" size="14px" class="ai-chat-welcome__group-icon" />
+              <span class="ai-chat-welcome__group-name">{{ group.label }}</span>
+              <span class="ai-chat-welcome__group-count">{{ group.tools.length }}</span>
+              <t-icon
+                :name="isGroupOpen(group.key) ? 'chevron-up' : 'chevron-down'"
+                size="12px"
+                class="ai-chat-welcome__group-chevron"
+              />
             </button>
+            <div v-if="isGroupOpen(group.key)" class="ai-chat-welcome__group-tools">
+              <button
+                v-for="tool in group.tools"
+                :key="tool.name"
+                type="button"
+                class="ai-chat-welcome__tool-item"
+                :title="tool.name"
+                :aria-label="tool.name"
+                @click="emit('select-tool', tool.name)"
+              >
+                <span class="ai-chat-welcome__tool-desc">{{ toolLabel(tool) }}</span>
+                <span class="ai-chat-welcome__tool-name">{{ tool.name }}</span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
-
-    <!-- ===== 4) 最近会话（仅当有历史） ===== -->
-    <section v-if="recentConversations.length > 0" class="ai-chat-welcome__section flex flex-col gap-2">
-      <h4 class="ai-chat-welcome__section-title">{{ t.aiChat.welcomeRecentTitle }}</h4>
-      <div class="ai-chat-welcome__recent-list flex-col flex gap-1">
-        <button
-          v-for="c in recentConversations"
-          :key="c.id"
-          type="button"
-          class="ai-chat-welcome__recent-item"
-          :title="c.title"
-          @click="emit('select-conversation', c.id)"
-        >
-          <t-icon name="chat" size="14px" class="ai-chat-welcome__recent-icon u-muted-icon" />
-          <span class="ai-chat-welcome__recent-title">{{ c.title }}</span>
-          <span class="ai-chat-welcome__recent-meta">
-            {{ c.message_count }}{{ t.aiChat.messagesUnit }}
-            <span class="ai-chat-welcome__recent-dot opacity-60">·</span>
-            {{ formatRelative(c.updated_at) }}
-          </span>
-        </button>
-      </div>
+      </template>
     </section>
 
     <!-- ===== 状态行 已合并到 header 副标题 =====
@@ -138,11 +185,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { Locale } from '@/types/locale';
-import type { AiToolMeta, ChatConversationSummary } from '@/types/ai-chat';
-import { formatToolLabel, formatWelcomeRelativeTime } from '@/utils/ai-chat';
-import { TOOL_GROUP_DEFAULT_ICON, TOOL_GROUP_ICON } from '@/constants/ai-chat';
+import type { AiToolMeta, AiWelcomeTask, ChatConversationSummary } from '@/types/ai-chat';
+import { formatToolLabel, formatWelcomeRelativeTime, readRecentTools } from '@/utils/ai-chat';
+import {
+  TOOL_GROUP_SCENARIO,
+  WELCOME_SCENARIO_ICON,
+  WELCOME_SCENARIO_ORDER,
+  WELCOME_SIDE_EFFECT_CAPABILITY_ICONS,
+  WELCOME_TASK_ICON,
+  WELCOME_TASK_PATH,
+} from '@/constants/ai-chat';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   /** i18n 翻译函数（由父组件通过 LocaleStore.t 传入，响应式） */
   t: Locale;
   /** 会话摘要列表，用于渲染"最近会话"区块 */
@@ -153,33 +207,55 @@ const props = defineProps<{
   toolsCount: number;
   /** 当前用户可用工具清单：用于「全部能力」折叠区 */
   tools: AiToolMeta[];
-}>();
+  /** 今日待办（由父组件从审批 / 巡检 / 统计接口聚合，缺省为空） */
+  tasks?: AiWelcomeTask[];
+}>(), { tasks: () => [] });
 
 const emit = defineEmits<{
-  /** 点击能力卡片：发送对应 prompt（父组件复用 sendExample 处理） */
-  (e: 'select-example', text: string): void;
+  /** 点击能力卡片：把该能力域的示例问法填入输入框，由用户确认或修改后再发送 */
+  (e: 'fill-input', text: string): void;
   /** 点击最近会话：恢复对话（父组件调用 selectConversation） */
   (e: 'select-conversation', id: string): void;
   /** 点击全部能力中的工具：指定该能力并把焦点交回输入框 */
   (e: 'select-tool', name: string): void;
+  /** 点击今日待办：前往对应管理页 */
+  (e: 'navigate', path: string): void;
 }>();
+
+/** 今日待办的展示视图：文案随语言切换，图标与跳转路径取自常量表 */
+const taskViews = computed(() => props.tasks.map((task) => {
+  const t = props.t.aiChat;
+  const label = task.kind === 'pendingApprovals' ? t.welcomeTaskApprovals(task.count)
+    : task.kind === 'inspectionFailed' ? t.welcomeTaskInspection
+      : t.welcomeTaskFailures(task.count);
+  return {
+    kind: task.kind,
+    label,
+    icon: WELCOME_TASK_ICON[task.kind] ?? 'info-circle',
+    path: WELCOME_TASK_PATH[task.kind] ?? '',
+  };
+}));
 
 /** 「全部能力」折叠状态（默认收起，工具清单不占首屏） */
 const allOpen = ref(false);
 
-/** 已展开的能力域分组 */
+/** 能力搜索关键字 */
+const toolSearch = ref('');
+
+/** 已展开的场景分组 */
 const expandedGroups = ref(new Set<string>());
 
 /**
- * 判断能力域是否展开
- * @param {string} key - 工具名前缀
- * @returns {boolean} 展开返回 true
+ * 判断场景分组是否展开
+ * @param {string} key - 场景标识
+ * @returns {boolean} 搜索时自动展开命中分组
  */
-const isGroupOpen = (key: string): boolean => expandedGroups.value.has(key);
+const isGroupOpen = (key: string): boolean =>
+  Boolean(toolSearch.value.trim()) || expandedGroups.value.has(key);
 
 /**
- * 切换能力域展开状态（一次只展开用户点开的那几个组）
- * @param {string} key - 工具名前缀
+ * 切换场景分组展开状态（一次只展开用户点开的那几个组）
+ * @param {string} key - 场景标识
  * @returns {void}
  */
 const toggleGroup = (key: string): void => {
@@ -190,39 +266,72 @@ const toggleGroup = (key: string): void => {
 };
 
 /**
- * 能力域图标
- * @param {string} key - 工具名前缀
+ * 场景图标
+ * @param {string} key - 场景标识
  * @returns {string} TDesign 图标名
  */
-const groupIcon = (key: string): string => TOOL_GROUP_ICON[key] ?? TOOL_GROUP_DEFAULT_ICON;
+const groupIcon = (key: string): string => WELCOME_SCENARIO_ICON[key] ?? WELCOME_SCENARIO_ICON.other;
+
+/**
+ * 场景名称
+ * @param {string} key - 场景标识
+ * @returns {string} 当前语言下的场景名
+ */
+const groupLabel = (key: string): string => {
+  const t = props.t.aiChat;
+  return key === 'read' ? t.welcomeGroupRead
+    : key === 'write' ? t.welcomeGroupWrite
+      : key === 'execute' ? t.welcomeGroupExecute
+        : t.welcomeGroupOther;
+};
+
+/**
+ * 是否为副作用能力卡
+ * @param {{ icon: string }} cap - 能力卡文案（icon 是稳定标识，不随语言变化）
+ * @returns {boolean} 发送前需 consent / 审批时返回 true
+ */
+const isSideEffect = (cap: { icon: string }): boolean =>
+  WELCOME_SIDE_EFFECT_CAPABILITY_ICONS.includes(cap.icon);
 
 /** 工具说明 → 一句可读能力摘要（纯函数，见 utils/ai-chat/tool-label.ts） */
 const toolLabel = formatToolLabel;
 
 /**
- * 工具按名称前缀分组（query / manage / amap …），组内保持后端返回顺序
- * @description 组名取自工具名本身，不需要额外 i18n 文案；按工具数降序展示主要能力域
+ * 工具按用户场景分组（查数据 / 改配置 / 执行动作 / 其它）
+ * @description props.tools 已由后端按 requiredPermissions 裁剪，天然满足「按权限可见」；
+ *   搜索命中工具名或可读说明，组内把最近使用过的工具排前面，其余保持后端顺序
  */
-const toolGroups = computed<{ key: string; tools: AiToolMeta[] }[]>(() => {
+const toolGroups = computed<{ key: string; label: string; tools: AiToolMeta[] }[]>(() => {
+  const keyword = toolSearch.value.trim().toLowerCase();
+  const recent = readRecentTools();
   const groups = new Map<string, AiToolMeta[]>();
   props.tools.forEach((tool) => {
-    const key = tool.name.split('_')[0] || 'other';
+    if (keyword && ![tool.name, toolLabel(tool)].some((s) => s.toLowerCase().includes(keyword))) return;
+    const key = TOOL_GROUP_SCENARIO[tool.name.split('_')[0]] ?? 'other';
     const arr = groups.get(key) ?? [];
     arr.push(tool);
     groups.set(key, arr);
   });
-  return [...groups.entries()]
-    .map(([key, tools]) => ({ key, tools }))
-    .sort((a, b) => b.tools.length - a.tools.length || a.key.localeCompare(b.key));
+  return WELCOME_SCENARIO_ORDER
+    .filter((key) => groups.has(key))
+    .map((key) => ({
+      key,
+      label: groupLabel(key),
+      tools: (groups.get(key) ?? []).sort((a, b) => {
+        const ai = recent.indexOf(a.name);
+        const bi = recent.indexOf(b.name);
+        return (ai === -1 ? recent.length : ai) - (bi === -1 ? recent.length : bi);
+      }),
+    }));
 });
 
 /**
  * 最近会话裁剪到 2 条
- * @description 卡片栅格已经占用主要空间，这里只露最近 2 条作为"快速接续"入口；
+ * @description 过滤掉 0 条的空会话（刚点过「新对话」留下的占位行），只露最近 2 条有内容的会话；
  *              想看全部走 header 历史会话按钮，避免欢迎页变成第二个会话列表
  */
 const recentConversations = computed<ChatConversationSummary[]>(() => {
-  return props.conversations.slice(0, 2);
+  return props.conversations.filter((c) => c.message_count > 0).slice(0, 2);
 });
 
 /** LLM 是否就绪（health 未拉到时给"乐观"默认值，避免闪一下红） */
@@ -251,13 +360,8 @@ const subtitleText = computed<string>(() => {
   if (!healthy.value) {
     return props.health?.message || aiChat.welcomeStatusError;
   }
-  const capN = String(aiChat.welcomeCapabilities.length);
-  if (props.toolsCount > 0) {
-    return aiChat.welcomeSubtitleReady
-      .replace('{capabilities}', capN)
-      .replace('{tools}', String(props.toolsCount));
-  }
-  return aiChat.welcomeSubtitleReadyNoTools.replace('{capabilities}', capN);
+  // 副标题只做行动引导，不再把「N 项能力」这类系统规模当卖点
+  return props.toolsCount > 0 ? aiChat.welcomeSubtitleReady : aiChat.welcomeSubtitleReadyNoTools;
 });
 
 /**

@@ -73,9 +73,6 @@
             >
               {{ item.installed ? t.skillStore.uninstallBtn : t.skillStore.installBtn }}
             </t-button>
-            <t-button v-if="canEdit()" variant="text" size="small" @click.stop="openEdit(item)">
-              {{ t.common.edit }}
-            </t-button>
           </div>
         </div>
       </div>
@@ -99,6 +96,7 @@
             </t-tag>
           </div>
           <p class="skill-detail__desc">{{ detail.description }}</p>
+          <span class="muted-caption">{{ t.skillStore.changeViaJarvis }}</span>
           <div class="skill-detail__chips">
             <t-tag
               size="small"
@@ -143,37 +141,13 @@
 
         <section class="skill-detail__section min-w-0">
           <div class="skill-detail__label">{{ t.skillStore.fieldContent }}</div>
-          <div class="skill-detail__markdown">
+          <div class="skill-detail__markdown u-drawer-content-scroll">
             <markdown-preview :t="t" :content="detailBody" />
           </div>
         </section>
       </div>
     </form-drawer>
 
-    <form-drawer
-      v-model="editDrawerVisible"
-      :t="t"
-      :header="t.aiSkillDocs.editHeader"
-      :mode="editFormMode"
-      :is-mobile="isMobile"
-      :readonly="!canEdit()"
-      @confirm="submitEdit"
-      @close="closeEdit"
-    >
-      <div class="skill-edit__toolbar">
-        <t-button
-          variant="outline"
-          size="small"
-          theme="primary"
-          :loading="generating"
-          :disabled="generating"
-          @click="aiDraft"
-        >
-          {{ generating ? t.skillStore.aiDrafting : t.skillStore.aiDraftBtn }}
-        </t-button>
-      </div>
-      <auto-form :key="editorKey" v-model="editFormData" :fields="editFormFields" />
-    </form-drawer>
   </page-layout>
 </template>
 
@@ -184,14 +158,12 @@ import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 import MarkdownPreview from '@/components/common/markdown-preview.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
-import AutoForm from '@/components/auto-form/index.vue';
 import { extractSkillDocBody } from '@/utils/ai-chat';
 
 const {
   t,
   pageLoading,
   canEdit,
-  isMobile,
   items,
   installedCount,
   keyword,
@@ -201,12 +173,6 @@ const {
   filteredItems,
   drawerVisible,
   detail,
-  editDrawerVisible,
-  editFormData,
-  editFormFields,
-  generating,
-  editorKey,
-  editFormMode,
   effectLabel,
   statusLabel,
   statusTheme,
@@ -214,10 +180,6 @@ const {
   refreshAll,
   openDetail,
   closeDetail,
-  openEdit,
-  closeEdit,
-  aiDraft,
-  submitEdit,
 } = useSkillStoreModel();
 
 /** 正文只展示「## 用法」及之后的内容：技能名与一句话说明已在头部展示，避免重复 */

@@ -66,7 +66,7 @@ INSERT IGNORE INTO `hp_nav_items` (route_name, path, label_key, label_zh, icon, 
   ('rbac-users', '/rbac/users', 'menu.rbacUsers', '用户管理', 'user', 'rbac', 0, 220, 'rbac:users:view', 0, '给邮箱绑定角色', '[\"query_rbac\",\"manage_rbac\"]', 1),
   ('rbac-permissions', '/rbac/permissions', 'menu.rbacPermissions', '权限列表', 'lock-on', 'rbac', 0, 230, 'rbac:permissions:view', 0, '查看权限码元数据', '[\"query_rbac\"]', 1),
   ('permission-requests', '/rbac/requests', 'menu.permissionRequests', '权限申请', 'user-add', 'rbac', 0, 240, 'rbac:requests:view', 0, '审批用户提交的权限申请单', '[\"query_permission_requests\"]', 1),
-  ('navigation-admin', '/navigation-admin', 'menu.navigationAdmin', '导航数据管理', 'menu', 'operations', 1, 250, 'config:view', 0, '维护侧边栏分组、页面入口与贾维斯页面注册表', '[]', 1);
+  ('navigation-admin', '/navigation-admin', 'menu.navigationAdmin', '导航数据管理', 'menu', 'operations', 1, 250, 'config:view', 0, '只读查看侧边栏分组、页面入口与贾维斯页面注册表的完整详情；新增 / 修改 / 删除统一由贾维斯 manage_navigation 工具经审批完成', '["query_pages","manage_navigation"]', 1);
 
 -- ── AI 记忆管理页入口（幂等补充）──────────────────────────
 INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
@@ -86,3 +86,10 @@ INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`
 -- 「AI 回话分析」原图标与「AI 成本看板」重复，修正存量库（幂等，不覆盖管理页自定义图标）
 UPDATE `hp_nav_items` SET `icon` = 'chat-message'
   WHERE `route_name` = 'ai-chat-admin' AND `icon` = 'chart-bubble';
+
+-- 导航写能力下沉到贾维斯：同步存量库里 navigation-admin 的旧说明（只命中旧措辞，重复执行安全）
+UPDATE `hp_nav_items`
+SET `description` = '只读查看侧边栏分组、页面入口与贾维斯页面注册表的完整详情；新增 / 修改 / 删除统一由贾维斯 manage_navigation 工具经审批完成',
+    `covered_by_tools` = '["query_pages","manage_navigation"]'
+WHERE `route_name` = 'navigation-admin'
+  AND `description` = '维护侧边栏分组、页面入口与贾维斯页面注册表';

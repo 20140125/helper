@@ -88,7 +88,7 @@ DROP TABLE IF EXISTS `hp_trigger_runs`;
 --       避免全库重建把数据库里维护过的文案冲掉；见 sql/i18n/35_i18n_messages.sql
 -- 例外：hp_knowledge_docs 是知识库维护真源（用户文档可在管理页编辑），同样不删除表；
 --       初始化由 38 号种子 SQL 导入：系统文档按种子覆盖、用户文档只补缺失；见 sql/knowledge/38_knowledge_docs.sql
--- 例外：hp_ai_skill_docs 是技能说明书维护真源（Web「技能库」页可编辑正文、安装 / 卸载），同样不删除表；
+-- 例外：hp_ai_skill_docs 是技能说明书维护真源（贾维斯工具经审批改正文、Web「技能库」页装卸），同样不删除表；
 --       48 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失技能，见 sql/ai/48_ai_skill_docs.sql
 -- 例外：hp_ai_skill_dict 是技能表单副作用等级的维护真源（字典文案可在库里改），同样不删除表；
 --       49 号脚本用 CREATE TABLE IF NOT EXISTS + INSERT IGNORE 只补缺失项，见 sql/ai/49_ai_skill_meta.sql
@@ -114,5 +114,7 @@ DROP TABLE IF EXISTS `hp_app_background`;
 --       50 号脚本用 CREATE TABLE IF NOT EXISTS + ON DUPLICATE KEY UPDATE 只补缺失项，见 sql/database/50_database_backup_scripts.sql
 -- 例外：hp_ai_memory_hits 是记忆命中明细（逐轮累积的审计数据），同样不删除表；
 --       50 号脚本用 CREATE TABLE IF NOT EXISTS 建表，由 helper_database.sql / 容器启动补建，见 sql/ai/50_ai_memory_hits.sql
+-- 例外：hp_ai_chat_shares 是会话分享快照（只读链接的数据真源），同样不删除表；
+--       54 号脚本用 CREATE TABLE IF NOT EXISTS 建表，由 helper_database.sql / 容器启动补建，见 sql/ai/54_ai_chat_shares.sql
 -- 说明：hp_env_config 会在初始化时 DROP 重建；新库由 32 号 + 53 号种子写入，
 --       存量库升级由 53 号幂等种子在容器启动时补种，不覆盖配置页已保存的值

@@ -111,7 +111,7 @@ const handleInstall = async (name: string): Promise<ToolResult> => {
     return { ok: false, data: `技能库里没有可安装的技能 "${name}"。可用：${installable}` };
   }
   if (doc.isSystem) {
-    return { ok: false, data: `技能 ${name} 是内置说明书，不支持覆盖安装；请到「技能库」页编辑` };
+    return { ok: false, data: `技能 ${name} 是内置说明书，不支持覆盖安装；改说明 / 正文用 update_skill_doc` };
   }
   if (!doc.enabled) await setAiSkillDocEnabled(name, true);
   await refreshAiSkillDocs();
@@ -131,7 +131,7 @@ const handleUninstall = async (name: string): Promise<ToolResult> => {
   const doc = await getAiSkillDocRow(name);
   if (!doc) return { ok: false, data: `没有找到技能 "${name}"` };
   if (doc.isSystem) {
-    return { ok: false, data: `技能 ${name} 是内置说明书，不允许卸载；可在「技能库」页停用` };
+    return { ok: false, data: `技能 ${name} 是内置说明书，不允许卸载或停用` };
   }
   if (doc.enabled) await setAiSkillDocEnabled(name, false);
   await refreshAiSkillDocs();

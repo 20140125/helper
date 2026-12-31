@@ -37,6 +37,9 @@ import { queryCacheTool } from '@/utils/ai-chat/tools/query-cache-tool';
 import { translateTool } from '@/utils/ai-chat/tools/translate-tool';
 import { loadSkillTool } from '@/utils/ai-chat/tools/load-skill-tool';
 import { skillStoreTool } from '@/utils/ai-chat/tools/skill-store-tool';
+import { updateSkillDocTool } from '@/utils/ai-chat/tools/update-skill-doc-tool';
+import { manageNavigationTool } from '@/utils/ai-chat/tools/manage-navigation-tool';
+import { getAiSkillDocRow } from '@/utils/database/ai-skill-docs';
 import { manageGreetingsTool } from '@/utils/ai-chat/tools/manage-greetings-tool';
 import { applyWrites, parseWrites } from '@/utils/ai-chat/tools/_greetings-write';
 import { buildRerankMessages, parseRerankResult } from '@/utils/ai-chat/tool-rerank';
@@ -54,7 +57,9 @@ import {
   parseSkillFrontmatter,
   initAiSkillDocs,
 } from '@/utils/ai-chat/skill-docs';
-import { APPROVABLE_TOOLS, MUTATION_TOOLS, SIDE_EFFECT_TOOLS } from '@/types/ai-chat';
+import { APPROVABLE_TOOLS, AI_CHAT_ENTRY_SOURCES, MUTATION_TOOLS, SIDE_EFFECT_TOOLS } from '@/types/ai-chat';
+import { summarizeTraces } from '@/utils/ai-chat/trace-stats';
+import { parseTraceRow } from '@/utils/ai-chat/trace-store';
 import type { ChatMessage, ToolContext, ToolImpl, ToolImplementation, ToolResult } from '@/types/ai-chat';
 import type { GreetingItem } from '@/types/greetings';
 
@@ -471,6 +476,127 @@ test('skill-store/安装后进入技能索引，卸载后移除', async () => {
 });
 
 // ──────────────────────────
+// 5d. 技能说明书改正文：审批守卫与防御
+// ──────────────────────────
+
+test('update-skill-doc/必须走审批且审批人需 ai-skill-docs:edit', async () => {
+  const args = { name: 'query_pages', description: '查页面', content: '# query_pages' };
+  const approved: ToolContext = {
+    userEmail: 'test@local', userPermissions: ALL_PERMISSION_CODES, viaApproval: true,
+  };
+  expectFailureWithHint(
+    await invoke(updateSkillDocTool, args), '必须走人工审批',
+  );
+  expectFailureWithHint(
+    await updateSkillDocTool.invoke(args, { ...approved, userPermissions: [] }), 'ai-skill-docs:edit',
+  );
+  expectFailureWithHint(await updateSkillDocTool.invoke({}, approved), 'name 必填');
+  expectFailureWithHint(
+    await updateSkillDocTool.invoke({ ...args, name: 'no_such_skill' }, approved), '不存在',
+  );
+});
+
+test('update-skill-doc/只改两列并刷新快照', async () => {
+  const ctx: ToolContext = {
+    userEmail: 'test@local', userPermissions: ALL_PERMISSION_CODES, viaApproval: true,
+  };
+  const name = 'query_pages';
+  const origin = await getAiSkillDocRow(name);
+  assert.ok(origin, '测试前置：query_pages 说明书应存在');
+  expectFailureWithHint(
+    await updateSkillDocTool.invoke({ name, description: origin.description, content: origin.content }, ctx),
+    '没有变化',
+  );
+  const nextContent = `${origin.content}\n\n<!-- eval: update_skill_doc -->`;
+  try {
+    const written = await updateSkillDocTool.invoke(
+      { name, description: origin.description, content: nextContent }, ctx,
+    );
+    assert.equal(written.ok, true, '审批上下文应能写入');
+    const data = written.data as { name: string; bytes: number };
+    assert.equal(data.name, name);
+    assert.ok(data.bytes > 0, '应回报正文字节数');
+    const row = await getAiSkillDocRow(name);
+    assert.equal(row?.content, nextContent.trim(), '正文应更新');
+    assert.equal(row?.description, origin.description, '一句话说明未被改动');
+    assert.equal(row?.effect, origin.effect, '副作用等级不变');
+    assert.deepEqual(row?.tools, origin.tools, '工具清单不变');
+  } finally {
+    await updateSkillDocTool.invoke(
+      { name, description: origin.description, content: origin.content }, ctx,
+    );
+  }
+});
+
+// ──────────────────────────
+// 5e. 导航写能力下沉到贾维斯：审批守卫与引用校验
+// ──────────────────────────
+
+/** 审批通过的执行上下文（工具自身仍会二次校验 config:edit） */
+const NAV_APPROVED_CTX: ToolContext = {
+  userEmail: 'test@local', userPermissions: ['config:edit'], viaApproval: true,
+};
+
+test('manage-navigation/必须走审批且审批人需 config:edit', async () => {
+  const args = { action: 'update', target: 'item', key: 'ai-cost', inMenu: true };
+  expectFailureWithHint(await invoke(manageNavigationTool, args), '必须走人工审批');
+  expectFailureWithHint(
+    await manageNavigationTool.invoke(args, { ...NAV_APPROVED_CTX, userPermissions: [] }),
+    'config:edit',
+  );
+  expectFailureWithHint(
+    await manageNavigationTool.invoke({ ...args, action: 'nope' }, NAV_APPROVED_CTX), '未知 action',
+  );
+  expectFailureWithHint(
+    await manageNavigationTool.invoke({ ...args, target: 'nope' }, NAV_APPROVED_CTX), '未知 target',
+  );
+  expectFailureWithHint(
+    await manageNavigationTool.invoke({ action: 'update', target: 'item' }, NAV_APPROVED_CTX), 'key 必填',
+  );
+  expectFailureWithHint(
+    await manageNavigationTool.invoke({ action: 'delete', target: 'item', key: 'navigation-admin' }, NAV_APPROVED_CTX),
+    '禁止删除',
+  );
+});
+
+test('manage-navigation/标识与引用校验给可恢复提示', async () => {
+  expectFailureWithHint(
+    await manageNavigationTool.invoke({ action: 'update', target: 'group', key: 'no_such_group' }, NAV_APPROVED_CTX),
+    '标识不存在',
+  );
+  expectFailureWithHint(
+    await manageNavigationTool.invoke({ action: 'create', target: 'group', key: 'features', labelKey: 'x' }, NAV_APPROVED_CTX),
+    '标识已存在',
+  );
+  expectFailureWithHint(
+    await manageNavigationTool.invoke({
+      action: 'create', target: 'item', key: 'eval_nav_page', path: '/eval-nav-page',
+      labelKey: 'menu.evalNavPage', groupKey: 'no_such_group',
+    }, NAV_APPROVED_CTX),
+    '菜单分组不存在',
+  );
+  expectFailureWithHint(
+    await manageNavigationTool.invoke({
+      action: 'create', target: 'item', key: 'eval_nav_page', path: '/eval-nav-page',
+      labelKey: 'menu.evalNavPage', permissionCode: 'no-such:permission',
+    }, NAV_APPROVED_CTX),
+    '权限码不存在',
+  );
+});
+
+test('manage-navigation/登记 mutation 说明书与审批清单', () => {
+  const record = getToolRecord('manage_navigation');
+  assert.equal(findSkillDocByTool('manage_navigation')?.effect, 'mutation', '应登记为 mutation 说明书');
+  assert.ok(record?.description.includes('审批'), '说明应写清审批边界');
+  assert.deepEqual(record?.requiredPermissions, ['config:edit']);
+  assert.ok(MUTATION_TOOLS.includes('manage_navigation'), '严格模式应自动建单');
+  assert.ok(SIDE_EFFECT_TOOLS.includes('manage_navigation'), '应串行执行');
+  assert.ok(APPROVABLE_TOOLS.includes('manage_navigation'), '应允许显式挂审批');
+  const schema = getToolSchema('manage_navigation');
+  assert.deepEqual(schema?.required, ['action', 'target', 'key']);
+});
+
+// ──────────────────────────
 // 6. 项目结构与源码（让贾维斯看懂这个项目）
 // ──────────────────────────
 
@@ -799,6 +925,22 @@ test('manage_greetings/非法入参与整批演算失败都给可恢复提示', 
   const applied = applyWrites(greetingFixture(), parsed.value.writes);
   assert.equal(applied.ok, false);
   if (!applied.ok) expectFailureWithHint(applied.result, '条目不存在');
+});
+
+test('trace-stats/入口来源白名单与 by_source 聚合', () => {
+  assert.deepEqual(AI_CHAT_ENTRY_SOURCES, ['input', 'capability_card', 'quick_example']);
+  const rows = [
+    { source: 'capability_card', error: '', started_at: 0, model: 'glm', steps: [] },
+    { source: 'capability_card', error: 'boom', started_at: 0, model: 'glm', steps: [] },
+    { source: '', error: '', started_at: 0, model: 'glm', steps: [] },
+  ];
+  const parsed = rows.map((row) => parseTraceRow(row as never));
+  assert.equal(parsed[2].source, '', '历史行没有 source 列时应回落空串');
+  const summary = summarizeTraces(parsed as never);
+  assert.deepEqual(summary.by_source, [
+    { source: 'capability_card', runs: 2, errors: 1 },
+    { source: 'unknown', runs: 1, errors: 0 },
+  ]);
 });
 
 test('request_approval/审批工具清单由 APPROVABLE_TOOLS 派生', () => {

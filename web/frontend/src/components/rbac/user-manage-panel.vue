@@ -18,6 +18,7 @@
         :title="user.email"
         :locked="user.isSuperAdmin"
         :locked-text="t.rbac.superAdminLocked"
+        @click="$emit('viewUser', user)"
       >
         <template #avatar>{{ user.email.charAt(0).toUpperCase() }}</template>
 
@@ -42,24 +43,14 @@
             <t-icon name="time" size="14px" />
             <span>{{ t.rbac.userLastLogin(lastLoginText(user.lastLoginAt)) }}</span>
           </div>
+
+          <!-- 卡片外层直接展示角色权限覆盖率，不必点开详情抽屉才知道权限多寡 -->
+          <permission-progress
+            :count="rolePermissionCount(user.roleId)"
+            :total="allPermissions.length"
+          />
         </template>
 
-        <template #actions>
-          <div class="entity-card__action" :title="canEditUser(user) ? '' : t.menu.forbidden">
-            <t-button
-              variant="outline"
-              theme="primary"
-              size="small"
-              block
-              :disabled="!canEditUser(user)"
-              :aria-label="`${t.rbac.editUserRole} - ${user.email}`"
-              @click="$emit('editUserRole', user)"
-            >
-              <template #icon><t-icon name="edit" /></template>
-              {{ t.rbac.editUserRole }}
-            </t-button>
-          </div>
-        </template>
       </entity-card-layout>
     </div>
   </card-panel>
@@ -68,7 +59,8 @@
 <script setup lang="ts">
 import EntityCardLayout from '@/components/common/entity-card-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
-import type { UserInfo } from '@/types/rbac';
+import PermissionProgress from '@/components/rbac/permission-progress.vue';
+import type { RoleConfig, UserInfo } from '@/types/rbac';
 import type { Locale } from '@/types/locale';
 
 const props = defineProps<{
@@ -76,27 +68,26 @@ const props = defineProps<{
   t: Locale;
   /** 用户列表 */
   users: UserInfo[];
-  /** 当前用户是否为超管 */
-  isSuperAdmin: boolean;
-  /** 是否允许编辑 */
-  canEdit: boolean;
+  /** 角色列表（用于取用户所属角色的权限数量） */
+  roles: RoleConfig[];
+  /** 全量权限码列表（用于计算权限覆盖率） */
+  allPermissions: string[];
   /** 通过 roleId 取角色显示名 */
   getRoleName: (roleId: string) => string;
 }>();
 
 defineEmits<{
-  /** 编辑用户角色，参数为目标用户 */
-  (e: 'editUserRole', user: UserInfo): void;
+  /** 点击用户卡片查看详情，参数为目标用户 */
+  (e: 'viewUser', user: UserInfo): void;
 }>();
 
 /**
- * 是否可修改该用户角色
- * @param {UserInfo} user - 目标用户
- * @returns {boolean} 需同时具备超管身份与编辑权限，且目标不是系统超管
- * @description 系统超管的角色由后端锁定，任何账号都不可修改
+ * 用户所属角色的权限数量，角色未登记时按 0 处理
+ * @param {string} roleId - 角色 ID
+ * @returns {number} 权限数量
  */
-const canEditUser = (user: UserInfo): boolean =>
-  props.isSuperAdmin && props.canEdit && !user.isSuperAdmin;
+const rolePermissionCount = (roleId: string): number =>
+  props.roles.find((r) => r.id === roleId)?.permissions.length ?? 0;
 
 /**
  * 取邮箱本地部分（@ 之前），在卡片主标题中突出显示

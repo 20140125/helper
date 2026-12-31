@@ -18,6 +18,7 @@ import AiCost from '@/views/ai-cost.vue';
 import AiChatAdmin from '@/views/ai-chat-admin.vue';
 import AiModels from '@/views/ai-models.vue';
 import Knowledge from '@/views/knowledge.vue';
+import AiChatShare from '@/views/ai-chat-share.vue';
 import SkillStore from '@/views/skill-store.vue';
 import AiMemory from '@/views/ai-memory.vue';
 import AiPersona from '@/views/ai-persona.vue';
@@ -271,6 +272,13 @@ const router = createRouter({
       name: 'auto-form-playground',
       component: AutoFormPlayground,
       meta: { label: 'menu.playground', icon: 'form', inMenu: false, menuGroup: 'devtools' } satisfies RouteMeta,
+    },
+    // 贾维斯分享快照只读页：不在菜单中，凭随机 token 直连，无需页面权限码
+    {
+      path: '/share/:token',
+      name: 'ai-chat-share',
+      component: AiChatShare,
+      meta: { label: 'menu.aiChatShare', inMenu: false } satisfies RouteMeta,
     },
     // ---- 权限管理 ----
     {

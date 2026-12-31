@@ -10,6 +10,7 @@ import { appendMessage } from './conversation-store';
 import { getUserPermissionsByEmail } from '@/utils/rbac';
 import { isAdminEmail } from '@/utils/auth';
 import { readEnvFile } from '@/utils/env';
+import { pushToUser } from '@/utils/realtime';
 
 /**
  * 副作用操作审批单
@@ -196,7 +197,8 @@ export const deleteFailedApproval = async (id: string): Promise<'ok' | 'not_foun
  * @returns {Promise<boolean>} 是否真的回写成功（没有会话 ID 或会话不存在返回 false）
  * @description 审批是异步的：发起人建完单就离开对话，审批人稍后在 /approvals 拍板。
  *   没有回传的话发起人完全不知道结果，只会反复重试。这里往发起人的那条会话里
- *   追加一条 assistant 消息，他下次打开对话就能看到结论。
+ *   追加一条 assistant 消息作为持久化兜底，并走全局 SSE 推一条 approval 事件，
+ *   在线的发起人当场就能看到结论；离线时下次打开对话仍能看到。
  */
 export const notifyApprovalResult = async (
   request: Pick<ApprovalRequest, 'user' | 'conversation_id' | 'id' | 'tool'>,
@@ -215,9 +217,20 @@ export const notifyApprovalResult = async (
   if (status !== 'executed') lines.push('', '如需继续，请在本对话重新发起。');
 
   try {
-    await appendMessage(request.user, request.conversation_id, {
+    const conv = await appendMessage(request.user, request.conversation_id, {
       role: 'assistant',
       content: lines.join('\n'),
+    });
+    // 会话已被删除时没有可刷新的会话，不推事件，避免前端拉详情报错
+    if (!conv) return false;
+    // 只推给发起人：审批单含工具参数，不向其它在线用户广播
+    pushToUser(request.user, 'approval', {
+      id: request.id,
+      conversationId: request.conversation_id,
+      tool: request.tool,
+      status,
+      decidedBy,
+      result: result ?? '',
     });
     return true;
   } catch {

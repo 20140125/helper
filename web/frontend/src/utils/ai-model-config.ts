@@ -1,4 +1,4 @@
-import { MODEL_ID_PATTERN } from '@/constants/ai-model-config';
+import { MODEL_ID_PATTERN, MODEL_KEY_SEPARATOR } from '@/constants/ai-model-config';
 import type { AiModelEntry, AiModelPricing, RemoteModelOption } from '@/types/ai-model-config';
 
 /**
@@ -23,6 +23,17 @@ export const createAiModelFormDefault = (): Record<string, unknown> => ({
  * @returns {boolean} 合法返回 true
  */
 export const isAiModelIdValid = (id: string): boolean => MODEL_ID_PATTERN.test(id);
+
+/**
+ * 把模型选择键还原成可展示的真实模型 ID
+ * @param {string} key - 形如 `组ID::模型ID` 的选择键或旧版纯模型 ID
+ * @returns {string} 上游真实模型 ID
+ * @description 下拉未命中选项时（旧值、模型被删）避免把组 ID 前缀显示给用户
+ */
+export const displayModelId = (key: string): string => {
+  const index = String(key ?? '').indexOf(MODEL_KEY_SEPARATOR);
+  return index <= 0 ? String(key ?? '') : String(key).slice(index + MODEL_KEY_SEPARATOR.length);
+};
 
 /**
  * 把接口给出的创建时间格式化为年月

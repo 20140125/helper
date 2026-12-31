@@ -17,8 +17,8 @@ const INSERT_SQL = [
   'INSERT INTO hp_ai_run_traces',
   '(run_id, `user`, conversation_id, model, started_at, ended_at, duration_ms, iterations,',
   ' prompt_tokens, completion_tokens, total_tokens, tool_calls, tool_failures,',
-  ' planning_enabled, reflections, cost_cny, error, steps)',
-  'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  ' planning_enabled, reflections, cost_cny, error, steps, source)',
+  'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
 ].join(' ');
 
 /** 尚未完成的写入，供进程退出前排空 */
@@ -68,6 +68,7 @@ export const appendRunTrace = (trace: AgentRunTrace): void => {
     trace.cost_cny ?? 0,
     trace.error ?? '',
     JSON.stringify(trace.steps ?? []),
+    trace.source ?? '',
   ];
 
   let task: Promise<void>;
@@ -124,6 +125,7 @@ export const parseTraceRow = (row: RowDataPacket): AgentRunTrace => {
     cost_cny: Number(row.cost_cny),
     error: String(row.error ?? ''),
     steps,
+    source: String(row.source ?? ''),
   };
 };
 

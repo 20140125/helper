@@ -2,8 +2,6 @@ import { BaseService } from './base-service';
 import type {
   ApiCategoryListResponse,
   ApiItemListResponse,
-  ApiItemResponse,
-  ApiItem,
   ApiExecuteRequest,
   ApiExecuteResponse,
 } from '@/types/api-management';
@@ -14,7 +12,7 @@ import type {
 
 /**
  * API 管理服务类
- * @description 封装 API 条目及执行相关的接口，提供分类查询、API 条目增删改查以及服务端代理执行能力
+ * @description 封装 API 条目的只读查询以及服务端代理执行能力
  */
 export class ApiManagementService extends BaseService {
   // ==============================
@@ -24,7 +22,7 @@ export class ApiManagementService extends BaseService {
   /**
    * 获取所有接口分类
    * @returns {Promise<ApiCategoryListResponse>} 分类列表响应
-   * @description 只读接口，用于 API 条目表单中的分类下拉选择
+   * @description 只读接口，用于分类下拉选择
    * @example
    * const service = new ApiManagementService();
    * const result = await service.fetchCategories();
@@ -52,64 +50,6 @@ export class ApiManagementService extends BaseService {
     return this.get<ApiItemListResponse>('/api-management/items', {
       params: category_id ? { category_id } : undefined,
     });
-  };
-
-  /**
-   * 创建 API 条目
-   * @param {Partial<ApiItem>} payload - API 条目创建参数
-   * @returns {Promise<ApiItemResponse>} 创建后的 API 条目响应
-   * @description 向服务端提交新的 API 条目数据并落库
-   * @example
-   * const service = new ApiManagementService();
-   * const result = await service.createItem({ name: '测试接口', url: '/test' });
-   * console.log('创建成功:', result.item);
-   */
-  createItem = async (payload: Partial<ApiItem>): Promise<ApiItemResponse> => {
-    return this.post<ApiItemResponse>('/api-management/items', payload);
-  };
-
-  /**
-   * 更新 API 条目
-   * @param {string} id - API 条目 ID
-   * @param {Partial<ApiItem>} payload - API 条目更新参数
-   * @returns {Promise<ApiItemResponse>} 更新后的 API 条目响应
-   * @description 根据 ID 更新指定 API 条目的数据
-   * @example
-   * const service = new ApiManagementService();
-   * const result = await service.updateItem('item-456', { name: '更新后的接口名称' });
-   * console.log('更新成功:', result.item);
-   */
-  updateItem = async (id: string, payload: Partial<ApiItem>): Promise<ApiItemResponse> => {
-    return this.put<ApiItemResponse>(`/api-management/items/${id}`, payload);
-  };
-
-  /**
-   * AI 生成接口使用说明并写回数据库
-   * @param {string} id - API 条目 item_key
-   * @param {boolean} overwrite - 是否覆盖已有文档
-   * @returns {Promise<ApiItemResponse>} 更新后的 API 条目响应
-   * @description 调用后端 LLM 生成 Markdown，并直接更新 hp_api_items.doc_markdown
-   */
-  generateItemDoc = async (id: string, overwrite = false): Promise<ApiItemResponse> => {
-    return this.post<ApiItemResponse>(
-      `/api-management/items/${id}/generate-doc`,
-      { overwrite },
-      { timeout: 120000 },
-    );
-  };
-
-  /**
-   * 删除 API 条目
-   * @param {string} id - API 条目 ID
-   * @returns {Promise<ApiItemResponse>} 删除操作响应
-   * @description 根据 ID 删除指定 API 条目
-   * @example
-   * const service = new ApiManagementService();
-   * const result = await service.deleteItem('item-789');
-   * console.log('删除成功:', result);
-   */
-  deleteItem = async (id: string): Promise<ApiItemResponse> => {
-    return this.del<ApiItemResponse>(`/api-management/items/${id}`);
   };
 
   // ==============================

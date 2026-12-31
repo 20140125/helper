@@ -52,10 +52,16 @@ import {
   upsertAiChatSkin,
   handleSkinBackgroundUpload,
   isValidAiChatSkinKey,
+  AI_CHAT_SHARE_MAX_CONTENT_CHARS,
+  AI_CHAT_SHARE_MAX_TITLE_CHARS,
+  isSafeAiChatShareToken,
+  createAiChatShare,
+  readAiChatShare,
   validateAiChatSkinPresetBody,
   normalizeAiChatSkinPresetVars,
   listAiChatSkinPresets,
   upsertAiChatSkinPreset,
+  parseModelKey,
 } from './utils';
 import {
   DEFAULT_IMAGE_QUESTION,
@@ -63,6 +69,7 @@ import {
   MAX_IMAGES_PER_MESSAGE,
   LLM_CONTEXT_MESSAGE_LIMIT,
   CHAT_HISTORY_PAGE_SIZE,
+  AI_CHAT_ENTRY_SOURCES,
 } from '@/types/ai-chat';
 import type {
   AgentRunTrace,
@@ -282,6 +289,9 @@ router.post('/conversations/:id/fork', async (req: Request, res: Response) => {
 /**
  * AI Chat 配置健康检查
  * @route GET /health
+ * @description 前端每次打开贾维斯抽屉会额外带 ?impression=1 调一次本接口作为曝光标记，
+ *   由全局 accessLogMiddleware 把含 query 的 url 写入 hp_run_logs.context；
+ *   响应与健康判定完全不感知该参数，不新增接口与表
  */
 router.get('/health', async (_req: Request, res: Response) => {
   const err = await validateLlmConfig();
@@ -720,7 +730,7 @@ const pumpAgentEventsToSse = async (
  */
 const parseSendBody = (
   req: Request,
-): { ok: true; body: { conversation_id?: string; message: string; enable_tools: boolean; enable_web_search: boolean; enable_planning: boolean; pinned_skill: string; model?: string; images: string[] } }
+): { ok: true; body: { conversation_id?: string; message: string; enable_tools: boolean; enable_web_search: boolean; enable_planning: boolean; pinned_skill: string; model?: string; source: string; images: string[] } }
   | { ok: false; message: string } => {
   const {
     conversation_id: convId,
@@ -732,8 +742,13 @@ const parseSendBody = (
     // 用户在输入框显式选择的技能；空串 / 未注册的值一律按「AI 自行判断」处理
     pinned_skill = '',
     model,
+    source: rawSource,
     images: rawImages,
   } = (req.body ?? {}) as SendMessageBody;
+
+  // 入口来源只接受白名单值，其余（含未传）按手输处理，避免外部写入任意字符串污染统计
+  const rawEntry = typeof rawSource === 'string' ? rawSource.trim() : '';
+  const source = AI_CHAT_ENTRY_SOURCES.includes(rawEntry) ? rawEntry : 'input';
 
   // 只接受 data:image/...;base64 形式的图片，其余（含外链）一律丢弃，避免 SSRF 与超限
   const allImages = sanitizeImageDataUrls(rawImages);
@@ -760,6 +775,7 @@ const parseSendBody = (
       enable_planning: Boolean(enable_planning),
       pinned_skill: String(pinned_skill ?? '').trim(),
       model,
+      source,
       images,
     },
   };
@@ -780,7 +796,7 @@ router.post('/send', async (req: Request, res: Response) => {
   if (!parsed.ok) {
     return returnResponse(res, ErrorCode.BAD_REQUEST, {}, parsed.message);
   }
-  const { conversation_id: convId, message, enable_tools, enable_web_search, enable_planning, pinned_skill, images } = parsed.body;
+  const { conversation_id: convId, message, enable_tools, enable_web_search, enable_planning, pinned_skill, source, images } = parsed.body;
 
   // 上传了图片但当前模型不支持看图 → 自动切到配置里首个支持看图的模型，并告知前端
   let model = parsed.body.model;
@@ -919,7 +935,7 @@ router.post('/send', async (req: Request, res: Response) => {
 
   // 模型被自动切换时给用户一个可见提示（前端以过程提示形式展示在气泡内）
   if (visionSwitched) {
-    writeSse(res, 'notice', { message: `当前模型不支持看图，已自动切换为 ${model}` });
+    writeSse(res, 'notice', { message: `当前模型不支持看图，已自动切换为 ${parseModelKey(model).modelId}` });
   }
 
   // 6) 跑 Agent Loop，按事件转发到 SSE
@@ -951,6 +967,7 @@ router.post('/send', async (req: Request, res: Response) => {
     }
     // 8) Trace 落盘：成本 / 延迟 / 工具失败率的可观测数据源（失败不影响响应）
     if (trace) {
+      trace.source = source;
       appendRunTrace(trace);
     }
     // 9) 长期记忆沉淀：异步执行，不阻塞本次响应；失败只记日志
@@ -1082,6 +1099,64 @@ router.put('/skin', async (req: Request, res: Response) => {
  */
 router.post('/skin/background', (req: Request, res: Response) => {
   handleSkinBackgroundUpload(req, res);
+});
+
+// ──────────────────────────
+// 会话分享快照
+// ──────────────────────────
+
+/**
+ * 生成会话分享快照
+ * @route POST /shares
+ * @description 正文由前端导出为 Markdown 后提交，后端只做长度校验与快照落库；
+ *   返回随机 token 与站内只读页地址，链接需登录态但不受页面权限码限制
+ */
+router.post('/shares', async (req: Request, res: Response) => {
+  const { email } = getUser(req);
+  if (!email) {
+    return returnResponse(res, ErrorCode.UNAUTHORIZED, {}, '未识别到用户身份');
+  }
+  const body = (req.body ?? {}) as { title?: unknown; content?: unknown };
+  const title = typeof body.title === 'string' ? body.title.trim().slice(0, AI_CHAT_SHARE_MAX_TITLE_CHARS) : '';
+  const content = typeof body.content === 'string' ? body.content.trim() : '';
+  if (!content) {
+    return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '分享内容不能为空');
+  }
+  if (content.length > AI_CHAT_SHARE_MAX_CONTENT_CHARS) {
+    return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '分享内容超过 20 万字符限制');
+  }
+  try {
+    const share = await createAiChatShare(email, title, content);
+    return returnResponse(res, ErrorCode.SUCCESS, {
+      token: share.token,
+      url: `/share/${share.token}`,
+      expires_at: share.expires_at,
+    }, '');
+  } catch (err) {
+    console.error('[ai-chat-share] 生成分享快照失败：', err);
+    return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, '生成分享链接失败，请稍后重试');
+  }
+});
+
+/**
+ * 读取会话分享快照
+ * @route GET /shares/:token
+ * @description token 为 32 位小写十六进制；过期或不存在的快照统一返回 404
+ */
+router.get('/shares/:token', async (req: Request, res: Response) => {
+  if (!isSafeAiChatShareToken(req.params.token)) {
+    return returnResponse(res, ErrorCode.NOT_FOUND, {}, '分享链接不存在或已过期');
+  }
+  try {
+    const share = await readAiChatShare(req.params.token);
+    if (!share) {
+      return returnResponse(res, ErrorCode.NOT_FOUND, {}, '分享链接不存在或已过期');
+    }
+    return returnResponse(res, ErrorCode.SUCCESS, { share }, '');
+  } catch (err) {
+    console.error('[ai-chat-share] 读取分享快照失败：', err);
+    return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, '读取分享内容失败，请稍后重试');
+  }
 });
 
 export default router;

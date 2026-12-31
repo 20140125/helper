@@ -48,6 +48,13 @@
         @contact-support="goHumanSupport"
       />
     </form-drawer>
+
+    <!-- 分享对话框：复制 Markdown / 下载 .md / 生成站内只读链接 -->
+    <chat-share-dialog
+      v-model:visible="shareDialogVisible"
+      :model="model"
+      :t="t"
+    />
   </template>
 </template>
 
@@ -56,6 +63,7 @@ import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import ChatTriggerButton from '@/components/ai-chat/chat-trigger-button.vue';
 import ChatDrawerHeader from '@/components/ai-chat/chat-drawer-header.vue';
+import ChatShareDialog from '@/components/ai-chat/chat-share-dialog.vue';
 import AiChatPanel from '@/components/ai-chat/ai-chat-panel.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
 import { useAiChatModel } from '@/models/ai-chat-model';
@@ -89,6 +97,7 @@ const {
   conversations,
   currentConversationId,
   streaming,
+  shareDialogVisible,
   createNewConversation,
   selectConversation,
   removeConversation,

@@ -3,7 +3,9 @@ import { consumeSseStream, isClientAbort } from '@/utils/ai-chat';
 import { BaseService } from './base-service';
 import type {
   AiChatHealthResponse,
+  AiChatShareResponse,
   AiChatToolsResponse,
+  CreateAiChatShareResponse,
   ApprovalActionResponse,
   ApprovalsResponse,
   ChatConversation,
@@ -37,8 +39,10 @@ export class AiChatService extends BaseService {
    * const result = await service.fetchHealth();
    * if (!result.data.healthy) console.warn(result.data.message);
    */
-  fetchHealth = async (): Promise<AiChatHealthResponse> => {
-    return this.get<AiChatHealthResponse>('/ai-chat/health');
+  fetchHealth = async (impression: boolean = false): Promise<AiChatHealthResponse> => {
+    // impression=1 只作为「抽屉曝光」标记，由全局访问日志落到 hp_run_logs.context.url，
+    // 不新增接口与表；健康状态本身完全不受影响
+    return this.get<AiChatHealthResponse>('/ai-chat/health', impression ? { params: { impression: 1 } } : undefined);
   };
 
   /**
@@ -156,6 +160,37 @@ export class AiChatService extends BaseService {
       `/ai-chat/conversations/${encodeURIComponent(id)}/fork`,
       { at },
     );
+  };
+
+  // ==============================
+  // 会话分享快照
+  // ==============================
+
+  /**
+   * 生成会话分享快照
+   * @param {string} title - 会话标题
+   * @param {string} content - 导出的 Markdown 全文
+   * @returns {Promise<CreateAiChatShareResponse>} token 与站内只读页地址
+   * @description 正文是分享时刻的快照，后续会话变化不会同步到链接
+   * @example
+   * const res = await service.createShare('系统排查', '# 系统排查\n...');
+   * console.log(res.data.url);
+   */
+  createShare = async (title: string, content: string): Promise<CreateAiChatShareResponse> => {
+    return this.post<CreateAiChatShareResponse>('/ai-chat/shares', { title, content });
+  };
+
+  /**
+   * 读取会话分享快照
+   * @param {string} token - 分享 token
+   * @returns {Promise<AiChatShareResponse>} 快照详情
+   * @description 过期或不存在的 token 由后端返回 404，前端展示空态
+   * @example
+   * const res = await service.fetchShare('a1b2...');
+   * console.log(res.data.share.title);
+   */
+  fetchShare = async (token: string): Promise<AiChatShareResponse> => {
+    return this.get<AiChatShareResponse>(`/ai-chat/shares/${encodeURIComponent(token)}`);
   };
 
   // ==============================

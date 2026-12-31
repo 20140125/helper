@@ -1,13 +1,14 @@
 import { ref, type Ref } from 'vue';
 import { defineStore } from 'pinia';
-import type { ChatEventPayload, UserMessage } from '@/types/messages';
+import type { ApprovalEventPayload, ChatEventPayload, UserMessage } from '@/types/messages';
+import type { ApprovalStatus } from '@/types/ai-chat';
 
 /** SSE 事件队列保留上限，防止极端情况下数组无界增长 */
 const MAX_EVENT_QUEUE = 200;
 
 /**
  * 全局实时消息状态
- * @description 登录后建立一条 SSE 长连接，任何页面都能实时收到公告、规则提醒与聊天消息；
+ * @description 登录后建立一条 SSE 长连接，任何页面都能实时收到公告、规则提醒、聊天消息与审批结果；
  *   EventSource 自动携带同源 Cookie 中的 JWT，并在断线后自动重连。
  *   聊天事件用「序号 + drain」投递：页面一次取走整批事件，避免只消费最后一条或数组无限增长。
  */
@@ -28,6 +29,10 @@ export const useRealtimeStore = defineStore('realtime', () => {
   const announcementSeq = ref(0);
   /** 最近一条新公告的标题 */
   const lastAnnouncement = ref('');
+  /** 审批结果到达序号：贾维斯会话与审批列表据此当场刷新 */
+  const approvalSeq = ref(0);
+  /** 最近一条审批结果事件 */
+  const lastApproval = ref<ApprovalEventPayload | null>(null);
   /** 待页面消费的聊天事件队列 */
   const chatEvents = ref<ChatEventPayload[]>([]);
   /** 人工客服请求（客服侧） */
@@ -142,6 +147,19 @@ export const useRealtimeStore = defineStore('realtime', () => {
       lastAnnouncement.value = String(data.title ?? '');
       announcementSeq.value += 1;
     });
+    source.addEventListener('approval', (event) => {
+      const data = parseEvent((event as MessageEvent<string>).data);
+      if (!data) return;
+      lastApproval.value = {
+        id: String(data.id ?? ''),
+        conversationId: String(data.conversationId ?? ''),
+        tool: String(data.tool ?? ''),
+        status: String(data.status ?? 'failed') as ApprovalStatus,
+        decidedBy: String(data.decidedBy ?? ''),
+        result: String(data.result ?? ''),
+      };
+      approvalSeq.value += 1;
+    });
     source.addEventListener('chat', (event) => {
       const data = parseEvent((event as MessageEvent<string>).data);
       if (!data) return;
@@ -209,11 +227,13 @@ export const useRealtimeStore = defineStore('realtime', () => {
     supportClosed.value = null;
     announcementSeq.value = 0;
     lastAnnouncement.value = '';
+    approvalSeq.value = 0;
+    lastApproval.value = null;
   };
 
   return {
     connected, chatEventSeq, reconnectSeq, unread, chatUnread, messages, chatEvents,
-    announcementSeq, lastAnnouncement,
+    announcementSeq, lastAnnouncement, approvalSeq, lastApproval,
     supportRequests, supportStatus, supportMessages, supportAssigned, supportClosed,
     setUnread, drainChatEvents, connect, disconnect,
   };

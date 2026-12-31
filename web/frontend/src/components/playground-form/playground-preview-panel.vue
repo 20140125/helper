@@ -12,10 +12,6 @@
           <template #icon><t-icon name="refresh" /></template>
           {{ t.playground.btnReset }}
         </t-button>
-        <t-button size="large" theme="primary" @click="$emit('submit-form')">
-          <template #icon><t-icon name="check-circle" /></template>
-          {{ t.playground.btnSubmit }}
-        </t-button>
       </div>
     </template>
 
@@ -35,7 +31,6 @@
       <auto-form
         v-else
         :key="activeTemplateIndex"
-        :ref="setAutoFormRef"
         v-model="localFormData"
         :fields="parsedFields"
         :label-align="labelAlign"
@@ -104,24 +99,13 @@ defineProps<{
   permissionSelection: PermissionSelection;
 }>();
 
-const emit = defineEmits<{
+defineEmits<{
   /** 重置表单 */
   (e: 'reset-form'): void;
-  /** 提交表单 */
-  (e: 'submit-form'): void;
-  /** 设置 AutoForm 组件实例引用 */
-  (e: 'set-auto-form-ref', el: unknown): void;
 }>();
 
 /** 表单数据（v-model:formData，Vue 3.4+ defineModel 语法糖） */
 const localFormData = defineModel<Record<string, unknown>>('formData', { required: true });
-
-/**
- * 设置 AutoForm 组件实例引用
- */
-const setAutoFormRef = (el: unknown): void => {
-  emit('set-auto-form-ref', el);
-};
 </script>
 
 <style scoped>

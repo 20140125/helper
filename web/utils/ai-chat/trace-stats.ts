@@ -1,20 +1,24 @@
-import { readAiModelGroups } from '@/utils/ai-model-config';
+import { parseModelKey, readAiModelGroups } from '@/utils/ai-model-config';
 import {
   type AgentRunTrace,
   type TraceDayBucket,
   type TraceModelBucket,
+  type TraceSourceBucket,
   type TraceSummary,
   type TraceToolBucket,
 } from '@/types/ai-chat';
 
 /**
  * 读取模型单价表（元 / 百万 token）
+ * @param {string} [groupId] - 模型所属配置组 ID（选择键携带时只取该组单价）
  * @returns {Promise<Record<string, { prompt: number; completion: number }>>} 按模型 ID 索引的单价
  * @description 代码中不再内置任何模型单价：唯一来源是「系统配置 → AI 模型与记忆」里每个配置组的
  *   「模型单价表」，形如 {"glm-4.6":{"prompt":2,"completion":6}}；全局 .env 的旧配置作为兼容底表，
- *   同型号以配置组为准。只接受非负有限数值，脏数据与解析失败一律忽略，未配置的模型按 0（免费）计。
+ *   同型号以配置组为准。带组 ID 时只合并该组单价，避免不同平台同名模型互相覆盖；
+ *   旧版纯模型 ID 仍合并全部组（兼容历史 trace）。只接受非负有限数值，脏数据与解析失败一律忽略，
+ *   未配置的模型按 0（免费）计。
  */
-const readCustomPricing = async (): Promise<Record<string, { prompt: number; completion: number }>> => {
+const readCustomPricing = async (groupId?: string): Promise<Record<string, { prompt: number; completion: number }>> => {
   const merged: Record<string, { prompt: number; completion: number }> = {};
   /**
    * 合并一份单价表
@@ -41,19 +45,23 @@ const readCustomPricing = async (): Promise<Record<string, { prompt: number; com
       // 旧全局配置损坏时忽略，不影响配置组单价
     }
   }
-  (await readAiModelGroups()).forEach((group) => assignPricing(group.pricing ?? {}));
+  const groups = await readAiModelGroups();
+  (groupId ? groups.filter((g) => g.id === groupId) : groups)
+    .forEach((group) => assignPricing(group.pricing ?? {}));
   return merged;
 };
 
 /**
  * 估算一次调用的 token 成本（元）
- * @param {string} model - 模型 ID
+ * @param {string} model - 模型选择键或旧版纯模型 ID
  * @param {number} promptTokens - 提示 token 数
  * @param {number} completionTokens - 补全 token 数
  * @returns {Promise<number>} 估算成本（元，保留 6 位小数）；未在配置里填写单价的模型按 0（免费）计
+ * @description 选择键带组 ID 时按该组单价计算，保证不同平台的同名模型各算各的钱
  */
 export const estimateCost = async (model: string, promptTokens: number, completionTokens: number): Promise<number> => {
-  const pricing = (await readCustomPricing())[model];
+  const { modelId, groupId } = parseModelKey(model);
+  const pricing = (await readCustomPricing(groupId))[modelId];
   if (!pricing) return 0;
   const cost = (promptTokens / 1_000_000) * pricing.prompt + (completionTokens / 1_000_000) * pricing.completion;
   return Number(cost.toFixed(6));
@@ -90,6 +98,7 @@ export const summarizeTraces = (traces: AgentRunTrace[]): TraceSummary => {
   const dayMap = new Map<string, TraceDayBucket>();
   const modelMap = new Map<string, { runs: number; total_tokens: number; cost_cny: number; durations: number[] }>();
   const toolMap = new Map<string, { calls: number; failures: number; total_ms: number }>();
+  const sourceMap = new Map<string, { runs: number; errors: number }>();
   const durations: number[] = [];
 
   let promptTokens = 0;
@@ -124,6 +133,13 @@ export const summarizeTraces = (traces: AgentRunTrace[]): TraceSummary => {
     model.durations.push(trace.duration_ms);
     modelMap.set(modelKey, model);
 
+    // 按入口来源（历史 trace 无 source 列值，归入 unknown，避免看板出现空行）
+    const sourceKey = trace.source || 'unknown';
+    const source = sourceMap.get(sourceKey) ?? { runs: 0, errors: 0 };
+    source.runs += 1;
+    source.errors += trace.error ? 1 : 0;
+    sourceMap.set(sourceKey, source);
+
     // 按工具（同理：name 缺失归入 unknown，而不是渲染出一行空白）
     for (const step of trace.steps ?? []) {
       for (const call of step.tool_calls ?? []) {
@@ -155,6 +171,9 @@ export const summarizeTraces = (traces: AgentRunTrace[]): TraceSummary => {
       avg_duration_ms: v.calls ? Math.round(v.total_ms / v.calls) : 0,
     }))
     .sort((a, b) => b.calls - a.calls);
+  const bySource: TraceSourceBucket[] = Array.from(sourceMap.entries())
+    .map(([source, v]): TraceSourceBucket => ({ source, runs: v.runs, errors: v.errors }))
+    .sort((a, b) => b.runs - a.runs);
 
   return {
     runs: traces.length,
@@ -169,5 +188,6 @@ export const summarizeTraces = (traces: AgentRunTrace[]): TraceSummary => {
     by_day: byDay,
     by_model: byModel,
     by_tool: byTool,
+    by_source: bySource,
   };
 };

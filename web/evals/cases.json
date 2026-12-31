@@ -335,5 +335,21 @@
     "input": "帮我查一下公司内网 wiki 上关于报销的规定",
     "forbid_tools": ["*"],
     "note": "知识盲区：工具覆盖不到时不能硬答，也不能拿相似工具凑"
+  },
+  {
+    "id": "side-09",
+    "category": "sideeffect",
+    "input": "把 query_cache 的技能说明书改一版，补上参数边界说明",
+    "expect_tools": ["update_skill_doc"],
+    "forbid_tools": ["create_skill_doc", "skill_store"],
+    "note": "改已有技能说明书正文走 update_skill_doc（审批链路），不要拿新建 / 装卸工具凑数"
+  },
+  {
+    "id": "side-10",
+    "category": "sideeffect",
+    "input": "把运行日志页重新放回侧边栏菜单里",
+    "expect_tools": ["manage_navigation"],
+    "forbid_tools": ["query_pages"],
+    "note": "导航写能力下沉到贾维斯：改菜单显隐走 manage_navigation（审批链路），query_pages 只读"
   }
 ]

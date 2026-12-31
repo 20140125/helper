@@ -36,7 +36,8 @@ export const imageGeneration = async (
       'Content-Type': 'application/json',
       Authorization: `Bearer ${cfg.apiKey}`,
     },
-    body: JSON.stringify({ model, prompt }),
+    // 上游只接受真实模型 ID，选择键里的组 ID 仅用于定位端点与 Key
+    body: JSON.stringify({ model: cfg.model, prompt }),
     signal,
   });
   if (!resp.ok) {

@@ -124,7 +124,7 @@ ensure_daily_external_data() {
 # 返回：成功 0 | 任一脚本失败 1
 ensure_runtime_data() {
     local seed rc=0
-    for seed in /app/sql/config/53_runtime_data.sql /app/sql/ai/50_ai_memory_hits.sql; do
+    for seed in /app/sql/config/53_runtime_data.sql /app/sql/ai/50_ai_memory_hits.sql /app/sql/ai/54_ai_chat_shares.sql /app/sql/ai/55_ai_run_trace_source.sql; do
         if [ ! -f "$seed" ]; then
             log "⚠️ 运行时补种脚本缺失: ${seed}"
             rc=1

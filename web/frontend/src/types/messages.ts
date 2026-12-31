@@ -1,3 +1,5 @@
+import type { ApprovalStatus } from '@/types/ai-chat';
+
 // ==============================
 // 类型定义
 // ==============================
@@ -148,6 +150,26 @@ export interface ChatEventPayload {
   clientId?: string;
   /** 创建时间（部分事件不带，由前端补本地时间） */
   created_at?: string;
+}
+
+/**
+ * SSE 审批结果事件载荷
+ * @description 审批人拍板后推给发起人，用于当场刷新贾维斯会话与审批单列表；
+ *   会话里的「审批结果通知」消息仍是离线兜底，本事件只负责在线时的实时性。
+ */
+export interface ApprovalEventPayload {
+  /** 审批单 ID */
+  id: string;
+  /** 来源贾维斯会话 ID */
+  conversationId: string;
+  /** 待执行工具名 */
+  tool: string;
+  /** 终态（executed / rejected / failed） */
+  status: ApprovalStatus;
+  /** 审批人邮箱（系统作废时为 system） */
+  decidedBy: string;
+  /** 执行结果 / 驳回原因 */
+  result: string;
 }
 
 /** 消息中心首屏聚合数据 */

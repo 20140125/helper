@@ -46,26 +46,10 @@ export interface ApiCategoryListResponse {
   message: string;
 }
 
-export interface ApiCategoryResponse {
-  code: number;
-  data: {
-    category?: ApiCategory;
-  };
-  message: string;
-}
-
 export interface ApiItemListResponse {
   code: number;
   data: {
     items: ApiItem[];
-  };
-  message: string;
-}
-
-export interface ApiItemResponse {
-  code: number;
-  data: {
-    item?: ApiItem;
   };
   message: string;
 }
@@ -96,25 +80,10 @@ export interface ApiExecuteResponse {
   message: string;
 }
 
-/** 请求头条目（用于表单编辑） */
+/** 请求头条目（用于执行面板） */
 export interface HeaderEntry {
   key: string;
   value: string;
   enabled: boolean;
 }
-
-/**
- * API 条目表单数据类型
- * @description 用于 API 条目管理抽屉（新增/编辑）的 v-model 绑定值
- */
-export type IApiItemFormData = Partial<ApiItem> & {
-  /** Markdown 使用说明必填字符串，供 markdown-editor 的 v-model 绑定 */
-  doc_markdown: string;
-};
-
-/**
- * API 分类表单数据类型
- * @description 用于 API 分类管理抽屉（新增/编辑）的 v-model 绑定值
- */
-export type IApiCategoryFormData = Partial<ApiCategory>;
 

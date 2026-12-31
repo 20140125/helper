@@ -69,6 +69,10 @@ SFC 的 `<style scoped>` 只写 `@import`，不写任何 CSS 规则。所有 CSS
 | 单条非 Tailwind 属性 / 小类 | `shared.css` | 模板追加 `.muted-caption` 等；由 `main.ts` 全局单次引入 |
 | 多行组合样式（布局/文本模式） | `patterns.css` | `main.ts` 全局引入一次，模板追加 `u-` 前缀公共类（如 `u-card-shell`、`u-selectable-row`） |
 
+### 抽屉内长正文高度规范
+
+抽屉里的长正文 / Markdown 主内容区一律追加 `u-drawer-content-scroll`（`patterns.css`），高度唯一真源是 `shared.css` 的 `--drawer-content-max-height`：桌面 `60vh`、≤768px `50vh`，公共类负责 `overflow: auto`，**组件 CSS 不要再写自己的 `max-height` / 移动端 `50vh` 覆盖**。容器内使用 `<markdown-preview>` 时，模块 CSS 必须补 `:deep(.markdown-preview-wrap) { height: auto; }`，否则根节点自带的 `height: 100%` 会在正文下方撑出大片空白。已统一：接口条目详情、知识文档详情、规则详情、技能库详情、运行详情内的工具说明书；嵌套的小代码块（260px 的 JSON / 命中文本预览等）不属于本规范。
+
 `common.css` / `scrollbar.css` 含 `:deep()`，由需要的模块 CSS 在文件顶部 `@import` 引入；`patterns.css` / `shared.css` 由 `main.ts` 全局单次引入。
 
 状态选择器（`:hover`、`:last-child`）、`@media` 内规则和 `:deep()` Override 依赖原有作用域与特异性，保留在模块 CSS 中，不强行抽公共类。

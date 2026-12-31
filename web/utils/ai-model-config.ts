@@ -32,6 +32,32 @@ const parseJsonText = <T>(raw: unknown, fallback: T): T => {
 /** 模型 ID 允许的字符集 */
 const MODEL_ID_PATTERN = /^[A-Za-z0-9._:-]+$/;
 
+/** 模型选择键的分隔符：配置组 ID :: 模型 ID（模型 ID 允许单个冒号，故用双冒号） */
+export const MODEL_KEY_SEPARATOR = '::';
+
+/**
+ * 构造模型选择键
+ * @param {string} groupId - 配置组 ID
+ * @param {string} modelId - 上游真实模型 ID
+ * @returns {string} 形如 `groupId::modelId` 的选择键
+ * @description 不同平台可提供同名模型，聊天下拉与 /send 用选择键区分所属配置组
+ */
+export const buildModelKey = (groupId: string, modelId: string): string =>
+  `${groupId}${MODEL_KEY_SEPARATOR}${modelId}`;
+
+/**
+ * 解析模型选择键
+ * @param {string} [key] - 选择键或旧版纯模型 ID
+ * @returns {{ modelId: string; groupId?: string }} 真实模型 ID 与可选的配置组 ID
+ * @description 不含分隔符时按旧版模型 ID 处理，兼容脚本、历史会话与旧客户端请求
+ */
+export const parseModelKey = (key?: string): { modelId: string; groupId?: string } => {
+  const raw = String(key ?? '').trim();
+  const index = raw.indexOf(MODEL_KEY_SEPARATOR);
+  if (index <= 0) return { modelId: raw };
+  return { groupId: raw.slice(0, index), modelId: raw.slice(index + MODEL_KEY_SEPARATOR.length) };
+};
+
 /** 测试结果文本字段的最大长度，避免把整段错误响应写进配置文件 */
 const TEST_RESULT_TEXT_MAX = 500;
 
@@ -255,14 +281,19 @@ export const readAiModelGroups = async (): Promise<AiModelGroup[]> => {
 };
 
 /**
- * 按模型 ID 查找所属配置组
- * @param {string | undefined} modelId - 模型 ID
+ * 按模型选择键查找所属配置组
+ * @param {string | undefined} modelKey - 模型选择键或旧版纯模型 ID
  * @returns {Promise<AiModelGroup | undefined>} 命中的配置组
- * @description 长期记忆开关与自定义单价按组归属，运行时据当前模型反查所属组
+ * @description 长期记忆开关与自定义单价按组归属；选择键带组 ID 时只在该组内查找，
+ *   不同平台提供同名模型也能正确取到各自的开关；旧版纯模型 ID 回退到首个匹配组
  */
-export const findAiModelGroupByModel = async (modelId?: string): Promise<AiModelGroup | undefined> => {
-  if (!modelId) return undefined;
-  return (await readAiModelGroups()).find((group) => group.models.some((m) => m.id === modelId));
+export const findAiModelGroupByModel = async (modelKey?: string): Promise<AiModelGroup | undefined> => {
+  if (!modelKey) return undefined;
+  const { modelId, groupId } = parseModelKey(modelKey);
+  return (await readAiModelGroups()).find(
+    (group) => (groupId === undefined || group.id === groupId)
+      && group.models.some((m) => m.id === modelId),
+  );
 };
 
 /**
@@ -323,15 +354,13 @@ export const maskAiModelGroup = (group: AiModelGroup): AiModelGroup => ({
  * 校验新增/编辑配置组的字段
  * @param {AiModelGroupBody} body - 请求体
  * @param {boolean} isCreate - 是否为新增（新增时 API Key 必填且不允许脱敏串）
- * @param {AiModelGroup[]} groups - 当前全部配置组
- * @param {string} [currentId] - 编辑中的配置组 ID（校验重复时排除自身）
  * @returns {string | null} 错误描述，null 表示校验通过
+ * @description 模型 ID 只需在组内唯一：不同配置组（平台）可以提供同名模型，
+ *   运行时用「配置组 ID :: 模型 ID」选择键区分，不再做跨组唯一校验
  */
 export const validateAiModelGroupBody = (
   body: AiModelGroupBody,
   isCreate: boolean,
-  groups: AiModelGroup[],
-  currentId?: string,
 ): string | null => {
   if (!body.name?.trim()) return '配置名称不能为空';
   if (!body.baseUrl?.trim()) return '接口地址不能为空';
@@ -354,9 +383,6 @@ export const validateAiModelGroupBody = (
     }
     if (seen.has(id)) return `模型 ID「${id}」重复`;
     seen.add(id);
-    if (groups.some((g) => g.id !== currentId && g.models.some((m) => m.id === id))) {
-      return `模型 ID「${id}」已存在于其它配置组`;
-    }
   }
   return null;
 };

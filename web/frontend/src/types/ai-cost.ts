@@ -42,6 +42,16 @@ export interface AiCostToolBucket {
   avg_duration_ms: number;
 }
 
+/** 按入口来源聚合桶 */
+export interface AiCostSourceBucket {
+  /** 入口来源（input / capability_card / quick_example / unknown） */
+  source: string;
+  /** 运行次数 */
+  runs: number;
+  /** 异常运行数 */
+  errors: number;
+}
+
 /** 统计汇总 */
 export interface AiCostSummary {
   /** 运行次数 */
@@ -68,6 +78,8 @@ export interface AiCostSummary {
   by_model: AiCostModelBucket[];
   /** 按工具聚合 */
   by_tool: AiCostToolBucket[];
+  /** 按入口来源聚合（首次有效提问来源分析） */
+  by_source: AiCostSourceBucket[];
 }
 
 /** 单次巡检结果（对应后端 runInspection 的返回） */

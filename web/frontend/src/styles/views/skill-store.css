@@ -86,12 +86,6 @@
   border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
 }
 
-.skill-edit__toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
-}
-
 .skill-detail {
   display: flex;
   flex-direction: column;
@@ -187,9 +181,6 @@
 }
 
 .skill-detail__markdown {
-  max-height: 52vh;
-  min-height: 140px;
-  overflow: auto;
   padding: 20px 24px;
   border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
   border-radius: 12px;

@@ -422,3 +422,14 @@ INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, 
 SELECT 'api_ai_memory_hits', c.id, '读取记忆召回命中明细', 'GET', '/api/ai-memory/hits',
        '按 memory_id 回溯逐轮命中记录（会话、提问、得分、命中词元、入选原因与时间），只读', 1, '2026-12-30 00:00:00', '2026-12-30 00:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_chat';
+
+-- ── 贾维斯会话分享快照（幂等补充，复用 cat_ai_chat 分类）──
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_ai_chat_share_create', c.id, '生成会话分享快照', 'POST', '/api/ai-chat/shares',
+       '把导出的 Markdown 正文存成只读快照，返回随机 token 与站内分享链接', 1, '2026-12-30 00:00:00', '2026-12-30 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_chat';
+
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_ai_chat_share_get', c.id, '读取会话分享快照', 'GET', '/api/ai-chat/shares/:token',
+       '按 token 读取未过期的分享快照（标题、正文、分享人、时间），供只读分享页渲染', 1, '2026-12-30 00:00:00', '2026-12-30 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_chat';

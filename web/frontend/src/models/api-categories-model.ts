@@ -1,19 +1,13 @@
-import { ref, computed, onMounted, onBeforeUnmount, watch, type Ref, type ComputedRef } from 'vue';
-import { MessagePlugin } from 'tdesign-vue-next';
+import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef } from 'vue';
+import { MessagePlugin, type TableRowData } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { ApiCategoriesService } from '@/services/api-categories-service';
-import { usePlaygroundStore } from '@/stores/playground';
-import { ApiCategoryFormData } from '@/data/initiate-data';
-import { FormMode } from '@/constants/form';
-import { enhanceFields } from '@/utils/field-enhancer';
-import { buildCategoryKey } from '@/utils/api-management';
 import type { TableColumn } from '@/types/table';
-import type { ApiCategory, IApiCategoryFormData } from '@/types/api-management';
-import type { AutoFormField } from '@/types/auto-form';
+import type { ApiCategory, ApiItem } from '@/types/api-management';
 
 /**
  * 接口分类管理页面数据模型类
- * @description 管理接口分类的所有业务逻辑，包括分类列表加载、新增/编辑/删除分类、表单 category_key 粘性自动派生等
+ * @description 管理分类列表的只读加载与详情抽屉展示，分类变更统一走贾维斯
  */
 export class ApiCategoryModel extends BaseModel {
   // ==============================
@@ -23,7 +17,7 @@ export class ApiCategoryModel extends BaseModel {
   /**
    * 接口分类服务实例
    * @type {ApiCategoriesService}
-   * @description 用于分类的增删改查接口调用
+   * @description 用于分类列表与分类下接口列表的只读查询
    */
   service: ApiCategoriesService = new ApiCategoriesService();
 
@@ -39,34 +33,32 @@ export class ApiCategoryModel extends BaseModel {
   categories: Ref<ApiCategory[]> = ref([]);
 
   /**
-   * 分类抽屉显隐状态
+   * 分类详情抽屉显隐状态
    * @type {Ref<boolean>}
-   * @description 控制新建/编辑分类抽屉的展开
+   * @description 控制只读详情抽屉的展开
    */
-  categoryDrawerVisible: Ref<boolean> = ref(false);
+  categoryDetailDrawerVisible: Ref<boolean> = ref(false);
 
   /**
-   * 当前正在编辑的分类
+   * 当前查看的分类详情
    * @type {Ref<ApiCategory | null>}
-   * @description 为 null 时表示新建态，非 null 时表示编辑态
+   * @description 关闭抽屉时清空，避免下次打开闪现旧数据
    */
-  editingCategory: Ref<ApiCategory | null> = ref(null);
+  detailCategory: Ref<ApiCategory | null> = ref(null);
 
   /**
-   * 分类抽屉表单数据
-   * @type {Ref<IApiCategoryFormData>}
-   * @description 抽屉内 AutoForm 的 v-model 绑定值；初始值来自 initiate-data 中的 ApiCategoryFormData
+   * 当前分类下的接口列表
+   * @type {Ref<ApiItem[]>}
+   * @description 打开详情抽屉时按 category_key 拉取，关闭时清空
    */
-  categoryFormData: Ref<IApiCategoryFormData> = ref({ ...ApiCategoryFormData });
+  detailItems: Ref<ApiItem[]> = ref([]);
 
   /**
-   * 最近一次由 name 自动派生出的 category_key
-   * @type {Ref<string>}
-   * @description 用于「粘性自动填充」：用户未手动修改过 category_key（为空或等于
-   *              lastAutoCategoryKey）时，name 变化会继续自动覆盖 category_key；
-   *              一旦用户手动改过，自动填充将不再覆盖用户输入。
+   * 分类下接口列表加载状态
+   * @type {Ref<boolean>}
+   * @description 控制详情抽屉内表格的 loading
    */
-  lastAutoCategoryKey: Ref<string> = ref('');
+  detailItemsLoading: Ref<boolean> = ref(false);
 
   // ==============================
   // 计算属性
@@ -80,6 +72,7 @@ export class ApiCategoryModel extends BaseModel {
     const { t } = this.localeStore;
     return [
       { colKey: 'name', title: t.apiManagement.colName, width: 180 },
+      { colKey: 'category_key', title: t.apiManagement.fieldCategoryKey, width: 260 },
       { colKey: 'description', title: t.apiManagement.colDescription, ellipsis: true },
       { colKey: 'created_at', title: t.apiManagement.colcreated_at, width: 300 },
       { colKey: 'actions', title: t.apiManagement.colActions, width: 100, fixed: 'right' },
@@ -87,27 +80,19 @@ export class ApiCategoryModel extends BaseModel {
   });
 
   /**
-   * 分类抽屉当前模式
-   * @type {ComputedRef<FormMode>}
+   * 分类详情抽屉内接口列表的列定义
+   * @type {ComputedRef<TableColumn[]>}
+   * @description 只保留列元信息，方法 / 启用状态的单元格 UI 由详情抽屉通过插槽渲染
    */
-  categoryFormMode: ComputedRef<FormMode> = computed(
-    () => (this.editingCategory.value ? FormMode.Edit : FormMode.Create),
-  );
-
-  /**
-   * 表单字段配置
-   * @type {ComputedRef<AutoFormField[]>}
-   * @description 编辑态下 category_key 作为业务主键不可变，自动设置为 disabled
-   */
-  categoryFormFields: ComputedRef<AutoFormField[]> = computed(() => {
-    const playgroundStore = usePlaygroundStore();
-    const rawFields = playgroundStore.getFieldsById('api-category-form');
-    const fields = enhanceFields(rawFields, {}) as AutoFormField[];
-    // 编辑态：category_key 作为业务主键不可变，禁用该字段
-    if (this.editingCategory.value) {
-      return fields.map((f) => (f.name === 'category_key' ? { ...f, disabled: true } : f));
-    }
-    return fields;
+  categoryDetailColumns: ComputedRef<TableColumn[]> = computed(() => {
+    const { t } = this.localeStore;
+    return [
+      { colKey: 'name', title: t.apiManagement.colName, width: 160 },
+      { colKey: 'method', title: t.apiManagement.colMethod, width: 90 },
+      { colKey: 'path', title: t.apiManagement.colPath, ellipsis: true },
+      { colKey: 'description', title: t.apiManagement.colDescription, ellipsis: true },
+      { colKey: 'enabled', title: t.apiManagement.colEnabled, width: 90 },
+    ];
   });
 
   // ==============================
@@ -131,116 +116,49 @@ export class ApiCategoryModel extends BaseModel {
   };
 
   /**
-   * 打开新建分类抽屉
+   * 打开分类只读详情抽屉
+   * @param {TableRowData} context - TDesign 表格行点击事件上下文
    * @returns {void}
-   * @description 重置表单数据为初始空值并展开抽屉
    */
-  openCreateCategory = (): void => {
-    this.editingCategory.value = null;
-    this.categoryFormData.value = { ...ApiCategoryFormData };
-    this.lastAutoCategoryKey.value = '';
-    this.categoryDrawerVisible.value = true;
+  openCategoryDetail = (context: TableRowData): void => {
+    this.detailCategory.value = context.row as unknown as ApiCategory;
+    this.categoryDetailDrawerVisible.value = true;
+    void this.loadCategoryItems(this.detailCategory.value.category_key);
   };
 
   /**
-   * 打开编辑分类抽屉
-   * @param {ApiCategory} category - 要编辑的分类对象
-   * @returns {void}
-   * @description 将分类数据回填到表单，并将 category_key 视为用户已确认值
-   */
-  openEditCategory = (category: ApiCategory): void => {
-    this.editingCategory.value = category;
-    this.categoryFormData.value = {
-      name: category.name,
-      category_key: category.category_key,
-      description: category.description,
-    };
-    // 编辑态：认为当前 category_key 是用户已确认值，不再自动覆盖
-    this.lastAutoCategoryKey.value = category.category_key ?? '';
-    this.categoryDrawerVisible.value = true;
-  };
-
-  /**
-   * 关闭分类抽屉
-   * @returns {void}
-   * @description 收起抽屉并清空表单状态
-   */
-  closeCategoryDrawer = (): void => {
-    this.categoryDrawerVisible.value = false;
-    this.editingCategory.value = null;
-    this.categoryFormData.value = { ...ApiCategoryFormData };
-    this.lastAutoCategoryKey.value = '';
-  };
-
-  /**
-   * 根据当前 name 粘性同步 category_key
-   * @returns {void}
-   * @description 仅在新建态且用户未手动修改过 category_key 时覆盖；
-   *              编辑态由于 category_key 作为业务主键不允许修改，因此跳过。
-   */
-  syncCategoryKeyFromName = (): void => {
-    // 编辑态不参与派生（category_key 作为业务主键不可变）
-    if (this.editingCategory.value) return;
-
-    const form = this.categoryFormData.value;
-    const name = form.name ?? '';
-    if (!name) return;
-
-    const current = form.category_key ?? '';
-    const isSticky = current === '' || current === this.lastAutoCategoryKey.value;
-    if (!isSticky) return;
-
-    const next = buildCategoryKey(name);
-    if (!next || next === current) return;
-
-    this.categoryFormData.value = { ...form, category_key: next };
-    this.lastAutoCategoryKey.value = next;
-  };
-
-  /**
-   * 提交分类表单
-   * @param {Partial<ApiCategory>} formData - 表单数据
+   * 加载当前分类下的接口列表
+   * @param {string} categoryKey - 分类标识 category_key
    * @returns {Promise<void>}
-   * @description 兜底派生：若用户未填写 category_key，根据 name 自动生成；提交后刷新列表
+   * @description 按分类过滤接口条目；失败时清空列表并提示，避免展示上一次抽屉的旧数据
    */
-  submitCategoryForm = async (formData: Partial<ApiCategory>): Promise<void> => {
-    const payload: Partial<ApiCategory> = { ...formData };
-    if (!payload.category_key && payload.name) {
-      payload.category_key = buildCategoryKey(payload.name);
-    }
-
-    this.pageLoading.value = true;
+  loadCategoryItems = async (categoryKey: string): Promise<void> => {
+    this.detailItems.value = [];
+    this.detailItemsLoading.value = true;
     try {
-      if (this.editingCategory.value) {
-        await this.service.updateCategory(this.editingCategory.value.category_key, payload);
-        MessagePlugin.success(this.localeStore.t.common.updateSuccess);
-      } else {
-        await this.service.createCategory(payload);
-        MessagePlugin.success(this.localeStore.t.common.createSuccess);
-      }
-      this.closeCategoryDrawer();
-      await this.loadCategories(true);
+      const res = await this.service.fetchCategoryItems(categoryKey);
+      // 抽屉期间用户可能切换了分类，丢弃过期响应
+      if (this.detailCategory.value?.category_key !== categoryKey) return;
+      this.detailItems.value = res.data.items;
     } catch {
-      MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
+      MessagePlugin.error(this.localeStore.t.apiManagement.requestFailed);
     } finally {
-      this.pageLoading.value = false;
+      if (this.detailCategory.value?.category_key === categoryKey) {
+        this.detailItemsLoading.value = false;
+      }
     }
   };
 
   /**
-   * 删除指定分类
-   * @param {string} id - 分类的 category_key
-   * @returns {Promise<void>}
-   * @description 调用服务端删除接口并刷新列表
+   * 关闭分类只读详情抽屉
+   * @returns {void}
+   * @description 同步清空详情数据与分类下接口列表，避免下次打开时闪现旧内容
    */
-  removeCategory = async (id: string): Promise<void> => {
-    try {
-      await this.service.deleteCategory(id);
-      MessagePlugin.success(this.localeStore.t.common.deleteSuccess);
-      await this.loadCategories(true);
-    } catch {
-      MessagePlugin.error(this.localeStore.t.common.deleteFailedRetry);
-    }
+  closeCategoryDetail = (): void => {
+    this.categoryDetailDrawerVisible.value = false;
+    this.detailCategory.value = null;
+    this.detailItems.value = [];
+    this.detailItemsLoading.value = false;
   };
 
   // ==============================
@@ -249,12 +167,10 @@ export class ApiCategoryModel extends BaseModel {
 
   /**
    * 组件挂载时调用的生命周期方法
-   * @description 启动窗口 resize 监听，并加载模板与分类列表
+   * @description 启动窗口 resize 监听，并加载分类列表
    */
   mounted = (): void => {
     this.startResizeListener();
-    // 确保 playground store 已加载（为 categoryFormFields 提供模板数据）
-    void usePlaygroundStore().fetchTemplates();
     void this.loadCategories();
   };
 
@@ -274,24 +190,11 @@ export class ApiCategoryModel extends BaseModel {
 export const useApiCategoriesModel = () => {
   const model = new ApiCategoryModel();
 
-  // 在组件挂载时调用 mounted 方法
   onMounted(() => model.mounted());
-
-  // 在组件卸载前调用 beforeUnmount 方法
   onBeforeUnmount(() => model.beforeUnmount());
 
-  // 实时联动：抽屉打开期间，name 变化时粘性自动同步 category_key
-  watch(
-    () => model.categoryFormData.value.name,
-    () => {
-      if (!model.categoryDrawerVisible.value) return;
-      model.syncCategoryKeyFromName();
-    },
-  );
-
   return {
-
+    // 语言 / 权限
     ...model,
-    // 权限
   };
 };

@@ -1,17 +1,5 @@
 <template>
   <page-layout :page-loading="pageLoading" :title="t.apiManagement.pageTitle" :subtitle="t.apiManagement.apiPageSubtitle">
-    <template #actions>
-      <t-button
-        v-if="canEdit()"
-        theme="primary"
-        size="large"
-        @click="openCreateItem"
-      >
-        <template #icon><t-icon name="add" /></template>
-        {{ t.apiManagement.createApiBtn }}
-      </t-button>
-    </template>
-
     <!-- 分类过滤 -->
     <div class="filter-bar">
       <t-select
@@ -35,19 +23,15 @@
       </t-button>
     </div>
 
-    <!-- API 列表：按分类分组展示 -->
+    <!-- API 列表：按分类分组展示，点击行打开只读详情 -->
     <api-list-panel
       v-for="group in groupedItems"
       :key="group.category_id"
       :group="group"
       :api-columns="apiColumns"
       :category-name-map="categoryNameMap"
-      :can-edit="canEdit()"
+      @view-item="openItemDetail"
       @execute="openExecuteDrawer"
-      @view-doc="openDocDrawer"
-      @edit="openEditItem"
-      @delete="removeItem"
-      @toggle-enabled="({ itemKey, val }) => toggleItemEnabled(itemKey, val)"
     />
 
     <!-- 没有任何 API -->
@@ -60,73 +44,23 @@
       <empty-state icon="api" :text="t.apiManagement.noApis" />
     </card-panel>
 
-    <!-- API 条目抽屉 -->
-    <form-drawer
-      v-model="itemDrawerVisible"
-      :header="editingItem ? t.apiManagement.editApiHeader : t.apiManagement.createApiHeader"
+    <!-- API 条目只读详情抽屉：接口变更统一走贾维斯 -->
+    <api-item-detail-drawer
+      v-model:visible="detailDrawerVisible"
       :t="t"
-      :mode="itemFormMode"
-      :is-mobile="isMobile"
-      :readonly="!canEdit()"
-      @confirm="submitItemForm(itemFormData)"
-      @close="closeItemDrawer"
-    >
-      <auto-form
-        :ref="setItemFormRef"
-        v-model="itemFormData"
-        :fields="itemFormFields"
-      >
-        <template #content-doc_markdown>
-          <markdown-editor
-            v-model="itemFormData.doc_markdown"
-            :t="t"
-            filename="api-doc.md"
-            :empty-content-text="t.apiManagement.docEmpty"
-            editor-height="320px"
-            :readonly="!canEdit()"
-          >
-            <template #toolbar-left>
-              <t-popconfirm
-                v-if="editingItem && canEdit() && hasExistingDoc"
-                :content="t.apiManagement.aiOverwriteConfirm"
-                @confirm="generateItemDoc(true)"
-              >
-                <t-button
-                  variant="outline"
-                  size="small"
-                  theme="primary"
-                  :loading="generatingDoc"
-                  :disabled="generatingDoc"
-                >
-                  {{ generatingDoc ? t.apiManagement.aiGenerating : t.apiManagement.aiGenerateDocBtn }}
-                </t-button>
-              </t-popconfirm>
-              <t-button
-                v-else-if="editingItem && canEdit()"
-                variant="outline"
-                size="small"
-                theme="primary"
-                :loading="generatingDoc"
-                :disabled="generatingDoc"
-                @click="generateItemDoc(false)"
-              >
-                {{ generatingDoc ? t.apiManagement.aiGenerating : t.apiManagement.aiGenerateDocBtn }}
-              </t-button>
-            </template>
-          </markdown-editor>
-        </template>
-      </auto-form>
-    </form-drawer>
+      :detail="detailItem"
+      :category-name-map="categoryNameMap"
+      @close="closeItemDetail"
+    />
 
     <!-- API 执行抽屉 -->
     <form-drawer
       v-model="executeDrawerVisible"
       :t="t"
       :header="t.apiManagement.executeDrawerTitle"
-      :confirm-text="t.apiManagement.executeSendBtn"
       :is-mobile="isMobile"
-      :readonly="!canEdit()"
-      @confirm="executeApi"
+      :footer="false"
+      :close-on-overlay-click="true"
       @close="closeExecuteDrawer"
     >
       <api-execute-panel
@@ -149,31 +83,6 @@
         @execute="executeApi"
       />
     </form-drawer>
-
-    <!-- API 使用说明文档抽屉（只读 Markdown 渲染） -->
-    <form-drawer
-      v-model="docDrawerVisible"
-      :header="docDrawerTitle"
-      :t="t"
-      :is-mobile="isMobile"
-      :readonly="true"
-      :show-header-close="true"
-      @close="closeDocDrawer"
-    >
-      <div v-if="canEdit()" class="api-doc-toolbar">
-        <t-button variant="outline" size="small" @click="editDocFromDrawer">
-          <template #icon><t-icon name="edit" /></template>
-          {{ t.apiManagement.docEditBtn }}
-        </t-button>
-      </div>
-      <div class="api-doc-body">
-        <markdown-preview v-if="docContent.trim()" :t="t" :content="docContent" />
-        <div v-else class="api-doc-empty">
-          <t-icon name="file-copy" size="32px" style="opacity: 0.35;" />
-          <p>{{ t.apiManagement.docEmpty }}</p>
-        </div>
-      </div>
-    </form-drawer>
   </page-layout>
 </template>
 
@@ -183,36 +92,23 @@ import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 import EmptyState from '@/components/common/empty-state.vue';
 import FormDrawer from '@/components/common/form-drawer.vue';
-import AutoForm from '@/components/auto-form/index.vue';
 import ApiListPanel from '@/components/api-management/api-list-panel.vue';
+import ApiItemDetailDrawer from '@/components/api-management/api-item-detail-drawer.vue';
 import ApiExecutePanel from '@/components/api-management/api-execute-panel.vue';
-import MarkdownPreview from '@/components/common/markdown-preview.vue';
-import MarkdownEditor from '@/components/common/markdown-editor.vue';
 
 const {
   t,
   pageLoading,
   isMobile,
-  canEdit,
   categoryOptions,
   categoryNameMap,
   groupedItems,
   selectedCategoryId,
-  itemDrawerVisible,
-  editingItem,
-  itemFormMode,
-  itemFormData,
-  generatingDoc,
-  hasExistingDoc,
-  generateItemDoc,
-  setItemFormRef,
+  detailDrawerVisible,
+  detailItem,
+  openItemDetail,
+  closeItemDetail,
   loadItems,
-  openCreateItem,
-  openEditItem,
-  closeItemDrawer,
-  submitItemForm,
-  removeItem,
-  toggleItemEnabled,
   executingItem,
   executeDrawerVisible,
   executing,
@@ -228,19 +124,12 @@ const {
   isResponseSuccess,
   openExecuteDrawer,
   closeExecuteDrawer,
-  docDrawerVisible,
-  docDrawerTitle,
-  docContent,
-  openDocDrawer,
-  closeDocDrawer,
-  editDocFromDrawer,
   addHeaderRow,
   removeHeaderRow,
   addParamRow,
   removeParamRow,
   executeApi,
   apiColumns,
-  itemFormFields,
 } = useApiManagementModel();
 </script>
 

@@ -1,17 +1,5 @@
 <template>
   <page-layout :page-loading="pageLoading" :title="t.apiManagement.tabCategories" :subtitle="t.apiManagement.categoryPageSubtitle">
-    <template #actions>
-      <t-button
-        v-if="canEdit()"
-        theme="primary"
-        size="large"
-        @click="openCreateCategory"
-      >
-        <template #icon><t-icon name="add" /></template>
-        {{ t.apiManagement.createCategoryBtn }}
-      </t-button>
-    </template>
-
     <card-panel :title="t.apiManagement.categoryListTitle" icon="folder" icon-theme="secondary">
       <template #actions>
         <div class="filter-bar">
@@ -37,77 +25,60 @@
         v-else
         :data="categories"
         :columns="categoryColumns"
-        row-key="id"
+        row-key="category_key"
         hover
         stripe
         size="medium"
+        @row-click="openCategoryDetail"
       >
         <template #actions="{ row }">
-          <div class="flex gap-2">
+          <t-tooltip :content="t.apiManagement.viewDetailBtn" placement="top">
             <t-button
-              v-if="canEdit()"
               variant="text"
               size="small"
-              @click="openEditCategory(row)"
+              theme="primary"
+              @click.stop="openCategoryDetail({ row })"
             >
-              <template #icon><t-icon name="edit" /></template>
+              <template #icon><t-icon name="view-list" /></template>
             </t-button>
-            <confirm-icon-button
-              v-if="canEdit()"
-              :content="t.apiManagement.deleteCategoryConfirm"
-              @confirm="removeCategory(row.id)"
-            />
-          </div>
+          </t-tooltip>
         </template>
       </t-table>
     </card-panel>
 
-    <!-- 分类抽屉 -->
-    <form-drawer
-      v-model="categoryDrawerVisible"
+    <!-- 分类只读详情抽屉：分类变更统一走贾维斯 -->
+    <api-category-detail-drawer
+      v-model:visible="categoryDetailDrawerVisible"
       :t="t"
-      :header="editingCategory ? t.apiManagement.editCategoryHeader : t.apiManagement.createCategoryHeader"
-      :mode="categoryFormMode"
-      :is-mobile="isMobile"
-      :readonly="!canEdit()"
-      @confirm="submitCategoryForm(categoryFormData)"
-      @close="closeCategoryDrawer"
-    >
-      <auto-form
-        v-model="categoryFormData"
-        :fields="categoryFormFields"
-      />
-    </form-drawer>
+      :detail="detailCategory"
+      :items="detailItems"
+      :columns="categoryDetailColumns"
+      :items-loading="detailItemsLoading"
+      @close="closeCategoryDetail"
+    />
   </page-layout>
 </template>
 
 <script setup lang="ts">
-import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
 import { useApiCategoriesModel } from '@/models/api-categories-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
 import EmptyState from '@/components/common/empty-state.vue';
-import FormDrawer from '@/components/common/form-drawer.vue';
-import AutoForm from '@/components/auto-form/index.vue';
+import ApiCategoryDetailDrawer from '@/components/api-management/api-category-detail-drawer.vue';
 
 const {
   t,
   pageLoading,
-  isMobile,
-  canEdit,
   categories,
-  categoryDrawerVisible,
-  editingCategory,
-  categoryFormMode,
-  categoryFormData,
+  categoryDetailDrawerVisible,
+  detailCategory,
+  detailItems,
+  detailItemsLoading,
   loadCategories,
-  openCreateCategory,
-  openEditCategory,
-  closeCategoryDrawer,
-  submitCategoryForm,
-  removeCategory,
+  openCategoryDetail,
+  closeCategoryDetail,
   categoryColumns,
-  categoryFormFields,
+  categoryDetailColumns,
 } = useApiCategoriesModel();
 </script>
 

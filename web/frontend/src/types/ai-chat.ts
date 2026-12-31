@@ -207,6 +207,8 @@ export interface SendMessagePayload {
   pinned_skill?: string;
   /** 本次请求使用的模型 ID（可选，不传则后端采默认值） */
   model?: string;
+  /** 本轮入口来源（埋点：能力卡 / 快捷语 / 手输），后端白名单校验后写入运行追踪 */
+  source?: string;
   /** 本轮随消息一起上传的图片（data:image/...;base64 形式的 Data URL） */
   images?: string[];
 }
@@ -216,8 +218,10 @@ export type LlmProvider = 'zhipu' | 'custom';
 
 /** LLM 模型选项（前后端一致） */
 export interface LlmModelOption {
-  /** 后端请求使用的模型 ID */
+  /** 聊天下拉与 /send 使用的选择键（配置组 ID :: 模型 ID，旧版为纯模型 ID） */
   id: string;
+  /** 上游真实模型 ID（选择键中去掉组 ID 的部分） */
+  modelId?: string;
   /** 前端展示名称 */
   label: string;
   /** 描述（可选） */
@@ -320,6 +324,30 @@ export interface ConversationResponse {
 export interface AiChatHealthResponse {
   code: number;
   data: { healthy: boolean; message: string };
+  message: string;
+}
+
+/** 会话分享快照（只读页展示的数据） */
+export interface AiChatShareSnapshot {
+  token: string;
+  title: string;
+  content: string;
+  creator: string;
+  created_at: number;
+  expires_at: number;
+}
+
+/** 生成分享快照响应（POST /api/ai-chat/shares） */
+export interface CreateAiChatShareResponse {
+  code: number;
+  data: { token: string; url: string; expires_at: number };
+  message: string;
+}
+
+/** 读取分享快照响应（GET /api/ai-chat/shares/:token） */
+export interface AiChatShareResponse {
+  code: number;
+  data: { share: AiChatShareSnapshot };
   message: string;
 }
 
@@ -494,3 +522,14 @@ export type ApprovalsResponse = ApiResponse<{ approvals: ApprovalRequest[] }>;
 
 /** POST /api/ai-chat/approvals/:id/approve 与 /reject 响应 */
 export type ApprovalActionResponse = ApiResponse<{ approval: ApprovalRequest }>;
+
+/** 欢迎页待办类型（由现有审批 / 巡检 / 统计接口聚合，不新增后端接口） */
+export type AiWelcomeTaskKind = 'pendingApprovals' | 'inspectionFailed' | 'toolFailures';
+
+/** 欢迎页待办项 */
+export interface AiWelcomeTask {
+  /** 待办类型（决定文案、图标与跳转路径） */
+  kind: AiWelcomeTaskKind;
+  /** 数量；巡检失败这类无数量语义时为 0 */
+  count: number;
+}

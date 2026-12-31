@@ -1,6 +1,18 @@
 /* ===== 跨模块复用样式 ===== */
 /* 两个及以上组件共用的小类；需要用到的组件 CSS 顶部 @import 引入，避免各写一份 */
 
+/* 抽屉内长正文 / Markdown 主内容区统一限高（唯一真源，配合 patterns.css 的 u-drawer-content-scroll）
+ * 桌面 60vh、移动端 50vh；容器由公共类负责内部滚动，嵌套的小代码块（如 260px 的 JSON 预览）不适用本规范。 */
+:root {
+  --drawer-content-max-height: 60vh;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --drawer-content-max-height: 50vh;
+  }
+}
+
 .field-help {
   margin: 0;
   color: var(--text-muted);

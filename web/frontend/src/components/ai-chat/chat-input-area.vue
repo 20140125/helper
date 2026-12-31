@@ -266,6 +266,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { INPUT_LENGTH_HINT_RATIO, MAX_INPUT_LENGTH } from '@/constants/ai-chat';
+import { displayModelId } from '@/utils/ai-model-config';
 import type { LlmModelOption, LlmModelGroupSection } from '@/types/ai-chat';
 import type { Locale } from '@/types/locale';
 
@@ -354,7 +355,7 @@ defineExpose({ focus: focusInput });
 const currentModelLabel = computed((): string => {
   if (!currentModel.value) return props.t.aiChat.selectModel;
   const matched = props.availableModels.find((m) => m.id === currentModel.value);
-  return matched?.label ?? currentModel.value;
+  return matched?.label ?? displayModelId(currentModel.value);
 });
 
 /** 按配置组聚合的模型列表（保持后端返回顺序，未分组的模型归到「其它模型」） */

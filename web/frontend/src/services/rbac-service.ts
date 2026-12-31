@@ -3,7 +3,6 @@ import type {
   RbacRolesResponse,
   RbacUsersResponse,
   RbacPermissionsResponse,
-  UserRoleResponse,
 } from '@/types/rbac';
 
 // ==============================
@@ -12,7 +11,7 @@ import type {
 
 /**
  * RBAC 权限管理服务类
- * @description 封装角色管理、用户角色绑定、权限元信息管理相关的 API 接口
+ * @description 封装角色、用户、权限元信息的只读查询接口；授权变更统一走贾维斯
  */
 export class RbacService extends BaseService {
   /**
@@ -56,21 +55,6 @@ export class RbacService extends BaseService {
    */
   fetchPermissions = async (): Promise<RbacPermissionsResponse> => {
     return this.get<RbacPermissionsResponse>('/rbac/permissions');
-  };
-
-  /**
-   * 修改用户角色
-   * @param {string} email - 用户邮箱
-   * @param {string} roleId - 角色 ID
-   * @returns {Promise<UserRoleResponse>} 用户角色更新响应
-   * @description 将指定邮箱用户的角色重新绑定为目标 roleId
-   * @example
-   * const service = new RbacService();
-   * const result = await service.updateUserRole('user@example.com', 'role-123');
-   * console.log('更新响应:', result);
-   */
-  updateUserRole = async (email: string, roleId: string): Promise<UserRoleResponse> => {
-    return this.put<UserRoleResponse>(`/rbac/users/${encodeURIComponent(email)}/role`, { roleId });
   };
 }
 

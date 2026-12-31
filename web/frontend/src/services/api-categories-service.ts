@@ -1,9 +1,5 @@
 import { BaseService } from './base-service';
-import type {
-  ApiCategoryListResponse,
-  ApiCategoryResponse,
-  ApiCategory,
-} from '@/types/api-management';
+import type { ApiCategoryListResponse, ApiItemListResponse } from '@/types/api-management';
 
 // ==============================
 // Service 类
@@ -11,7 +7,7 @@ import type {
 
 /**
  * 接口分类服务管理类
- * @description 封装接口分类相关的 API 接口，提供分类的增删改查能力
+ * @description 封装接口分类列表及其分类下接口列表的只读查询能力
  */
 export class ApiCategoriesService extends BaseService {
   /**
@@ -28,34 +24,15 @@ export class ApiCategoriesService extends BaseService {
   };
 
   /**
-   * 创建接口分类
-   * @param {Partial<ApiCategory>} payload - 分类创建参数
-   * @returns {Promise<ApiCategoryResponse>} 创建后的分类响应
-   * @description 向服务端提交新接口分类数据并落库
+   * 获取指定分类下的接口列表
+   * @param {string} categoryKey - 分类标识 category_key
+   * @returns {Promise<ApiItemListResponse>} 该分类下的接口条目列表响应
+   * @description 复用接口条目列表的 category_id 过滤能力，用于分类详情抽屉展示分类下的接口
    */
-  createCategory = async (payload: Partial<ApiCategory>): Promise<ApiCategoryResponse> => {
-    return this.post<ApiCategoryResponse>('/api-management/categories', payload);
-  };
-
-  /**
-   * 更新接口分类
-   * @param {string} id - 分类 ID
-   * @param {Partial<ApiCategory>} payload - 分类更新参数
-   * @returns {Promise<ApiCategoryResponse>} 更新后的分类响应
-   * @description 根据分类 ID 更新指定分类的数据
-   */
-  updateCategory = async (id: string, payload: Partial<ApiCategory>): Promise<ApiCategoryResponse> => {
-    return this.put<ApiCategoryResponse>(`/api-management/categories/${id}`, payload);
-  };
-
-  /**
-   * 删除接口分类
-   * @param {string} id - 分类 ID
-   * @returns {Promise<ApiCategoryResponse>} 删除操作响应
-   * @description 根据分类 ID 删除指定分类
-   */
-  deleteCategory = async (id: string): Promise<ApiCategoryResponse> => {
-    return this.del<ApiCategoryResponse>(`/api-management/categories/${id}`);
+  fetchCategoryItems = async (categoryKey: string): Promise<ApiItemListResponse> => {
+    return this.get<ApiItemListResponse>('/api-management/items', {
+      params: { category_id: categoryKey },
+    });
   };
 }
 

@@ -156,10 +156,11 @@
   gap: 6px;
   height: 28px;
   padding: 0 10px 0 8px;
-  border: 1px solid var(--border-color);
+  /* 两个下拉（自动 / 模型）属于次级设置：默认弱化，hover 或指定技能时才显出边框 */
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--bg-card, transparent);
-  color: var(--text-primary);
+  background: transparent;
+  color: var(--text-secondary);
   cursor: pointer;
   font-size: 12px;
   line-height: 1;
@@ -167,8 +168,8 @@
 }
 
 .ai-chat-input__model-btn:hover:not(:disabled) {
-  border-color: var(--accent-primary, #0052d9);
-  color: var(--accent-primary, #0052d9);
+  border-color: var(--border-color);
+  color: var(--text-primary);
 }
 
 .ai-chat-input__model-btn:disabled {

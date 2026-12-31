@@ -113,6 +113,8 @@ app.use(cors());
 app.use('/api/ai-chat/send', express.json({ limit: AI_CHAT_SEND_BODY_LIMIT }));
 // 皮肤配置里带背景图本体（data URL，最大约 7MB），同样要在全局 100kb 上限之前放宽
 app.use('/api/ai-chat/skin', express.json({ limit: AI_CHAT_SKIN_BODY_LIMIT }));
+// 会话分享快照提交的是导出的 Markdown 全文（中文按 UTF-8 计字节），单独放宽到 2mb
+app.use('/api/ai-chat/shares', express.json({ limit: '2mb' }));
 app.use(express.json());
 
 // uploads 目录始终提供静态文件访问（旧版背景文件保留，供兼容兜底）

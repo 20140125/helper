@@ -1,29 +1,28 @@
 <template>
-  <page-layout :page-loading="pageLoading" :title="t.rbac.pageUsers" :subtitle="t.rbac.pageUsersSubtitle">
+  <page-layout
+    :page-loading="pageLoading"
+    :title="t.rbac.pageUsers"
+    :subtitle="t.rbac.pageUsersSubtitle"
+    :disable-anchor="true"
+  >
     <user-manage-panel
       :users="users"
       :t="t"
-      :is-super-admin="isSuperAdmin"
-      :can-edit="canEdit()"
-      :get-role-name="getRoleName"
-      @edit-user-role="handleEditUserRole"
-    />
-    <!-- 用户角色编辑抽屉 -->
-    <user-role-drawer
-      v-model:visible="userRoleDrawerVisible"
-      v-model:form-data="userRoleFormData"
-      :t="t"
-      :is-mobile="isMobile"
-      :form-fields="userRoleFormFields"
-      :preview-permissions="selectedUserRolePermissions"
-      :permission-groups="userRolePermissionSelection.permissionGroups"
+      :roles="roles"
       :all-permissions="allPermissions"
-      :is-all-permissions-checked="userRolePermissionSelection.isAllChecked"
-      :is-all-permissions-indeterminate="userRolePermissionSelection.isIndeterminate"
-      :is-group-all-checked="userRolePermissionSelection.isGroupAllChecked"
-      :is-group-indeterminate="userRolePermissionSelection.isGroupIndeterminate"
-      @confirm="submitUserRole"
-      @close="closeUserRoleDrawer"
+      :get-role-name="getRoleName"
+      @view-user="openUserDetail"
+    />
+
+    <!-- 用户详情抽屉：点击卡片展示只读信息，用户角色变更统一走贾维斯 -->
+    <user-detail-drawer
+      v-model:visible="userDetailDrawerVisible"
+      :t="t"
+      :detail="detailUser"
+      :roles="roles"
+      :permission-metas="permissionMetas"
+      :all-permissions="allPermissions"
+      @close="closeUserDetail"
     />
   </page-layout>
 </template>
@@ -32,24 +31,19 @@
 import { useRbacModel } from '@/models/rbac-model';
 import PageLayout from '@/components/common/page-layout.vue';
 import UserManagePanel from '@/components/rbac/user-manage-panel.vue';
-import UserRoleDrawer from '@/components/rbac/user-role-drawer.vue';
+import UserDetailDrawer from '@/components/rbac/user-detail-drawer.vue';
 
 const {
   t,
   pageLoading,
-  isMobile,
   users,
+  roles,
+  permissionMetas,
   allPermissions,
-  isSuperAdmin,
-  canEdit,
-  userRoleDrawerVisible,
-  userRoleFormData,
-  userRoleFormFields,
-  userRolePermissionSelection,
-  selectedUserRolePermissions,
-  handleEditUserRole,
-  submitUserRole,
+  userDetailDrawerVisible,
+  detailUser,
+  openUserDetail,
+  closeUserDetail,
   getRoleName,
-  closeUserRoleDrawer,
 } = useRbacModel();
 </script>

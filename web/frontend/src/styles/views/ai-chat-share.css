@@ -1,0 +1,8 @@
+/* ===== 贾维斯会话分享只读页 ===== */
+.ai-chat-share__meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

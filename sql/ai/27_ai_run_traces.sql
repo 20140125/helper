@@ -21,6 +21,7 @@ CREATE TABLE `hp_ai_run_traces` (
   `cost_cny`          DECIMAL(10,4) NOT NULL DEFAULT 0 COMMENT '估算成本(元)',
   `error`             TEXT          NULL COMMENT '异常原因',
   `steps`             LONGTEXT      NULL COMMENT '逐轮明细 JSON',
+  `source`            VARCHAR(24)   NOT NULL DEFAULT '' COMMENT '本轮入口来源（input / capability_card / quick_example；巡检与 webhook 为空）',
   PRIMARY KEY (`run_id`),
   KEY `idx_user_started` (`user`,`started_at`),
   KEY `idx_model` (`model`),

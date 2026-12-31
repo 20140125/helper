@@ -11,7 +11,8 @@
   gap: 20px;
   padding: 20px 16px 12px;
   max-width: 720px;
-  margin: 0 auto;
+  /* 在 flex 化的欢迎态消息区里垂直居中；内容超高时 auto 退化为 0，仍可正常滚动 */
+  margin: auto;
 }
 
 /* ============================================================
@@ -46,7 +47,8 @@
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   margin: 0;
   line-height: 1.5;
   user-select: none;
@@ -80,10 +82,74 @@
 .ai-chat-welcome__section-title {
   font-size: 12px;
   font-weight: 500;
-  color: var(--text-muted);
+  color: var(--text-secondary);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   margin: 0;
   letter-spacing: 0.2px;
   text-transform: none;
+}
+
+/* ============================================================
+   1.5) 今日待办：轻量行动卡，点击直达对应管理页
+   ============================================================ */
+.ai-chat-welcome__tasks-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ai-chat-welcome__tasks-hint {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.ai-chat-welcome__task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ai-chat-welcome__task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(245, 158, 11, 0.22);
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.08);
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ai-chat-welcome__task:hover {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.ai-chat-welcome__task:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 1px;
+}
+
+.ai-chat-welcome__task-icon {
+  flex-shrink: 0;
+  color: var(--accent-orange, #f59e0b);
+}
+
+.ai-chat-welcome__task-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ai-chat-welcome__task-arrow {
+  flex-shrink: 0;
+  color: var(--text-secondary);
 }
 
 /* ============================================================
@@ -165,9 +231,38 @@
   transition: color 0.15s ease;
 }
 
+/* 预填语义提示：hover 才出现的小铅笔，说明点击不会直接发送 */
+.ai-chat-welcome__card-edit {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.ai-chat-welcome__card:hover .ai-chat-welcome__card-edit,
+.ai-chat-welcome__card:focus-visible .ai-chat-welcome__card-edit {
+  opacity: 0.8;
+}
+
+/* 副作用能力角标：与标题同行，提前说明发送后需要确认 / 审批 */
+.ai-chat-welcome__card-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--accent-orange, #f59e0b);
+  background: rgba(245, 158, 11, 0.12);
+  vertical-align: 1px;
+}
+
 .ai-chat-welcome__card-desc {
   font-size: 11px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   line-height: 1.3;
   /* 描述允许单行截断，避免不同长度文案破坏栅格 */
   white-space: nowrap;
@@ -220,10 +315,28 @@
 .ai-chat-welcome__recent-meta {
   flex-shrink: 0;
   font-size: 11px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+/* 「继续」动作提示：常驻但弱化，hover 才用品牌色强调可点击 */
+.ai-chat-welcome__recent-continue {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+  opacity: 0.65;
+  transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+.ai-chat-welcome__recent-item:hover .ai-chat-welcome__recent-continue,
+.ai-chat-welcome__recent-item:focus-visible .ai-chat-welcome__recent-continue {
+  color: var(--accent-green);
+  opacity: 1;
 }
 
 /* ============================================================
@@ -255,6 +368,13 @@
 .ai-chat-welcome__all-toggle:hover {
   color: var(--text-primary);
   background: var(--bg-hover, rgba(128, 128, 128, 0.1));
+}
+
+.ai-chat-welcome__all-hint {
+  margin: -4px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
 .ai-chat-welcome__tool-groups {

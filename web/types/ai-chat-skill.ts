@@ -1,7 +1,7 @@
 /**
  * md 技能（SKILL.md）相关类型
  * @description 技能 = 一份 Markdown 使用说明书 + 结构化元数据，存 `hp_ai_skill_docs`（数据库唯一真源），
- *   在 Web「技能库」页维护，改完即时生效、无需改代码发版。
+ *   由贾维斯 create_skill_doc / update_skill_doc 工具经审批维护，改完即时生效、无需改代码发版。
  *   参考 Claude Agent Skills 的「渐进式披露」：平时只把 name + description 挂进提示词，
  *   命中了才由贾维斯调 load_skill 取回全文，避免把 41 个工具的用法一次全塞进上下文。
  *

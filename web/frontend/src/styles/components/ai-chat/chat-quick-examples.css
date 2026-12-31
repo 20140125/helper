@@ -163,9 +163,15 @@
   outline-offset: 1px;
 }
 
-.ai-chat-quick-examples__chip--support {
+/* 「联系人工客服」是兜底动作：从 chips 滚动态里独立出来，描边 + 品牌色区分性质 */
+.ai-chat-quick-examples__support {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--accent-green, #2ba471);
-  flex-shrink: 0;
+  background: transparent;
+  border-color: rgba(var(--accent-green-rgb), 0.35);
+  padding: 6px 10px;
 }
 
 /* 与当前页面相关的推荐示例：用主色细边 + 前导圆点做轻量区分，不新增文案 */

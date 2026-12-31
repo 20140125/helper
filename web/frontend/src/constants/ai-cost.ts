@@ -7,6 +7,9 @@ export const AI_COST_DAYS_OPTIONS: { label: string; value: number }[] = [
   { label: '90 天', value: 90 },
 ];
 
+/** 按工具表格每页条数：工具种类多，本地分页避免表格撑长整页 */
+export const AI_COST_TOOL_PAGE_SIZE = 10;
+
 /** 统计范围选项值 */
 export const AI_COST_SCOPE_ME = 'me';
 export const AI_COST_SCOPE_ALL = 'all';
@@ -31,4 +34,5 @@ export const EMPTY_AI_COST_SUMMARY: AiCostSummary = {
   by_day: [],
   by_model: [],
   by_tool: [],
+  by_source: [],
 };

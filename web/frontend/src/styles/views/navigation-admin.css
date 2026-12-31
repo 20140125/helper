@@ -7,6 +7,23 @@
   overflow-x: auto;
 }
 
+/* 点击整行打开只读详情 */
+.navigation-admin-table :deep(.t-table__row) {
+  cursor: pointer;
+}
+
+.navigation-admin-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.navigation-admin-icon :deep(.t-icon) {
+  font-size: 16px;
+  color: var(--accent-secondary);
+}
+
 .navigation-admin-panel {
   margin-top: 18px;
 }

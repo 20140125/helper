@@ -5,8 +5,10 @@ export type LlmProvider = 'zhipu' | 'custom';
 
 /** 可选模型选项 */
 export interface LlmModelOption {
-  /** 后端请求使用的模型 ID */
+  /** 聊天下拉 / 发送请求使用的选择键（配置组 ID :: 模型 ID，旧版为纯模型 ID） */
   id: string;
+  /** 上游真实模型 ID（选择键中去掉组 ID 的部分） */
+  modelId?: string;
   /** 前端展示名称 */
   label: string;
   /** 描述（可选，展示于下拉项辅助信息） */
@@ -323,6 +325,12 @@ export interface SendMessageBody {
   /** 本次请求使用的模型 ID（可选，不传则使用后端默认） */
   model?: string;
   /**
+   * 本轮入口来源（可选，仅用于埋点统计）
+   * @description 前端在能力卡 / 快捷语触发时打标，后端白名单校验后写入 hp_ai_run_traces.source；
+   *   未传或非法值按 input 处理
+   */
+  source?: string;
+  /**
    * 本轮随消息一起上传的图片（可选）
    * @description 元素为 data:image/...;base64 形式的 Data URL；
    *   非空时后端会把用户消息组装成多模态内容（文本 + 图片片段），
@@ -442,7 +450,12 @@ export interface AgentRunTrace {
   error: string;
   /** 逐轮明细 */
   steps: IterationTrace[];
+  /** 入口来源（主会话由 /send 打标；巡检 / webhook 等无人值守调用为空串） */
+  source?: string;
 }
+
+/** 允许写入 hp_ai_run_traces.source 的入口来源白名单 */
+export const AI_CHAT_ENTRY_SOURCES: string[] = ['input', 'capability_card', 'quick_example'];
 
 /**
  * Trace 查询过滤条件
@@ -485,6 +498,18 @@ export interface TraceSummary {
   by_model: TraceModelBucket[];
   /** 按工具聚合（按调用次数降序） */
   by_tool: TraceToolBucket[];
+  /** 按入口来源聚合（按运行次数降序，用于首次有效提问来源分析） */
+  by_source: TraceSourceBucket[];
+}
+
+/** 按入口来源聚合桶 */
+export interface TraceSourceBucket {
+  /** 入口来源（空串归入 unknown） */
+  source: string;
+  /** 运行次数 */
+  runs: number;
+  /** 失败运行数 */
+  errors: number;
 }
 
 /** 按天聚合桶 */
@@ -641,11 +666,16 @@ export const SIDE_EFFECT_TOOLS: string[] = [
   'manage_webhook',
   'manage_knowledge',
   'update_api_item_doc',
+  'manage_api_items',
+  'manage_api_categories',
   'create_skill_doc',
+  'update_skill_doc',
   // 祝福语库编辑：与 Web 页保存同源，串行执行且允许挂审批（不算严格模式强制建单的增删改）
   'manage_greetings',
   // 技能库：安装 / 卸载会改库，串行执行且允许挂审批（严格模式在工具内部拦）
   'skill_store',
+  // 导航写能力下沉到贾维斯：分组 / 页面入口增删改，工具内部强制走审批
+  'manage_navigation',
 ];
 
 /**
@@ -667,7 +697,11 @@ export const MUTATION_TOOLS: string[] = [
   'annual_update',
   'manage_knowledge',
   'update_api_item_doc',
+  'manage_api_items',
+  'manage_api_categories',
   'create_skill_doc',
+  'update_skill_doc',
+  'manage_navigation',
 ];
 
 /**

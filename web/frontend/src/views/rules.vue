@@ -118,11 +118,11 @@
             <div class="rule-detail__label">{{ t.playground.schema.ruleMessageLabel }}</div>
             <span v-if="detailContentPushedAt" class="rule-detail__content-time">{{ detailContentPushedAt }}</span>
           </div>
-          <div v-if="detailContentLoading" class="rule-detail__content rule-detail__content--hint">{{ t.common.loading }}</div>
-          <div v-else-if="detailContent" class="rule-detail__content rule-detail__content--md">
+          <div v-if="detailContentLoading" class="rule-detail__content rule-detail__content--hint u-drawer-content-scroll">{{ t.common.loading }}</div>
+          <div v-else-if="detailContent" class="rule-detail__content rule-detail__content--md u-drawer-content-scroll">
             <markdown-preview :t="t" :content="detailContent" />
           </div>
-          <div v-else class="rule-detail__content rule-detail__content--hint">{{ t.rules.noContentHint }}</div>
+          <div v-else class="rule-detail__content rule-detail__content--hint u-drawer-content-scroll">{{ t.rules.noContentHint }}</div>
         </section>
       </div>
     </form-drawer>

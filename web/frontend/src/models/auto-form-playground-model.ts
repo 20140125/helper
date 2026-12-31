@@ -25,7 +25,7 @@ import type { AutoFormField } from '@/types/auto-form';
 import type { PermissionMeta, RoleConfig } from '@/types/rbac';
 import type { ApiCategory } from '@/types/api-management';
 
-import type { AutoFormInstance, FileContentInstance } from '@/types/component-instances';
+import type { FileContentInstance } from '@/types/component-instances';
 
 /**
  * 表单配置器页面数据模型类
@@ -36,13 +36,6 @@ export class AutoFormPlaygroundModel extends BaseModel {
   // ==============================
   // 状态变量
   // ==============================
-
-  /**
-   * AutoForm 组件实例引用
-   * @type {Ref<InstanceType<typeof AutoForm> | undefined>}
-   * @description 用于调用 validate() 方法触发表单验证
-   */
-  autoFormRef: Ref<AutoFormInstance | undefined> = ref(undefined);
 
   /**
    * FileContent 组件实例引用
@@ -103,20 +96,6 @@ export class AutoFormPlaygroundModel extends BaseModel {
   templates: Ref<TemplateItem[]> = ref<TemplateItem[]>([]);
 
   /**
-   * 是否显示提交结果弹窗
-   * @type {Ref<boolean>}
-   * @description 点击「提交查看数据」后置为 true，弹窗关闭后自动置为 false
-   */
-  showResultDialog: Ref<boolean> = ref(false);
-
-  /**
-   * 提交结果数据快照
-   * @type {Ref<Record<string, unknown>>}
-   * @description 点击提交时对 formData 的浅拷贝，用于在弹窗中展示
-   */
-  submitResult: Ref<Record<string, unknown>> = ref({});
-
-  /**
    * 表单标签对齐方式
    * @type {Ref<'left' | 'right' | 'top'>}
    * @description 透传给 AutoForm 的 labelAlign 属性，默认左对齐
@@ -163,9 +142,9 @@ export class AutoFormPlaygroundModel extends BaseModel {
   private rbacService: RbacService = new RbacService();
 
   /**
-   * API 管理服务实例（用于加载分类列表，供 api-item-form 模板预览）
+   * API 管理服务实例（用于加载分类列表，供表单模板预览）
    * @type {ApiManagementService}
-   * @description 用于加载分类列表，供 api-item-form 模板预览
+   * @description 用于加载分类列表，供表单模板预览
    */
   private apiManagementService: ApiManagementService = new ApiManagementService();
 
@@ -256,14 +235,6 @@ export class AutoFormPlaygroundModel extends BaseModel {
   isJsonValid: ComputedRef<boolean> = computed(() => this.jsonError.value === '');
 
   /**
-   * 获取格式化后的提交结果字符串
-   * @type {ComputedRef<string>}
-   */
-  formattedResult: ComputedRef<string> = computed(
-    () => JSON.stringify(this.submitResult.value, null, 2),
-  );
-
-  /**
    * 获取格式化后的实时表单数据字符串
    * @type {ComputedRef<string>}
    */
@@ -274,15 +245,6 @@ export class AutoFormPlaygroundModel extends BaseModel {
   // ==============================
   // 公共方法
   // ==============================
-
-  /**
-   * 设置 AutoForm 组件实例引用
-   * @param {unknown} el - Vue :ref 回调传入的元素或组件实例
-   * @returns {void}
-   */
-  setAutoFormRef = (el: unknown): void => {
-    this.autoFormRef.value = el as AutoFormInstance | undefined;
-  };
 
   /**
    * 设置 FileContent 组件实例引用
@@ -374,22 +336,6 @@ export class AutoFormPlaygroundModel extends BaseModel {
    */
   resetForm = (): void => {
     this.formData.value = {};
-  };
-
-  /**
-   * 提交表单并展示结果弹窗（提交前先触发验证）
-   * @returns {Promise<void>}
-   * @description 验证通过后对 formData 做浅拷贝快照，并打开结果弹窗
-   */
-  submitForm = async (): Promise<void> => {
-    const result = await this.autoFormRef.value?.validate();
-    // validate 返回 true 表示通过，返回对象表示有错误
-    if (result !== true) {
-      MessagePlugin.warning(this.localeStore.t.playground.checkFormInput);
-      return;
-    }
-    this.submitResult.value = { ...this.formData.value };
-    this.showResultDialog.value = true;
   };
 
   /**

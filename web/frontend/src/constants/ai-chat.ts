@@ -51,6 +51,45 @@ export const TOOL_GROUP_ICON: Record<string, string> = {
 /** 能力域分组的默认图标 */
 export const TOOL_GROUP_DEFAULT_ICON = 'tools';
 
+/** 「全部能力」场景顺序（按用户心智：先查、再改、后执行） */
+export const WELCOME_SCENARIO_ORDER: string[] = ['read', 'write', 'execute', 'other'];
+
+/** 工具名前缀 → 场景（未命中归 other） */
+export const TOOL_GROUP_SCENARIO: Record<string, string> = {
+  query: 'read', list: 'read', load: 'read', read: 'read',
+  manage: 'write', create: 'write', update: 'write', delete: 'write', skill: 'write', request: 'write',
+  trigger: 'execute', send: 'execute', delegate: 'execute', annual: 'execute', web: 'execute',
+};
+
+/** 场景图标 */
+export const WELCOME_SCENARIO_ICON: Record<string, string> = {
+  read: 'search', write: 'edit', execute: 'play-circle', other: 'tools',
+};
+
+/** 欢迎页中会带来副作用的能力卡图标：发送前需 consent / 审批，卡上要提前说明 */
+export const WELCOME_SIDE_EFFECT_CAPABILITY_ICONS: string[] = ['play-circle', 'send'];
+
+/** 贾维斯本轮入口来源（与后端 AI_CHAT_ENTRY_SOURCES 白名单一致） */
+export const AI_CHAT_ENTRY_SOURCE = {
+  INPUT: 'input',
+  CAPABILITY_CARD: 'capability_card',
+  QUICK_EXAMPLE: 'quick_example',
+} as const;
+
+/** 欢迎页待办图标（按待办类型） */
+export const WELCOME_TASK_ICON: Record<string, string> = {
+  pendingApprovals: 'check-circle',
+  inspectionFailed: 'error-circle',
+  toolFailures: 'chart-bubble',
+};
+
+/** 欢迎页待办点击后前往的页面（与 hp_nav_items.path 一致） */
+export const WELCOME_TASK_PATH: Record<string, string> = {
+  pendingApprovals: '/approvals',
+  inspectionFailed: '/ai-cost',
+  toolFailures: '/ai-chat-admin',
+};
+
 /** 工具名 → 显示图标（TDesign 图标名） */
 export const TOOL_NAME_ICON: Record<string, string> = {
   query_logs: 'file-paste',
@@ -66,6 +105,9 @@ export const TOOL_NAME_ICON: Record<string, string> = {
 
 /** 输入框最大字符数（避免一次性发送超长内容耗尽 token） */
 export const MAX_INPUT_LENGTH = 2000;
+
+/** 导出分享内容时最多回溯的会话页数（每页 100 条，防止异常游标导致死循环） */
+export const AI_CHAT_SHARE_MAX_PAGES = 20;
 
 /** 输入草稿 localStorage key 前缀（拼接登录邮箱，避免多账号串草稿） */
 export const AI_CHAT_DRAFT_KEY_PREFIX = 'helper-ai-chat-draft:';

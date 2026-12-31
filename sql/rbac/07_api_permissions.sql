@@ -69,3 +69,7 @@ INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, 
 -- ── 五级行政区划只读接口（配置页天气城市联动，复用 config:view）──
 INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES
   ('/api/city-areas', 'config:view', NULL, NULL, 1);
+
+-- ── 贾维斯会话分享快照（最长前缀优先于 /api/ai-chat；读快照只需登录态，生成快照要 ai-chat:view）──
+INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES
+  ('/api/ai-chat/shares', NULL, 'ai-chat:view', NULL, 1);

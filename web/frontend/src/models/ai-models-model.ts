@@ -374,8 +374,11 @@ export class AiModelsModel extends BaseModel {
         editingId ? this.localeStore.t.config.modelUpdated : this.localeStore.t.config.modelAdded,
       );
     } catch (err) {
+      // 后端校验失败会带具体原因（如模型 ID 与其它配置组重复），优先展示而不是 axios 的状态码文案
+      const responseMessage = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       MessagePlugin.error(
-        err instanceof Error ? err.message : this.localeStore.t.common.operationFailedRetry,
+        responseMessage
+          || (err instanceof Error ? err.message : this.localeStore.t.common.operationFailedRetry),
       );
     } finally {
       this.aiModelInlineSaving.value = false;

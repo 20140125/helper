@@ -11,7 +11,11 @@
 
     <!-- 消息流（外层包裹一层 position:relative，便于悬浮按钮定位） -->
     <div class="ai-chat-messages-wrap">
-      <div ref="scrollContainer" class="ai-chat-messages">
+      <div
+        ref="scrollContainer"
+        class="ai-chat-messages"
+        :class="{ 'is-welcome': uiMessages.length === 0 }"
+      >
         <chat-welcome-panel
           v-if="uiMessages.length === 0"
           :t="t"
@@ -19,7 +23,9 @@
           :health="health"
           :tools-count="availableTools.length"
           :tools="availableTools"
-          @select-example="sendExample"
+          :tasks="welcomeTasks"
+          @navigate="onWelcomeNavigate"
+          @fill-input="fillInput"
           @select-conversation="selectConversation"
           @select-tool="onSelectTool"
         />
@@ -85,7 +91,7 @@
       :examples="welcomeExamples"
       :context-index="contextExampleIndex"
       :show-support="showSupport"
-      @select-example="sendExample"
+      @select-example="sendQuickExample"
       @contact-support="emit('contact-support')"
     />
 
@@ -115,6 +121,8 @@
 
 <script setup lang="ts">
 import { ref, watch, nextTick, onBeforeUnmount } from 'vue';
+import { AI_CHAT_ENTRY_SOURCE } from '@/constants/ai-chat';
+import { markToolUsed } from '@/utils/ai-chat';
 import ChatMessageBubble from '@/components/ai-chat/chat-message-bubble.vue';
 import ChatWelcomePanel from '@/components/ai-chat/chat-welcome-panel.vue';
 import ChatQuickExamples from '@/components/ai-chat/chat-quick-examples.vue';
@@ -161,11 +169,13 @@ const {
   removePendingImage,
   availableTools,
   welcomeExamples,
+  welcomeTasks,
   contextExampleIndex,
   renderItems,
   selectConversation,
   sendMessage,
   sendExample,
+  markEntrySource,
   stopStreaming,
   regenerateAnswer,
   forkConversation,
@@ -176,6 +186,7 @@ const {
   historyLoading,
   loadMoreHistory,
   scrollToBottom,
+  navigateToPage,
   openDrawer,
   attachScrollContainer,
   detachScrollContainer,
@@ -191,11 +202,43 @@ const inputAreaRef = ref<{ focus: () => void } | null>(null);
 const onNavigate = (path: string): void => { emit('navigate', path); };
 
 /**
+ * 欢迎页待办卡：先由模型完成站内跳转，再上抛事件让抽屉收起
+ * @param {string} path - 目标路径
+ * @returns {void}
+ */
+const onWelcomeNavigate = (path: string): void => {
+  navigateToPage(path);
+  emit('navigate', path);
+};
+
+/**
+ * 能力卡片只做预填：把示例问法放进输入框并聚焦，由用户确认或修改后再发送
+ * @param {string} text - 该能力域的示例问法
+ * @returns {void}
+ */
+const fillInput = (text: string): void => {
+  markEntrySource(AI_CHAT_ENTRY_SOURCE.CAPABILITY_CARD);
+  input.value = text;
+  inputAreaRef.value?.focus();
+};
+
+/**
+ * 快捷语直接发问：先标记入口来源，让本轮 trace 能区分「卡片预填」与「chips 直接问」
+ * @param {string} text - 示例问法
+ * @returns {void}
+ */
+const sendQuickExample = (text: string): void => {
+  markEntrySource(AI_CHAT_ENTRY_SOURCE.QUICK_EXAMPLE);
+  void sendExample(text);
+};
+
+/**
  * 选中「全部能力」里的工具：指定本轮能力并把焦点交回输入框
  * @param {string} name - 工具名
  * @returns {void}
  */
 const onSelectTool = (name: string): void => {
+  markToolUsed(name);
   pinnedSkill.value = `tool:${name}`;
   inputAreaRef.value?.focus();
 };

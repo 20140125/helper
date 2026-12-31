@@ -71,11 +71,14 @@
       <!-- 按工具 -->
       <div class="ai-cost-section">
         <h3 class="ai-cost-section-title">{{ t.aiCost.sectionByTool }}</h3>
-        <t-table
+        <paginated-table
+          v-model:page="toolPage"
           :data="summary.by_tool"
           :columns="toolColumns"
+          :page-size="toolPageSize"
           row-key="name"
           size="small"
+          pager-size="small"
           hover
           stripe
         />
@@ -99,6 +102,7 @@
 
 <script setup lang="ts">
 import PageLayout from '@/components/common/page-layout.vue';
+import PaginatedTable from '@/components/common/paginated-table.vue';
 import InspectionPanel from '@/components/ai-cost/inspection-panel.vue';
 import { useAiCostModel } from '@/models/ai-cost-model';
 
@@ -108,6 +112,8 @@ const {
   scope,
   summary,
   pageLoading,
+  toolPage,
+  toolPageSize,
   daysOptions,
   canSeeAll,
   statCards,

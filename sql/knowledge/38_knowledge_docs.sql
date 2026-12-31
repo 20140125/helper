@@ -1039,7 +1039,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 | `hp_permissions` / `hp_roles` / `hp_role_permissions` | 权限码、角色、角色权限 | Web「权限列表 / 角色管理」，`sql/rbac/03_permissions.sql`、`04_roles.sql`、`05_role_permissions.sql` |
 | `hp_permission_requests` | 权限申请单 | Web「权限申请」，`sql/rbac/20_permission_requests.sql` |
 | `hp_api_categories` / `hp_api_items` / `hp_api_permissions` | 接口分类、接口条目（正文存 `doc_markdown`）、接口权限 | Web「API 管理」，`sql/api_management/21_api_categories.sql`、`22_api_items.sql`、`sql/rbac/07_api_permissions.sql` |
-| `hp_nav_groups` / `hp_nav_items` | 侧边栏导航与页面注册表 | Web「导航数据管理」或 `sql/navigation/41_navigation.sql` |
+| `hp_nav_groups` / `hp_nav_items` | 侧边栏导航与页面注册表 | Web「导航数据管理」只读详情；变更走贾维斯 `manage_navigation`（审批）或 `sql/navigation/41_navigation.sql` 种子 |
 | `hp_greetings` | 节日祝福语库 | Web「节日祝福语」，`sql/content/17_greetings.sql` |
 | `hp_reminder_quotes` | 提醒寄语库 | Web「提醒寄语」，`sql/content/18_reminder_quotes.sql` |
 | `hp_message_templates` / `hp_template_styles` / `hp_template_names` | 消息模板三张表 | Web「消息模板」，`sql/templates/14_*.sql`、`15_*.sql`、`16_*.sql` |
@@ -4161,11 +4161,11 @@ AI 回答气泡下方的「从此处分支」按钮（fork 图标）：把**这�
 > 把「这件事该怎么查 / 怎么排」写成一份 Markdown，平时只把技能名挂进提示词，命中了才取回全文——
 > 不用把全部工具的用法一次塞进上下文，也不用为了改一句提示词去改代码。
 
-**放哪**：数据库表 `hp_ai_skill_docs` 是唯一真源，在 Web「技能库」页（`/skill-store`）维护：可编辑正文、安装 / 卸载（启用 / 停用），保存后写库并刷新内存快照，下一次对话即时生效，不用改代码、重启或发版。表单里的副作用等级来自 `hp_ai_skill_dict`（库内可维护），涉及工具名来自代码注册表 `web/utils/ai-chat/tools`；工具入参 JSON Schema 与所需权限码直接存在同一行的 `parameters` / `required_permissions` 列，不再有单独的工具表、技能包表或入参 Schema 文件。
+**放哪**：数据库表 `hp_ai_skill_docs` 是唯一真源，由贾维斯 `create_skill_doc` / `update_skill_doc` 工具经人工审批维护，Web「技能库」页（`/skill-store`）只读详情 + 安装 / 卸载（启用 / 停用）；工具写库后刷新技能与工具快照，下一次对话即时生效，不用改代码、重启或发版。表单里的副作用等级来自 `hp_ai_skill_dict`（库内可维护），涉及工具名来自代码注册表 `web/utils/ai-chat/tools`；工具入参 JSON Schema 与所需权限码直接存在同一行的 `parameters` / `required_permissions` 列，不再有单独的工具表、技能包表或入参 Schema 文件。
 
-「技能库」页支持人工编辑 `description` / `content`（`POST /api/skill-store/update`）与 AI 帮写草稿（`POST /api/skill-store/ai-draft`）；安装 / 卸载只切换该行的 `enabled`。原「技能说明书」页已删除，但 `/api/ai-skill-docs` 接口仍提供列表、表单选项与保存。
+改已有说明书的 `description` / `content` 走 `update_skill_doc`（只写两列、复用校验、刷新快照），新建走 `create_skill_doc`；`POST /api/skill-store/update` 与 `POST /api/skill-store/ai-draft` 接口及权限码保留；安装 / 卸载只切换该行的 `enabled`。原「技能说明书」页已删除，但 `/api/ai-skill-docs` 接口仍提供列表、表单选项与保存。
 
-仓库里不再保留 `SKILL.md` 副本，初始化数据由 `sql/ai/48_ai_skill_docs.sql` 种子导入，**运行时零文件依赖**。新建说明书不在页面上操作，而是由贾维斯 `create_skill_doc` 工具提交人工审批，超级管理员在「AI 审批」页通过后写库。
+仓库里不再保留 `SKILL.md` 副本，初始化数据由 `sql/ai/48_ai_skill_docs.sql` 种子导入，**运行时零文件依赖**。新建与改写说明书都走贾维斯工具（`create_skill_doc` / `update_skill_doc`）提交人工审批，超级管理员在「AI 审批」页通过后写库。
 
 **怎么触发**：贾维斯判断任务命中了某个技能 → `load_skill(name)` 取回全文 → 按文档里写的工具与顺序执行。
 不传 `name` 时返回「你有权加载」的技能清单。
@@ -4241,7 +4241,7 @@ tools:
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：部署与运维](13-部署与运维.md) | [开发篇：Agent 心智模型](09-1-Agent心智模型.md)
-', 'd15c37da6143a9cc8cd48fc65300bf61aed89e17e2886b6d29832bb12546f5cd', 19213, '2026-11-28 17:54:47')
+', '9e6a9bc025b6f28f3330dbf8b655edfa40c2361fb56206bcdf32937b99295cd7', 19382, '2026-11-28 17:54:47')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- scripts开发规范摘要.md

@@ -8170,3 +8170,1114 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 读取记忆召回命中明细
 - 本文档依据 `web/routes/ai-memory.ts` 与 `web/utils/ai-chat/memory-hits.ts` 整理。
 '
 WHERE `item_key` = 'api_ai_memory_hits' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+-- ── 接口使用说明补全（幂等补充：此前留空的 19 条登记，按 item_key 只填空文档）──
+-- 与上文同口径：仅当 doc_markdown 为 NULL 或空串时写入，不覆盖管理页上人工编辑过的内容。
+-- 分类为 cat_messages 的 api_support_history 由 51 号种子建条目，其说明补种在 sql/messaging/51_realtime.sql 末尾。
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 读取皮肤配置
+
+`GET /api/ai-chat/skin`
+
+- 接口标识：`api_ai_chat_skin_get`
+- 分类：`cat_ai_chat`
+
+## 用途
+
+读取当前登录用户的贾维斯皮肤配置：预设 ID 与自定义背景图短地址，按 JWT 用户隔离。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 最长前缀 `/api/ai-chat` → `ai-chat:view`（GET 取 read_permission_code）；由 `withPermission` 中间件按 `hp_api_permissions` 校验。
+- 按 `req.userEmail` 隔离；未识别用户返回 401「未识别到用户身份」。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+无
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ skin }`，含 `skinId`（预设 ID）与 `backgroundUrl`（`/card-images/...` 短地址，空串表示未设置）。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/ai-chat/skin\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- 配置存 `hp_ai_chat_skins`（一个用户一行）；无记录、预设已停用或读库异常时降级为默认皮肤 `{ skinId: "default", backgroundUrl: "" }`。
+- 历史 data URL 形态的 `backgroundUrl` 仍放行读取（前端有 Blob 兼容逻辑），新写入只接受站内短地址。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_ai_chat_skin_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 保存皮肤配置
+
+`PUT /api/ai-chat/skin`
+
+- 接口标识：`api_ai_chat_skin_save`
+- 分类：`cat_ai_chat`
+
+## 用途
+
+按当前登录用户 UPSERT 贾维斯皮肤配置；预设 ID 查库校验，背景图只写短地址（图片本体存 `hp_card_images`）。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 最长前缀 `/api/ai-chat` → `ai-chat:view`（写方法取 write_permission_code）；由 `withPermission` 中间件按 `hp_api_permissions` 校验。
+- 按 `req.userEmail` 隔离；未识别用户返回 401。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `skinId` | `string` | 是 | 必须命中 `hp_ai_chat_skin_presets` 中已启用的 `skin_key`，否则 400「skinId 不在已启用的皮肤预设中」 |
+| `backgroundUrl` | `string` | 是 | 站内短地址 `/card-images/<asset>?v=<md5>`，空串表示清除自定义背景；长度上限 7MB 字符，非字符串或不合规返回 400 |
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ skin }`（保存后的 `skinId` / `backgroundUrl`），`message` 为「success」。
+
+## 调用示例
+
+```bash
+curl -X PUT \'http://localhost:9527/api/ai-chat/skin\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -H \'Content-Type: application/json\' \\
+  -d \'{"skinId":"aurora","backgroundUrl":""}\'
+```
+
+## 备注
+
+- `/api/ai-chat/skin` 挂了 8mb 的 `express.json` 限制，用于兼容旧版图片本体；当前配置列只存短地址。
+- 写库异常返回 500「皮肤保存失败，请稍后重试」；上传图片走 `POST /api/ai-chat/skin/background`。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_ai_chat_skin_save' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 上传皮肤背景图
+
+`POST /api/ai-chat/skin/background`
+
+- 接口标识：`api_ai_chat_skin_background_upload`
+- 分类：`cat_ai_chat`
+
+## 用途
+
+上传贾维斯自定义皮肤背景图，图片本体写入 `hp_card_images` 并返回可随皮肤配置入库的站内短地址。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 最长前缀 `/api/ai-chat` → `ai-chat:view`（写方法取 write_permission_code）；由 `withPermission` 中间件按 `hp_api_permissions` 校验。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `file` | `file (multipart/form-data)` | 是 | multer `single(\'file\')` 要求字段名必须为 `file`；仅 JPG / PNG / WEBP / GIF，最大 5MB |
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ url, name }`：`url` 为 `/card-images/...?v=<md5>` 短地址，`name` 为原文件名。
+
+## 调用示例
+
+```bash
+curl -X POST \'http://localhost:9527/api/ai-chat/skin/background\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -F \'file=@/path/to/bg.png\'
+```
+
+## 备注
+
+- 不落磁盘：multer 内存暂存后按 MIME 与扩展名校验，再以 `saveCardImageBuffer` 入库；超限返回 400「图片大小超过限制（最大 5MB）」，缺文件返回 400「未收到文件，请确认字段名为 file」。
+- 上传只返回短地址，需前端再调用 `PUT /api/ai-chat/skin` 把 `backgroundUrl` 写进皮肤配置；入库失败返回 500。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_ai_chat_skin_background_upload' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 读取皮肤预设
+
+`GET /api/ai-chat/skin/presets`
+
+- 接口标识：`api_ai_chat_skin_presets_list`
+- 分类：`cat_ai_chat`
+
+## 用途
+
+列出数据库中已启用的贾维斯皮肤预设定义，供聊天抽屉的皮肤选择面板渲染。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 最长前缀 `/api/ai-chat` → `ai-chat:view`（GET 取 read_permission_code）；由 `withPermission` 中间件按 `hp_api_permissions` 校验。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+无
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ presets }`：按 `sort_order, id` 升序的预设数组，每项含 `skinKey` / `labelZh` / `labelEn` / `swatch` / `bgImage` / `vars` / `sortOrder` / `enabled`。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/ai-chat/skin/presets\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- 数据源为 `hp_ai_chat_skin_presets`，只取 `enabled = 1`；表为空或读库失败时降级返回内置种子 `AI_CHAT_SKIN_PRESET_SEEDS`。
+- `vars` 是 `--xxx` 形式的 CSS 变量字典，前端用于局部覆盖抽屉样式；预设的增删改走 `PUT /api/ai-chat/skin/presets/<key>`。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_ai_chat_skin_presets_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 新增/更新皮肤预设
+
+`PUT /api/ai-chat/skin/presets/<key>`
+
+- 接口标识：`api_ai_chat_skin_preset_save`
+- 分类：`cat_ai_chat`
+
+## 用途
+
+按 `skin_key` UPSERT 一条皮肤预设定义；`enabled=0` 可作软删除，CSS 值与变量字典均做安全校验。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 最长前缀 `/api/ai-chat` → `ai-chat:view`（写方法取 write_permission_code）；由 `withPermission` 中间件按 `hp_api_permissions` 校验。
+
+## 路径参数
+
+| 占位符 | 说明 |
+| --- | --- |
+| `:key` | 皮肤 ID（`skin_key`），只允许字母、数字、下划线与连字符且不超过 32 字符，不合法返回 400 |
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `labelZh` | `string` | 是 | 中文名称，1~64 字符 |
+| `labelEn` | `string` | 是 | 英文名称，1~64 字符 |
+| `swatch` | `string` | 是 | 选择面板缩略图的 CSS 背景值，≤512 字符且不含引号/花括号/`url()` 等危险片段 |
+| `bgImage` | `string` | 是 | 聊天窗口背景的 CSS 值，≤1024 字符，同样做安全校验 |
+| `vars` | `object` | 否 | CSS 变量字典，只保留 `--xxx` 键与 ≤256 字符的安全字符串值 |
+| `sortOrder` | `number` | 否 | 非负整数，缺省沿用旧值或排在末尾 |
+| `enabled` | `boolean` | 否 | 是否启用，缺省沿用旧值或 true |
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ preset }`（落库后的完整预设对象），`message` 为「success」。
+
+## 调用示例
+
+```bash
+curl -X PUT \'http://localhost:9527/api/ai-chat/skin/presets/<key>\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -H \'Content-Type: application/json\' \\
+  -d \'{"labelZh":"极光","labelEn":"Aurora","swatch":"linear-gradient(135deg, #4c1d95, #a78bfa)","bgImage":""}\'
+```
+
+## 备注
+
+- 以 `skin_key` 为唯一键 UPSERT；未传的 `vars` / `sortOrder` / `enabled` 会沿用同 key 的旧值，`enabled=false` 等价于软删除。
+- 路由先读含停用项的全量预设找旧值，再调用 `upsertAiChatSkinPreset` 写 `hp_ai_chat_skin_presets`；写库异常返回 500「皮肤预设保存失败，请稍后重试」。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_ai_chat_skin_preset_save' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 读取个人外观偏好
+
+`GET /api/user-appearance`
+
+- 接口标识：`api_user_appearance_get`
+- 分类：`cat_config`
+
+## 用途
+
+读取当前登录用户的系统背景图遮挡层不透明度，按 JWT 用户隔离。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- `hp_api_permissions` 未登记 `/api/user-appearance` 前缀：不额外校验权限码，仅全局 JWT；未识别用户返回 401。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+无
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ result }`，含 `surfaceOpacity`（百分比整数，默认 86），`message` 为「success」。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/user-appearance\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- 配置存 `hp_user_appearance`，一个用户一行；读库异常返回 500 并带出异常信息。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_user_appearance_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 保存个人外观偏好
+
+`PUT /api/user-appearance`
+
+- 接口标识：`api_user_appearance_set`
+- 分类：`cat_config`
+
+## 用途
+
+保存当前登录用户的系统背景图遮挡层不透明度，无需额外权限码。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- `hp_api_permissions` 未登记 `/api/user-appearance` 前缀：不额外校验权限码，仅全局 JWT；未识别用户返回 401。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `surfaceOpacity` | `number` | 是 | 遮挡层不透明度，20–100 的整数；非法返回 400「遮挡层不透明度必须是 20–100 的整数」 |
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ result: { surfaceOpacity } }`（归一化后的值），`message` 为「保存成功」。
+
+## 调用示例
+
+```bash
+curl -X PUT \'http://localhost:9527/api/user-appearance\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -H \'Content-Type: application/json\' \\
+  -d \'{"surfaceOpacity":86}\'
+```
+
+## 备注
+
+- `normalizeSurfaceOpacity` 先夹紧/校验再 `upsertUserAppearance` 写 `hp_user_appearance`；PUT 不设权限码，登录用户即可改自己的偏好。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_user_appearance_set' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 权限码下拉选项
+
+`GET /api/navigation/permission-codes`
+
+- 接口标识：`api_navigation_permission_codes`
+- 分类：`cat_config`
+
+## 用途
+
+从 `hp_permissions` 读取权限码与中文说明，供导航管理页配置页面所需权限码的下拉框使用。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 前缀 `/api/navigation` 已登记，但 GET 取 `read_permission_code` 为 `NULL`：不额外校验权限码，仅全局 JWT（避免依赖需要 RBAC 权限的元数据接口）。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+无
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ permissionCodes }`：`{ code, groupName, label }` 数组，`message` 为「success」。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/navigation/permission-codes\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- 数据源是 `readPermissionMetas()` 返回的权限元信息，与 `GET /api/rbac/permissions` 同源但不要求 `rbac:permissions:view`。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_navigation_permission_codes' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 技能库清单
+
+`GET /api/skill-store`
+
+- 接口标识：`api_skill_store_list`
+- 分类：`cat_ai_skill_docs`（技能说明书）
+
+## 用途
+
+读取全部技能说明书及其安装状态与快照签名；技能库与 `hp_ai_skill_docs` 共用一份数据，未启用的用户技能即「未安装模板」。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 前缀 `/api/skill-store` → `ai-skill-docs:view`（GET 取 read_permission_code），复用技能说明书权限码。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+无
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ items, total, installedCount, revision }`；每个 item 含 `name` / `description` / `effect` / `tools` / `content` / `parameters`（首个工具的参数 Schema）/ `version` / `author` / `isSystem` / `installed` / `builtin`。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/skill-store\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- `installed` 取自说明书行的 `enabled`；`version` 固定 1.0.0，`author` 按 `isSystem` 派生 system / web-admin。
+- `revision` 由 `getAiSkillDocRevision()` 给出，前端用于判断贾维斯内存快照是否需要刷新。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_skill_store_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 安装技能
+
+`POST /api/skill-store/install`
+
+- 接口标识：`api_skill_store_install`
+- 分类：`cat_ai_skill_docs`（技能说明书）
+
+## 用途
+
+启用指定技能说明书（`enabled=1`）并立即刷新贾维斯内存快照，下一次对话即生效。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 前缀 `/api/skill-store` → `ai-skill-docs:edit`（写方法取 write_permission_code），复用技能说明书权限码。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `name` | `string` | 是 | 技能名，非法返回 400「技能名不合法」 |
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ name, total }`（`total` 为刷新后生效的说明篇数），`message` 为「技能已安装并生效」。
+
+## 调用示例
+
+```bash
+curl -X POST \'http://localhost:9527/api/skill-store/install\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -H \'Content-Type: application/json\' \\
+  -d \'{"name":"query_cache"}\'
+```
+
+## 备注
+
+- `name` 须匹配 `^[a-z0-9][a-z0-9_-]{1,63}$`（小写字母/数字开头，长度 2~64）。
+- 内置说明书（`is_system=1`）返回 400「该技能是内置说明书，不支持覆盖安装」；找不到返回 404「技能库里没有可安装的技能」。
+- 不复制正文、不改工具定义；与 AI 工具严格模式的审批链路相互独立。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_skill_store_install' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 卸载技能
+
+`POST /api/skill-store/uninstall`
+
+- 接口标识：`api_skill_store_uninstall`
+- 分类：`cat_ai_skill_docs`（技能说明书）
+
+## 用途
+
+停用指定用户技能说明书（正文保留可再次安装）并刷新贾维斯内存快照。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 前缀 `/api/skill-store` → `ai-skill-docs:edit`（写方法取 write_permission_code），复用技能说明书权限码。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `name` | `string` | 是 | 技能名，非法返回 400「技能名不合法」 |
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ name, total }`，`message` 为「技能已卸载」。
+
+## 调用示例
+
+```bash
+curl -X POST \'http://localhost:9527/api/skill-store/uninstall\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -H \'Content-Type: application/json\' \\
+  -d \'{"name":"query_cache"}\'
+```
+
+## 备注
+
+- `name` 须匹配 `^[a-z0-9][a-z0-9_-]{1,63}$`（小写字母/数字开头，长度 2~64）。
+- 内置说明书返回 400「内置说明书不允许卸载」；找不到返回 404「未找到技能」。
+- 卸载只切 `enabled`，`hp_ai_skill_docs` 里的正文不删除，重新 `/install` 即可恢复。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_skill_store_uninstall' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# AI 帮写技能说明
+
+`POST /api/skill-store/ai-draft`
+
+- 接口标识：`api_skill_store_ai_draft`
+- 分类：`cat_ai_skill_docs`（技能说明书）
+
+## 用途
+
+依据技能的工具参数 Schema、现有说明与正文调用 LLM 生成 `description` / `content` 草稿，只返回给前端回填表单，不写库。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 前缀 `/api/skill-store` → `ai-skill-docs:edit`（写方法取 write_permission_code），复用技能说明书权限码。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `name` | `string` | 是 | 技能名，非法返回 400「技能名不合法」，不存在返回 404 |
+| `description` | `string` | 否 | 现有一句话说明，截取 2000 字符；留空用库内值 |
+| `content` | `string` | 否 | 现有说明书正文，截取 64KB；留空用库内值 |
+| `instruction` | `string` | 否 | 补充要求，trim 后截取 500 字符 |
+| `model` | `string` | 否 | 可选模型 ID，缺省走系统默认模型 |
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ name, draft }`，`draft` 含 `description`（三段式说明）与 `content`（Markdown 正文）；`message` 为「草稿已生成，确认后再保存」。
+
+## 调用示例
+
+```bash
+curl -X POST \'http://localhost:9527/api/skill-store/ai-draft\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -H \'Content-Type: application/json\' \\
+  -d \'{"name":"query_cache","instruction":"补充参数边界说明"}\'
+```
+
+## 备注
+
+- LLM 配置由 `validateLlmConfig` 校验，单次生成 90 秒超时；模型输出必须是含 `description` / `content` 的 JSON，解析失败返回 500。
+- 草稿需人工确认后由 `POST /api/skill-store/update` 保存；本接口不会改动 `hp_ai_skill_docs`。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_skill_store_ai_draft' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 编辑技能说明
+
+`POST /api/skill-store/update`
+
+- 接口标识：`api_skill_store_update`
+- 分类：`cat_ai_skill_docs`（技能说明书）
+
+## 用途
+
+只更新技能说明书的 `description` 与 `content` 两列，不改动工具定义依赖字段，并刷新说明书与工具 Schema 快照。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 前缀 `/api/skill-store` → `ai-skill-docs:edit`（写方法取 write_permission_code），复用技能说明书权限码。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `name` | `string` | 是 | 技能名，非法返回 400「技能名不合法」，不存在返回 404 |
+| `description` | `string` | 是 | 一句话说明，trim 后非空且 ≤2000 字符 |
+| `content` | `string` | 是 | Markdown 正文，统一换行符并 trim 后非空，UTF-8 ≤64KB |
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ name, total }`，`message` 为「技能说明已更新并生效」。
+
+## 调用示例
+
+```bash
+curl -X POST \'http://localhost:9527/api/skill-store/update\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -H \'Content-Type: application/json\' \\
+  -d \'{"name":"query_cache","description":"查询缓存数据。","content":"# query_cache"}\'
+```
+
+## 备注
+
+- `description` 或 `content` 为空返回 400「说明与说明书正文不能为空」；超限分别返回 400 对应字数提示。
+- 保存后并发执行 `refreshAiSkillDocs()` 与 `refreshToolSchemas()`；改名、工具定义、参数 Schema 不在本接口能力范围。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_skill_store_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 重载技能快照
+
+`POST /api/skill-store/reload`
+
+- 接口标识：`api_skill_store_reload`
+- 分类：`cat_ai_skill_docs`（技能说明书）
+
+## 用途
+
+外部直连改库后手动重载贾维斯内存技能快照。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 前缀 `/api/skill-store` → `ai-skill-docs:edit`（写方法取 write_permission_code），复用技能说明书权限码。
+- 复用技能说明书的编辑权限码，不设独立权限。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+无
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ total }`（重载后生效的说明篇数），`message` 为「技能快照已重载」。
+
+## 调用示例
+
+```bash
+curl -X POST \'http://localhost:9527/api/skill-store/reload\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- 无请求参数；用于直接改 `hp_ai_skill_docs` 后让进程内快照与库内一致，正常经技能库页操作无需调用。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_skill_store_reload' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 查询五级行政区划
+
+`GET /api/city-areas`
+
+- 接口标识：`api_city_areas_list`
+- 分类：`cat_config`
+
+## 用途
+
+按 `parent` 返回直接子级，或按 `maxLevel` 返回前三级全量，供配置页天气城市五级联动使用。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 前缀 `/api/city-areas` → `config:view`（GET 取 read_permission_code），复用配置页查看权限。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `parent` | `string` | 否 | 上级行政区划代码，须为 0~12 位数字；不传或空串返回省级 |
+| `maxLevel` | `number` | 否 | 1~3 的整数，一次返回层级 ≤ 该值的所有节点；与 `parent` 同时存在时优先 |
+
+### 请求体（application/json）
+
+无
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ items }`：`CityArea[]`（`code` / `name` / `level` / `parentCode`），按 `code` 升序，`message` 为「success」。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/city-areas?parent=110000\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- `parent` 非法返回 400「parent 必须是数字行政区划代码」，`maxLevel` 非法返回 400「maxLevel 必须是 1~3 的整数」。
+- 数据源 `hp_city_areas`，SQL `LIMIT 5000` 防止一次拉出 60 万村级节点；结果走 60 秒 TTL 的进程内查询缓存。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_city_areas_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 搜索五级行政区划
+
+`GET /api/city-areas/search`
+
+- 接口标识：`api_city_areas_search`
+- 分类：`cat_config`
+
+## 用途
+
+按地名关键字模糊匹配五级节点，返回匹配项及省级到自身的完整链路，供配置页快速定位。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 前缀 `/api/city-areas` → `config:view`（GET 取 read_permission_code），复用配置页查看权限。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `keyword` | `string` | 是 | 地名关键字，trim 后 1~32 字符，为空或超长返回 400 |
+
+### 请求体（application/json）
+
+无
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ items }`：`CityAreaSearchItem[]`，在 `CityArea` 基础上附 `path`（从一级到当前级的祖先节点，含自身，按 level 升序）。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/city-areas/search?keyword=朝阳\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- `LIKE` 查询转义 `%` / `_` / 反斜杠，避免通配符变成全表匹配；最多返回 30 条并按层级、代码排序。
+- 祖先 `code` 由匹配节点按 2/4/6/9/12 位前缀推导后一次 `IN` 查询批量补全；结果同样走 60 秒 TTL 缓存。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_city_areas_search' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 获取规则今日推送内容
+
+`GET /api/rules/<item_key>/push-content`
+
+- 接口标识：`api_rules_today_push`
+- 分类：`cat_rules`
+
+## 用途
+
+读取当天该规则最近一次实际推送的 Markdown 正文与时间，供规则详情页展示。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 前缀 `/api/rules` → `rules:view`（GET 取 read_permission_code）；由 `withPermission` 按 `hp_api_permissions` 校验。
+
+## 路径参数
+
+| 占位符 | 说明 |
+| --- | --- |
+| `:item_key` | 规则 ID（路由内为 `req.params.id`），不存在返回 404「规则不存在」 |
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+无
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ content, pushedAt }`：今日最近一次推送正文与 `YYYY-MM-DD HH:mm:ss` 时间；今日无推送时两者均为空串。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/rules/<item_key>/push-content\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- 留档表 `hp_rule_push_logs` 只查当天，按 `rule_id` 精确匹配优先、其次规则名精确/包含匹配，取 `id` 最大的一条。
+- 旧记录未写 `rule_id` 时按规则名称兜底；正文来自实际推送而非模板预览。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_rules_today_push' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 生成会话分享快照
+
+`POST /api/ai-chat/shares`
+
+- 接口标识：`api_ai_chat_share_create`
+- 分类：`cat_ai_chat`
+
+## 用途
+
+把前端导出的会话 Markdown 正文存成只读快照，返回随机 token 与站内分享链接。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 最长前缀 `/api/ai-chat/shares` → `ai-chat:view`（POST 取 write_permission_code），优先于 `/api/ai-chat`。
+- 按 `req.userEmail` 记录分享人；未识别用户返回 401「未识别到用户身份」。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `content` | `string` | 是 | 导出后的 Markdown 全文，trim 后非空且 ≤20 万字符；为空返回 400「分享内容不能为空」，超限返回 400「分享内容超过 20 万字符限制」 |
+| `title` | `string` | 否 | 会话标题，trim 后截取前 120 字符 |
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ token, url, expires_at }`：`token` 为 32 位小写十六进制，`url` 为 `/share/<token>`，`expires_at` 为毫秒时间戳。
+
+## 调用示例
+
+```bash
+curl -X POST \'http://localhost:9527/api/ai-chat/shares\' \\
+  -H \'Authorization: Bearer <JWT>\' \\
+  -H \'Content-Type: application/json\' \\
+  -d \'{"title":"每日提醒方案","content":"# 每日提醒方案"}\'
+```
+
+## 备注
+
+- `/api/ai-chat/shares` 挂 2mb 的 `express.json` 限制；token 由 `crypto.randomBytes(16)` 生成，唯一键冲突最多重试 3 次。
+- 快照写入 `hp_ai_chat_shares`，有效期 30 天且不随原会话变化；`/share/<token>` 只读页需登录态，但不受页面权限码限制。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_ai_chat_share_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 读取会话分享快照
+
+`GET /api/ai-chat/shares/<token>`
+
+- 接口标识：`api_ai_chat_share_get`
+- 分类：`cat_ai_chat`
+
+## 用途
+
+按 token 读取未过期的分享快照（标题、正文、分享人、时间），供只读分享页渲染。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 最长前缀 `/api/ai-chat/shares` 的 `read_permission_code` 为 `NULL`：读快照只需登录态，不额外校验权限码。
+
+## 路径参数
+
+| 占位符 | 说明 |
+| --- | --- |
+| `:token` | 32 位小写十六进制 token，格式不符直接返回 404 |
+
+## 请求参数
+
+### Query 参数
+
+无
+
+### 请求体（application/json）
+
+无
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ share }`：`token` / `title` / `content` / `creator` / `created_at` / `expires_at`（时间戳为毫秒）。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/ai-chat/shares/<token>\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- 只查 `expires_at > 当前时间` 的行；不存在或已过期统一返回 404「分享链接不存在或已过期」，顺带异步清理其它过期行。
+- 读库异常返回 500「读取分享内容失败，请稍后重试」；分享快照为只读，不提供更新/删除接口。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_ai_chat_share_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');

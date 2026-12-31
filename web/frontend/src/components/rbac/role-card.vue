@@ -27,15 +27,10 @@
         <span>{{ role.description || t.rbac.noDescription }}</span>
       </div>
 
-      <div class="role-card__progress flex items-center gap-2">
-        <div class="role-card__progress-track">
-          <div
-            class="role-card__progress-fill"
-            :style="{ width: permissionPercent + '%', background: progressColor }"
-          />
-        </div>
-        <span class="role-card__progress-count">{{ role.permissions.length }} / {{ totalPermissions }}</span>
-      </div>
+      <permission-progress
+        :count="role.permissions.length"
+        :total="totalPermissions"
+      />
 
       <div class="entity-card__meta-row">
         <t-icon name="user-setting" size="14px" />
@@ -72,6 +67,7 @@
 
 <script setup lang="ts">
 import EntityCardLayout from '@/components/common/entity-card-layout.vue';
+import PermissionProgress from '@/components/rbac/permission-progress.vue';
 import { computed } from 'vue';
 import type { Locale } from '@/types/locale';
 import type { RoleConfig, PermissionMeta } from '@/types/rbac';
@@ -83,7 +79,7 @@ const props = defineProps<{
   role: RoleConfig;
   /** 权限元数据列表（用于将权限码翻译为显示名） */
   permissionMetas: PermissionMeta[];
-  /** 全量权限数量（用于计算占比与进度条） */
+  /** 全量权限数量（用于进度条计数） */
   totalPermissions: number;
 }>();
 
@@ -100,21 +96,6 @@ const isLocked = computed(() => props.role.id === 'super_admin');
 const displayPermissions = computed(() =>
   props.role.permissions.slice(0, maxDisplayCount),
 );
-
-/** 权限占比百分比 */
-const permissionPercent = computed(() => {
-  if (props.totalPermissions === 0) return 0;
-  return Math.round((props.role.permissions.length / props.totalPermissions) * 100);
-});
-
-/** 进度条颜色：全部权限绿色，部分蓝色，无权限灰色 */
-const progressColor = computed(() => {
-  const percent = permissionPercent.value;
-  if (percent === 100) return 'var(--accent-green, #22c55e)';
-  if (percent > 50) return 'var(--accent-primary, #3b82f6)';
-  if (percent > 0) return 'var(--accent-amber, #f59e0b)';
-  return 'var(--text-muted)';
-});
 
 const getPermissionLabel = (code: string): string => {
   return props.permissionMetas.find((m) => m.code === code)?.label ?? code;

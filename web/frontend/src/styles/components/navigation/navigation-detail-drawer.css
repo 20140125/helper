@@ -1,0 +1,120 @@
+@import '@/styles/common.css';
+
+/* 导航分组 / 页面入口只读详情：hero + 字段网格 + 工具标签 */
+
+.navigation-detail__hero {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+}
+
+/* 头部：图标徽标 + 标题/标识竖排，不再用 space-between 把三者拉开 */
+.navigation-detail__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.navigation-detail__badge {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgba(var(--accent-primary-rgb, 99, 102, 241), 0.18);
+  border-radius: 12px;
+  background: rgba(var(--accent-primary-rgb, 99, 102, 241), 0.1);
+}
+
+/* TDesign 图标自带 font-size / color，需直接落在 .t-icon 上 */
+.navigation-detail__badge .t-icon {
+  font-size: 24px;
+  color: var(--accent-secondary);
+}
+
+.navigation-detail__head-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.navigation-detail__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.navigation-detail__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  word-break: break-all;
+  color: var(--text-primary);
+}
+
+.navigation-detail__code {
+  display: inline-block;
+  font-family: monospace;
+  word-break: break-all;
+}
+
+.navigation-detail__desc {
+  margin: 16px 0 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.navigation-detail__hint {
+  display: block;
+  margin-top: 10px;
+}
+
+.navigation-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  padding: 20px 0;
+}
+
+.navigation-detail__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* 图标字段：图标名旁直接渲染对应的 TDesign 图标 */
+.navigation-detail__icon-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.navigation-detail__icon-value .t-icon {
+  flex-shrink: 0;
+  font-size: 16px;
+  color: var(--accent-secondary);
+}
+
+.navigation-detail__section {
+  padding-top: 20px;
+  border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+}
+
+.navigation-detail__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@media (max-width: 768px) {
+  .navigation-detail__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

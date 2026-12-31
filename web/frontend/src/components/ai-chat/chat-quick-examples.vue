@@ -32,6 +32,19 @@
       内层 .__scroll 才因此真正产生横向滚动；遮罩放在 viewport 上，
       滚动时固定在两端，不会跟着 chips 一起被卷走。
     -->
+    <!-- 兜底动作独立成一段，不再与「建议问法」chips 混排或跟着横向滚动 -->
+    <button
+      v-if="showSupport"
+      type="button"
+      class="ai-chat-quick-examples__chip ai-chat-quick-examples__support"
+      :disabled="streaming"
+      :title="t.aiChat.humanSupport"
+      @click="emit('contact-support')"
+    >
+      <t-icon name="service" size="13px" />
+      {{ t.aiChat.humanSupport }}
+    </button>
+
     <div class="ai-chat-quick-examples__viewport">
       <div
         ref="scrollEl"
@@ -40,18 +53,6 @@
         @scroll.passive="checkOverflow"
         @wheel="onWheel"
       >
-        <button
-          v-if="showSupport"
-          type="button"
-          class="ai-chat-quick-examples__chip ai-chat-quick-examples__chip--support"
-          role="listitem"
-          :disabled="streaming"
-          :title="t.aiChat.humanSupport"
-          @click="emit('contact-support')"
-        >
-          <t-icon name="service" size="13px" />
-          {{ t.aiChat.humanSupport }}
-        </button>
         <button
           v-for="(ex, i) in examples"
           :key="i"

@@ -9,6 +9,7 @@
     :columns="apiColumns"
     row-key="item_key"
     :bordered="false"
+    @row-click="onRowClick"
   >
       <template #method="{ row }">
         <t-tag :theme="METHOD_THEME[row.method]" variant="light" size="small">
@@ -19,11 +20,9 @@
         <span style="color: var(--text-secondary);">{{ categoryNameMap[row.category_id] || '-' }}</span>
       </template>
       <template #enabled="{ row }">
-        <t-switch
-          :value="row.enabled"
-          :disabled="!canEdit"
-          @change="(val: boolean) => emit('toggleEnabled', { itemKey: row.item_key, val })"
-        />
+        <t-tag :theme="row.enabled ? 'success' : 'warning'" variant="light" size="small">
+          {{ row.enabled ? t.apiManagement.tagEnabled : t.apiManagement.tagDisabled }}
+        </t-tag>
       </template>
       <template #actions="{ row }">
         <div class="flex gap-2">
@@ -31,39 +30,17 @@
             variant="text"
             size="small"
             theme="primary"
-            @click="emit('execute', row)"
+            @click.stop="emit('execute', row)"
           >
             <template #icon><t-icon name="play-circle" /></template>
           </t-button>
-          <t-tooltip :content="t.apiManagement.docBtn" placement="top">
-            <t-button
-              variant="text"
-              size="small"
-              @click="emit('viewDoc', row)"
-            >
-              <template #icon><t-icon name="file-copy" /></template>
-            </t-button>
-          </t-tooltip>
-          <t-button
-            v-if="canEdit"
-            variant="text"
-            size="small"
-            @click="emit('edit', row)"
-          >
-            <template #icon><t-icon name="edit" /></template>
-          </t-button>
-          <confirm-icon-button
-            v-if="canEdit"
-            :content="t.apiManagement.deleteApiConfirm"
-            @confirm="emit('delete', row.item_key)"
-          />
         </div>
       </template>
   </group-table-panel>
 </template>
 
 <script setup lang="ts">
-import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
+import type { TableRowData } from 'tdesign-vue-next';
 import type { TableColumn } from '@/types/table';
 import GroupTablePanel from '@/components/common/group-table-panel.vue';
 import { computed } from 'vue';
@@ -78,23 +55,20 @@ defineProps<{
   apiColumns: TableColumn[];
   /** 分类名称映射 */
   categoryNameMap: Record<string, string>;
-  /** 是否可编辑 */
-  canEdit: boolean;
 }>();
 
 const emit = defineEmits<{
+  /** 点击表格行查看只读详情，参数为接口条目 */
+  (e: 'viewItem', row: ApiItem): void;
   /** 执行 API 调用 */
   (e: 'execute', row: ApiItem): void;
-  /** 查看 API 的 Markdown 使用说明 */
-  (e: 'viewDoc', row: ApiItem): void;
-  /** 编辑 API */
-  (e: 'edit', row: ApiItem): void;
-  /** 删除 API，参数为接口标识 item_key */
-  (e: 'delete', itemKey: string): void;
-  /** 切换 API 启用状态 */
-  (e: 'toggleEnabled', payload: { itemKey: string; val: boolean }): void;
 }>();
 
 const localeStore = useLocaleStore();
 const t = computed(() => localeStore.t);
+
+/** 行点击事件转发：把 TDesign 事件上下文中的行数据交给父页面打开详情 */
+const onRowClick = (context: TableRowData): void => {
+  emit('viewItem', context.row as unknown as ApiItem);
+};
 </script>

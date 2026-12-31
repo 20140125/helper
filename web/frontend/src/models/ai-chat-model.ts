@@ -3,7 +3,9 @@ import { useRouter } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { AiChatService } from '@/services/ai-chat-service';
+import { AiCostService } from '@/services/ai-cost-service';
 import { useNavigationStore } from '@/stores/navigation';
+import { useRealtimeStore } from '@/stores/realtime';
 import { ChatRole } from '@/types/ai-chat';
 import {
   buildAiChatRenderItems,
@@ -19,11 +21,19 @@ import {
   fileToCompressedDataUrl,
   pickImageFiles,
   MAX_ATTACHED_IMAGES,
+  buildConversationMarkdown,
+  buildShareFileName,
+  downloadMarkdownFile,
   type AiChatRenderItem,
 } from '@/utils/ai-chat';
 import { formatChatTime } from '@/utils/format';
 import { writeClipboard } from '@/utils/clipboard';
-import { DEFAULT_CONVERSATION_TITLE, MAX_INPUT_LENGTH } from '@/constants/ai-chat';
+import {
+  AI_CHAT_ENTRY_SOURCE,
+  AI_CHAT_SHARE_MAX_PAGES,
+  DEFAULT_CONVERSATION_TITLE,
+  MAX_INPUT_LENGTH,
+} from '@/constants/ai-chat';
 import type {
   AiToolMeta,
   ChatConversation,
@@ -35,6 +45,7 @@ import type {
   UiPlanStep,
   UiReflection,
   UiToolCall,
+  AiWelcomeTask,
 } from '@/types/ai-chat';
 
 export type { AiChatRenderItem };
@@ -56,11 +67,25 @@ export class AiChatModel extends BaseModel {
   service: AiChatService = new AiChatService();
 
   /**
+   * AI 统计与巡检服务实例
+   * @type {AiCostService}
+   * @description 只读复用 /ai-chat/stats 与 /inspect/status，给欢迎页聚合待办；不新增后端接口
+   */
+  private aiCostService: AiCostService = new AiCostService();
+
+  /**
    * 导航配置 Store
    * @type {ReturnType<typeof useNavigationStore>}
    * @description 用于把当前路由映射成页面名称，供快捷示例的上下文排序使用
    */
   navigationStore: ReturnType<typeof useNavigationStore> = useNavigationStore();
+
+  /**
+   * 全局实时消息 Store
+   * @type {ReturnType<typeof useRealtimeStore>}
+   * @description 订阅审批结果 SSE 事件，发起人在线时当场刷新会话，无需刷新页面
+   */
+  realtimeStore: ReturnType<typeof useRealtimeStore> = useRealtimeStore();
 
   /**
    * 路由实例
@@ -79,6 +104,21 @@ export class AiChatModel extends BaseModel {
    * @description null 表示尚未检查；用于在配置缺失时友好提示用户
    */
   health: Ref<{ healthy: boolean; message: string } | null> = ref(null);
+
+  /**
+   * 欢迎页待办项
+   * @type {Ref<AiWelcomeTask[]>}
+   * @description 由审批 / 巡检 / 统计三个只读接口聚合，最多 3 条；失败静默降级为空数组
+   */
+  welcomeTasks: Ref<AiWelcomeTask[]> = ref([]);
+
+  /**
+   * 本轮消息的入口来源
+   * @type {Ref<string>}
+   * @description 能力卡预填 / 快捷语点击时打标，发消息后自动复位为 input；
+   *   后端按白名单写入 hp_ai_run_traces.source，供统计首次有效提问来源
+   */
+  entrySource: Ref<string> = ref<string>(AI_CHAT_ENTRY_SOURCE.INPUT);
 
   /**
    * 会话摘要列表（左侧栏展示）
@@ -113,6 +153,16 @@ export class AiChatModel extends BaseModel {
    */
   private draftWatcher = watch(this.input, (text) => {
     writeAiChatDraft(this.authStore.email, text);
+  });
+
+  /**
+   * 审批结果 SSE 监听的停止函数
+   * @type {ReturnType<typeof watch>}
+   * @description 类实例化时（setup 期间）创建，beforeUnmount 中显式停止；
+   *              审批单被拍板后把结论通知当场刷进当前会话
+   */
+  private approvalWatcher = watch(() => this.realtimeStore.approvalSeq, () => {
+    void this.onApprovalResult();
   });
 
   /**
@@ -235,6 +285,59 @@ export class AiChatModel extends BaseModel {
    * @description 通过 Set 维护可同时多条复制反馈；每个 id 在复制成功 1.5s 后自动移除
    */
   copiedIds: Ref<Set<string>> = ref(new Set());
+
+  /**
+   * 分享对话框显示状态
+   * @type {Ref<boolean>}
+   * @description 由头部「分享」按钮唤起，关闭后重置生成的链接
+   */
+  shareDialogVisible: Ref<boolean> = ref(false);
+
+  /**
+   * 本次分享的会话标题
+   * @type {Ref<string>}
+   * @description 用于 Markdown 标题、.md 文件名与分享快照标题
+   */
+  shareTitle: Ref<string> = ref('');
+
+  /**
+   * 本次分享导出的 Markdown 正文
+   * @type {Ref<string>}
+   * @description 打开对话框时按完整会话重建；复制、下载、生成链接共用同一份正文
+   */
+  shareMarkdown: Ref<string> = ref('');
+
+  /**
+   * 本次分享的可见消息条数
+   * @type {Ref<number>}
+   * @description 面板里展示规模，避免把 tool 消息算进去
+   */
+  shareMessageCount: Ref<number> = ref(0);
+
+  /**
+   * 是否正在整理分享内容
+   * @type {Ref<boolean>}
+   * @description 长会话需要逐页回溯，期间禁用复制 / 下载 / 生成链接
+   */
+  shareLoading: Ref<boolean> = ref(false);
+
+  /**
+   * 已生成的站内分享链接
+   * @type {Ref<string>}
+   * @description 以当前浏览器域名拼成完整 URL，关闭对话框时清空
+   */
+  shareLink: Ref<string> = ref('');
+
+  /**
+   * 是否正在生成分享链接
+   * @type {Ref<boolean>}
+   */
+  shareLinkCreating: Ref<boolean> = ref(false);
+
+  /** 关闭分享对话框时清掉上次生成的链接，避免下次打开闪现旧地址 */
+  private shareWatcher = watch(this.shareDialogVisible, (open) => {
+    if (!open) this.shareLink.value = '';
+  });
 
   /**
    * 当前已挂起的 rAF 句柄，用于合并高频 delta 触发的滚动
@@ -488,6 +591,60 @@ export class AiChatModel extends BaseModel {
       this.health.value = { healthy: false, message: '无法连接服务器' };
     }
   };
+
+  /**
+   * 记录一次抽屉曝光
+   * @returns {Promise<void>}
+   * @description 复用现有 /ai-chat/health 接口带 ?impression=1，由全局访问日志写入 hp_run_logs，
+   *   与 hp_ai_run_traces.source 配对即可统计「打开 → 首次有效提问」漏斗；失败静默不影响打开
+   */
+  private reportImpression = async (): Promise<void> => {
+    try {
+      await this.service.fetchHealth(true);
+    } catch {
+      // 曝光埋点属于增强数据，不做任何提示
+    }
+  };
+
+  /**
+   * 跳转到站内页面
+   * @param {string} path - 目标路径（与 hp_nav_items.path 一致）
+   * @returns {void}
+   * @description 供欢迎页待办卡使用；消息气泡里的站内链接仍由气泡自身 router.push，
+   *   两者都只把 navigate 事件上抛给抽屉用于收起
+   */
+  navigateToPage = (path: string): void => {
+    if (!path.startsWith('/')) return;
+    void this.router.push(path);
+  };
+
+  /**
+   * 聚合欢迎页待办
+   * @returns {Promise<void>}
+   * @description 复用三个已有只读接口：待审批单数量（无 ai-approvals:view 时 403）、
+   *   最近一次巡检是否失败、近 24 小时工具调用失败数。用 allSettled 保证任一接口
+   *   失败或无权限都不影响首屏；只在首次打开时拉一次，不参与输入区启用判定。
+   */
+  loadWelcomeTasks = async (): Promise<void> => {
+    const [approvals, inspection, stats] = await Promise.allSettled([
+      this.service.fetchApprovals('pending'),
+      this.aiCostService.fetchInspectionStatus(),
+      this.aiCostService.fetchStats(1, 'me'),
+    ]);
+    const tasks: AiWelcomeTask[] = [];
+    const pending = approvals.status === 'fulfilled'
+      ? approvals.value.data?.approvals?.length ?? 0 : 0;
+    if (pending > 0) tasks.push({ kind: 'pendingApprovals', count: pending });
+    if (inspection.status === 'fulfilled'
+      && inspection.value.data?.status?.lastResult?.ok === false) {
+      tasks.push({ kind: 'inspectionFailed', count: 0 });
+    }
+    const failures = stats.status === 'fulfilled'
+      ? (stats.value.data?.summary?.by_tool ?? []).reduce((sum, b) => sum + (b.failures ?? 0), 0)
+      : 0;
+    if (failures > 0) tasks.push({ kind: 'toolFailures', count: failures });
+    this.welcomeTasks.value = tasks.slice(0, 3);
+  };
   
   /**
    * 加载当前用户可用的 AI 工具清单
@@ -711,10 +868,22 @@ export class AiChatModel extends BaseModel {
         enable_planning: this.enablePlanning.value,
         pinned_skill: this.pinnedSkill.value || undefined,
         model: this.currentModel.value || undefined,
+        source: this.entrySource.value,
         images: images.length > 0 ? images : undefined,
       },
       this.buildStreamHandlers(assistantMsg),
     );
+    // 入口只作用于本轮，之后的手输 / 追问不应继续沿用上一次的标记
+    this.entrySource.value = AI_CHAT_ENTRY_SOURCE.INPUT;
+  };
+
+  /**
+   * 标记本轮消息的入口来源
+   * @param {string} source - 白名单内的来源值
+   * @returns {void}
+   */
+  markEntrySource = (source: string): void => {
+    this.entrySource.value = source;
   };
 
   /**
@@ -1039,8 +1208,37 @@ export class AiChatModel extends BaseModel {
           : Promise.resolve(),
         this.loadHealth(),
       ]);
+      // 待办只做增强信息：不 await，避免拖慢首次打开与输入区启用
+      void this.loadWelcomeTasks();
     })();
     return this.initPromise;
+  };
+
+  /**
+   * 审批结果实时到达：提示发起人并重建会话气泡
+   * @returns {Promise<void>}
+   * @description 后端在落库通知消息后推 approval 事件；未唤起过助手或正在流式输出时不重建气泡，
+   *   避免打断在途 SSE，落库的通知仍会在下次打开/切换会话时显示
+   */
+  private onApprovalResult = async (): Promise<void> => {
+    const event = this.realtimeStore.lastApproval;
+    if (!event) return;
+    const t = this.localeStore.t;
+    const labels: Record<string, string> = {
+      executed: t.approvals.tagExecuted,
+      rejected: t.approvals.tagRejected,
+      failed: t.approvals.tagFailed,
+    };
+    const notice = t.aiChat.approvalResultNotice(labels[event.status] ?? event.status);
+    if (event.status === 'executed') MessagePlugin.success(notice);
+    else MessagePlugin.warning(notice);
+    if (!this.initPromise || this.streaming.value) return;
+    await Promise.all([
+      event.conversationId === this.currentConversationId.value
+        ? this.loadConversation(event.conversationId)
+        : Promise.resolve(),
+      this.loadConversations(),
+    ]);
   };
 
   /**
@@ -1051,6 +1249,7 @@ export class AiChatModel extends BaseModel {
   openDrawer = (): void => {
     this.visible.value = true;
     void this.loadOnFirstOpen();
+    void this.reportImpression();
   };
 
   /**
@@ -1094,15 +1293,115 @@ export class AiChatModel extends BaseModel {
     await this.sendMessage();
   };
 
+  // ==============================
+  // 会话分享
+  // ==============================
+
   /**
-   * 分享当前会话（预留入口）
+   * 重建当前会话的分享 Markdown
+   * @returns {Promise<void>}
+   * @description 抽屉里可能只加载了最近一页，因此按 next_before 游标回溯全部历史；
+   *   转换后的 UI 消息统一交给 utils 导出，复制 / 下载 / 生成链接共用这一份正文
+   */
+  private refreshShareMarkdown = async (): Promise<void> => {
+    const t = this.localeStore.t.aiChat;
+    const conversationId = this.currentConversationId.value;
+    if (!conversationId) {
+      MessagePlugin.warning(t.shareNoConversation);
+      return;
+    }
+    this.shareLoading.value = true;
+    try {
+      const pages: ChatMessage[] = [];
+      let before: number | null = null;
+      for (let i = 0; i < AI_CHAT_SHARE_MAX_PAGES; i += 1) {
+        const res = await this.service.fetchConversation(conversationId, before, 100);
+        pages.unshift(...(res.data.conversation.messages ?? []));
+        before = res.data.next_before ?? null;
+        if (!res.data.has_more || before === null) break;
+      }
+      const messages = this.convertToUiMessages(pages);
+      this.shareTitle.value = this.conversations.value.find((c) => c.id === conversationId)?.title
+        ?? DEFAULT_CONVERSATION_TITLE;
+      this.shareMarkdown.value = buildConversationMarkdown(this.shareTitle.value, messages, {
+        user: t.shareRoleUser,
+        assistant: t.shareRoleAssistant,
+        exportedBy: t.shareExportedBy,
+        imageOmitted: t.shareImageOmitted,
+        toolsUsed: t.shareToolsUsed,
+      });
+      this.shareMessageCount.value = messages.length;
+    } catch {
+      MessagePlugin.error(t.shareExportFailed);
+      this.shareMarkdown.value = '';
+      this.shareMessageCount.value = 0;
+    } finally {
+      this.shareLoading.value = false;
+    }
+  };
+
+  /**
+   * 打开分享对话框并整理当前会话内容
    * @returns {void}
-   * @description 后续接入分享能力，目前仅作占位提示
+   * @description 每次打开都重新导出，保证复制、下载和链接拿到的是最新一轮回答
    */
   share = (): void => {
-    // TODO: 分享能力接入
-    MessagePlugin.info('分享功能正在开发中，敬请期待');
-    console.info('[ai-chat] share clicked');
+    this.shareDialogVisible.value = true;
+    void this.refreshShareMarkdown();
+  };
+
+  /**
+   * 复制分享 Markdown 到剪贴板
+   * @returns {Promise<void>}
+   */
+  copyShareMarkdown = async (): Promise<void> => {
+    if (!this.shareMarkdown.value) return;
+    const ok = await writeClipboard(this.shareMarkdown.value);
+    const t = this.localeStore.t.aiChat;
+    if (ok) MessagePlugin.success(t.copySuccess);
+    else MessagePlugin.error(t.copyFailed);
+  };
+
+  /**
+   * 下载分享内容为 .md 文件
+   * @returns {void}
+   */
+  downloadShareMarkdown = (): void => {
+    if (!this.shareMarkdown.value) return;
+    downloadMarkdownFile(buildShareFileName(this.shareTitle.value), this.shareMarkdown.value);
+    MessagePlugin.success(this.localeStore.t.aiChat.shareDownloadSuccess);
+  };
+
+  /**
+   * 生成站内只读分享链接
+   * @returns {Promise<void>}
+   * @description 把同一份 Markdown 提交后端落为快照，返回带随机 token 的地址；
+   *   链接需登录态，但不受页面权限码限制，同事打开即可看渲染后的正文
+   */
+  createShareLink = async (): Promise<void> => {
+    if (!this.shareMarkdown.value || this.shareLinkCreating.value) return;
+    this.shareLinkCreating.value = true;
+    try {
+      const res = await this.service.createShare(this.shareTitle.value, this.shareMarkdown.value);
+      this.shareLink.value = `${window.location.origin}${res.data.url}`;
+      MessagePlugin.success(this.localeStore.t.aiChat.shareLinkSuccess);
+    } catch {
+      MessagePlugin.error(this.localeStore.t.aiChat.shareLinkFailed);
+    } finally {
+      this.shareLinkCreating.value = false;
+    }
+  };
+
+  /**
+   * 复制已生成的分享链接
+   * @returns {Promise<void>}
+   */
+  copyShareLink = async (): Promise<void> => {
+    if (!this.shareLink.value) return;
+    const ok = await writeClipboard(this.shareLink.value);
+    const t = this.localeStore.t.aiChat;
+    if (ok) MessagePlugin.success(t.copySuccess);
+    else MessagePlugin.error(t.copyFailed);
   };
 
   /**
@@ -1130,10 +1429,12 @@ export class AiChatModel extends BaseModel {
 
   /**
    * 组件卸载前调用的生命周期方法
-   * @description 终止流式请求、移除 resize 监听、清理复制反馈计时器、
+   * @description 终止流式请求、停止草稿与审批结果监听、移除 resize 监听、清理复制反馈计时器、
    */
   beforeUnmount = (): void => {
     this.draftWatcher();
+    this.approvalWatcher();
+    this.shareWatcher();
     this.stopStreaming();
     this.stopResizeListener();
     this.detachScrollContainer();

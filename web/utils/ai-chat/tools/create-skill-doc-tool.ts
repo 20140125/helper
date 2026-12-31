@@ -79,7 +79,7 @@ const buildSuccessResult = (name: string, total: number): ToolResult => ({
 const buildWriteError = (err: unknown, name: string): ToolResult => {
   const code = (err as { code?: string }).code;
   if (code === 'ER_DUP_ENTRY') {
-    return { ok: false, data: `技能 ${name} 已存在，请到「技能库」页编辑` };
+    return { ok: false, data: `技能 ${name} 已存在，改说明 / 正文用 update_skill_doc（走审批）` };
   }
   return { ok: false, data: `写入失败：${(err as Error).message}` };
 };
@@ -98,7 +98,7 @@ export const createSkillDocTool: ToolImplementation = {
     }
     const name = validation.value.name as string;
     if (await getAiSkillDocRow(name)) {
-      return { ok: false, data: `技能 ${name} 已存在，请到「技能库」页编辑，不要覆盖` };
+      return { ok: false, data: `技能 ${name} 已存在，改说明 / 正文用 update_skill_doc，不要覆盖` };
     }
 
     try {

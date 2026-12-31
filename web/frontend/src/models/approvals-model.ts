@@ -1,8 +1,9 @@
-import { ref, computed, onMounted, type Ref, type ComputedRef } from 'vue';
+import { ref, computed, onMounted, watch, type Ref, type ComputedRef } from 'vue';
 import { DialogPlugin, MessagePlugin } from 'tdesign-vue-next';
 import { AiChatService } from '@/services/ai-chat-service';
 import { BaseModel } from '@/models/base-model';
 import { APPROVAL_STATUS_THEME } from '@/constants/approvals';
+import { useRealtimeStore } from '@/stores/realtime';
 import type { TableColumn } from '@/types/table';
 import type { ApprovalRequest, ApprovalStatus } from '@/types/ai-chat';
 
@@ -348,8 +349,12 @@ export class ApprovalsModel extends BaseModel {
  */
 export const useApprovalsModel = () => {
   const model = new ApprovalsModel();
+  const realtimeStore = useRealtimeStore();
 
   onMounted(() => { model.mounted(); });
+
+  // 审批结果 SSE 到达时立即重拉列表：发起人开着本页时不必手动点「刷新」才看到终态
+  watch(() => realtimeStore.approvalSeq, () => { void model.load(); });
 
   return {
     ...model,

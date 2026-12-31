@@ -26,8 +26,13 @@
     <!-- 未就绪提示：未配置 Key 或 SDK 加载失败（仅编辑态提示，浏览态保持安静） -->
     <p v-if="!ready && !disabled && !compact" class="amap-picker__hint">{{ hintText }}</p>
 
-    <!-- 常用地点快捷选择（来自地理编码缓存，命中即跳过一次在线解析） -->
-    <div v-if="!disabled && ready && recentPlaces.length > 0 && !compact" class="amap-picker__recent">
+    <!-- 常用地点快捷选择（来自地理编码缓存，命中即跳过一次在线解析）；单行横向滚动，不换行铺开 -->
+    <div
+      v-if="!disabled && ready && recentPlaces.length > 0 && !compact"
+      ref="recentScrollEl"
+      class="amap-picker__recent"
+      @wheel="onRecentWheel"
+    >
       <span class="amap-picker__recent-label">{{ t.skillMap.mapRecent }}</span>
       <t-button
         v-for="p in recentPlaces"
@@ -155,6 +160,28 @@ let sdk: AmapSdk | null = null;
 let map: AmapMapInstance | null = null;
 let marker: AmapMarkerInstance | null = null;
 let infoWindow: AmapInfoWindowInstance | null = null;
+
+/** 常用地点横向滚动容器 DOM */
+const recentScrollEl = ref<HTMLElement | null>(null);
+
+/**
+ * 把桌面鼠标的纵向滚轮映射为常用地点横向滚动
+ * @param {WheelEvent} event - 滚轮事件
+ * @returns {void}
+ * @description 触控板自带 deltaX，交给浏览器原生处理；滚到两端后不再拦截事件，
+ *   避免鼠标停在这行时锁死页面的纵向滚动
+ */
+const onRecentWheel = (event: WheelEvent): void => {
+  const el = recentScrollEl.value;
+  if (!el || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+  const max = el.scrollWidth - el.clientWidth;
+  if (max <= 1) return;
+  const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+  const next = Math.min(max, Math.max(0, el.scrollLeft + delta));
+  if (next === el.scrollLeft) return;
+  el.scrollLeft = next;
+  event.preventDefault();
+};
 
 /** 显示文本：值里的地名部分（"地名|经纬度" → 地名） */
 const displayText = computed(() => model.value.split('|')[0] ?? '');

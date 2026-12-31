@@ -104,6 +104,26 @@
   border-radius: 4px;
 }
 
+/* 站内路径链接：末尾带跳转图标，列表与详情抽屉共用 */
+.u-path-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-secondary);
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.u-path-link:hover {
+  text-decoration: underline;
+}
+
+.u-path-link .t-icon {
+  flex-shrink: 0;
+  font-size: 14px;
+  color: var(--accent-secondary);
+}
+
 .u-meta-stack {
   display: flex;
   flex-direction: column;
@@ -235,4 +255,11 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
+}
+
+/* 抽屉内长正文 / Markdown 主内容区：统一限高 + 内部滚动，高度真源在 shared.css */
+/* 含 markdown-preview 时，模块 CSS 需把 :deep(.markdown-preview-wrap) 复位为 height: auto */
+.u-drawer-content-scroll {
+  max-height: var(--drawer-content-max-height, 60vh);
+  overflow: auto;
 }

@@ -2,21 +2,22 @@
 -- 48. md 技能说明书表（hp_ai_skill_docs）
 -- ============================================================
 -- 来源：原 SKILL.md 的 frontmatter + 正文，整理成一次性初始化种子（仓库副本已删除）
--- 真源：本表由 Web「技能库」页（/skill-store）维护，改库后刷新内存快照即时生效，
+-- 真源：本表由贾维斯工具维护（新建 create_skill_doc / 改正文 update_skill_doc，均走人工审批），
+--       Web「技能库」页（/skill-store）只读详情 + 安装 / 卸载，改库后刷新内存快照即时生效，
 --       运行时零文件依赖：仓库里没有技能文档副本，全部内容只在本脚本与 hp_ai_skill_docs 中。
 --       「技能库」页（/skill-store）与本表共用一份数据：未安装技能 = enabled=0 / is_system=0 的模板行，
 --       安装 / 卸载只是启停该行，不再另建技能包表（原 hp_ai_skill_packages 由 01 号脚本清理）。
 -- 组织方式（一个技能一份说明书，不再有通用入口）：
 --   每个技能独立成行，正文写清触发场景与边界、工具与参数、调用顺序及注意事项，卡片页一技能一卡片。
 --   capability 配置块 / 方向总入口已全部下线，历史种子行由末尾退役段清理；
---   50 个底层工具各对应一份独立说明书（enabled=1 / is_system=0，可装卸）；
+--   底层工具各对应一份独立说明书（enabled=1 / is_system=0，可装卸）；
 --   专题卡、多步套路与单工具别名模板等重复说明书全部删除。
 --   read 类才注入巡检 / 群消息等无人值守场景，action / mutation 类不会被带向副作用。
 --   一句话说明（description）统一三段式：功能与返回 / 「触发语」及替代工具 / 必填参数与权限边界；
---   全角句号结尾、工具名与参数用反引号、触发语用「」，不超过 200 字（管理页保存上限），细节只在正文写。
+--   全角句号结尾、工具名与参数用反引号、触发语用「」，不超过 200 字（写入校验上限），细节只在正文写。
 -- 幂等：CREATE TABLE IF NOT EXISTS + INSERT IGNORE，只补缺失项，
---       不会覆盖管理页里已修改 / 已删除后重新创建的技能，全库重建时也不删表。
---       末尾的退役段删除已退役的旧系统种子行（管理页自建的 is_system=0 同名技能不动），重复执行安全。
+--       不会覆盖贾维斯工具已修改 / 已删除后重新创建的技能，全库重建时也不删表。
+--       末尾的退役段删除已退役的旧系统种子行（工具自建的 is_system=0 同名技能不动），重复执行安全。
 -- ============================================================
 SET NAMES utf8mb4;
 SET @old_sql_mode = @@SESSION.sql_mode;
@@ -59,7 +60,7 @@ DELETE FROM `hp_ai_skill_docs` WHERE `is_system` = 0 AND `name` IN (
   'api-catalog', 'cache-inspect', 'ip-lookup', 'log-tail',
   'page-finder', 'permission-pending', 'quote-search', 'translate-text');
 
--- 50 个底层工具各一份独立说明书，默认已安装、可卸载
+-- 53 个底层工具各一份独立说明书，默认已安装、可卸载
 INSERT IGNORE INTO `hp_ai_skill_docs`
   (`name`, `description`, `effect`, `tools`, `content`, `parameters`, `required_permissions`, `enabled`, `is_system`) VALUES
   ('amap_district', '按行政区名称或 `adcode` 查高德行政区划，返回 `adcode`、级别与中心坐标。「深圳的行政区划编码」时用；经纬度互转用 `amap_geocode`，商户周边用 `amap_poi`。`keywords` 必填，`subdistrict` 只认 `0` / `1` / `2` 且只带一层 `children`；只读，需 `AMAP_KEY`。', 'read', '["amap_district"]', '# amap_district
@@ -443,7 +444,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 
 - 问「接口分了哪些类、每类有几个」→ `query_api_categories`，本工具不返回分类名称与分类计数。
 - 问「天气/黄历接口抓回来的数据是什么」→ `query_api_responses`，本工具只给接口定义，不含抓取结果。
-- 要新增、启停接口或改接口说明 → 本工具只读，改说明用 `update_api_item_doc`，其余到「接口管理」页操作。
+- 要新增、启停接口 → `manage_api_items`；改接口说明 → `update_api_item_doc`；本工具只读。
 - 找「接口配置页面在哪」→ `query_pages`。
 
 ## 用法
@@ -744,6 +745,78 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - `update_role_permissions` 全量覆盖而非追加；`assign_role` 对已有绑定是覆盖，等于改角色。
 - 坐席按角色派生、不手工指定账号：`assign_role` 设为 `support_agent` 时同事务复用空席位或新建 K### 席位（默认 online / 并发 1 / 不允许自服务，复用席位保留原有并发与自服务配置），`revoke_role` / 改成其它角色会解绑停用其席位，已有会话由会话回收惰性结束。
 - `hp_permissions` 外的权限码一律拒绝；`email` 转小写存；`rbac:roles:edit`、`rbac:users:edit` 满足任一即可见。', '{"type":"object","required":["action"],"properties":{"email":{"type":"string","description":"用户邮箱（assign_role / revoke_role 必填）"},"action":{"enum":["assign_role","revoke_role","create_role","update_role_permissions"],"type":"string","description":"操作类型"},"role_id":{"type":"string","description":"角色 ID（assign_role / update_role_permissions 必填）"},"role_name":{"type":"string","description":"角色显示名（create_role 必填）"},"description":{"type":"string","description":"角色描述（create_role 可选）"},"permissions":{"type":"string","description":"权限码，英文逗号分隔（create_role / update_role_permissions 必填）"}}}', '["rbac:roles:edit","rbac:users:edit"]', 1, 0),
+  ('manage_api_items', '增删改「接口管理」里的 API 条目：新建、改名称 / 方法 / 路径 / 描述 / 启停、删除。「新增一个接口」时用；只查清单用 `list_apis`，写使用说明用 `update_api_item_doc`。`action` 与 `item_key` 必填，分类要用 `query_api_categories` 查到的 `category_key`；需 `api-management:edit`，严格模式自动建审批单。', 'mutation', '["manage_api_items"]', '# manage_api_items
+
+改写 `hp_api_items` 的接口条目，典型触发是「给系统分类加一个健康检查接口」「停用某个接口」。
+
+## 何时使用
+
+- 新建接口条目、改 `name` / `method` / `path` / `description` / `category_id`、启停（`enabled`）或删除条目。
+
+## 何时不用
+
+- 只查接口清单 → `list_apis`；查分类 → `query_api_categories`；写接口使用说明正文 → `update_api_item_doc`；改分类本身 → `manage_api_categories`。
+
+## 用法
+
+- 前置：`category_id` 用 `query_api_categories` 返回的 `category_key`，`item_key` 不能猜，先用 `list_apis` 核对现有条目。
+- `create`：必填 `item_key`、`category_id`、`name`、`method`、`path`；`item_key` 须小写英文 / 数字 / 下划线且以字母开头，重复或分类不存在直接报错；`description` 缺省空串，`enabled` 缺省 true，`doc_markdown` 留空。
+- `update`：必填 `item_key`，其余字段只合并传入项；`enabled` 传布尔值控制启停；不碰 `doc_markdown`。
+- `delete`：只需 `item_key`，条目不存在时报错。
+- 与「接口管理」页同源：读整份条目 → 内存演算 → 整份写回并失效缓存；字段长度按列宽校验，`path` 必须以 `/` 开头。
+- 属 `MUTATION_TOOLS`，严格模式不当场执行，系统自动建审批单、超级管理员通过后生效。
+
+## 参数说明
+
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `action` | string | 是 | 枚举 `create` / `update` / `delete`。 |
+| `item_key` | string | 是 | 条目标识；`create` 不能与现有重复。 |
+| `category_id` | string | 否 | `create` 必填；须是 `category_key`。 |
+| `name` | string | 否 | `create` 必填；接口名称，最多 128 字符。 |
+| `method` | string | 否 | `create` 必填；`GET` / `POST` / `PUT` / `DELETE` / `PATCH`。 |
+| `path` | string | 否 | `create` 必填；以 `/` 开头，最多 255 字符。 |
+| `description` | string | 否 | 接口描述，最多 512 字符。 |
+| `enabled` | boolean | 否 | 启停开关。 |
+
+## 注意事项
+
+- `doc_markdown` 不由本工具写，改说明走 `update_api_item_doc`（同样需审批）。
+- 删除分类请用 `manage_api_categories`，它会同步清理分类下的条目。
+- 权限码 `api-management:edit` 决定工具可见性，工具内另有硬校验；一次 `action` 只处理一个条目。', '{"type":"object","required":["action"],"properties":{"action":{"enum":["create","update","delete"],"type":"string","description":"写动作"},"item_key":{"type":"string","description":"接口条目标识"},"category_id":{"type":"string","description":"分类 category_key（create 必填）"},"name":{"type":"string","description":"接口名称（create 必填）"},"method":{"enum":["GET","POST","PUT","DELETE","PATCH"],"type":"string","description":"HTTP 方法（create 必填）"},"path":{"type":"string","description":"请求路径，以 / 开头（create 必填）"},"description":{"type":"string","description":"接口描述"},"enabled":{"type":"boolean","description":"是否启用"}}}', '["api-management:edit"]', 1, 0),
+  ('manage_api_categories', '增删改「接口管理」的接口分类。「新建一个接口分类」「把某分类改名」时用；只查分类及数量用 `query_api_categories`，改分类下的接口条目用 `manage_api_items`。`action` 必填，`category_key` 须以 `cat_` 开头；需 `api-category:edit`，严格模式自动建审批单。', 'mutation', '["manage_api_categories"]', '# manage_api_categories
+
+改写 `hp_api_categories` 的接口分类，典型触发是「新建一个支付分类」「把缓存分类改名」。
+
+## 何时使用
+
+- 新建分类、改分类名称 / 描述、删除分类（会同步清理其下 API 条目）。
+
+## 何时不用
+
+- 只查分类清单与启用接口数 → `query_api_categories`；改接口条目 → `manage_api_items`；改分类下接口的使用说明 → `update_api_item_doc`。
+
+## 用法
+
+- 前置：先用 `query_api_categories` 拿 `category_key`，别自造标识。
+- `create`：必填 `name`；`category_key` 缺省自动生成 `cat_` 加时间戳，须以 `cat_` 开头且不超过 64 字符，重复直接报错；`description` 缺省空串。
+- `update`：必填 `category_key`，`name` / `description` 只合并传入项；`name` 不能改成空串。
+- `delete`：只需 `category_key`；与 Web 页语义一致，外键级联清理条目后再写回条目列表刷新缓存。
+- 属 `MUTATION_TOOLS`，严格模式自动建审批单、超级管理员通过后生效。
+
+## 参数说明
+
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `action` | string | 是 | 枚举 `create` / `update` / `delete`。 |
+| `category_key` | string | 否 | `update` / `delete` 必填；`create` 可省略。 |
+| `name` | string | 否 | `create` 必填；分类名称，最多 64 字符。 |
+| `description` | string | 否 | 分类描述，最多 255 字符。 |
+
+## 注意事项
+
+- 删除分类不可逆，会连带删除该分类下的全部 API 条目，动手前先用 `list_apis` 确认影响面。
+- 权限码 `api-category:edit` 决定工具可见性，工具内另有硬校验；一次 `action` 只处理一个分类。', '{"type":"object","required":["action"],"properties":{"action":{"enum":["create","update","delete"],"type":"string","description":"写动作"},"category_key":{"type":"string","description":"分类业务标识（update / delete 必填）"},"name":{"type":"string","description":"分类名称（create 必填）"},"description":{"type":"string","description":"分类描述"}}}', '["api-category:edit"]', 1, 0),
   ('manage_rule', '修改、启停、删除已有自定义提醒规则：`update` 只合并传入字段、`toggle` 切换启用、`delete` 整条移除。「把周报提醒改到 18:00」时用；新建用 `create_rule`。`action` 与 `rule_id` 必填且 ID 要先查；`delete` 不可恢复，需 `rules:edit`，严格模式自动建审批单。', 'mutation', '["manage_rule"]', '# manage_rule
 
 修改、启停、删除已有的自定义提醒规则，典型触发是「把周报提醒改到 18:00」「先停掉喝水提醒」。
@@ -880,7 +953,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 要看具体接口条目的 `item_key`、`method`、`path` → `list_apis`。
 - 要看外部接口抓回来的结果数据 → `query_api_responses`。
 - 要找「接口管理」页面入口 → `query_pages`；要查缓存目标清单 → `query_cache`。
-- 要改接口说明 → `update_api_item_doc`；本工具只读，不新增/修改分类。
+- 新增 / 修改 / 删除分类 → `manage_api_categories`；改接口说明 → `update_api_item_doc`；本工具只读。
 
 ## 用法
 
@@ -2294,5 +2367,162 @@ SET `description` = REPLACE(`description`,
       '说明书「何时使用」已给出脚本名时直接执行，不做能力探测式清单查询；答案不需要页面入口时不调用 `query_pages`；')
 WHERE `name` = 'trigger_script'
   AND `description` LIKE '%不要先取清单或查页面 / IP%';
+
+
+-- 接口写能力下沉到贾维斯：同步存量说明书里「到页面操作」的旧引导（只命中旧措辞，重复执行安全）
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '- 要新增、启停接口或改接口说明 → 本工具只读，改说明用 `update_api_item_doc`，其余到「接口管理」页操作。',
+      '- 要新增、启停接口 → `manage_api_items`；改接口说明 → `update_api_item_doc`；本工具只读。')
+WHERE `name` = 'list_apis' AND `content` LIKE '%其余到「接口管理」页操作%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '- 要改接口说明 → `update_api_item_doc`；本工具只读，不新增/修改分类。',
+      '- 新增 / 修改 / 删除分类 → `manage_api_categories`；改接口说明 → `update_api_item_doc`；本工具只读。')
+WHERE `name` = 'query_api_categories' AND `content` LIKE '%本工具只读，不新增/修改分类%';
+
+-- ── 技能说明书写能力下沉到贾维斯：新增 update_skill_doc 说明书（INSERT IGNORE 幂等）──
+INSERT IGNORE INTO `hp_ai_skill_docs`
+  (`name`, `description`, `effect`, `tools`, `content`, `parameters`, `required_permissions`, `enabled`, `is_system`) VALUES
+  ('update_skill_doc', '把审批通过的说明与正文写回 `hp_ai_skill_docs`（只改 `description` / `content`）。「改一版 query_cache 说明书」时用；只读用 `load_skill`，新建用 `create_skill_doc`。`name` / `description` / `content` 必填，须超管审批通过后执行，需 `ai-skill-docs:edit`。', 'mutation', '["update_skill_doc"]', '# update_skill_doc
+
+把审批通过的一句话说明与 Markdown 正文写回 `hp_ai_skill_docs`，只更新 `description` / `content` 两列并刷新技能与工具快照；Web「技能库」页已改为只读详情 + 装卸。
+
+## 何时使用
+- 「把 query_cache 的说明书改一版」「优化一下 trigger_script 的触发语」「补全某份说明书的参数边界」这类改已有说明 / 正文的需求。
+- 用户接受走人工审批，愿意等超级管理员在「AI 审批」页拍板。
+- 目标技能名已由 `load_skill` 或 `skill_store` 的 `list` 确认存在。
+
+## 何时不用
+- 只读清单或读某份说明书正文 → `load_skill`；装卸 / 启停 → `skill_store`；新建说明书 → `create_skill_doc`。
+- 改接口条目的使用说明 → `update_api_item_doc`；写知识库用户文档 → `manage_knowledge`。
+- 要改 `name` / `effect` / `tools` / `enabled` / `parameters` / `required_permissions`：本工具不写这些列，字段白名单只有 `name` / `description` / `content`。
+- 直接调用：第一道守卫就返回「必须走人工审批」，不会写库；不要试图绕过。
+
+## 用法
+- 唯一合法路径是审批执行：先用 `request_approval` 提交申请（`tool="update_skill_doc"`，`args` 填完整参数，`reason` 写清用途与影响面；该工具需 `ai-approvals:edit`，同工具同参数的待审批单会复用），拿到 `approval_id` 告知用户；超级管理员在「AI 审批」页通过后，以 `viaApproval: true` 的上下文调用本工具才写库。严格模式（`AI_STRICT_SIDE_EFFECTS=true`）下增删改类工具由执行循环自动建单。
+- 工具自身第二道校验：审批人权限必须含 `ai-skill-docs:edit`，否则报「当前审批人缺少 ai-skill-docs:edit 权限」。元数据里的 `required_permissions` 也是它，只决定工具对模型可见。
+- 校验复用 `validateAiSkillDocBody`：`description` trim 后非空且 ≤200 字符；`content` 换行归一、trim 后非空、UTF-8 ≤64 KB；`effect` / `tools` 取库内原值参与校验但不写入。与旧值完全相同返回「说明与正文没有变化，无需写库」。
+- 写入后并发执行 `refreshAiSkillDocs()` 与 `refreshToolSchemas()`，技能索引与工具注册表同时生效；成功 `data` 为 `{ name, bytes, total }`。
+
+## 参数说明
+
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `name` | string | 是 | 技能名，trim 并转小写；不存在返回「技能说明书不存在」，不会新建 |
+| `description` | string | 是 | 完整一句话说明，非空且 ≤200 字符；与库内相同且正文也相同会被拒 |
+| `content` | string | 是 | 完整 Markdown 正文，非空、换行归一、UTF-8 ≤64 KB；勿写 frontmatter |
+| `reason` | string | 否 | 申请理由；实现完全不读取，不写入 `hp_ai_skill_docs` |
+| `summary` | string | 否 | 一句话摘要；实现完全不读取，不影响返回值 |
+
+## 步骤
+1. 用 `load_skill` 或 `skill_store` 的 `list` 确认技能名存在，必要时 `load_skill(name)` 读现有正文作为改写基础。
+2. 撰写完整的 `description` 与 `content`，保留仍准确的段落，不臆造工具参数。
+3. 通过 `request_approval` 提交 `tool: update_skill_doc` 与 `args`（含 `name` / `description` / `content`，可附 `reason` / `summary`），或由严格模式建单。
+4. 告知审批单 ID 与待改内容，明确尚未写库；等超级管理员通过。
+5. 通过后按返回的 `name` / `bytes` 报告；`ok:false` 按错误区分原因，别声称已更新。
+
+## 注意事项
+- 写库工具（mutation），列入 `MUTATION_TOOLS` / `SIDE_EFFECT_TOOLS`，串行执行、失败不重试。
+- 落库字段只有 `description` / `content` 与自动更新的 `updated_at`；`reason`、`summary` 都不写入。
+- 正文是完整替换而非增量补丁，务必传全文；内置说明书（is_system=1）同样可改，但仍不允许 `skill_store` 卸载。
+- 技能说明的 `description` 会注入 system prompt，改动会影响召回，审批理由里应写明影响面。
+', '{"type":"object","required":["name","description","content"],"properties":{"name":{"type":"string","description":"技能名，须来自 load_skill 或 skill_store list；不存在时不会新建"},"description":{"type":"string","description":"完整的一句话说明，trim 后非空且 ≤200 字符，会注入 system prompt"},"content":{"type":"string","description":"完整 Markdown 说明书正文，trim 后非空、换行归一、UTF-8 ≤64 KB；勿写 frontmatter"},"reason":{"type":"string","description":"申请理由，便于审批列表阅读；不会写入数据库"},"summary":{"type":"string","description":"一句话摘要，便于审批列表阅读；不会写入数据库"}}}', '["ai-skill-docs:edit"]', 1, 0);
+
+-- 同步存量说明书里「到技能库页编辑」的旧引导（只命中旧措辞，重复执行安全）
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '- 要修改 / 删除已有说明书：本工具只新建，同名会报「已存在，请到「技能库」页编辑」，到「技能库」页处理。',
+      '- 要修改已有说明书 → `update_skill_doc`（走审批）；本工具只新建，同名会提示「已存在，改正文用 `update_skill_doc`」。')
+WHERE `name` = 'create_skill_doc' AND `content` LIKE '%到「技能库」页编辑%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '- 要新建/生成技能说明书 → `create_skill_doc`；本工具只读，不写库、不安装技能。',
+      '- 要新建/生成技能说明书 → `create_skill_doc`；改已有说明 / 正文 → `update_skill_doc`；本工具只读，不写库、不安装技能。')
+WHERE `name` = 'load_skill' AND `content` LIKE '%要新建/生成技能说明书%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '- 改接口条目说明用 `update_api_item_doc`，新建技能说明书用 `create_skill_doc`；本工具无只读动作。',
+      '- 改接口条目说明用 `update_api_item_doc`；新建技能说明书用 `create_skill_doc`，改已有正文用 `update_skill_doc`；本工具无只读动作。')
+WHERE `name` = 'manage_knowledge' AND `content` LIKE '%新建技能说明书用 `create_skill_doc`；本工具无只读动作%';
+
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '- 改配置用 `update_config`，改规则用 `manage_rule`，写技能说明书用 `create_skill_doc`；',
+      '- 改配置用 `update_config`，改规则用 `manage_rule`，写技能说明书用 `create_skill_doc` / `update_skill_doc`；')
+WHERE `name` = 'update_api_item_doc' AND `content` LIKE '%写技能说明书用 `create_skill_doc`；%';
+
+-- ── 导航写能力下沉到贾维斯：新增 manage_navigation 说明书（INSERT IGNORE 幂等）──
+INSERT IGNORE INTO `hp_ai_skill_docs`
+  (`name`, `description`, `effect`, `tools`, `content`, `parameters`, `required_permissions`, `enabled`, `is_system`) VALUES
+  ('manage_navigation', '审批通过后新增 / 修改 / 删除 `hp_nav_groups` 菜单分组与 `hp_nav_items` 页面入口。「把某页放回侧边栏」「改权限码 / 排序」时用；只读清单用 `query_pages`，Web 导航页只读详情。`action` / `target` / `key` 必填，须超管审批通过后执行，需 `config:edit`。', 'mutation', '["manage_navigation"]', '# manage_navigation
+
+审批通过后维护侧边栏分组与页面注册表：写 `hp_nav_groups` / `hp_nav_items` 并失效 `navigation:` 缓存。Web「导航数据管理」页已收敛为只读详情，新增 / 修改 / 删除统一走本工具（人工审批）。
+
+## 何时使用
+- 「把运行日志页放回侧边栏」「新增一个页面入口 / 菜单分组」「改某页的权限码、排序、图标、中文名」「删掉某个隐藏页」这类导航配置变更。
+- 用户接受走人工审批，愿意等超级管理员在「AI 审批」页拍板。
+- 已用 `query_pages` 确认页面路由名 / 路径，或在导航详情页确认分组 key；改动只涉及允许写入的字段。
+
+## 何时不用
+- 只查页面入口、直连路径、菜单可见性 → `query_pages`；看某个分组 / 页面的完整字段 →「导航数据管理」页点「查看详情」。
+- 改「语言包」里的菜单文案 → `/i18n-messages` 页成对修改 zh / en；本工具只写 `label_key` 等导航列，不写文案。
+- 改 RBAC 权限码元数据本身 → `manage_rbac`；本工具只引用 `hp_permissions` 里已存在的权限码。
+- 直接调用：第一道守卫就返回「必须走人工审批」，不会写库；不要试图绕过。
+
+## 用法
+- 唯一合法路径是审批执行：先用 `request_approval` 提交申请（`tool="manage_navigation"`，`args` 填完整参数，`reason` 写清用途与影响面；该工具需 `ai-approvals:edit`，同工具同参数的待审批单会复用），拿到 `approval_id` 告知用户；超级管理员在「AI 审批」页通过后，以 `viaApproval: true` 的上下文调用本工具才写库。严格模式（`AI_STRICT_SIDE_EFFECTS=true`）下增删改类工具由执行循环自动建单。
+- 工具自身第二道校验：审批人权限必须含 `config:edit`，否则报「当前审批人缺少 config:edit 权限」。元数据里的 `required_permissions` 也是它，只决定工具对模型可见。
+- `key` 是稳定标识：`target=group` 时填 `group_key`，`target=item` 时填 `route_name`，一律不允许通过其它字段改主键；`create` 时标识已存在报「标识已存在」，`update` 时不存在报「标识不存在」。
+- `update` 以库内现有行打底，只覆盖显式传入的白名单字段，漏传不会把其它列清零；`create` 必填 `labelKey`，`target=item` 还必填 `path`（以 `/` 开头）。校验复用 `normalizeNavGroup` / `normalizeNavItem`，与 Web 编辑接口同源。
+- `target=item` 显式传入 `groupKey` / `permissionCode` 时会校验存在于 `hp_nav_groups` / `hp_permissions`（`update` 未传则保留库内原值，兼容历史脏数据）；`navigation-admin` 页面禁止删除，只需隐藏请传 `inMenu: false`。
+- 成功 `data` 为 `{ action, target, key }`，`summary` 说明已执行的动作；`ok:false` 按错误文案修正参数后重新提交审批，别声称已改。
+
+## 参数说明
+
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `action` | string | 是 | `create` / `update` / `delete` |
+| `target` | string | 是 | `group`（菜单分组）/ `item`（页面入口） |
+| `key` | string | 是 | 分组 `group_key` 或页面 `route_name`，必填且不可通过其它字段改 |
+| `labelKey` | string | create 必填 | 文案 i18n key，≤64 字符 |
+| `path` | string | `item` 的 create 必填 | 浏览器直连路径，以 `/` 开头，≤128 字符 |
+| `labelZh` | string | 否 | 中文名，≤128 字符 |
+| `icon` | string | 否 | TDesign 图标名，≤32 字符 |
+| `groupKey` | string | 否 | 所属分组 key，非空时必须已存在 |
+| `inMenu` | boolean | 否 | 是否在侧边栏显示 |
+| `sortOrder` | number | 否 | 展示顺序，夹紧到 MySQL INT 范围 |
+| `permissionCode` | string | 否 | 访问所需权限码，非空时必须已存在于 `hp_permissions` |
+| `superAdminOnly` | boolean | 否 | 是否仅超级管理员可见 |
+| `description` | string | 否 | 页面用途说明，≤255 字符 |
+| `coveredByTools` | string[] | 否 | 已覆盖该页能力的工具名，最多 20 个 |
+| `enabled` | boolean | 否 | 是否启用，省略时按 true 处理（`update` 会保留库内原值） |
+| `reason` | string | 否 | 申请理由；实现完全不读取，不写入导航表 |
+| `summary` | string | 否 | 一句话摘要；实现完全不读取，不影响返回值 |
+
+## 步骤
+1. 用 `query_pages` 核实页面路由名 / 路径，必要时从导航详情页读分组 key 与现有字段，明确 `action` / `target` / `key`。
+2. 只带需要变更的字段（白名单内的 camelCase 名称），`update` 不要重传未变更字段以免误改。
+3. 通过 `request_approval` 提交 `tool: manage_navigation` 与 `args`，或由严格模式建单；`reason` 写清影响面（改权限码、菜单显隐会影响谁能看到入口）。
+4. 告知审批单 ID 与待改内容，明确尚未写库；等超级管理员通过。
+5. 通过后按返回的 `action` / `target` / `key` 报告；`ok:false` 按错误区分原因，别声称已更新。
+
+## 注意事项
+- 写库工具（mutation），列入 `MUTATION_TOOLS` / `SIDE_EFFECT_TOOLS`，串行执行、失败不重试。
+- `navigation:` 缓存由 `saveNavGroup` / `saveNavItem` / `deleteNavGroup` / `deleteNavItem` 自动失效，前端菜单与路由规则在下一次读导航时生效。
+- `permission_code` 是前端路由守卫与菜单裁剪的依据，写错可能让页面对所有人不可见；审批理由里应写明影响面。
+- `label_key` 只登记文案 key，别把中文名直接塞进去；文案缺失时页面会回退显示 key 本身。
+- `reason`、`summary` 都不写库；实现不读取 `action` / `target` / `key` 之外的非白名单字段。
+', '{"type":"object","required":["action","target","key"],"properties":{"action":{"type":"string","enum":["create","update","delete"],"description":"新增 / 修改 / 删除"},"target":{"type":"string","enum":["group","item"],"description":"菜单分组或页面入口"},"key":{"type":"string","description":"稳定标识：分组 group_key 或页面 route_name，必填"},"labelKey":{"type":"string","description":"文案 i18n key，create 必填且 ≤64 字符"},"path":{"type":"string","description":"浏览器直连路径，target=item 的 create 必填，以 / 开头"},"labelZh":{"type":"string","description":"中文名，≤128 字符"},"icon":{"type":"string","description":"TDesign 图标名，≤32 字符"},"groupKey":{"type":"string","description":"所属分组 key，非空时必须已存在"},"inMenu":{"type":"boolean","description":"是否在侧边栏显示"},"sortOrder":{"type":"number","description":"展示顺序"},"permissionCode":{"type":"string","description":"访问所需权限码，非空时必须已存在于 hp_permissions"},"superAdminOnly":{"type":"boolean","description":"是否仅超级管理员可见"},"description":{"type":"string","description":"页面用途说明，≤255 字符"},"coveredByTools":{"type":"array","items":{"type":"string"},"description":"已覆盖该页能力的贾维斯工具名，最多 20 个"},"enabled":{"type":"boolean","description":"是否启用"},"reason":{"type":"string","description":"申请理由，便于审批列表阅读；不会写入数据库"},"summary":{"type":"string","description":"一句话摘要，便于审批列表阅读；不会写入数据库"}}}', '["config:edit"]', 1, 0);
+
+-- 同步存量说明书里「导航只读」的旧引导（只命中旧措辞，重复执行安全）
+UPDATE `hp_ai_skill_docs`
+SET `content` = REPLACE(`content`,
+      '- 本工具不改菜单显隐、不新增页面，也不按当前用户权限裁剪结果。',
+      '- 要改菜单显隐 / 分组 / 页面注册项 → `manage_navigation`（走审批）；本工具只读，也不按当前用户权限裁剪结果。')
+WHERE `name` = 'query_pages' AND `content` LIKE '%本工具不改菜单显隐、不新增页面%';
 
 SET SESSION sql_mode = @old_sql_mode;

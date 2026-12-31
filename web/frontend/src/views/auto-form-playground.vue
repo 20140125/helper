@@ -28,7 +28,7 @@
         @set-file-content-ref="setFileContentRef"
       />
 
-      <!-- 右侧：表单预览 -->
+      <!-- 右侧：表单预览（下方实时回显填写数据） -->
       <playground-preview-panel
         :t="t"
         v-model:form-data="formData"
@@ -42,17 +42,8 @@
         :formatted-form-data="formattedFormData"
         :permission-selection="permissionSelection"
         @reset-form="resetForm"
-        @submit-form="submitForm"
-        @set-auto-form-ref="setAutoFormRef"
       />
     </div>
-
-    <!-- 提交结果抽屉 -->
-    <playground-result-drawer
-      :t="t"
-      v-model:visible="showResultDialog"
-      :formatted-result="formattedResult"
-    />
   </page-layout>
 </template>
 
@@ -60,24 +51,20 @@
 import PageLayout from '@/components/common/page-layout.vue';
 import PlaygroundEditorPanel from '@/components/playground-form/playground-editor-panel.vue';
 import PlaygroundPreviewPanel from '@/components/playground-form/playground-preview-panel.vue';
-import PlaygroundResultDrawer from '@/components/playground-form/playground-result-drawer.vue';
 import { useAutoFormPlaygroundModel } from '@/models/auto-form-playground-model';
 
 const {
   t,
-  setAutoFormRef,
   setFileContentRef,
   templates,
   jsonText,
   formData,
   activeTemplateIndex,
-  showResultDialog,
   labelAlign,
   formSize,
   showColon,
   parsedFields,
   isJsonValid,
-  formattedResult,
   formattedFormData,
   requiredMark,
   pageLoading,
@@ -85,7 +72,6 @@ const {
   applyTemplate,
   formatJson,
   resetForm,
-  submitForm,
   copyJson,
   saveTemplate,
   addTemplate,

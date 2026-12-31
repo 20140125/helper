@@ -37,6 +37,12 @@
   flex-direction: column;
 }
 
+/* 欢迎态把内容垂直居中偏上，避免顶部内容 + 底部输入区之间留近半屏空白 */
+.ai-chat-messages.is-welcome {
+  display: flex;
+  flex-direction: column;
+}
+
 .ai-chat-messages {
   flex: 1;
   min-height: 0;

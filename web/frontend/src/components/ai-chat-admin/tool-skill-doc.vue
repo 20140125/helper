@@ -17,7 +17,7 @@
     <div v-else-if="!body" class="tool-skill-doc__state">
       {{ t.aiChatAdmin.toolDescMissing }}
     </div>
-    <div v-else class="tool-skill-doc__body">
+    <div v-else class="tool-skill-doc__body u-drawer-content-scroll">
       <markdown-preview :t="t" :content="body" />
     </div>
   </div>

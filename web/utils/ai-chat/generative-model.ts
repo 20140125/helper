@@ -24,7 +24,8 @@ const writeSse = (res: Response, event: string, data: unknown): void => {
 export const isGenerativeModel = async (modelId: string | undefined): Promise<boolean> => {
   if (!modelId) return false;
   const { models } = await getAvailableModels();
-  return models.some((m) => m.id === modelId && m.streamable === false);
+  // 兼容旧版纯模型 ID 调用（脚本 / 历史请求）；正常链路传「组 ID :: 模型 ID」选择键
+  return models.some((m) => (m.id === modelId || m.modelId === modelId) && m.streamable === false);
 };
 
 /**

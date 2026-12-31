@@ -1,0 +1,68 @@
+@import '@/styles/common.css';
+@import '@/styles/scrollbar.css';
+
+/* 接口条目 / 接口分类详情抽屉共用骨架：hero + 字段网格 + 文档区 */
+
+.api-detail__hero {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+}
+
+.api-detail__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  word-break: break-all;
+  color: var(--text-primary);
+}
+
+.api-detail__code {
+  display: inline-block;
+  margin-top: 12px;
+  font-family: monospace;
+  word-break: break-all;
+}
+
+.api-detail__desc {
+  margin: 14px 0 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.api-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  padding: 20px 0;
+}
+
+.api-detail__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.api-detail__section {
+  padding-top: 20px;
+  border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+}
+
+.api-detail__doc {
+  margin-top: 12px;
+}
+
+/* Markdown 预览根节点自带 height: 100%，在限高容器里需复位，避免正文下方撑出大片空白 */
+.api-detail__doc :deep(.markdown-preview-wrap) {
+  height: auto;
+}
+
+.api-detail__table {
+  margin-top: 12px;
+}
+
+@media (max-width: 768px) {
+  .api-detail__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

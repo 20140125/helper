@@ -15,6 +15,7 @@ import {
   type ToolImpl,
   type ToolResult,
 } from '@/types/ai-chat';
+import { parseModelKey } from '@/utils/ai-model-config';
 import { cancelPendingApprovals, createApproval, isStrictSideEffects, listApprovals } from './approval-store';
 import {
   chatCompletionStream,
@@ -632,8 +633,10 @@ interface TraceDraft {
   user: string;
   /** 会话 ID */
   conversationId: string;
-  /** 模型 ID */
+  /** 落库归因用的上游真实模型 ID */
   model: string;
+  /** 本次请求的模型选择键（含组 ID，仅用于按组估算成本） */
+  modelKey: string;
   /** 开始时间戳 */
   startedAt: number;
   /** 迭代轮次数 */
@@ -666,8 +669,9 @@ const createTraceDraft = async (input: RunAgentLoopInput): Promise<TraceDraft> =
   user: input.context.userEmail,
   conversationId: input.conversationId ?? '',
   // 归因兜底：调用方没指定模型时（巡检、子 Agent 等）记实际生效的默认模型，
-  // 否则成本看板会出现「未知模型」空桶
-  model: input.model ?? (await getLlmConfigForModel(input.model)).model,
+  // 否则成本看板会出现「未知模型」空桶；落库只记真实模型 ID，选择键另存供按组估算成本
+  model: parseModelKey(input.model ?? (await getLlmConfigForModel(input.model)).model).modelId,
+  modelKey: input.model ?? '',
   startedAt: Date.now(),
   iterations: 0,
   promptTokens: 0,
@@ -703,7 +707,7 @@ const finalizeTrace = async (draft: TraceDraft): Promise<AgentRunTrace> => {
     tool_failures: draft.toolFailures,
     planning_enabled: draft.planningEnabled,
     reflections: draft.reflections,
-    cost_cny: await estimateCost(draft.model, draft.promptTokens, draft.completionTokens),
+    cost_cny: await estimateCost(draft.modelKey || draft.model, draft.promptTokens, draft.completionTokens),
     error: draft.error,
     steps: draft.steps,
   };

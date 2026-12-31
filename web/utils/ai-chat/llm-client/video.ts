@@ -38,7 +38,8 @@ const submitVideoTask = async (
       'Content-Type': 'application/json',
       Authorization: `Bearer ${cfg.apiKey}`,
     },
-    body: JSON.stringify({ model, prompt }),
+    // 上游只接受真实模型 ID，选择键里的组 ID 仅用于定位端点与 Key
+    body: JSON.stringify({ model: cfg.model, prompt }),
     signal,
   });
   if (!resp.ok) {
@@ -55,14 +56,16 @@ const submitVideoTask = async (
 /**
  * 查询视频生成任务状态（智谱 /async-result/{id}）
  * @param {string} taskId - 任务 ID
+ * @param {string} model - 提交任务时的模型选择键（轮询须命中同一配置组的端点）
  * @param {AbortSignal} [signal] - 终止信号
  * @returns {Promise<VideoTaskQueryResponse>} 任务查询响应
  */
 const queryVideoTask = async (
   taskId: string,
+  model: string,
   signal?: AbortSignal,
 ): Promise<VideoTaskQueryResponse> => {
-  const cfg = await getLlmConfigForModel(undefined);
+  const cfg = await getLlmConfigForModel(model);
   const resp = await fetch(`${cfg.baseUrl}/async-result/${taskId}`, {
     method: 'GET',
     headers: {
@@ -127,7 +130,7 @@ export const videoGeneration = async (
     await new Promise<void>((resolve) => setTimeout(resolve, VIDEO_POLL_INTERVAL_MS));
     onProgress?.({ type: 'polling', task_id: taskId, elapsed_ms: Date.now() - startedAt });
 
-    const queryJson = await queryVideoTask(taskId, signal);
+    const queryJson = await queryVideoTask(taskId, model, signal);
     if (queryJson.task_status === 'FAIL') {
       throw new Error('视频生成任务失败，请稍后重试');
     }

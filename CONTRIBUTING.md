@@ -232,12 +232,12 @@ cd web && npm run lint:fix
 - [ ] 新增 i18n 文案后已手工补 `sql/i18n/35_i18n_messages.sql` 种子并跑 `npm run i18n:types`
 - [ ] 改过权限码 / 触发脚本配置后已同步对应种子（`sql/rbac/03_permissions.sql`、`sql/trigger/43_trigger_scripts.sql`）
 - [ ] 新增接口已在 `hp_api_permissions` 登记映射并同步 `sql/rbac/07_api_permissions.sql`
-- [ ] 新增页面已同步 `hp_nav_items`（或经 `/navigation-admin` 维护）
+- [ ] 新增页面已同步 `hp_nav_items`（经贾维斯 `manage_navigation` 审批变更，或补 `sql/navigation/41_navigation.sql` 种子；`/navigation-admin` 为只读详情）
 - [ ] 改过前端源码（含 CSS）后已 `cd web/frontend && npm run build`
 - [ ] `CHANGELOG` 已记录本次变更
 - [ ] 提交信息符合 Conventional Commits 规范
 
-> 数据库唯一真源、全库备份下载、接口鉴权与 9527 构建托管等实现细节，见 `web/README.md`；贾维斯的技能说明书在 Web「技能库」页（`/skill-store`）维护，正文与工具参数 Schema 同存 `hp_ai_skill_docs`，改动后同步 `sql/ai/48_ai_skill_docs.sql` 种子。
+> 数据库唯一真源、全库备份下载、接口鉴权与 9527 构建托管等实现细节，见 `web/README.md`；贾维斯的技能说明书由 `create_skill_doc` / `update_skill_doc` 工具经人工审批维护，正文与工具参数 Schema 同存 `hp_ai_skill_docs`，Web「技能库」页（`/skill-store`）只读详情 + 装卸；改动后同步 `sql/ai/48_ai_skill_docs.sql` 种子。
 
 ---
 

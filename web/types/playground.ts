@@ -1,7 +1,7 @@
 /**
  * Playground 表单模板类型
  * @description hp_playground_templates 是模板数据的唯一持久化落点；
- *   初始 18 条模板固化在 sql/playground/34_playground_templates.sql，原 JSON 数据文件已删除。
+ *   初始 14 条模板固化在 sql/playground/34_playground_templates.sql，原 JSON 数据文件已删除。
  */
 
 /** 模板数据类型（与前端 TemplateItem 对齐） */

@@ -1,5 +1,6 @@
 import type { ChatMessage, ToolDefinition } from '@/types/ai-chat';
 import { describeFetchError } from '@/utils/ai-model-config-test';
+import { parseModelKey } from '@/utils/ai-model-config';
 import { getLlmConfigForModel } from './config';
 import { isContentPartArray } from '../content';
 
@@ -77,8 +78,13 @@ export const buildRequestBody = async (
 ): Promise<ChatCompletionRequest> => {
   // 按 modelOverride 反查 provider，保证 maxTokens 取的是该 provider 的运行配置
   const cfg = await getLlmConfigForModel(modelOverride);
+  // 选择键带组 ID 时只能用解析后的真实模型名上行，否则会把 `组ID::模型ID` 发给上游；
+  // 旧版纯模型 ID（脚本 / 评估指定未导入的模型名）保持原样透传
+  const upstreamModel = parseModelKey(modelOverride).groupId
+    ? cfg.model
+    : (modelOverride?.trim() || cfg.model);
   const body: ChatCompletionRequest = {
-    model: modelOverride?.trim() || cfg.model,
+    model: upstreamModel,
     messages: stripInternalFields(messages),
     stream,
     max_tokens: cfg.maxTokens,
@@ -128,6 +134,7 @@ const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
  * @param {boolean} streamMode - 是否为 SSE 流模式（决定 Accept 头）
  * @param {AbortSignal} [signal] - 终止信号
  * @param {(attempt: number, delayMs: number, reason: RetryReason) => void} [onRetry] - 每次重试前回调（第几次重试、等待毫秒、重试原因）
+ * @param {string} [modelKey] - 模型选择键；用于按组精确定位端点与 Key，缺省时按 body.model 回退
  * @returns {Promise<Response>} 校验通过的 Response
  * @throws 当重试耗尽仍为 429、网络异常重试耗尽、响应非 2xx 或无 body（流模式）时抛错；
  *         限流 / 网络类错误的 message 会带上"已自动重试 N 次"，便于前端原样展示
@@ -137,9 +144,10 @@ export const requestChatCompletion = async (
   streamMode: boolean,
   signal?: AbortSignal,
   onRetry?: (attempt: number, delayMs: number, reason: RetryReason) => void,
+  modelKey?: string,
 ): Promise<Response> => {
-  // 按 body.model 路由到对应 provider 的 baseUrl/apiKey
-  const cfg = await getLlmConfigForModel(body.model);
+  // 按选择键（缺省时按真实模型 ID）路由到对应 provider 的 baseUrl/apiKey
+  const cfg = await getLlmConfigForModel(modelKey ?? body.model);
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${cfg.apiKey}`,

@@ -39,6 +39,7 @@ export {
   buildAiModelGroup,
   findAiModelGroupByModel,
   ensureSingleDefaultModel,
+  parseModelKey,
 } from '@/utils/ai-model-config';
 export { fetchRemoteModels } from '@/utils/ai-model-config-fetch';
 export { testModelAvailability } from '@/utils/ai-model-config-test';
@@ -441,6 +442,15 @@ export { getSystemStatus, buildBootstrapData, parseBootstrapOnly } from '@/utils
 
 // AI 回话管理页（运行追踪 + 消息流水，只读）
 export { listAiChatAdminRuns, getAiChatAdminRunDetail } from '@/utils/ai-chat/admin-queries';
+// 贾维斯会话分享快照（导出正文落库，供 /share/:token 只读页使用）
+export {
+  AI_CHAT_SHARE_MAX_CONTENT_CHARS,
+  AI_CHAT_SHARE_MAX_TITLE_CHARS,
+  isSafeAiChatShareToken,
+  createAiChatShare,
+  readAiChatShare,
+} from '@/utils/ai-chat/share-store';
+export type { AiChatShare } from '@/utils/ai-chat/share-store';
 export type {
   AiChatAdminRunRow,
   AiChatAdminRunQuery,

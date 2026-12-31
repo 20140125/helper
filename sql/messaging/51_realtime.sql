@@ -330,3 +330,61 @@ JOIN `hp_api_categories` c ON c.`category_key` = 'cat_messages';
 -- 已运行库里的接口描述含旧客服名，INSERT IGNORE 不覆盖，显式校正
 UPDATE `hp_api_items` SET `description` = '校验坐席接入身份后返回提问用户与人工客服会话的消息列表'
 WHERE `item_key` = 'api_support_history';
+
+-- ── 接口说明补种：该条目在本文件才 INSERT，22 号文档种子 SOURCE 在前，故随条目一起补 ──
+UPDATE `hp_api_items` SET `doc_markdown` = '# 坐席查看客服会话历史
+
+`GET /api/messages/support/history`
+
+- 接口标识：`api_support_history`
+- 分类：`cat_messages`
+
+## 用途
+
+校验坐席接入身份后，返回提问用户与人工客服会话的消息列表，供坐席工作台回看上下文。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录/验证码/Webhook 等公开端点除外）。
+- 前缀 `/api/messages` → `messages:view`（GET 取 read_permission_code）；路由内另要求 `messages:support` 权限码（`canSupport`），不满足返回 403「无权限查看客服会话」。
+
+## 路径参数
+
+无
+
+## 请求参数
+
+### Query 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `userEmail` | `string` | 是 | 提问用户邮箱，缺失返回 400「缺少用户邮箱」 |
+
+### 请求体（application/json）
+
+无
+
+## 响应
+
+统一由 `returnResponse` 包装：
+
+```json
+{ "code": 0, "data": { ... }, "message": "" }
+```
+
+- `data`：`{ conversationId, messages }`：`messages` 为该会话的全部聊天消息，`message` 为「success」。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/messages/support/history?userEmail=user@example.com\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- 会话状态必须为 `human` 且已分配坐席，否则返回 403「该会话未由坐席接入」；`getSeat(session.seat_no, email)` 还会校验当前登录人绑定了该席位，否则 403「当前登录人无权查看该坐席会话」。
+- 权限映射种子在 `sql/messaging/51_realtime.sql`；坐席与席位由 `support_agent` 角色对账，`hp_support_seats` 解绑后不能再看历史。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_support_history' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');

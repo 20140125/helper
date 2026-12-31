@@ -28,7 +28,7 @@
       <section class="knowledge-detail__section min-w-0">
         <div class="knowledge-detail__label">{{ t.knowledgeBase.docContentTitle }}</div>
         <loading-spinner v-if="loading" :t="t" :center="true" />
-        <div v-else class="knowledge-detail__content custom-scrollbar">
+        <div v-else class="knowledge-detail__content u-drawer-content-scroll custom-scrollbar">
           <markdown-preview :t="t" :content="content" />
         </div>
       </section>

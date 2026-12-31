@@ -39,7 +39,7 @@ router.post('/', async (req, res) => {
   const body = (req.body ?? {}) as AiModelGroupBody;
   try {
     const groups = await readAiModelGroups();
-    const error = validateAiModelGroupBody(body, true, groups);
+    const error = validateAiModelGroupBody(body, true);
     if (error) return returnResponse(res, ErrorCode.BAD_REQUEST, {}, error);
 
     const group = buildAiModelGroup(body);
@@ -100,7 +100,7 @@ router.put('/:id', async (req, res) => {
       return returnResponse(res, ErrorCode.NOT_FOUND, {}, '模型配置组不存在');
     }
 
-    const error = validateAiModelGroupBody(body, false, groups, id);
+    const error = validateAiModelGroupBody(body, false);
     if (error) return returnResponse(res, ErrorCode.BAD_REQUEST, {}, error);
 
     const group = buildAiModelGroup(body, groups[idx]);

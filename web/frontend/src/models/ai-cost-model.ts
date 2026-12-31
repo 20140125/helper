@@ -10,6 +10,7 @@ import {
   EMPTY_AI_COST_SUMMARY,
   AI_INSPECTION_POLL_INTERVAL_MS,
   AI_INSPECTION_POLL_MAX_ROUNDS,
+  AI_COST_TOOL_PAGE_SIZE,
 } from '@/constants/ai-cost';
 import type { TableColumn } from '@/types/table';
 import type {
@@ -60,6 +61,13 @@ export class AiCostModel extends BaseModel {
    * @description 首屏为空汇总，加载成功后整体替换
    */
   summary: Ref<AiCostSummary> = ref<AiCostSummary>({ ...EMPTY_AI_COST_SUMMARY });
+
+  /**
+   * 按工具表格当前页码
+   * @type {Ref<number>}
+   * @description 本地分页；切换统计范围或天数重新拉数据后归回第一页
+   */
+  toolPage: Ref<number> = ref(1);
 
   /**
    * 巡检是否进行中
@@ -266,6 +274,9 @@ export class AiCostModel extends BaseModel {
   /** 天数下拉选项 */
   daysOptions: { label: string; value: number }[] = AI_COST_DAYS_OPTIONS;
 
+  /** 按工具表格每页条数（固定，不开放每页条数下拉） */
+  readonly toolPageSize: number = AI_COST_TOOL_PAGE_SIZE;
+
   /** 是否为全量范围 */
   isAllScope: ComputedRef<boolean> = computed(() => this.scope.value === AI_COST_SCOPE_ALL);
 
@@ -283,6 +294,8 @@ export class AiCostModel extends BaseModel {
     try {
       const res = await this.aiCostService.fetchStats(this.days.value, this.scope.value);
       this.summary.value = res.data.summary ?? { ...EMPTY_AI_COST_SUMMARY };
+      // 工具桶数量随范围/天数变化，翻过页时回到第一页，避免停在中段看不出新数据
+      this.toolPage.value = 1;
       // 后端发现越权会把 all 降级为 me，这里同步回前端，避免开关显示与实际不符
       this.scope.value = res.data.scope ?? this.scope.value;
     } catch (err) {
@@ -465,6 +478,8 @@ export const useAiCostModel = () => {
     scope: model.scope,
     summary: model.summary,
     pageLoading: model.pageLoading,
+    toolPage: model.toolPage,
+    toolPageSize: model.toolPageSize,
     daysOptions: model.daysOptions,
     isAllScope: model.isAllScope,
     inspecting: model.inspecting,

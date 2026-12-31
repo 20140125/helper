@@ -67,20 +67,6 @@ export interface PermissionMeta {
 
 
 /**
- * 用户角色表单数据类型
- * @description 用于「修改用户角色」抽屉的 v-model 绑定值
- */
-export interface IUserRoleFormData {
-  /** 用户邮箱 */
-  email: string;
-  /** 角色 ID */
-  roleId: string;
-  /** 索引签名：兼容子组件 `defineModel<Record<string, unknown>>('formData')` */
-  [key: string]: unknown;
-}
-
-
-/**
  * 用户信息（含角色）
  */
 export interface UserInfo {
@@ -122,11 +108,6 @@ export type RbacUsersResponse = ApiResponse<{
 export type RbacPermissionsResponse = ApiResponse<{
   permissionMetas: PermissionMeta[];
 }>;
-
-/**
- * 用户角色更新响应
- */
-export type UserRoleResponse = ApiResponse;
 
 /**
  * 按分组归类的权限列表

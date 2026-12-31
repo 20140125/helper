@@ -78,6 +78,17 @@ export {
 // 技能说明书正文截取
 export { extractSkillDocBody } from './skill-doc';
 
+// 会话分享：Markdown 导出 / .md 下载
+export {
+  buildConversationMarkdown,
+  buildShareFileName,
+  downloadMarkdownFile,
+  type ShareMarkdownLabels,
+} from './share';
+
+// 「全部能力」最近使用记录（localStorage）
+export { readRecentTools, markToolUsed } from './tool-usage';
+
 // 皮肤配置：规范化预设/用户配置、图片本体解码与局部 CSS 变量构建
 export {
   normalizeAiChatSkinPresets,

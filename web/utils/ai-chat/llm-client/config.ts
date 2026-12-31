@@ -3,7 +3,7 @@ import {
   type LlmModelOption,
   type LlmProvider,
 } from '@/types/ai-chat';
-import { readAiModelGroups } from '@/utils/ai-model-config';
+import { buildModelKey, parseModelKey, readAiModelGroups } from '@/utils/ai-model-config';
 import type { AiModelEntry, AiModelGroup } from '@/types/ai-model-config';
 
 /** 单个 provider 的运行配置 */
@@ -19,47 +19,53 @@ export interface ProviderConfig {
 }
 
 /**
- * 取首个配置组作为默认 provider
- * @returns {Promise<ProviderConfig>} 默认配置
- * @description 端点、Key、模型唯一来源均为数据库 已有业务表（hp_ai_model_configs 表），每次调用现读、保存后热生效；
- *   优先使用配置页标记的「默认模型」（脚本/定时任务未指定 model 时的取值），没有标记时回退到
- *   首个配置组的首个模型；没有配置组时返回空值，由 validateLlmConfig 提示去配置页新增
+ * 定位全局默认模型及其所属配置组
+ * @returns {Promise<{ group: AiModelGroup; entry: AiModelEntry } | undefined>} 默认模型；无配置组时返回 undefined
+ * @description 优先取配置页标记的「默认模型」，没有标记时回退到首个配置组的首个模型
  */
-const getFirstGroupConfig = async (): Promise<ProviderConfig> => {
+const findDefaultModel = async (): Promise<{ group: AiModelGroup; entry: AiModelEntry } | undefined> => {
   const groups = await readAiModelGroups();
   for (const group of groups) {
     const entry = group.models.find((m) => m.isDefault);
-    if (entry) {
-      return {
-        baseUrl: group.baseUrl,
-        apiKey: group.apiKey,
-        model: entry.id,
-        maxTokens: group.maxTokens || DEFAULT_MAX_TOKENS,
-      };
-    }
+    if (entry) return { group, entry };
   }
   const first = groups[0];
+  const entry = first?.models[0];
+  return first && entry ? { group: first, entry } : undefined;
+};
+
+/**
+ * 取默认模型所在配置组作为默认 provider
+ * @returns {Promise<ProviderConfig>} 默认配置
+ * @description 端点、Key、模型唯一来源均为数据库 已有业务表（hp_ai_model_configs 表），每次调用现读、保存后热生效；
+ *   没有配置组时返回空值，由 validateLlmConfig 提示去配置页新增；model 始终是上游真实模型 ID
+ */
+const getFirstGroupConfig = async (): Promise<ProviderConfig> => {
+  const selected = await findDefaultModel();
   return {
-    baseUrl: first?.baseUrl || '',
-    apiKey: first?.apiKey || '',
-    model: first?.models[0]?.id || '',
-    maxTokens: first?.maxTokens || DEFAULT_MAX_TOKENS,
+    baseUrl: selected?.group.baseUrl || '',
+    apiKey: selected?.group.apiKey || '',
+    model: selected?.entry.id || '',
+    maxTokens: selected?.group.maxTokens || DEFAULT_MAX_TOKENS,
   };
 };
 
 /**
- * 按模型 ID 解析所属配置组与模型条目
- * @param {string | undefined} modelId - 模型 ID
+ * 按模型选择键解析所属配置组与模型条目
+ * @param {string | undefined} modelKey - 模型选择键（组 ID :: 模型 ID）或旧版纯模型 ID
  * @returns {Promise<{ group: AiModelGroup; entry: AiModelEntry } | undefined>} 命中的配置组模型
  * @description 唯一来源是数据库 已有业务表（hp_ai_model_configs 表）里已导入配置的模型；
- *   接口 /models 拉取到的模型必须先在配置页勾选导入，才会出现在这里
+ *   带组 ID 时只在该组内查找，保证不同平台的同名模型命中各自的端点与 Key；
+ *   旧版纯模型 ID 仍按原有顺序回退到首个匹配组
  */
 const resolveModel = async (
-  modelId: string | undefined,
+  modelKey: string | undefined,
 ): Promise<{ group: AiModelGroup; entry: AiModelEntry } | undefined> => {
-  if (!modelId) return undefined;
+  if (!modelKey) return undefined;
+  const { modelId, groupId } = parseModelKey(modelKey);
   const groups = await readAiModelGroups();
   for (const group of groups) {
+    if (groupId !== undefined && group.id !== groupId) continue;
     const entry = group.models.find((m) => m.id === modelId);
     if (entry) return { group, entry };
   }
@@ -67,9 +73,9 @@ const resolveModel = async (
 };
 
 /**
- * 按模型 ID 解析对应 provider 的运行配置（每次调用都重读数据库配置，便于热更新）
- * @param {string | undefined} modelId - 模型 ID；命中配置组时使用其端点与 Key
- * @returns {Promise<ProviderConfig & { provider: LlmProvider }>} provider 配置 + provider 名
+ * 按模型选择键解析对应 provider 的运行配置（每次调用都重读数据库配置，便于热更新）
+ * @param {string | undefined} modelId - 模型选择键或旧版纯模型 ID；命中配置组时使用其端点与 Key
+ * @returns {Promise<ProviderConfig & { provider: LlmProvider }>} provider 配置 + provider 名（model 为上游真实模型 ID）
  */
 export const getLlmConfigForModel = async (
   modelId: string | undefined,
@@ -96,7 +102,7 @@ export const validateLlmConfig = async (modelId?: string): Promise<string | null
   const cfg = await getLlmConfigForModel(modelId);
   if (!cfg.apiKey) {
     if (cfg.provider === 'custom') {
-      return `模型 ${modelId ?? ''} 未配置 API Key，请到「系统配置 → AI 模型与记忆」补全`;
+      return `模型 ${parseModelKey(modelId).modelId} 未配置 API Key，请到「系统配置 → AI 模型与记忆」补全`;
     }
     return '尚未添加模型配置，请到「系统配置 → AI 模型与记忆」新增一组配置';
   }
@@ -105,10 +111,11 @@ export const validateLlmConfig = async (modelId?: string): Promise<string | null
 
 /**
  * 获取可用的模型列表
- * @returns {Promise<{ models: LlmModelOption[]; default: string }>} 模型列表与当前默认模型 ID
+ * @returns {Promise<{ models: LlmModelOption[]; default: string }>} 模型列表与默认模型选择键
  * @description 只返回数据库 已有业务表（hp_ai_model_configs 表）里已导入配置的模型，并带上所属配置组供下拉分组展示；
  *   接口 /models 拉取到的模型需先在配置页导入才会出现，不做运行时自动发现；
- *   默认模型取首个配置组的首个模型，若不在列表中会临时补一项保证选中态存在；
+ *   id 为「配置组 ID :: 模型 ID」选择键，不同平台同名模型各有独立选项，modelId 保留上游真实模型 ID；
+ *   默认模型取全局默认标记（缺省时首个配置组的首个模型），若不在列表中会临时补一项保证选中态存在；
  *   没有配置组时 default 为空字符串，不补空项；
  *   配置页勾选「隐藏」的模型（测试不可用等）在此统一过滤，不出现在贾维斯窗口
  */
@@ -116,7 +123,8 @@ export const getAvailableModels = async (): Promise<{ models: LlmModelOption[]; 
   const fallback = await getFirstGroupConfig();
   const models: LlmModelOption[] = (await readAiModelGroups()).flatMap((group) =>
     group.models.filter((entry) => !entry.hidden).map((entry) => ({
-      id: entry.id,
+      id: buildModelKey(group.id, entry.id),
+      modelId: entry.id,
       label: entry.label,
       description: entry.description,
       free: entry.free,
@@ -128,13 +136,17 @@ export const getAvailableModels = async (): Promise<{ models: LlmModelOption[]; 
     })),
   );
 
+  // 默认选中项也用选择键，避免同名模型在不同组时选中态落到错误的平台
+  const selected = await findDefaultModel();
+  const defaultModel = selected
+    ? buildModelKey(selected.group.id, selected.entry.id)
+    : fallback.model;
   // 若默认模型不在列表中，补一项以保证选中态存在；无配置组时不补空项
-  const defaultModel = fallback.model;
   const exists = !defaultModel || models.some((m) => m.id === defaultModel);
   return {
     models: exists
       ? models
-      : [{ id: defaultModel, label: defaultModel } as LlmModelOption, ...models],
+      : [{ id: defaultModel, modelId: fallback.model, label: fallback.model } as LlmModelOption, ...models],
     default: defaultModel,
   };
 };

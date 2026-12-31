@@ -3,9 +3,7 @@ import { useRoute } from 'vue-router';
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { SkillStoreService } from '@/services/skill-store-service';
-import { FormMode } from '@/constants/form';
-import type { AutoFormField } from '@/types/auto-form';
-import type { SkillStoreEditForm, SkillStoreItem } from '@/types/skill-store';
+import type { SkillStoreItem } from '@/types/skill-store';
 
 /** 状态筛选取值 */
 export type SkillStoreStatusFilter = 'all' | 'installed' | 'uninstalled';
@@ -17,7 +15,7 @@ export type SkillStoreStatusFilter = 'all' | 'installed' | 'uninstalled';
 /**
  * 技能库管理页 Model（唯一技能页面）
  * @description 一个技能一张卡片：列表、安装 / 卸载（只切换 enabled，不删数据）、只读详情；
- *   独立编辑抽屉只允许改 description / content，工具定义依赖的字段不受影响
+ *   改说明 / 正文统一由贾维斯 update_skill_doc 工具经审批完成，页面不再提供编辑入口
  */
 export class SkillStoreModel extends BaseModel {
   /**
@@ -93,41 +91,6 @@ export class SkillStoreModel extends BaseModel {
   detail: Ref<SkillStoreItem | null> = ref(null);
 
   /**
-   * AI 帮写进行中
-   * @type {Ref<boolean>}
-   * @description 控制按钮 loading，避免并发重复生成
-   */
-  generating: Ref<boolean> = ref(false);
-
-  /**
-   * 编辑表单渲染 key
-   * @type {Ref<number>}
-   * @description 草稿回填后递增，强制 Markdown 编辑器重建以显示新内容
-   */
-  editorKey: Ref<number> = ref(0);
-
-  /**
-   * 编辑抽屉显隐
-   * @type {Ref<boolean>}
-   * @description 与只读详情分开，编辑只开放说明与正文两个字段
-   */
-  editDrawerVisible: Ref<boolean> = ref(false);
-
-  /**
-   * 当前编辑的技能
-   * @type {Ref<SkillStoreItem | null>}
-   * @description null 表示抽屉已关闭
-   */
-  editing: Ref<SkillStoreItem | null> = ref(null);
-
-  /**
-   * 编辑表单数据
-   * @type {Ref<SkillStoreEditForm>}
-   * @description 只含说明与正文，提交时不会带上工具定义相关字段
-   */
-  editFormData: Ref<SkillStoreEditForm> = ref({ description: '', content: '' });
-
-  /**
    * 筛选后的技能清单
    * @returns {ComputedRef<SkillStoreItem[]>} 过滤结果
    * @description 关键字只匹配名称、说明与发布者，不扫描正文，避免长文档干扰筛选
@@ -160,37 +123,6 @@ export class SkillStoreModel extends BaseModel {
         { label: t.skillStore.filterUninstalled, value: 'uninstalled' },
       ];
     });
-  }
-
-  /**
-   * 编辑表单字段配置
-   * @returns {ComputedRef<AutoFormField[]>} 说明与正文两个字段
-   * @description 复用现有语言包文案；工具名、等级、参数、权限等字段不开放编辑
-   */
-  get editFormFields(): ComputedRef<AutoFormField[]> {
-    return computed(() => {
-      const { t } = this.localeStore;
-      return [
-        {
-          name: 'description', label: t.aiSkillDocs.fieldDescription, type: 'textarea',
-          autosize: { minRows: 3, maxRows: 6 }, maxlength: 2000, showWordLimit: true,
-          rules: [{ required: true, message: t.common.required }],
-        },
-        {
-          name: 'content', label: t.skillStore.fieldContent, type: 'markdown',
-          markdownHeight: '420px',
-          rules: [{ required: true, message: t.common.required }],
-        },
-      ];
-    });
-  }
-
-  /**
-   * 编辑抽屉模式
-   * @returns {ComputedRef<FormMode>} 固定为编辑模式
-   */
-  get editFormMode(): ComputedRef<FormMode> {
-    return computed(() => FormMode.Edit);
   }
 
   /**
@@ -360,91 +292,6 @@ export class SkillStoreModel extends BaseModel {
   };
 
   /**
-   * 打开编辑抽屉
-   * @param {SkillStoreItem} item - 技能条目（正文已随列表返回）
-   * @returns {void}
-   */
-  openEdit = (item: SkillStoreItem): void => {
-    this.editing.value = item;
-    this.editFormData.value = { description: item.description, content: item.content };
-    this.editDrawerVisible.value = true;
-  };
-
-  /**
-   * 关闭编辑抽屉
-   * @returns {void}
-   */
-  closeEdit = (): void => {
-    this.editDrawerVisible.value = false;
-    this.editing.value = null;
-    this.editFormData.value = { description: '', content: '' };
-  };
-
-  /**
-   * AI 帮写草稿并回填表单
-   * @returns {Promise<void>}
-   * @description 只把建议写入表单，不直接保存；用户确认后由 submitEdit 写库
-   */
-  aiDraft = async (): Promise<void> => {
-    if (!this.editing.value || this.generating.value) return;
-    const form = this.editFormData.value;
-    this.generating.value = true;
-    try {
-      const res = await this.service.aiDraft({
-        name: this.editing.value.name,
-        description: form.description,
-        content: form.content,
-      });
-      if (res.code !== 0) {
-        MessagePlugin.error(res.message || this.localeStore.t.skillStore.aiDraftFailed);
-        return;
-      }
-      this.editFormData.value = {
-        description: res.data.draft.description,
-        content: res.data.draft.content,
-      };
-      this.editorKey.value += 1;
-      MessagePlugin.success(this.localeStore.t.skillStore.aiDraftSuccess);
-    } catch {
-      MessagePlugin.error(this.localeStore.t.skillStore.aiDraftFailed);
-    } finally {
-      this.generating.value = false;
-    }
-  };
-
-  /**
-   * 提交说明与正文编辑
-   * @returns {Promise<void>}
-   * @description 只提交两列；保存成功后刷新列表，工具定义依赖字段保持不变
-   */
-  submitEdit = async (): Promise<void> => {
-    const form = this.editFormData.value;
-    if (!this.editing.value || !form.description.trim() || !form.content.trim()) {
-      MessagePlugin.warning(this.localeStore.t.common.required);
-      return;
-    }
-    this.pageLoading.value = true;
-    try {
-      const res = await this.service.updateText({
-        name: this.editing.value.name,
-        description: form.description.trim(),
-        content: form.content.trim(),
-      });
-      if (res.code !== 0) {
-        MessagePlugin.error(res.message || this.localeStore.t.common.operationFailedRetry);
-        return;
-      }
-      MessagePlugin.success(this.localeStore.t.common.updateSuccess);
-      this.closeEdit();
-      await this.loadList();
-    } catch {
-      MessagePlugin.error(this.localeStore.t.common.operationFailedRetry);
-    } finally {
-      this.pageLoading.value = false;
-    }
-  };
-
-  /**
    * 页面挂载
    * @returns {void}
    */
@@ -478,7 +325,5 @@ export const useSkillStoreModel = () => {
     ...model,
     filteredItems: model.filteredItems,
     statusOptions: model.statusOptions,
-    editFormFields: model.editFormFields,
-    editFormMode: model.editFormMode,
   };
 };

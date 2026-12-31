@@ -11,22 +11,43 @@
   line-height: 1.5;
 }
 
-/* 常用地点快捷入口 */
+/* 常用地点快捷入口：单行横向滚动，多个地点不再换行把表单撑高 */
 .amap-picker__recent {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 2px;
+  min-width: 0;
+  max-width: 100%;
   margin-top: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-color) transparent;
+}
+
+.amap-picker__recent::-webkit-scrollbar {
+  height: 4px;
+}
+
+.amap-picker__recent::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.amap-picker__recent::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--scrollbar-color);
 }
 
 .amap-picker__recent-label {
+  flex-shrink: 0;
   font-size: 11px;
   color: var(--text-muted);
   margin-right: 2px;
 }
 
 .amap-picker__recent-item {
+  flex-shrink: 0;
   font-size: 11px;
   --td-comp-paddingLR-s: 6px;
 }

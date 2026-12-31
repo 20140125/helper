@@ -26,7 +26,7 @@ export const chatCompletion = async (
   usage?: UsageInfo;
 }> => {
   const body = await buildRequestBody(messages, tools, modelOverride, false);
-  const resp = await requestChatCompletion(body, false, signal);
+  const resp = await requestChatCompletion(body, false, signal, undefined, modelOverride);
   const json = (await resp.json()) as {
     choices?: Array<{
       message?: {

@@ -10,18 +10,11 @@
         <template #icon><t-icon name="refresh" /></template>
         {{ t.common.refresh }}
       </t-button>
-      <t-button v-if="canEditNav()" theme="primary" size="large" @click="openCreate('item')">
-        <template #icon><t-icon name="add" /></template>
-        {{ t.common.add }}
-      </t-button>
     </template>
 
     <card-panel :title="t.navigationAdmin.groupsTitle" icon="menu" icon-theme="primary">
       <template #title-extra>
         <span class="navigation-admin-count">{{ t.common.totalCount(groups.length) }}</span>
-        <t-button v-if="canEditNav()" variant="text" theme="primary" size="small" @click="openCreate('group')">
-          {{ t.common.add }}
-        </t-button>
       </template>
       <div class="navigation-admin-table">
         <t-table
@@ -32,28 +25,18 @@
           stripe
           size="medium"
           style="min-width: 820px;"
+          @row-click="openGroupDetail"
         >
+        <template #icon="{ row }">
+          <span class="navigation-admin-icon">
+            <t-icon v-if="row.icon" :name="row.icon" />
+            <span>{{ row.icon || '—' }}</span>
+          </span>
+        </template>
         <template #enabled="{ row }">
           <t-tag :theme="row.enabled ? 'success' : 'default'" variant="light" size="small">
             {{ row.enabled ? '✓' : '—' }}
           </t-tag>
-        </template>
-        <template #actions="{ row }">
-          <t-button
-            v-if="canEditNav()"
-            variant="text"
-            size="small"
-            @click="openEdit('group', row)"
-          >
-            {{ t.common.edit }}
-          </t-button>
-          <confirm-icon-button
-            v-if="canEditNav()"
-            :content="t.navigationAdmin.deleteConfirm"
-            icon=""
-            :label="t.common.delete"
-            @confirm="remove('group', row)"
-          />
         </template>
         </t-table>
       </div>
@@ -72,7 +55,25 @@
           stripe
           size="medium"
           style="min-width: 1220px;"
+          @row-click="openItemDetail"
         >
+        <template #path="{ row }">
+          <a
+            v-if="isRoutable(row.path)"
+            class="u-path-link"
+            :href="row.path"
+            @click.prevent.stop="goPath(row.path)"
+          >
+            {{ row.path }}<t-icon name="jump" />
+          </a>
+          <span v-else>{{ row.path || '—' }}</span>
+        </template>
+        <template #icon="{ row }">
+          <span class="navigation-admin-icon">
+            <t-icon v-if="row.icon" :name="row.icon" />
+            <span>{{ row.icon || '—' }}</span>
+          </span>
+        </template>
         <template #label="{ row }">
           <span>{{ row.labelZh || row.labelKey }}</span>
         </template>
@@ -86,23 +87,6 @@
             {{ row.enabled ? '✓' : '—' }}
           </t-tag>
         </template>
-        <template #actions="{ row }">
-          <t-button
-            v-if="canEditNav()"
-            variant="text"
-            size="small"
-            @click="openEdit('item', row)"
-          >
-            {{ t.common.edit }}
-          </t-button>
-          <confirm-icon-button
-            v-if="canEditNav()"
-            :content="t.navigationAdmin.deleteConfirm"
-            icon=""
-            :label="t.common.delete"
-            @confirm="remove('item', row)"
-          />
-        </template>
         </t-table>
       </div>
     </card-panel>
@@ -115,32 +99,25 @@
       </template>
     </t-alert>
 
-    <form-drawer
-      v-model="drawerVisible"
+    <!-- 只读详情：分组 / 页面入口的完整字段，变更统一走贾维斯 -->
+    <navigation-detail-drawer
+      v-model:visible="drawerVisible"
       :t="t"
-      :header="drawerHeader"
-      :mode="formMode"
-      :loading="saving"
-      :readonly="!canEditNav()"
-      @confirm="submit"
-    >
-      <auto-form v-model="formData" :fields="fields" label-align="top" />
-    </form-drawer>
+      :detail="detail"
+      @close="closeDetail"
+    />
   </page-layout>
 </template>
 
 <script setup lang="ts">
-import ConfirmIconButton from '@/components/common/confirm-icon-button.vue';
 import PageLayout from '@/components/common/page-layout.vue';
 import CardPanel from '@/components/common/card-panel.vue';
-import FormDrawer from '@/components/common/form-drawer.vue';
-import AutoForm from '@/components/auto-form/index.vue';
+import NavigationDetailDrawer from '@/components/navigation/navigation-detail-drawer.vue';
 import { useNavigationAdminModel } from '@/models/navigation-admin-model';
 
 const {
   t, pageLoading, groups, items, groupColumns, itemColumns,
-  drawerVisible, drawerHeader, formMode, formData, fields, saving,
-  canEditNav, load, openCreate, openEdit, submit, remove, goI18n,
+  drawerVisible, detail, load, openGroupDetail, openItemDetail, closeDetail, isRoutable, goPath, goI18n,
 } = useNavigationAdminModel();
 </script>
 

@@ -32,8 +32,6 @@
 }
 
 .tool-skill-doc__body {
-  max-height: 40vh;
-  overflow: auto;
   padding: 0 4px;
 }
 
