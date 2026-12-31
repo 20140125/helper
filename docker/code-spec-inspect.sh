@@ -157,6 +157,11 @@ run_inspection() {
         return 1
     fi
 
+    # 提交前 / 构建前只跑 git 变更文件（最耗时的 AST 检查）；CI 保持全量避免漏检
+    if [ "$source" != "ci" ]; then
+        INSPECT_TASKS[$(( ${#INSPECT_TASKS[@]} - 1 ))]="lint:unused:changed"
+    fi
+
     local total=${#INSPECT_TASKS[@]} idx=0 started
     log "共 ${total} 项巡检：${INSPECT_TASKS[*]}"
     PROGRESS_ACTIVE=1

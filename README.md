@@ -113,6 +113,7 @@ bash docker/code-spec-inspect.sh manual  # 手动自检
 
 - 触发点：`.githooks/pre-commit`（版本库内，安装脚本会保留平台已有钩子）、`web/frontend/package.json` 的 `prebuild`，以及 CI `web:build` 阶段显式补的同一组检查；钩子在 CI 中自动跳过，避免重复执行。
 - 进度可见：整轮只有一条总进度条（`[████░░░░] 35%  3/8 ▶ lint:timer  42/134 当前文件`），8 项任务等权 + 当前任务文件进度折算；TTY 原地刷新、CI / 非 TTY 按 10% 采样打印，各巡检脚本只报结果与告警。
+- 最耗时的 `lint:unused`（TypeScript AST）在提交前 / 构建前走 `lint:unused:changed`，只查 `web/` 下变更的 `.ts` / `.tsx` / `.vue`（含未跟踪文件）；CI 仍跑全量，避免增量漏检。
 - 依赖未装（`web/node_modules` 缺失）时巡检报错并阻断。ESLint 违规先用 `cd web && npm run lint:fix`；`lint:import-order` / `lint:route` / `lint:unused` 支持 `--fix`（先 `--dry-run` 预览），其余按 `references/12-scripts-cli-reference.md` 手工修正。
 
 ---

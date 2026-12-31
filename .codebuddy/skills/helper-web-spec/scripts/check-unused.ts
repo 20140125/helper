@@ -6,13 +6,14 @@
  * 用法: npx ts-node check-unused.ts <目录或文件路径> [...更多路径]
  *
  * 功能：
- * 1. 检测引入了但未使用的 import 语句（使用 TypeChecker）
+ * 1. 检测引入了但未使用的 import 语句（TS 走 AST 单次遍历，Vue 走文本分析）
  * 2. 检测 Vue 模板中使用了但未在 script 中导入的组件
  */
 
 import fs from 'fs';
 import path from 'path';
-import { FRONTEND_SRC, displayPath } from './lib/paths';
+import { execFileSync } from 'child_process';
+import { FRONTEND_SRC, PROJECT_ROOT, displayPath } from './lib/paths';
 import { overwriteText, readText, scanFiles } from './lib/fs';
 import { logError, logInfo, logSuccess, logWarning, logProgress } from './logger';
 
@@ -84,6 +85,38 @@ interface FileCheckResult {
   file: string;
   unusedImports: UnusedImport[];
   unregisteredComponents: UnregisteredComponent[];
+}
+
+// 收集相对 HEAD 变更的 web/ 下 TS/Vue 文件（含暂存、未暂存与未跟踪）
+// 用于提交前 / 构建前的增量检查；git 不可用时返回 null，由调用方回退全量避免假阴性
+function collectChangedFiles(): string[] | null {
+  const runGit = (gitArgs: string[]): string => {
+    try {
+      return execFileSync('git', ['-C', PROJECT_ROOT, ...gitArgs], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+    } catch {
+      return '';
+    }
+  };
+
+  if (runGit(['rev-parse', '--is-inside-work-tree']).trim() !== 'true') {
+    return null;
+  }
+
+  const listed = [
+    ...runGit(['diff', '--name-only', 'HEAD', '--']).split('\n'),
+    ...runGit(['ls-files', '--others', '--exclude-standard']).split('\n'),
+  ];
+  const files = new Set<string>();
+  for (const raw of listed) {
+    const rel = raw.trim();
+    if (!rel.startsWith('web/') || !/\.(ts|tsx|vue)$/.test(rel)) continue;
+    const abs = path.join(PROJECT_ROOT, rel);
+    if (fs.existsSync(abs)) files.add(abs);
+  }
+  return [...files].sort();
 }
 
 // 扫描目录
@@ -294,186 +327,106 @@ function isComponentName(name: string): boolean {
   return /^[A-Z][A-Za-z0-9]*$/.test(name);
 }
 
-// 使用 TypeScript TypeChecker 检查未使用的导入
-function checkUnusedImportsWithTypeChecker(file: string): UnusedImport[] {
-  const content = fs.readFileSync(file, 'utf-8');
-
-  // 创建 TypeScript 源文件
-  const sourceFile = ts.createSourceFile(
-    file,
-    content,
-    ts.ScriptTarget.Latest,
-    true,
-  );
-
-  // 创建简单的编译器选项
-  const compilerOptions: TS.CompilerOptions = {
-    target: ts.ScriptTarget.Latest,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Node10,
-    jsx: ts.JsxEmit.Preserve,
-    strict: false,
-    esModuleInterop: true,
-    allowJs: true,
-    checkJs: false,
-  };
-
-  // 创建编译器主机
-  const host = ts.createCompilerHost(compilerOptions);
-  const originalGetSourceFile = host.getSourceFile;
-  host.getSourceFile = (filename, languageVersion) => {
-    if (filename === file) {
-      return sourceFile;
-    }
-    return originalGetSourceFile.call(host, filename, languageVersion);
-  };
-  host.fileExists = (filename) => {
-    if (filename === file) return true;
-    return fs.existsSync(filename);
-  };
-  host.readFile = (filename) => {
-    if (filename === file) return content;
-    try {
-      return fs.readFileSync(filename, 'utf-8');
-    } catch (e) {
-      return undefined;
-    }
-  };
-
-  // 创建程序
-  const program = ts.createProgram([file], compilerOptions, host);
-  const typeChecker = program.getTypeChecker();
-
-  const unusedImports: UnusedImport[] = [];
-
-  // 遍历源文件，找到所有 import 声明
-  function visit(node: TS.Node): void {
-    if (ts.isImportDeclaration(node)) {
-      const moduleSpecifier = (node.moduleSpecifier as TS.StringLiteral).text;
-      const importClause = node.importClause;
-
-      if (importClause) {
-        // 检查 default import
-        if (importClause.name) {
-          const symbol = typeChecker.getSymbolAtLocation(importClause.name);
-          let isUsed = false;
-          
-          if (symbol) {
-            const declarations = symbol.getDeclarations() || [];
-            // 检查是否有使用（除了导入声明本身）
-            isUsed = declarations.some(d => d !== importClause.name);
-          }
-          
-          // 额外检查：在文件中搜索标识符的使用（作为备用检测）
-          if (!isUsed) {
-            const name = importClause.name.text;
-            isUsed = isIdentifierUsedInFile(sourceFile, name, importClause.name.getStart());
-          }
-          
-          if (!isUsed) {
-            const { line } = sourceFile.getLineAndCharacterOfPosition(importClause.name.getStart());
-            unusedImports.push({
-              name: importClause.name.text,
-              kind: 'default',
-              module: moduleSpecifier,
-              line: line + 1,
-            });
-          }
-        }
-
-        // 检查 named imports
-        if (importClause.namedBindings && ts.isNamedImports(importClause.namedBindings)) {
-          const elements = importClause.namedBindings.elements;
-          for (let i = 0; i < elements.length; i++) {
-            const element = elements[i];
-            const symbol = typeChecker.getSymbolAtLocation(element.name);
-            let isUsed = false;
-            
-            if (symbol) {
-              const declarations = symbol.getDeclarations() || [];
-              isUsed = declarations.some(d => d !== element);
-            }
-            
-            // 额外检查：在文件中搜索标识符的使用
-            if (!isUsed) {
-              const name = element.name.text;
-              isUsed = isIdentifierUsedInFile(sourceFile, name, element.getStart());
-            }
-            
-            if (!isUsed) {
-              const { line } = sourceFile.getLineAndCharacterOfPosition(element.getStart());
-              unusedImports.push({
-                name: element.name.text,
-                kind: 'named',
-                module: moduleSpecifier,
-                line: line + 1,
-                propertyName: element.propertyName ? element.propertyName.text : undefined,
-              });
-            }
-          }
-        }
-
-        // 检查 namespace import
-        if (importClause.namedBindings && ts.isNamespaceImport(importClause.namedBindings)) {
-          const namespaceName = importClause.namedBindings.name;
-          const symbol = typeChecker.getSymbolAtLocation(namespaceName);
-          let isUsed = false;
-          
-          if (symbol) {
-            const declarations = symbol.getDeclarations() || [];
-            isUsed = declarations.some(d => d !== namespaceName);
-          }
-          
-          if (!isUsed) {
-            const { line } = sourceFile.getLineAndCharacterOfPosition(namespaceName.getStart());
-            unusedImports.push({
-              name: namespaceName.text,
-              kind: 'namespace',
-              module: moduleSpecifier,
-              line: line + 1,
-            });
-          }
-        }
-      }
-    }
-    ts.forEachChild(node, visit);
-  }
-
-  visit(sourceFile);
-
-  return unusedImports;
+// 使用单次 AST 遍历检查未使用的导入
+// 旧实现为每个 .ts/.tsx 文件单独 createProgram + getTypeChecker，一次 Program 会拉进
+// 默认 lib 与整棵 @types 依赖图（实测 2787 个 SourceFile），221 个 ts/tsx 文件重复 221 次，
+// 单脚本耗时超过 100s。这里只解析本文件的语法树，一次遍历同时收集导入项与全部标识符。
+interface ImportCandidate extends UnusedImport {
+  /** 该 specifier 子树的起始位置，用于排除导入声明自身 */
+  ownerStart: number;
 }
 
-// 检查标识符是否在文件中被使用（除了导入声明本身）
-function isIdentifierUsedInFile(sourceFile: TS.SourceFile, name: string, importPos: number): boolean {
-  let found = false;
-  
-  function visit(node: TS.Node): void {
-    // 跳过导入声明本身
-    if (node.getStart() === importPos) {
-      return;
+function checkUnusedImportsWithAst(file: string): UnusedImport[] {
+  const content = fs.readFileSync(file, 'utf-8');
+  const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
+
+  const candidates: ImportCandidate[] = [];
+  /** 标识符名 -> 出现过的 specifier 子树集合（-1 表示普通代码） */
+  const occurrences = new Map<string, Set<number>>();
+
+  const lineOf = (node: TS.Node): number =>
+    sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+
+  function addOccurrence(name: string, ownerStart: number): void {
+    let owners = occurrences.get(name);
+    if (!owners) {
+      owners = new Set<number>();
+      occurrences.set(name, owners);
     }
-    
-    // 检查标识符节点
-    if (ts.isIdentifier(node) && node.text === name) {
-      found = true;
-      return;
+    owners.add(ownerStart);
+  }
+
+  // ownerStart 是当前 import specifier 子树的起点；遍历到 ImportClause /
+  // ImportSpecifier / NamespaceImport 时下切一层，与旧实现「跳过该子树」等价
+  function visit(node: TS.Node, ownerStart: number): void {
+    let owner = ownerStart;
+    if (ts.isImportClause(node) || ts.isImportSpecifier(node) || ts.isNamespaceImport(node)) {
+      owner = node.getStart();
     }
-    
-    // 检查类型引用
-    if (ts.isTypeReferenceNode(node)) {
-      const typeName = node.typeName;
-      if (ts.isIdentifier(typeName) && typeName.text === name) {
-        found = true;
-        return;
+
+    if (ts.isIdentifier(node)) {
+      addOccurrence(node.text, owner);
+    }
+
+    if (ts.isImportDeclaration(node)) {
+      const moduleSpecifier = (node.moduleSpecifier as TS.StringLiteral).text;
+      const clause = node.importClause;
+      if (clause) {
+        if (clause.name) {
+          candidates.push({
+            name: clause.name.text,
+            kind: 'default',
+            module: moduleSpecifier,
+            line: lineOf(clause.name),
+            ownerStart: clause.getStart(),
+          });
+        }
+        const bindings = clause.namedBindings;
+        if (bindings && ts.isNamedImports(bindings)) {
+          for (const element of bindings.elements) {
+            candidates.push({
+              name: element.name.text,
+              kind: 'named',
+              module: moduleSpecifier,
+              line: lineOf(element),
+              propertyName: element.propertyName ? element.propertyName.text : undefined,
+              ownerStart: element.getStart(),
+            });
+          }
+        } else if (bindings && ts.isNamespaceImport(bindings)) {
+          candidates.push({
+            name: bindings.name.text,
+            kind: 'namespace',
+            module: moduleSpecifier,
+            line: lineOf(bindings.name),
+            ownerStart: bindings.getStart(),
+          });
+        }
       }
     }
-    
-    ts.forEachChild(node, visit);
+
+    ts.forEachChild(node, child => visit(child, owner));
   }
-  
-  visit(sourceFile);
-  return found;
+
+  visit(sourceFile, -1);
+
+  const unusedImports: UnusedImport[] = [];
+  for (const candidate of candidates) {
+    const owners = occurrences.get(candidate.name);
+    // 同名标识符只要出现在别的子树（含普通代码）就算被使用
+    const isUsed = owners ? [...owners].some(owner => owner !== candidate.ownerStart) : false;
+    if (!isUsed) {
+      unusedImports.push({
+        name: candidate.name,
+        kind: candidate.kind,
+        module: candidate.module,
+        line: candidate.line,
+        propertyName: candidate.propertyName,
+      });
+    }
+  }
+
+  return unusedImports;
 }
 
 // 检查 Vue 文件的模板组件使用
@@ -523,7 +476,7 @@ function checkVueFile(file: string): { unusedImports: UnusedImport[]; unregister
   }
 
   // 对于 Vue 文件，使用基于文本的分析来检测未使用的导入
-  // TypeChecker 对 .vue 文件支持不好
+  // .vue 不是标准 TS 源文件，语法树解析不适用
   const unusedImports = checkUnusedImportsWithTextAnalysis(file, script + '\n' + scriptSetup);
 
   return { unusedImports, unregisteredComponents: unregistered };
@@ -763,7 +716,7 @@ function planImportRemoval(line: string, unused: UnusedImport): RemovalPlan {
 
 // 检查 TS/TSX 文件的未使用导入
 function checkTsFile(file: string): UnusedImport[] {
-  return checkUnusedImportsWithTypeChecker(file);
+  return checkUnusedImportsWithAst(file);
 }
 
 // 主函数
@@ -772,12 +725,26 @@ function main(): void {
   const dryRun = args.includes('--dry-run');
   const fix = args.includes('--fix');
   const nonFlagArgs = args.filter(arg => !arg.startsWith('--'));
-  
+  const changed = args.includes('--changed');
+
   // 兼容历史单参用法；未传入时退回前端默认目录
   const defaultFrontendSrc = FRONTEND_SRC;
-  const targets = nonFlagArgs.length > 0
-    ? nonFlagArgs
-    : [defaultFrontendSrc];
+  let targets: string[];
+  if (changed) {
+    const changedFiles = collectChangedFiles();
+    if (changedFiles === null) {
+      logWarning('无法读取 git 变更，回退全量检查');
+      targets = [defaultFrontendSrc];
+    } else if (changedFiles.length === 0) {
+      logInfo('没有变更的 TS/Vue 文件，跳过未使用导入检查');
+      process.exit(0);
+    } else {
+      targets = changedFiles;
+      logInfo(`增量模式：只检查 ${targets.length} 个变更文件（CI 仍走全量）`);
+    }
+  } else {
+    targets = nonFlagArgs.length > 0 ? nonFlagArgs : [defaultFrontendSrc];
+  }
 
   logInfo(`检查未使用的导入和未注册的组件: ${targets.join(', ')}`);
   logInfo('='.repeat(60));

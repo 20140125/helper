@@ -18,6 +18,7 @@
     "gen:store": "npx ts-node -P ../.codebuddy/skills/helper-web-spec/scripts/tsconfig.json ../.codebuddy/skills/helper-web-spec/scripts/generate-store.ts",
     "lint:style": "npx ts-node -P ../.codebuddy/skills/helper-web-spec/scripts/tsconfig.json ../.codebuddy/skills/helper-web-spec/scripts/check-code-style.ts frontend/src",
     "lint:unused": "NODE_PATH=node_modules npx ts-node -P ../.codebuddy/skills/helper-web-spec/scripts/tsconfig.json ../.codebuddy/skills/helper-web-spec/scripts/check-unused.ts frontend/src",
+    "lint:unused:changed": "NODE_PATH=node_modules npx ts-node -P ../.codebuddy/skills/helper-web-spec/scripts/tsconfig.json ../.codebuddy/skills/helper-web-spec/scripts/check-unused.ts --changed",
     "lint:i18n": "npx ts-node -P ../.codebuddy/skills/helper-web-spec/scripts/tsconfig.json ../.codebuddy/skills/helper-web-spec/scripts/add-i18n.ts frontend/src",
     "lint:timer": "npx ts-node -P ../.codebuddy/skills/helper-web-spec/scripts/tsconfig.json ../.codebuddy/skills/helper-web-spec/scripts/check-timer.ts frontend/src",
     "lint:route": "npx ts-node -P ../.codebuddy/skills/helper-web-spec/scripts/tsconfig.json ../.codebuddy/skills/helper-web-spec/scripts/check-route.ts frontend/src/router",

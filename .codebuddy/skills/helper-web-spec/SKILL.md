@@ -102,7 +102,7 @@ description: "helper 项目 web/ 目录全栈开发规范 + 配套自动化工�
 | `scripts/add-i18n.ts` | 扫描中文硬编码并按文件归类，输出 i18n key 建议 | 国际化清理、输出待入库 key 建议 |
 | `scripts/check-unused.ts` | 基于 TypeScript AST 检查未使用的 import（**前端 + 后端全覆盖**） | 清理冗余、瘦身 bundle |
 
-脚本同目录的 `tsconfig.json` 为 ts-node 专用配置（CommonJS + transpileOnly），**不要**使用项目根 tsconfig。7 个 `check-*.ts` 统一通过 `logger.ts` 的 `logProgress` 上报进度：统一巡检（`SPEC_INSPECT=1`）下只发 `__SPEC_PROGRESS__` 事件，由 `docker/code-spec-inspect.sh` 合并渲染一条总进度条，脚本自身只报结果与告警；单独调用时自己画文件级进度条（约 10 行采样 + 100% 汇总行）。
+脚本同目录的 `tsconfig.json` 为 ts-node 专用配置（CommonJS + transpileOnly），**不要**使用项目根 tsconfig。`lint:unused` 另有 `lint:unused:changed`（`--changed`）增量别名：只查 git 变更的 `web/` 下 TS/Vue 文件，供提交前 / 构建前巡检使用；CI 走全量 `lint:unused`。7 个 `check-*.ts` 统一通过 `logger.ts` 的 `logProgress` 上报进度：统一巡检（`SPEC_INSPECT=1`）下只发 `__SPEC_PROGRESS__` 事件，由 `docker/code-spec-inspect.sh` 合并渲染一条总进度条，脚本自身只报结果与告警；单独调用时自己画文件级进度条（约 10 行采样 + 100% 汇总行）。
 
 ### 公共模块（scripts/lib/）
 

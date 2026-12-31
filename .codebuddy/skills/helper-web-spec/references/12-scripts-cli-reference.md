@@ -332,8 +332,11 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 
 **用法:**
 ```bash
-# npm 别名（推荐，默认扫描全工程前后端）
+# npm 别名（默认扫描全工程前后端）
 cd web && npm run lint:unused
+
+# 增量模式：只查 git 变更文件，提交前 / 构建前巡检入口用这个
+cd web && npm run lint:unused:changed
 
 # ts-node 直跑，可传入多个路径或单个文件
 npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
@@ -341,6 +344,7 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 ```
 
 **选项:**
+- `--changed` - 增量检查：`git diff --name-only HEAD` + 未跟踪文件，只取 `web/` 下的 `.ts` / `.tsx` / `.vue` 且仍存在的文件；无变更直接通过，git 不可用时回退全量避免假阴性。提交前 / 构建前由 `docker/code-spec-inspect.sh` 自动切到 `lint:unused:changed`，CI 仍跑全量 `lint:unused`
 - `--fix` - 移除未使用的导入：按 specifier 精确删除，不再整行删除（避免连带删掉同一行仍在使用的导入）；跨行 import 会跳过并提示手动处理
 - `--dry-run` - 预览将要删除的导入
 - 退出码：存在未使用导入/未注册组件且未执行 `--fix` 时以 1 结束，便于接入 CI 门禁
