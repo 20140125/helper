@@ -30,6 +30,24 @@ log() {
     printf '[spec-inspect] %s\n' "$1"
 }
 
+# 任务级进度条（8 格）
+# 参数：
+#   $1 - 当前项
+#   $2 - 总项数
+# 返回：输出 [██░░░░░░] 形式的进度条
+progress_bar() {
+    local current="$1" total="$2" width=8 filled i bar=""
+    filled=$((current * width / total))
+    for ((i = 0; i < width; i++)); do
+        if [ "$i" -lt "$filled" ]; then
+            bar="${bar}█"
+        else
+            bar="${bar}░"
+        fi
+    done
+    printf '[%s]' "$bar"
+}
+
 # ESLint + helper-web-spec 的全套巡检别名，顺序按「快 → 慢」排列，失败即停止
 INSPECT_TASKS=(
     lint
@@ -63,14 +81,20 @@ run_inspection() {
         return 1
     fi
 
+    local total=${#INSPECT_TASKS[@]} idx=0 started bar
+    log "共 ${total} 项巡检：${INSPECT_TASKS[*]}"
     for task in "${INSPECT_TASKS[@]}"; do
-        log "▶ ${task}"
+        idx=$((idx + 1))
+        bar="$(progress_bar "$idx" "$total")"
+        started=$(date +%s)
+        log "${bar} ${idx}/${total} ▶ ${task}"
         if ! (cd "${ROOT_DIR}/web" && npm run "$task"); then
-            log "❌ 规范巡检未通过（${task}），已阻止${source}"
+            log "${bar} ❌ 规范巡检未通过（${task}，第 ${idx}/${total} 项），已阻止${source}"
             log "   修复：cd web && npm run lint:fix（ESLint）；巡检脚本按 references/12 的 --fix / 手工修正"
             log "======================================"
             return 1
         fi
+        log "${bar} ${idx}/${total} ✅ ${task}（$(( $(date +%s) - started ))s）"
     done
 
     log "✅ 规范巡检通过"

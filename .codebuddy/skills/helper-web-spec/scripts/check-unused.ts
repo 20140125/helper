@@ -14,7 +14,7 @@ import fs from 'fs';
 import path from 'path';
 import { FRONTEND_SRC, displayPath } from './lib/paths';
 import { overwriteText, readText, scanFiles } from './lib/fs';
-import { logError, logInfo, logSuccess, logWarning } from './logger';
+import { logError, logInfo, logSuccess, logWarning, logProgress } from './logger';
 
 // TypeScript 模块类型导入和运行时加载
 import type * as TS from 'typescript';
@@ -791,6 +791,7 @@ function main(): void {
 
   for (let i = 0; i < files.length; i++) {
     const file = files[i];
+    logProgress(i + 1, files.length, file);
     const relativePath = path.relative(path.join(__dirname, '../../'), file);
 
     if (file.endsWith('.vue')) {

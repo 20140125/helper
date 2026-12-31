@@ -10,7 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import { FRONTEND_SRC } from './lib/paths';
 import { scanFiles } from './lib/fs';
-import { logInfo, logSuccess, logWarning, logError } from './logger';
+import { logInfo, logSuccess, logWarning, logError, logProgress } from './logger';
 
 interface A11yIssue {
   file: string;
@@ -191,7 +191,9 @@ function main(): void {
     // 公共扫描：忽略名单与其余脚本一致；目标不存在时返回空数组，不再因 statSync 抛错
     const files = scanFiles(target, { extensions: ['.vue', '.tsx', '.jsx'] });
 
-    for (const file of files) {
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      logProgress(i + 1, files.length, file);
       const issues = checkVueFile(file);
       allIssues.push(...issues);
     }

@@ -102,7 +102,7 @@ description: "helper 项目 web/ 目录全栈开发规范 + 配套自动化工�
 | `scripts/add-i18n.ts` | 扫描中文硬编码并按文件归类，输出 i18n key 建议 | 国际化清理、输出待入库 key 建议 |
 | `scripts/check-unused.ts` | 基于 TypeScript AST 检查未使用的 import（**前端 + 后端全覆盖**） | 清理冗余、瘦身 bundle |
 
-脚本同目录的 `tsconfig.json` 为 ts-node 专用配置（CommonJS + transpileOnly），**不要**使用项目根 tsconfig。
+脚本同目录的 `tsconfig.json` 为 ts-node 专用配置（CommonJS + transpileOnly），**不要**使用项目根 tsconfig。7 个 `check-*.ts` 统一通过 `logger.ts` 的 `logProgress` 输出带进度条的文件级进度（`🔍 [████░░░░] 35% (126/355) 当前文件` + 100% 汇总行）：TTY 每帧刷新、每 10% 落定一行，非 TTY / CI 只打印约 10 个采样行。
 
 ### 公共模块（scripts/lib/）
 

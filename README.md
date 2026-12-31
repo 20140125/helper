@@ -112,6 +112,7 @@ bash docker/code-spec-inspect.sh manual  # 手动自检
 ```
 
 - 触发点：`.githooks/pre-commit`（版本库内，安装脚本会保留平台已有钩子）、`web/frontend/package.json` 的 `prebuild`，以及 CI `web:build` 阶段显式补的同一组检查；钩子在 CI 中自动跳过，避免重复执行。
+- 进度可见：外层打印「共 8 项巡检」与 `[██░░░░░░] i/8 ▶/✅ 任务名（耗时）`，每个巡检脚本打印 `🔍 [████░░░░] 35% (126/355) 当前文件` 与 100% 汇总行；TTY 实时刷新并每 10% 落定一行，CI / 非 TTY 只打印采样行。
 - 依赖未装（`web/node_modules` 缺失）时巡检报错并阻断。ESLint 违规先用 `cd web && npm run lint:fix`；`lint:import-order` / `lint:route` / `lint:unused` 支持 `--fix`（先 `--dry-run` 预览），其余按 `references/12-scripts-cli-reference.md` 手工修正。
 
 ---

@@ -10,7 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import { FRONTEND_SRC } from './lib/paths';
 import { scanFiles } from './lib/fs';
-import { logInfo, logSuccess, logWarning, logError } from './logger';
+import { logInfo, logSuccess, logWarning, logError, logProgress } from './logger';
 
 interface StyleError {
   file: string;
@@ -529,6 +529,7 @@ function main(): void {
     
     for (let j = 0; j < files.length; j++) {
       const file = files[j];
+      logProgress(j + 1, files.length, file);
       const relativePath = path.relative(process.cwd(), file);
       const content = fs.readFileSync(file, 'utf-8');
       

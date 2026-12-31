@@ -10,7 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import { FRONTEND_SRC } from './lib/paths';
 import { scanFiles } from './lib/fs';
-import { logInfo, logSuccess, logWarning } from './logger';
+import { logInfo, logSuccess, logWarning, logProgress } from './logger';
 
 interface ImportStatement {
   text: string;
@@ -260,7 +260,9 @@ function main(): void {
       files = [target];
     }
 
-    for (const file of files) {
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      logProgress(i + 1, files.length, file);
       const imports = extractImports(file);
 
       if (imports.length > 1 && !checkImportOrder(imports)) {
