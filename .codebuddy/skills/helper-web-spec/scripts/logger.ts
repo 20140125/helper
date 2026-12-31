@@ -70,13 +70,18 @@ export function logProgress(current: number, total: number, file: string): void 
   const every = Math.max(1, Math.ceil(total / PROGRESS_SAMPLES));
   const sampled = current === 1 || current === total || current % every === 0;
   const display = path.isAbsolute(file) ? path.relative(process.cwd(), file) : file;
-  const frame = `${progressBar(current, total)} (${current}/${total}) ${display}`;
+  const prefix = `🔍 ${progressBar(current, total)} (${current}/${total})`;
+  const frame = `${prefix} ${display}`;
 
   if (interactive) {
-    process.stdout.write(`\r${colors.gray}🔍 ${frame}${colors.reset}\x1b[K`);
-    if (sampled) process.stdout.write('\n');
+    process.stdout.write(`\r${colors.gray}${frame}${colors.reset}\x1b[K`);
+    if (sampled) {
+      // 采样帧另打一行稳定落定：IDE 终端会折叠回车刷新帧，只靠 \r + \n 容易只剩最后一帧
+      process.stdout.write('\r\x1b[K');
+      console.log(colorize(colors.gray, prefix), display);
+    }
   } else if (sampled) {
-    console.log(colorize(colors.gray, `🔍 ${progressBar(current, total)} (${current}/${total})`), display);
+    console.log(colorize(colors.gray, prefix), display);
   }
   if (current === total) {
     console.log(colorize(colors.green, `✅ ${progressBar(total, total)} (${total}/${total})`), `已审查 ${total} 个文件`);
