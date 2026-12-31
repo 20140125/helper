@@ -739,30 +739,39 @@ function main(): void {
   const fix = args.includes('--fix');
   const nonFlagArgs = args.filter(arg => !arg.startsWith('--'));
   const changed = args.includes('--changed');
+  // 排障时显式展开检查范围：--verbose 或 SPEC_VERBOSE=1（统一巡检下也能透传）
+  const verbose = args.includes('--verbose') || process.env.SPEC_VERBOSE === '1';
 
   // 兼容历史单参用法；未传入时退回前端默认目录
   const defaultFrontendSrc = FRONTEND_SRC;
+  let scope = '全量';
   let targets: string[];
   if (changed) {
     const changedFiles = collectChangedFiles();
     if (changedFiles === null) {
       logWarning('无法读取 git 变更，回退全量检查');
       targets = [defaultFrontendSrc];
+      scope = '全量（回退）';
     } else if (changedFiles.length === 0) {
       logInfo('没有变更的 TS/Vue 文件，跳过未使用导入检查');
       process.exit(0);
     } else {
       targets = changedFiles;
-      logInfo(`增量模式：只检查 ${targets.length} 个变更文件（CI 仍走全量）`);
+      scope = `增量 ${changedFiles.length} 个变更文件（CI 走全量）`;
     }
   } else {
     targets = nonFlagArgs.length > 0 ? nonFlagArgs : [defaultFrontendSrc];
   }
 
-  logInfo(`检查未使用的导入和未注册的组件: ${targets.join(', ')}`);
-
   const files = collectFiles(targets);
-  logInfo(`找到 ${files.length} 个文件`);
+  // 统一巡检（SPEC_INSPECT=1）由外层总进度条汇报，脚本只报结果与告警；
+  // 单独调用给一行范围摘要，不再打印一长串绝对路径
+  if (verbose || process.env.SPEC_INSPECT !== '1') {
+    logInfo(`检查未使用的导入和未注册的组件：${scope}，扫描 ${files.length} 个文件`);
+    if (verbose) {
+      for (const file of files) console.log(`   ${displayPath(file)}`);
+    }
+  }
 
   let totalUnused = 0;
   let totalUnregistered = 0;

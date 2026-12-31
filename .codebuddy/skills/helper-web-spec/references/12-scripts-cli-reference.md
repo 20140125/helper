@@ -365,6 +365,7 @@ npx ts-node -P .codebuddy/skills/helper-web-spec/scripts/tsconfig.json \
 - `--changed` - 增量检查：`git diff --name-only -z HEAD` + `git ls-files --others --exclude-standard -z`，两条 `git` 命令都带 `-c core.quotePath=false`：`-z` 以 NUL 分隔且关闭引号/八进制转义，中文、空格等路径不会被 `quotePath` 破坏；只取 `web/` 下的 `.ts` / `.tsx` / `.vue` 且仍存在的文件；无变更直接通过，git 不可用时回退全量避免假阴性。提交前 / 构建前由 `docker/code-spec-inspect.sh` 自动切到 `lint:unused:changed`，CI 仍跑全量 `lint:unused`
 - `--fix` - 移除未使用的导入：按 specifier 精确删除，不再整行删除（避免连带删掉同一行仍在使用的导入）；可与 `--changed` 组合（`npm run lint:unused:changed -- --fix`），`.vue` 报告的 `[line X]` 是整文件行号（`<script>` 块内局部行号会反查换算），修复按该行定位；跨行 import 会跳过并提示手动处理
 - `--dry-run` - 预览将要删除的导入（同样可与 `--changed` 组合，先预览再 `--fix`）
+- `--verbose` / `SPEC_VERBOSE=1` - 展开检查范围：单独调用时默认只给一行范围摘要（`增量 N 个变更文件（CI 走全量），扫描 M 个文件`），统一巡检 `SPEC_INSPECT=1` 下连这行也省掉、由外层总进度条汇报；需要核对具体文件时用该选项逐行打印相对项目根的扫描清单（不再输出一长串逗号分隔的绝对路径）。`SPEC_VERBOSE=1` 会由 `docker/code-spec-inspect.sh` 透传到内层脚本，可在整轮巡检时展开
 - 退出码：存在未使用导入/未注册组件且未执行 `--fix` 时以 1 结束；`--fix` 后若仍有跳过的导入或未注册组件，同样以 1 结束，不会把修不了的残留当成通过
 
 **前置要求:**
