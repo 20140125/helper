@@ -44,7 +44,8 @@
               <div class="ai-chat-history-item__main flex-1 min-w-0">
                 <div class="ai-chat-history-item__title">{{ conv.title }}</div>
                 <div class="ai-chat-history-item__meta">
-                  {{ conv.message_count }} {{ t.aiChat.messagesUnit }}
+                  <span>{{ conv.message_count }} {{ t.aiChat.messagesUnit }}</span>
+                  <span class="ai-chat-history-item__date">{{ formatLastReplyAt(conv.updated_at) }}</span>
                 </div>
               </div>
               <t-popconfirm
@@ -168,6 +169,21 @@ const historyOpen = ref(false);
 
 /** 皮肤设置弹窗显示状态（局部 UI 状态） */
 const skinOpen = ref(false);
+
+/**
+ * 格式化最后一次回话时间（本地日期 + 时间）
+ * @param {number} ts - 会话 updated_at 时间戳（秒或毫秒）
+ * @returns {string} "YYYY-MM-DD HH:mm"；无有效时间时返回空串
+ * @description updated_at 在每条消息落库时刷新，即最后一次回话时间；固定宽度便于列表纵向对齐
+ */
+const formatLastReplyAt = (ts: number): string => {
+  if (!ts) return '';
+  const date = new Date(ts < 1e12 ? ts * 1000 : ts);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `
+    + `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
 
 /**
  * 选择历史会话：先关弹窗，再向上抛事件

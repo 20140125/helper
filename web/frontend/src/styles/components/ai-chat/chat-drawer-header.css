@@ -69,7 +69,18 @@
 }
 
 .ai-chat-history-item__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-size: 11px;
   color: var(--text-muted);
   margin-top: 2px;
+}
+
+/* 最后回话时间右对齐、不换行，避免长日期把「N 条」挤走 */
+.ai-chat-history-item__date {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
