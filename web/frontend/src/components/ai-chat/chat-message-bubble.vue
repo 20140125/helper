@@ -351,7 +351,13 @@ const mountImagePreviewers = (): void => {
       node.replaceWith(slot);
     }
     const app = createApp({
-      render: () => h(ImagePreviewer, { src, alt, maxHeight: 240 }),
+      render: () => h(ImagePreviewer, {
+        src,
+        alt,
+        maxHeight: 240,
+        failedText: props.t.aiChat.imageLoadFailed,
+        openMapText: props.t.aiChat.openAmap,
+      }),
     });
     // 复用主应用上下文：全局组件 / 指令 / 插件 / provide 等
     if (parentCtx) {

@@ -1291,12 +1291,12 @@ export class AiChatModel extends BaseModel {
   /**
    * 打开 AI 助手抽屉
    * @returns {void}
-   * @description 首次打开时才触发数据加载与 health 校验
+   * @description 首次打开时才触发数据加载与 health 校验；曝光埋点由显隐切换统一处理，
+   *   避免触发按钮与面板 watch 各调一次导致重复曝光
    */
   openDrawer = (): void => {
     this.visible.value = true;
     void this.loadOnFirstOpen();
-    void this.reportImpression();
   };
 
   /**
@@ -1313,11 +1313,12 @@ export class AiChatModel extends BaseModel {
    * @param {boolean} open - 抽屉是否已打开
    * @param {HTMLElement | null} container - 模板 ref 拿到的消息滚动容器节点（仅 open=true 时使用）
    * @returns {Promise<void>}
-   * @description 打开时 attach 滚动容器，关闭时 detach
+   * @description 打开时 attach 滚动容器并记录一次曝光，关闭时 detach
    */
   onDrawerVisibleChange = async (open: boolean, container: HTMLElement | null): Promise<void> => {
     if (open) {
       document.body.dataset.aiChatOpen = '1';
+      void this.reportImpression();
       // 视图层调用前已 await nextTick 拿到容器节点，这里直接 attach
       if (container) {
         this.attachScrollContainer(container);

@@ -50,3 +50,29 @@
   font-weight: 500;
   letter-spacing: 0.02em;
 }
+
+/* 加载失败兜底：不显示破图，给出可读状态与可继续的路径 */
+.image-previewer__fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px;
+  border: 1px dashed var(--border-color, rgba(128, 128, 128, 0.35));
+  border-radius: 16px;
+  background: var(--input-bg, rgba(0, 0, 0, 0.03));
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.image-previewer__fallback-link {
+  color: var(--accent-primary);
+  text-decoration: none;
+}
+
+.image-previewer__fallback-link:hover {
+  text-decoration: underline;
+}

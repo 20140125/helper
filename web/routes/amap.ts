@@ -12,6 +12,13 @@ const TIMEOUT_MS = 8000;
 /** 坐标串校验：单个 "经度,纬度" */
 const isCoord = (v: string): boolean => /^\d{1,3}(\.\d+)?,\d{1,3}(\.\d+)?$/.test(v);
 
+/** 折线样式前缀（与工具层一致，冒号后接 "经度,纬度;..."） */
+const PATH_STYLE = '2,0x0000ff,1,,:';
+
+/** 折线点数与长度上限，防止超长 URL 打上游 */
+const MAX_PATH_POINTS = 80;
+const MAX_PATH_CHARS = 2000;
+
 /**
  * 校验静态地图参数
  * @param {Record<string, unknown>} query - 请求 query
@@ -21,9 +28,10 @@ const isCoord = (v: string): boolean => /^\d{1,3}(\.\d+)?,\d{1,3}(\.\d+)?$/.test
 const buildParams = (
   query: Record<string, unknown>,
 ): { ok: true; params: URLSearchParams } | { ok: false; message: string } => {
+  // 高德 location 只接受单个中心点，多段用 | 会返回 RESOURCE_UNAVAILABLE（10017）
   const location = typeof query.location === 'string' ? query.location.trim() : '';
-  if (!location || !location.split('|').every(isCoord)) {
-    return { ok: false, message: 'location 必填，格式为 "经度,纬度"（多个用 | 分隔）' };
+  if (!isCoord(location)) {
+    return { ok: false, message: 'location 必填，格式为 "经度,纬度"（单个中心点）' };
   }
 
   const zoomRaw = typeof query.zoom === 'string' ? Number(query.zoom) : 12;
@@ -42,10 +50,21 @@ const buildParams = (
     scale: query.scale === '2' ? '2' : '1',
   });
 
-  const markers = typeof query.markers === 'string' ? query.markers.trim() : '';
-  // markers 由模型/前端拼出，限制长度防止把长串塞进上游 URL
-  if (markers) params.set('markers', markers.slice(0, 300));
+  // markers 未开通（高德返回 UNKNOWN_ERROR 20003），不再透传，避免整张图失败
   if (query.traffic === '1') params.set('traffic', '1');
+
+  // paths 画真实道路折线：只接受固定样式前缀 + 白名单坐标串，不允许任意参数透传
+  const paths = typeof query.paths === 'string' ? query.paths.trim() : '';
+  if (paths) {
+    if (!paths.startsWith(PATH_STYLE) || paths.length > MAX_PATH_CHARS + PATH_STYLE.length) {
+      return { ok: false, message: 'paths 样式或长度不合法' };
+    }
+    const points = paths.slice(PATH_STYLE.length).split(';');
+    if (points.length > MAX_PATH_POINTS || !points.every(isCoord)) {
+      return { ok: false, message: 'paths 坐标点过多或格式不正确' };
+    }
+    params.set('paths', paths);
+  }
 
   return { ok: true, params };
 };
@@ -53,12 +72,12 @@ const buildParams = (
 /**
  * 生成高德静态地图图片（服务端代理）
  * @route GET /api/amap-static-map
- * @query location - 中心点或标注点 "经度,纬度"，多个用 | 分隔（必填）
+ * @query location - 地图中心点 "经度,纬度"（必填，只接受单点）
  * @query zoom - 缩放级别 1~20，默认 12
  * @query size - 图片尺寸 "宽*高"，默认 600*400，最大 1024*1024
- * @query markers - 标注，格式见高德文档（可选，最长 300 字符）
  * @query scale - 1 普通 / 2 高清（可选）
  * @query traffic - 1 显示路况（可选）
+ * @query paths - 路线折线（可选，固定样式前缀 + "经度,纬度;..." 最多 80 点）
  * @returns PNG 图片二进制
  * @description 必须走代理：静态地图 URL 要带 AMAP_KEY，直接把链接给前端/模型等于泄露密钥。
  *              这里只接受白名单参数，由服务端补 Key，返回同源图片地址供聊天 Markdown 渲染。

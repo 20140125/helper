@@ -3833,3 +3833,11 @@ INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `v
   ('en', 'aiChat.continueGenerate', 'aiChat', '["aiChat", "continueGenerate"]', 'Continue', 'text', 6390),
   ('zh', 'aiChat.continueGenerate', 'aiChat', '["aiChat", "continueGenerate"]', '继续生成', 'text', 6390)
   ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);
+
+-- ── 聊天图片加载失败兜底（静态地图附高德网页地图链接）──────────────
+INSERT INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES
+  ('en', 'aiChat.imageLoadFailed', 'aiChat', '["aiChat","imageLoadFailed"]', 'Image failed to load', 'text', 6460),
+  ('zh', 'aiChat.imageLoadFailed', 'aiChat', '["aiChat","imageLoadFailed"]', '图片加载失败', 'text', 6460),
+  ('en', 'aiChat.openAmap', 'aiChat', '["aiChat","openAmap"]', 'Open Amap', 'text', 6461),
+  ('zh', 'aiChat.openAmap', 'aiChat', '["aiChat","openAmap"]', '打开高德地图', 'text', 6461)
+  ON DUPLICATE KEY UPDATE `namespace` = VALUES(`namespace`), `path_json` = VALUES(`path_json`), `sort_order` = VALUES(`sort_order`);

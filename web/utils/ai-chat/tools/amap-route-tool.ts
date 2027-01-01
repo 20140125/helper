@@ -24,6 +24,12 @@ type RouteCoords = {
 /** 支持的出行方式（非法值统一回退 driving） */
 const ROUTE_MODES = ['driving', 'transit', 'walking', 'bicycling'];
 
+/** 折线抽样上限：静态地图 URL 与模型上下文都不适合塞整条路线 */
+const MAX_PATH_POINTS = 60;
+
+/** 折线坐标串最大长度（字符） */
+const MAX_PATH_CHARS = 2000;
+
 /**
  * 秒 → 「x 小时 y 分钟」中文文案
  * @param {number} seconds - 秒数
@@ -111,9 +117,10 @@ const validateParams = (params: RouteParams): ToolResult | null => {
  */
 const buildRouteUrl = (key: string, params: RouteParams, coords: RouteCoords): string => {
   const base = `${AMAP_BASE}/direction/${params.mode}?key=${key}&origin=${coords.origin}&destination=${coords.destination}`;
+  // extensions=all 才返回 steps[].polyline，供静态地图画真实道路折线
   return params.mode === 'transit'
     ? `${base}&city=${encodeURIComponent(params.city)}&strategy=0&nightflag=0`
-    : `${base}&extensions=base`;
+    : `${base}&extensions=all`;
 };
 
 /**
@@ -214,6 +221,33 @@ const modeLabel = (mode: string): string =>
   mode === 'driving' ? '驾车' : mode === 'walking' ? '步行' : '骑行';
 
 /**
+ * 收集并抽样路线折线坐标
+ * @param {Record<string, unknown>} first - 首条路径
+ * @returns {string} "经度,纬度;经度,纬度;..."；无 polyline 返回空串
+ * @description extensions=all 时 steps[].polyline 是分段坐标串；均匀抽样并限长，
+ *   结果可直接交给 amap_static_map 的 path 参数画真实道路折线
+ */
+const collectPolyline = (first: Record<string, unknown>): string => {
+  const steps = (first.steps ?? []) as Array<{ polyline?: string }>;
+  const points: string[] = [];
+  for (const step of steps) {
+    for (const raw of String(step.polyline ?? '').split(';')) {
+      const point = raw.trim();
+      if (/^\d{1,3}(\.\d+)?,\d{1,3}(\.\d+)?$/.test(point)) points.push(point);
+    }
+  }
+  const stride = Math.max(1, Math.ceil(points.length / MAX_PATH_POINTS));
+  const sampled = points.filter((_, i) => i % stride === 0 || i === points.length - 1);
+  let out = '';
+  for (const point of sampled) {
+    const next = out ? `${out};${point}` : point;
+    if (next.length > MAX_PATH_CHARS) break;
+    out = next;
+  }
+  return out;
+};
+
+/**
  * 组装驾车/步行/骑行结果摘要
  * @param {string} mode - 归一化出行方式
  * @param {number} distance - 距离（米）
@@ -252,6 +286,7 @@ const buildPathResult = (
   const duration = fieldNumber(first, 'duration');
   const instructions = collectInstructions(first);
   const taxiCost = params.mode === 'driving' ? fieldText(route, 'taxi_cost') : '';
+  const mapPath = collectPolyline(first);
   return {
     ok: true,
     data: {
@@ -262,8 +297,10 @@ const buildPathResult = (
       duration_s: duration,
       taxi_cost: taxiCost,
       steps: instructions,
+      map_path: mapPath,
     },
-    summary: buildPathSummary(params.mode, distance, duration, taxiCost, instructions),
+    summary: buildPathSummary(params.mode, distance, duration, taxiCost, instructions)
+      + (mapPath ? '；可用 map_path 传给 amap_static_map 的 path 出路线图' : ''),
   };
 };
 

@@ -63,7 +63,7 @@ DELETE FROM `hp_ai_skill_docs` WHERE `is_system` = 0 AND `name` IN (
 -- 53 个底层工具各一份独立说明书，默认已安装、可卸载
 INSERT IGNORE INTO `hp_ai_skill_docs`
   (`name`, `description`, `effect`, `tools`, `content`, `parameters`, `required_permissions`, `enabled`, `is_system`) VALUES
-  ('amap_route', '高德路线规划：`origin` / `destination` 必填（中文地址或坐标），返回距离、耗时与步骤 / 换乘。「从公司到机场开车多久」时用；找地点用 `amap_search` 的 `action=poi`，出图用 `amap_static_map`。`mode` 限四种出行方式、`transit` 必须带 `city`；家 / 公司别名自动取系统配置，只读。', 'read', '["amap_route"]', '# amap_route
+  ('amap_route', '高德路线规划：`origin` / `destination` 必填（中文地址或坐标），返回距离、耗时与步骤 / 换乘。「从公司到机场开车多久」时用；找地点用 `amap_search` 的 `action=poi`，出图用 `amap_static_map`。`mode` 限四种出行方式、`transit` 必须带 `city`；家 / 公司别名自动取系统配置，只读；驾车 / 步行 / 骑行结果含 `map_path`（抽样折线），可传给 `amap_static_map` 的 `path` 出路线图。', 'read', '["amap_route"]', '# amap_route
 
 两点之间的驾车 / 公交 / 步行 / 骑行路线，返回距离、预计耗时与关键步骤，触发于「从公司到宝安机场开车要多久」。
 
@@ -81,7 +81,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 入参：`origin` / `destination` 都必填，缺一报「缺少起点或终点」；都经 `toCoord(原文, city)` 解析（中文地址先读 `hp_cache_amap_geocode`、未命中打地理编码），任一失败报「地址解析失败：…可改用"经度,纬度"或补上 city」。
 - `mode` 先 `trim` 转小写，只有 `driving`（默认）/ `transit` / `walking` / `bicycling` 生效，其它值静默回退 `driving`；`transit` 缺 `city` 报「公交模式需要 city 参数（如"深圳"）」。
 - 公交分支：请求 `/direction/transit` 带 `city` / `strategy=0` / `nightflag=0`，取 `transits[0]`，返回 `distance_m` / `duration_s` / `transit_lines` / `walking_distance_m` / `cost`，没有 `steps`；`summary` 列前 4 条线路，无方案报「未找到公交/地铁方案」。
-- 其余分支：`extensions=base`，取 `paths[0]`，返回 `distance_m` / `duration_s` / `taxi_cost`（仅 `driving`）/ `steps`（前 6 条指令）；`summary` 为「驾车 / 步行 / 骑行 X 公里，约 Y，打车约 Z 元；前几步：前 3 条」，无路径报「未找到路线」。
+- 其余分支：`extensions=all`，取 `paths[0]`，返回 `distance_m` / `duration_s` / `taxi_cost`（仅 `driving`）/ `steps`（前 6 条指令）/ `map_path`（steps 的 polyline 合并后均匀抽样，最多 60 点、2000 字符）；`summary` 为「驾车 / 步行 / 骑行 X 公里，约 Y，打车约 Z 元；前几步：前 3 条；可用 map_path 传给 amap_static_map 的 path 出路线图」，无路径报「未找到路线」。
 - 两类都回填解析后坐标，耗时由秒换成「N 分钟」、距离由米换成一位小数公里。失败兜底：`INSUFFICIENT_PRIVILEGES` 返回「当前高德 Key 未开通该出行方式（公交需单独开通），可改用 driving / walking / bicycling」；其它 `status` 异常报「高德路线规划失败：{info}」；无 `route` 报「起终点可能过近或不支持该方式」。
 
 ## 参数说明
@@ -96,18 +96,19 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 ## 步骤
 1. 取起终点；公交 / 地铁问法设 `mode=transit` 并同时给 `city`，其余按语义设 `mode` 或留默认。
 2. 中文地址尽量补 `city` 提高解析率；已有坐标直接传「经度,纬度」。
-3. 公交看 `transit_lines` / `cost` / `walking_distance_m`，其余看 `steps` / `taxi_cost`；用 `summary` 的中文时长与距离作答。
+3. 公交看 `transit_lines` / `cost` / `walking_distance_m`，其余看 `steps` / `taxi_cost`；用 `summary` 的中文时长与距离作答；用户要「路线图」时把 `map_path` 传给 `amap_static_map` 的 `path` 再出图。
 
 ## 注意事项
 - 只读、无权限码、无需同意，但解析中文地址会写 `hp_cache_amap_geocode`；共享层 250ms 节流、8s 超时。', '{"type":"object","required":["origin","destination"],"properties":{"city":{"type":"string","description":"城市名（公交模式必填；地址解析时也能提高准确度）"},"mode":{"type":"string","description":"出行方式：driving 驾车 / transit 公交地铁 / walking 步行 / bicycling 骑行，默认 driving"},"origin":{"type":"string","description":"起点：中文地址或\\"经度,纬度\\""},"destination":{"type":"string","description":"终点：中文地址或\\"经度,纬度\\""}}}', '[]', 1, 0),
-  ('amap_static_map', '生成高德静态地图的本站图片地址：`location` 必填（中文地址或「经度,纬度」，多点用 `|` 分隔），可选 `zoom` / `size` / `markers` / `traffic`。「出张地图」时用；文字清单用 `amap_search` 的 `action=poi`，坐标用 `amap_search` 的 `action=geocode`，路线用 `amap_route`。只返回同源图片地址、不下载图片、不暴露 `AMAP_KEY`；只读。', 'read', '["amap_static_map"]', '# amap_static_map
+  ('amap_static_map', '生成高德静态地图的本站图片地址：`location` 或 `path` 至少给一个（location 为中文地址或「经度,纬度」，多点用 `|` 分隔后自动取中心点），可选 `zoom` / `size` / `traffic` / `path`（`amap_route` 的 `map_path`，画真实道路折线），不支持自定义标注。「出张地图 / 路线图」时用；文字清单用 `amap_search` 的 `action=poi`，坐标用 `amap_search` 的 `action=geocode`，路线数据用 `amap_route`（其 `map_path` 正好作为本工具 `path`）。只返回同源图片地址、不下载图片、不暴露 `AMAP_KEY`；只读。', 'read', '["amap_static_map"]', '# amap_static_map
 
 把位置变成可在聊天里直接渲染的静态地图图片地址，触发于「看看深圳北站在哪」「把公司和家标出来」。
 
 ## 何时使用
 - 想直观看到某个 / 多个点在地图上的位置，而不是一串文字坐标。
 - 已用 `amap_search` 的 `action=geocode` / `amap_search` 的 `action=poi` 查到地点，想配一张图。
-- 需要自定义标注 `markers` 或叠加实时路况 `traffic`。
+- 已有 `amap_route` 的 `map_path`，想把真实道路折线画成路线图。
+- 需要叠加实时路况 `traffic`；多地点在中心点视图中大致覆盖，不支持自定义标注。
 
 ## 何时不用
 - 只要清单 → `amap_search` 的 `action=poi`；候选 → `amap_search` 的 `action=inputtips`；只要经纬度 → `amap_search` 的 `action=geocode`；要 `adcode` → `amap_search` 的 `action=district`。
@@ -115,9 +116,9 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 不要用文字描述经纬度代替出图；不要把 `image_url` 说成高德外链或完整网址。
 
 ## 用法
-`location` 为空报「缺少 location」。按 `|` 拆成多段，逐段 `trim` 后：已是纯数字「经度,纬度」就原样保留（去空格），否则用 `toCoord(段, "")` 解析——这里不传 `city`，中文地址要写全称；任一段失败即整单返回「「X」没能解析成坐标，请改用"经度,纬度"或更完整的地址」，不会出一张错位地图。全部成功后把坐标用 `|` 拼回查询串。
-`zoom` 是有限数值时截断取整并夹到 `1~20`（默认 `12`）；`size` 给了必须匹配 `宽*高`（各 1~4 位数字），否则报「size 格式应为 "宽*高"，如 600*400」，通过则宽高各夹到最大 `1024`；不传 `size` 时工具不写这个参数，由代理默认 `600*400`。`markers` 非空时截前 300 字符；`traffic` 只有严格等于布尔 `true` 才写 `traffic=1`（字符串 `"true"` 不生效）。
-返回 `data.image_url` 是同源相对地址 `/api/amap-static-map?...`，另有 `location`（解析后的坐标串）与 `zoom`（回显原始入参，未夹取）；`summary` 形如「已生成地图（A / B）：地址」。工具本身不请求高德、不下载图片：浏览器渲染时才由 `web/routes/amap.ts` 的代理补 `AMAP_KEY` 取图，`size` 默认 `600*400`、`zoom` 默认 `12`，返回 PNG 并缓存 600 秒；代理校验坐标格式（整数部分 1~3 位）、Key 缺失 500、上游非图片 502、超时 8s 504，这些错误发生在图片加载阶段，工具调用本身仍是 `ok:true`。
+`location` 为空报「缺少 location」。按 `|` 拆成多段，逐段 `trim` 后：已是纯数字「经度,纬度」就原样保留（去空格），否则用 `toCoord(段, "")` 解析——这里不传 `city`，中文地址要写全称；任一段失败即整单返回「「X」没能解析成坐标，请改用"经度,纬度"或更完整的地址」，不会出一张错位地图。全部成功后取各坐标经纬度均值作为出图中心点（高德 `location` 只接受单点，多段会返回 RESOURCE_UNAVAILABLE）。传入 `path` 时改按折线点取中心，保证整条路线落在视野内。
+`zoom` 是有限数值时截断取整并夹到 `1~20`（默认 `12`）；`size` 给了必须匹配 `宽*高`（各 1~4 位数字），否则报「size 格式应为 "宽*高"，如 600*400」，通过则宽高各夹到最大 `1024`；不传 `size` 时工具不写这个参数，由代理默认 `600*400`。`markers` 上游未开通，工具不再透传；`traffic` 只有严格等于布尔 `true` 才写 `traffic=1`（字符串 `"true"` 不生效）。
+返回 `data.image_url` 是同源相对地址 `/api/amap-static-map?...`，另有 `location`（出图中心点）、`points`（解析后的多点坐标串）、`path`（回显折线）与 `zoom`（回显原始入参，未夹取）；传 `path` 时 `summary` 形如「已生成路线图（N 个折线点，中心点 C）：地址」，否则形如「已生成地图中心点 C（涵盖 A / B）：地址」。工具本身不请求高德、不下载图片：浏览器渲染时才由 `web/routes/amap.ts` 的代理补 `AMAP_KEY` 取图，`size` 默认 `600*400`、`zoom` 默认 `12`，返回 PNG 并缓存 600 秒；代理校验中心点坐标格式与 `paths`（固定样式前缀、最多 80 点）（整数部分 1~3 位）、Key 缺失 500、上游非图片 502、超时 8s 504，这些错误发生在图片加载阶段，工具调用本身仍是 `ok:true`。
 
 ## 参数说明
 
@@ -125,14 +126,15 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 |---|---|---|---|
 | `size` | string | 否 | `宽*高`（如 `600*400`），各 1~4 位数字；格式不符报错；每维夹到 `1024`；不传由代理默认 `600*400` |
 | `zoom` | number | 否 | 默认 `12`；有限数值取整后夹到 `1~20`；`data.zoom` 回显未夹取的原值 |
-| `markers` | string | 否 | 高德 markers 语法，如 `size,颜色,标签\\|经度,纬度`；只截前 300 字符，不做语法校验 |
+| `markers` | string | 否 | 上游未开通，传入会被忽略，不要依赖自定义标注 |
 | `traffic` | boolean | 否 | 默认 `false`；仅布尔 `true` 生效，字符串不生效 |
-| `location` | string | 是 | 中文地址或「经度,纬度」，多点用 `\\|` 分隔；逐段解析，任一段失败整单失败；为空报「缺少 location」 |
+| `path` | string | 否 | 路线折线「经度,纬度;经度,纬度;...」；传 `amap_route` 的 `map_path`，最多 80 点、2000 字符；给了就按折线取中心并画真实道路线 |
+| `location` | string | 否 | 中文地址或「经度,纬度」，多点用 `\\|` 分隔后自动取中心点；与 `path` 至少给一个；逐段解析，任一段失败整单失败 |
 
 ## 步骤
 1. 收集要点：单个地址 / 坐标直接给，多个用 `|` 连接；中文地址写全称（解析不带 `city`）。
-2. 按需给 `zoom`（`1~20`）、`size`（`宽*高`）、`markers`、`traffic`；不要编造 `scale` 等代理专属参数。
-3. 把 `image_url` 以 Markdown 图片展示，用 `location` 说明标注了哪些点；不要用文字坐标代替出图。
+2. 要路线图就先调 `amap_route` 拿 `map_path` 传给 `path`（`location` 可给起终点）；按需给 `zoom`（`1~20`）、`size`（`宽*高`）、`traffic`；不要编造 `scale` 等代理专属参数，也不要依赖 `markers`。
+3. 把 `image_url` 以 Markdown 图片展示，有 `path` 时称「路线图」、否则称「位置示意图」，用 `points` 说明涵盖哪些点；不要用文字坐标代替出图。
 4. 任一段解析失败就换坐标或更完整地址重试；图片加载不出来时如实说明是代理取图失败，检查 `AMAP_KEY`，别伪造地址。
 
 ## 注意事项

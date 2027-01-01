@@ -3,7 +3,7 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { ExternalDataService } from '@/services/external-data-service';
 import { EXTERNAL_DATA_ITEM_PAGE_SIZE, EXTERNAL_DATA_PAGE_SIZE } from '@/constants/external-data';
-import { formatExternalSlot } from '@/utils/format';
+import { formatExternalSlot, formatServerDate } from '@/utils/format';
 import type { Locale } from '@/types/locale';
 import type {
   ExternalDataBatch,
@@ -73,9 +73,9 @@ export class ExternalDataModel extends BaseModel {
   /**
    * 当前筛选时间槽日期
    * @type {Ref<string>}
-   * @description 默认不过滤，保证周 / 月 / 年等周期型数据源的批次可见；选择 YYYY-MM-DD 后由后端前缀匹配该日全部小时槽
+   * @description 默认取服务器时区当天 YYYY-MM-DD，由后端前缀匹配该日全部小时槽；清空表示不过滤，可看周 / 月 / 年等周期型批次
    */
-  slotDate: Ref<string> = ref('');
+  slotDate: Ref<string> = ref(formatServerDate(Date.now()));
 
   /**
    * 当前页码
@@ -227,11 +227,11 @@ export class ExternalDataModel extends BaseModel {
 
   /**
    * 重置全部筛选条件并重新查询
-   * @description 清空来源与时间槽日期（回到默认「全部批次」视图）后回到第一页
+   * @description 清空来源、时间槽日期恢复为服务器时区当天后回到第一页
    */
   resetFilters = (): void => {
     this.source.value = '';
-    this.slotDate.value = '';
+    this.slotDate.value = formatServerDate(Date.now());
     this.page.value = 1;
     void this.loadBatches();
   };

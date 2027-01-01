@@ -1441,6 +1441,8 @@ export interface Locale {
     welcomeGroupOther: string;
     welcomeToolSearch: string;
     welcomeToolSearchEmpty: string;
+    imageLoadFailed: string;
+    openAmap: string;
   };
   amapGeocode: {
     pageTitle: string;
