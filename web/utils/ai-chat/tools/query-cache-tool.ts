@@ -298,49 +298,81 @@ const parseTableLimit = (value: unknown): number =>
 const parseTableOffset = (value: unknown): number =>
   Math.min(Math.max(Math.trunc(Number(value)) || 0, 0), MAX_OFFSET);
 
-/** 按表名返回分页行数据（唯一查询路径） */
-const handleTableQuery = async (args: Record<string, unknown>, ctx: ToolContext): Promise<ToolResult> => {
+/** 查表前置校验通过后的上下文 */
+interface TableAccess {
+  name: string;
+  info: DbTableInfo;
+  requiredPermission: string;
+}
+
+/** 解析并校验后的查询入参与 SQL（表名、列名均已过白名单，可安全拼接） */
+interface QueryPlan {
+  limit: number;
+  offset: number;
+  keyword: string;
+  requestedColumns: string[];
+  availableColumns: string[];
+  helperColumns: string[];
+  selfOnly: boolean;
+  sql: string;
+  params: string[];
+}
+
+/** 本次查询的统计与提示信息 */
+interface QueryOutcome {
+  fetched: number;
+  returned: number;
+  hasMore: boolean;
+  nextOffset: number;
+  truncatedByBudget: boolean;
+  maskedColumns: string[];
+  truncatedColumns: string[];
+  hint: string;
+}
+
+/** 分步校验结果：失败时只带 error，成功时为对应阶段的上下文 */
+type Prepared<T> = { error: string } | T;
+
+/**
+ * 校验表名、存在性、高敏表与权限
+ * @description 把全部「不可查询」分支收敛在此，主流程只需处理一次失败判定
+ */
+const resolveTableAccess = async (
+  args: Record<string, unknown>, ctx: ToolContext,
+): Promise<Prepared<TableAccess>> => {
   const name = typeof args.table === 'string' ? args.table.trim() : '';
   if (!TABLE_NAME_PATTERN.test(name)) {
-    return { ok: false, data: '表名不合法：仅支持字母、数字与下划线，且必须是当前库的表或视图' };
+    return { error: '表名不合法：仅支持字母、数字与下划线，且必须是当前库的表或视图' };
   }
-
   const tables = await readDatabaseTables();
-  const visible = buildVisibleTables(tables, ctx);
+  const visibleNames = buildVisibleTables(tables, ctx).map((table) => table.name).join('、');
   const info = tables.find((item) => item.name === name);
   if (!info) {
-    return {
-      ok: false,
-      data: `表 "${name}" 不存在于当前数据库。可用表：${visible.map((t) => t.name).join('、')}`,
-    };
+    return { error: `表 "${name}" 不存在于当前数据库。可用表：${visibleNames}` };
   }
   if (EXCLUDED_TABLES.has(name)) {
-    return {
-      ok: false,
-      data: `表 "${name}" 涉及验证码 / 会话消息 / 审批单等敏感数据，不通过本工具查询；可查表见清单模式（不传 table）`,
-    };
+    return { error: `表 "${name}" 涉及验证码 / 会话消息 / 审批单等敏感数据，不通过本工具查询；可查表见清单模式（不传 table）` };
   }
   const requiredPermission = requiredPermissionFor(name);
   if (!canViewTable(name, ctx)) {
-    return {
-      ok: false,
-      data: `无权查询 ${name}（需 ${requiredPermission} 权限码）。当前可查表：${visible.map((t) => t.name).join('、')}`,
-    };
+    return { error: `无权查询 ${name}（需 ${requiredPermission} 权限码）。当前可查表：${visibleNames}` };
   }
+  return { name, info, requiredPermission };
+};
 
-  const limit = parseTableLimit(args.limit);
-  const offset = parseTableOffset(args.offset);
-  const keyword = typeof args.keyword === 'string' ? args.keyword.toLowerCase().trim() : '';
-  const availableColumns = await readTableColumns(name);
+/** 解析 limit / offset / keyword / columns，并拼出本次查询 SQL */
+const resolveQueryPlan = (
+  args: Record<string, unknown>, ctx: ToolContext, name: string, availableColumns: string[],
+): Prepared<QueryPlan> => {
   const requestedColumns = parseSelectedColumns(args.columns);
   if (requestedColumns.length > MAX_SELECTED_COLUMNS) {
-    return { ok: false, data: `columns 最多 ${MAX_SELECTED_COLUMNS} 列，请只选回答所需的列` };
+    return { error: `columns 最多 ${MAX_SELECTED_COLUMNS} 列，请只选回答所需的列` };
   }
   const invalidColumns = requestedColumns.filter(
     (column) => !COLUMN_NAME_PATTERN.test(column) || !availableColumns.includes(column),
   );
   if (invalidColumns.length > 0) {
-    return { ok: false, data: `列名不存在或不合法：${invalidColumns.join('、')}。可用列：${availableColumns.join('、')}` };
+    return { error: `列名不存在或不合法：${invalidColumns.join('、')}。可用列：${availableColumns.join('、')}` };
   }
   // hp_env_config 的脱敏判定依赖 env_key / is_secret，列裁剪时补进查询、返回前剔除
   const helperColumns = requestedColumns.length > 0 && name === 'hp_env_config'
@@ -353,65 +385,117 @@ const handleTableQuery = async (args: Record<string, unknown>, ctx: ToolContext)
   const selfOnly = Boolean(selfColumn) && !isAdminEmail(ctx.userEmail ?? '');
   // 按用户标识列收敛到本人；多取一行判断 has_more，返回时截回 limit
   const where = selfOnly ? ` WHERE \`${selfColumn}\` = ?` : '';
-  const params = selfOnly ? [ctx.userEmail ?? ''] : [];
-  const [raw] = await getPool().query<RowDataPacket[]>(
-    `SELECT ${projection} FROM \`${name}\`${where} LIMIT ${limit + 1} OFFSET ${offset}`, params,
-  );
-  const { rows: sanitized, maskedColumns, truncatedColumns } = sanitizeRows(raw.slice(0, limit), name);
-  // 体积预算作用于脱敏后的数据；next_offset 指向未返回的第一行，保证翻页不重不漏
-  const { rows: safeRows, truncated: truncatedByBudget } = clipRowsByBudget(
-    helperColumns.length > 0
-      ? sanitized.map((row) => {
-        const out = { ...row };
-        helperColumns.forEach((column) => delete out[column]);
-        return out;
-      })
-      : sanitized,
-  );
-  const rows = filterRows(safeRows, keyword);
-  const nextOffset = offset + safeRows.length;
-  const hasMore = raw.length > limit || truncatedByBudget;
-  const baseHint = selfOnly && safeRows.length === 0
+  const limit = parseTableLimit(args.limit);
+  const offset = parseTableOffset(args.offset);
+  return {
+    limit,
+    offset,
+    keyword: typeof args.keyword === 'string' ? args.keyword.toLowerCase().trim() : '',
+    requestedColumns,
+    availableColumns,
+    helperColumns,
+    selfOnly,
+    sql: `SELECT ${projection} FROM \`${name}\`${where} LIMIT ${limit + 1} OFFSET ${offset}`,
+    params: selfOnly ? [ctx.userEmail ?? ''] : [],
+  };
+};
+
+/** 返回前剔除仅为脱敏判定补查的辅助列 */
+const dropHelperColumns = (
+  rows: Record<string, unknown>[], columns: string[],
+): Record<string, unknown>[] => {
+  if (columns.length === 0) return rows;
+  return rows.map((row) => {
+    const out = { ...row };
+    columns.forEach((column) => delete out[column]);
+    return out;
+  });
+};
+
+/** 生成本次查询的可恢复提示（无本人记录 / 本页无匹配 / 体积截断） */
+const buildQueryHint = (
+  plan: QueryPlan, ctx: ToolContext, fetched: number, returned: number,
+  nextOffset: number, truncatedByBudget: boolean,
+): string => {
+  const baseHint = plan.selfOnly && fetched === 0
     ? `；当前登录邮箱 ${ctx.userEmail || '未知'} 在该表中没有本人记录`
-    : keyword && rows.length === 0
+    : plan.keyword && returned === 0
       ? '；本页无匹配，可加大 limit 或用 next_offset 翻页继续找'
       : '';
-  const hint = `${baseHint}${truncatedByBudget
+  return `${baseHint}${truncatedByBudget
     ? `；结果超过单次体积上限，已按行截断；可用 columns 只取需要的列，或用 next_offset=${nextOffset} 续查`
     : ''}`.replace(/^；/, '');
+};
+
+/** 生成前端展示摘要：把各状态片段按固定顺序拼接，避免主流程堆条件 */
+const buildQuerySummary = (name: string, plan: QueryPlan, outcome: QueryOutcome): string =>
+  `${name} 取回 ${outcome.fetched} 行、返回 ${outcome.returned} 行（limit=${plan.limit}, offset=${plan.offset}）`
+    + `${plan.requestedColumns.length > 0 ? `，按 columns 只取 ${plan.requestedColumns.length} 列` : ''}`
+    + `${plan.keyword ? `，keyword 仅在本页过滤` : ''}`
+    + `${plan.selfOnly ? '，已按当前登录身份收敛到本人' : ''}`
+    + `${outcome.hasMore ? `，还有更多数据可用 next_offset=${outcome.nextOffset} 翻页` : '，已到末页'}`
+    + `${outcome.truncatedByBudget ? '，已按体积上限截断，可用 columns 缩小列' : ''}`
+    + `${outcome.maskedColumns.length ? `，已脱敏字段：${outcome.maskedColumns.join('、')}` : ''}`
+    + `${outcome.truncatedColumns.length ? `，已截断字段：${outcome.truncatedColumns.join('、')}` : ''}`
+    + (outcome.hint ? `；${outcome.hint}` : '');
+
+/** 脱敏、体积裁剪、keyword 过滤后组装最终返回体 */
+const buildQueryResult = (
+  access: TableAccess, plan: QueryPlan, raw: RowDataPacket[], ctx: ToolContext,
+): ToolResult => {
+  const { rows: sanitized, maskedColumns, truncatedColumns } = sanitizeRows(raw.slice(0, plan.limit), access.name);
+  // 体积预算作用于脱敏后的数据；next_offset 指向未返回的第一行，保证翻页不重不漏
+  const budget = clipRowsByBudget(dropHelperColumns(sanitized, plan.helperColumns));
+  const rows = filterRows(budget.rows, plan.keyword);
+  const nextOffset = plan.offset + budget.rows.length;
+  const hasMore = raw.length > plan.limit || budget.truncated;
+  const outcome: QueryOutcome = {
+    fetched: budget.rows.length,
+    returned: rows.length,
+    hasMore,
+    nextOffset,
+    truncatedByBudget: budget.truncated,
+    maskedColumns,
+    truncatedColumns,
+    hint: buildQueryHint(plan, ctx, budget.rows.length, rows.length, nextOffset, budget.truncated),
+  };
   return {
     ok: true,
     data: {
-      table: name,
-      table_type: info.type,
-      table_comment: info.comment,
-      required_permission: requiredPermission,
-      self_only: selfOnly,
-      columns: requestedColumns.length > 0 ? requestedColumns : availableColumns,
-      available_columns: availableColumns,
+      table: access.name,
+      table_type: access.info.type,
+      table_comment: access.info.comment,
+      required_permission: access.requiredPermission,
+      self_only: plan.selfOnly,
+      columns: plan.requestedColumns.length > 0 ? plan.requestedColumns : plan.availableColumns,
+      available_columns: plan.availableColumns,
       rows,
-      fetched: safeRows.length,
-      returned: rows.length,
-      keyword,
-      limit,
-      offset,
+      fetched: outcome.fetched,
+      returned: outcome.returned,
+      keyword: plan.keyword,
+      limit: plan.limit,
+      offset: plan.offset,
       has_more: hasMore,
       next_offset: hasMore ? nextOffset : null,
-      truncated_by_budget: truncatedByBudget,
+      truncated_by_budget: budget.truncated,
       masked_columns: maskedColumns,
       truncated_columns: truncatedColumns,
-      hint,
+      hint: outcome.hint,
     },
-    summary: `${name} 取回 ${safeRows.length} 行、返回 ${rows.length} 行（limit=${limit}, offset=${offset}）`
-      + `${requestedColumns.length > 0 ? `，按 columns 只取 ${requestedColumns.length} 列` : ''}`
-      + `${keyword ? `，keyword 仅在本页过滤` : ''}`
-      + `${selfOnly ? '，已按当前登录身份收敛到本人' : ''}`
-      + `${hasMore ? `，还有更多数据可用 next_offset=${nextOffset} 翻页` : '，已到末页'}`
-      + `${truncatedByBudget ? '，已按体积上限截断，可用 columns 缩小列' : ''}`
-      + `${maskedColumns.length ? `，已脱敏字段：${maskedColumns.join('、')}` : ''}`
-      + `${truncatedColumns.length ? `，已截断字段：${truncatedColumns.join('、')}` : ''}`
-      + (hint ? `；${hint}` : ''),
+    summary: buildQuerySummary(access.name, plan, outcome),
   };
+};
+
+/** 按表名返回分页行数据（唯一查询路径）：校验 → 解析 → 查询 → 组装，各步独立 */
+const handleTableQuery = async (args: Record<string, unknown>, ctx: ToolContext): Promise<ToolResult> => {
+  const access = await resolveTableAccess(args, ctx);
+  if ('error' in access) return { ok: false, data: access.error };
+
+  const plan = resolveQueryPlan(args, ctx, access.name, await readTableColumns(access.name));
+  if ('error' in plan) return { ok: false, data: plan.error };
+
+  const [raw] = await getPool().query<RowDataPacket[]>(plan.sql, plan.params);
+  return buildQueryResult(access, plan, raw, ctx);
 };
 
 /**

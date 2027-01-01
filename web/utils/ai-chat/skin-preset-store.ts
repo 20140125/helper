@@ -59,31 +59,67 @@ export const normalizeAiChatSkinPresetVars = (raw: unknown): Record<string, stri
 };
 
 /**
+ * 校验预设名称字段
+ * @param {unknown} value - 请求体中的名称值
+ * @returns {boolean} 是否为 1~64 个非空白字符
+ * @description labelZh / labelEn 共用同一套规则
+ */
+const isValidPresetLabel = (value: unknown): boolean =>
+  typeof value === 'string' && Boolean(value.trim()) && value.length <= 64;
+
+/**
+ * 校验 CSS 背景值字段
+ * @param {unknown} value - 请求体中的 CSS 值
+ * @param {number} maxLength - 允许的最大长度
+ * @returns {boolean} 是否为长度合规且安全的 CSS 背景值
+ * @description swatch / bgImage 共用同一套规则，仅长度上限不同
+ */
+const isValidPresetCss = (value: unknown, maxLength: number): boolean =>
+  typeof value === 'string' && value.length <= maxLength && isSafeAiChatSkinCss(value);
+
+/**
+ * 校验展示顺序字段
+ * @param {unknown} value - 请求体中的 sortOrder
+ * @returns {boolean} 是否为非负整数
+ * @description 保持原有短路顺序：非整数直接判错，再判是否为负数
+ */
+const isValidPresetSortOrder = (value: unknown): boolean =>
+  Number.isInteger(value) && !(Number(value) < 0);
+
+/**
+ * 校验启用标记字段
+ * @param {unknown} value - 请求体中的 enabled
+ * @returns {boolean} 是否为布尔值
+ */
+const isValidPresetEnabled = (value: unknown): boolean => typeof value === 'boolean';
+
+/**
+ * 校验 CSS 变量字典字段
+ * @param {unknown} value - 请求体中的 vars
+ * @returns {boolean} 是否为非数组的对象
+ * @description 只做形态校验，具体键值由 normalizeAiChatSkinPresetVars 兜底清洗
+ */
+const isValidPresetVars = (value: unknown): boolean =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/**
  * 校验新增/更新预设的请求体
  * @param {AiChatSkinPresetBody} raw - 请求体
  * @returns {string | null} 错误文案；通过时返回 null
  * @description 名称、CSS 值、变量字典与展示顺序逐项校验，杜绝非法 CSS 写进数据库
  */
 export const validateAiChatSkinPresetBody = (raw: AiChatSkinPresetBody): string | null => {
-  if (typeof raw.labelZh !== 'string' || !raw.labelZh.trim() || raw.labelZh.length > 64) {
-    return 'labelZh 必须是 1~64 个字符';
-  }
-  if (typeof raw.labelEn !== 'string' || !raw.labelEn.trim() || raw.labelEn.length > 64) {
-    return 'labelEn 必须是 1~64 个字符';
-  }
-  if (typeof raw.swatch !== 'string' || raw.swatch.length > 512 || !isSafeAiChatSkinCss(raw.swatch)) {
-    return 'swatch 不是合法的 CSS 背景值';
-  }
-  if (typeof raw.bgImage !== 'string' || raw.bgImage.length > 1024 || !isSafeAiChatSkinCss(raw.bgImage)) {
-    return 'bgImage 不是合法的 CSS 背景值';
-  }
-  if (raw.sortOrder !== undefined && (!Number.isInteger(raw.sortOrder) || Number(raw.sortOrder) < 0)) {
+  if (!isValidPresetLabel(raw.labelZh)) return 'labelZh 必须是 1~64 个字符';
+  if (!isValidPresetLabel(raw.labelEn)) return 'labelEn 必须是 1~64 个字符';
+  if (!isValidPresetCss(raw.swatch, 512)) return 'swatch 不是合法的 CSS 背景值';
+  if (!isValidPresetCss(raw.bgImage, 1024)) return 'bgImage 不是合法的 CSS 背景值';
+  if (raw.sortOrder !== undefined && !isValidPresetSortOrder(raw.sortOrder)) {
     return 'sortOrder 必须是非负整数';
   }
-  if (raw.enabled !== undefined && typeof raw.enabled !== 'boolean') {
+  if (raw.enabled !== undefined && !isValidPresetEnabled(raw.enabled)) {
     return 'enabled 必须是布尔值';
   }
-  if (raw.vars !== undefined && (!raw.vars || typeof raw.vars !== 'object' || Array.isArray(raw.vars))) {
+  if (raw.vars !== undefined && !isValidPresetVars(raw.vars)) {
     return 'vars 必须是 CSS 变量对象';
   }
   return null;

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getToolRecord, listToolRecords } from '@/utils/ai-chat/tool-schemas';
-import { BASE_TOOL_NAMES, type ToolTriggerDoc } from '@/utils/ai-chat/tool-scope';
+import { BASE_TOOL_NAMES, type ToolScopeResult, type ToolTriggerDoc } from '@/utils/ai-chat/tool-scope';
 import type { Request, Response } from 'express';
 import {
   returnResponse,
@@ -76,9 +76,11 @@ import {
 import type {
   AgentRunTrace,
   ChatMessage,
+  ChatConversation,
   ChatDocument,
   CreateConversationBody,
   SendMessageBody,
+  ToolImpl,
 } from '@/types/ai-chat';
 import type {
   AiChatSkinBody,
@@ -726,6 +728,30 @@ const pumpAgentEventsToSse = async (
   return { finalMessages, trace };
 };
 
+/** /send 校验通过后的请求体（默认值已补齐，附件已清洗） */
+interface SendBody {
+  /** 目标会话 ID；缺省时新建会话 */
+  conversation_id?: string;
+  /** 本轮用户文本 */
+  message: string;
+  /** 是否启用工具 */
+  enable_tools: boolean;
+  /** 是否启用联网搜索工具 */
+  enable_web_search: boolean;
+  /** 是否启用 L3 规划 + 反思 */
+  enable_planning: boolean;
+  /** 输入框显式指定的技能 / 工具 */
+  pinned_skill: string;
+  /** 指定模型 */
+  model?: string;
+  /** 入口来源（白名单外归一为 input） */
+  source: string;
+  /** 本轮图片 data URL */
+  images: string[];
+  /** 本轮附加文档 */
+  documents: ChatDocument[];
+}
+
 /**
  * 校验 /send 入参并补齐默认值
  * @param {Request} req - Express 请求对象
@@ -733,8 +759,7 @@ const pumpAgentEventsToSse = async (
  */
 const parseSendBody = (
   req: Request,
-): { ok: true; body: { conversation_id?: string; message: string; enable_tools: boolean; enable_web_search: boolean; enable_planning: boolean; pinned_skill: string; model?: string; source: string; images: string[]; documents: ChatDocument[] } }
-  | { ok: false; message: string } => {
+): { ok: true; body: SendBody } | { ok: false; message: string } => {
   const {
     conversation_id: convId,
     message,
@@ -790,6 +815,259 @@ const parseSendBody = (
 };
 
 /**
+ * 图片模型自动切换：上传了图片但当前模型不支持看图时切到配置里首个 vision 模型
+ * @param {string | undefined} model - 用户指定或默认模型
+ * @param {string[]} images - 本轮图片 data URL
+ * @returns {Promise<{ model: string | undefined; visionSwitched: boolean }>} 最终模型与是否发生自动切换
+ * @description 无图片时不查询模型能力；无可用 vision 模型时保持原模型且不产生切换提示
+ */
+const resolveVisionModel = async (
+  model: string | undefined,
+  images: string[],
+): Promise<{ model: string | undefined; visionSwitched: boolean }> => {
+  if (images.length === 0 || await isVisionModel(model)) return { model, visionSwitched: false };
+  const visionModel = (await getAvailableModels()).models.find((m) => m.vision)?.id;
+  if (!visionModel) return { model, visionSwitched: false };
+  return { model: visionModel, visionSwitched: true };
+};
+
+/**
+ * 解析输入框显式指定的工具（"tool:<name>"）
+ * @param {string} pinnedSkill - 输入框显式选择的技能 / 工具
+ * @param {ToolImpl[]} availableTools - 已按权限与联网开关过滤的工具清单
+ * @returns {string} 被指定的工具名；空串表示退化为「AI 自行判断」
+ * @description 无权限、不存在的工具与已下线的技能指定都只告警、不阻断对话
+ */
+const resolvePinnedTool = (pinnedSkill: string, availableTools: ToolImpl[]): string => {
+  const PINNED_TOOL_PREFIX = 'tool:';
+  if (pinnedSkill.startsWith(PINNED_TOOL_PREFIX)) {
+    const wanted = pinnedSkill.slice(PINNED_TOOL_PREFIX.length).trim();
+    if (availableTools.some((t) => t.name === wanted)) return wanted;
+    console.warn(`[ai-chat] 忽略无权限或不存在的 pinned tool=${wanted}，按自动模式处理`);
+    return '';
+  }
+  if (pinnedSkill) {
+    console.warn(`[ai-chat] 忽略已下线的技能指定 pinned_skill=${pinnedSkill}，按自动模式处理`);
+  }
+  return '';
+};
+
+/** /send 本轮工具裁剪状态：SSE meta、system prompt 与 Agent Loop 共用同一份结果 */
+interface SendTools {
+  /** 本轮最终下发给模型的工具 */
+  scopedTools: ToolImpl[];
+  /** 工具说明书索引（触发语义 + 正文） */
+  toolDocs: Record<string, ToolTriggerDoc>;
+  /** 场景裁剪结果（供 SSE meta 回溯） */
+  toolScope: ToolScopeResult;
+  /** 本轮是否走通了重排 LLM */
+  reranked: boolean;
+  /** 是否为「用户指定唯一工具」模式 */
+  pinned: boolean;
+  /** 被指定的工具名，空串表示自动模式 */
+  pinnedTool: string;
+  /** 权限过滤后、场景裁剪前的完整工具清单（供相关度回溯） */
+  finalTools: ToolImpl[];
+}
+
+/**
+ * 准备本轮工具清单：权限过滤 → 指定工具 → 场景召回 → 重排
+ * @param {string[]} permissions - 当前用户权限码列表
+ * @param {SendBody} body - 校验通过的请求体
+ * @param {ChatMessage[]} messages - 已追加本轮用户消息的完整会话消息
+ * @param {string} userText - 本轮用户文本
+ * @param {string | undefined} model - 最终使用的模型
+ * @returns {Promise<SendTools>} 工具裁剪状态
+ * @description pinned 场景用户已指定唯一工具，不再按语义裁剪；普通场景用说明书触发语义打分，
+ *   重排不可用（超时 / 解析失败）时退回字面分数前 6，清单始终收敛且结果确定
+ */
+const prepareSendTools = async (
+  permissions: string[],
+  body: SendBody,
+  messages: ChatMessage[],
+  userText: string,
+  model: string | undefined,
+): Promise<SendTools> => {
+  // web_search 工具需要用户在输入框工具栏手动开启「联网搜索」开关（enable_web_search=true）才会被加入，
+  // 避免 LLM 在默认场景下频繁调用联网接口产生额外费用。
+  const allTools = body.enable_tools ? getAvailableTools(permissions) : [];
+  const availableTools = body.enable_web_search
+    ? allTools
+    : allTools.filter((t: { name: string }) => t.name !== 'web_search');
+
+  // 用户在输入框显式指定了工具 → 本轮只保留该工具并锁死调用：
+  //   - "tool:<name>"：只留该工具，强制本轮调它（新增的增删改工具也能这样精确指定）
+  // 卡片技能选择器已下线，其它取值一律忽略并退化为「AI 自行判断」，不阻断对话。
+  const pinnedTool = resolvePinnedTool(body.pinned_skill, availableTools);
+  const finalTools = pinnedTool
+    ? availableTools.filter((t: { name: string }) => t.name === pinnedTool)
+    : availableTools;
+  const pinned = Boolean(pinnedTool);
+
+  const toolDocs: Record<string, ToolTriggerDoc> = {};
+  listToolRecords().forEach((record, name) => {
+    toolDocs[name] = { description: record.description, body: record.body };
+  });
+  const toolScope = pinned
+    ? { tools: finalTools, scenarios: ['pinned'], full: true }
+    : selectToolsByScenario(finalTools, messages, { docs: toolDocs });
+  let scopedTools = toolScope.tools;
+  // 两级路由：召回层保证正确工具不被挡在门外，重排层判断本轮是否真的需要它。
+  // 重排不可用（超时 / 解析失败）时退回字面分数前 6，清单始终收敛且结果确定。
+  let reranked = false;
+  if (!pinned && finalTools.length > 0) {
+    const candidates = scopedTools
+      .filter((t) => !BASE_TOOL_NAMES.includes(t.name))
+      .map((t) => ({ name: t.name, description: toolDocs[t.name]?.description ?? '' }));
+    const picked = await rerankTools(userText, candidates, model);
+    reranked = picked !== null;
+    const chosen = picked ?? rankToolMatches(userText, finalTools, toolDocs).slice(0, 6).map((m) => m.name);
+    scopedTools = finalTools.filter((t) => BASE_TOOL_NAMES.includes(t.name) || chosen.includes(t.name));
+  }
+  return { scopedTools, toolDocs, toolScope, reranked, pinned, pinnedTool, finalTools };
+};
+
+/**
+ * 生成本轮 system prompt（含长期记忆注入与 pinned 工具说明书）
+ * @param {string} email - 当前用户邮箱
+ * @param {string} conversationId - 会话 ID
+ * @param {string} runId - 本轮运行追踪 ID
+ * @param {string} userText - 本轮用户文本
+ * @param {string | undefined} model - 最终使用的模型
+ * @param {boolean} enableTools - 是否启用工具
+ * @param {SendTools} tools - 工具裁剪状态
+ * @returns {Promise<ChatMessage>} system 消息
+ * @description 记忆开关同时管「沉淀」与「注入」；pinned 场景工具表只剩一个，调不到 load_skill，
+ *   此时不注入技能索引，并把该工具的说明书直接拼进提示词
+ */
+const prepareSystemPrompt = async (
+  email: string,
+  conversationId: string,
+  runId: string,
+  userText: string,
+  model: string | undefined,
+  enableTools: boolean,
+  tools: SendTools,
+): Promise<ChatMessage> => {
+  // 长期记忆：按本轮提问的相关度召回并注入 system prompt（内部会计一次命中并落召回明细）
+  const memories = (await isMemoryEnabled(model))
+    ? await pickMemoryForPrompt(email, userText, 10, conversationId, runId)
+    : [];
+  // md 技能索引：主会话按用户权限全量注入（含 action / mutation 类说明书）。
+  // pinned 场景工具列表被裁到只剩一个，load_skill 已不在其中，此时不注入索引（否则模型会去调不存在的工具）
+  const basePrompt = buildSystemPrompt(
+    enableTools,
+    tools.scopedTools.map((t: { name: string; }) => t.name),
+    memories,
+    tools.pinned ? [] : listSkillMetas(),
+  );
+  // pinned 场景工具表只剩一个，调不到 load_skill，直接把该工具的说明书拼进提示词
+  const pinnedToolDoc = tools.pinnedTool ? findSkillDocByTool(tools.pinnedTool) : undefined;
+  const content = tools.pinnedTool
+    ? `${basePrompt}\n\n## 本轮用户已指定工具\n用户已在输入框选择工具「${tools.pinnedTool}」，本轮你只有这一个工具可用。`
+      + `本轮必须调用 ${tools.pinnedTool}，按它的参数要求作答，不要声称没有相关工具；`
+      + `若它确实回答不了用户的问题，如实说明原因并建议用户切回「自动」换个工具。`
+      + (pinnedToolDoc ? `\n\n${pinnedToolDoc.body}` : '')
+    : basePrompt;
+  return { role: 'system', content };
+};
+
+/**
+ * 发送本轮 meta 事件与模型自动切换提示
+ * @param {Response} res - Express Response 对象
+ * @param {ChatConversation} conv - 当前会话
+ * @param {SendTools} tools - 工具裁剪状态
+ * @param {string} userText - 本轮用户文本
+ * @param {boolean} visionSwitched - 是否因看图自动切换了模型
+ * @param {string | undefined} model - 最终使用的模型
+ * @returns {void}
+ * @description meta 中带上工具作用域与相关度前 5 名，便于回溯「本轮为什么给了这些工具」
+ */
+const writeSendMeta = (
+  res: Response,
+  conv: ChatConversation,
+  tools: SendTools,
+  userText: string,
+  visionSwitched: boolean,
+  model: string | undefined,
+): void => {
+  writeSse(res, 'meta', {
+    conversation_id: conv.id,
+    title: conv.title,
+    available_tools: tools.scopedTools.map((t) => ({ name: t.name, description: getToolRecord(t.name)?.description ?? '' })),
+    tool_scope: {
+      scenarios: tools.toolScope.scenarios,
+      full: tools.toolScope.full,
+      count: tools.scopedTools.length,
+      reranked: tools.reranked,
+      // 相关度前 5 名，便于回溯「本轮为什么给了这些工具」
+      ranked: tools.pinned ? [] : rankToolMatches(userText, tools.finalTools, tools.toolDocs).slice(0, 5),
+    },
+    pinned_skill: tools.pinnedTool ? `tool:${tools.pinnedTool}` : '',
+  });
+
+  // 模型被自动切换时给用户一个可见提示（前端以过程提示形式展示在气泡内）
+  if (visionSwitched) {
+    writeSse(res, 'notice', { message: `当前模型不支持看图，已自动切换为 ${parseModelKey(model).modelId}` });
+  }
+};
+
+/**
+ * Agent Loop 结束后的落库、Trace 与长期记忆沉淀
+ * @param {string} email - 当前用户邮箱
+ * @param {ChatConversation} conv - 当前会话（含本轮用户消息）
+ * @param {ChatMessage[]} contextMessages - 裁剪后发给 LLM 的上下文
+ * @param {ChatMessage[] | null} finalMessages - 事件泵收集到的最终消息列表
+ * @param {AgentRunTrace | null} trace - 本次运行追踪
+ * @param {string} source - 入口来源
+ * @param {string} userText - 本轮用户文本
+ * @param {string | undefined} model - 最终使用的模型
+ * @returns {Promise<void>}
+ * @description 只把本轮新增消息追加到完整历史后面；Trace 落盘失败不影响响应；记忆沉淀异步执行，不阻塞本次响应
+ */
+const persistSendResult = async (
+  email: string,
+  conv: ChatConversation,
+  contextMessages: ChatMessage[],
+  finalMessages: ChatMessage[] | null,
+  trace: AgentRunTrace | null,
+  source: string,
+  userText: string,
+  model: string | undefined,
+): Promise<void> => {
+  // 落库：finalMessages = [system, ...contextMessages, ...本轮新增]
+  //    只把本轮新增追加到完整历史后面，避免用裁剪后的上下文覆盖掉更早的回话
+  if (finalMessages) {
+    const persisted = finalMessages.filter((m) => m.role !== 'system');
+    const newMessages = persisted.slice(contextMessages.length);
+    await replaceMessages(email, conv.id, [...conv.messages, ...newMessages]);
+  }
+  // Trace 落盘：成本 / 延迟 / 工具失败率的可观测数据源（失败不影响响应）
+  if (trace) {
+    trace.source = source;
+    appendRunTrace(trace);
+  }
+  // 长期记忆沉淀：异步执行，不阻塞本次响应；失败只记日志
+  if (!finalMessages) return;
+  const lastAssistant = [...finalMessages].reverse().find((m) => m.role === 'assistant');
+  // 连续追问常是「那它呢」这类指代，把上一问一起交给抽取器，跨轮语义才沉淀得下来
+  const previousUser = conv.messages
+    .slice(0, -1)
+    .filter((m) => m.role === 'user')
+    .slice(-1)
+    .map((m) => extractMessageText(m.content))
+    .join('');
+  const turnUserText = previousUser ? `上一问：${previousUser}\n本轮：${userText}` : userText;
+  void rememberFromTurn({
+    userEmail: email,
+    conversationId: conv.id,
+    userText: turnUserText,
+    assistantText: lastAssistant ? extractMessageText(lastAssistant.content) : '',
+    model,
+  });
+};
+
+/**
  * 流式发送消息接口（Server-Sent Events）
  * @route POST /send
  * @body {SendMessageBody}
@@ -804,18 +1082,10 @@ router.post('/send', async (req: Request, res: Response) => {
   if (!parsed.ok) {
     return returnResponse(res, ErrorCode.BAD_REQUEST, {}, parsed.message);
   }
-  const { conversation_id: convId, message, enable_tools, enable_web_search, enable_planning, pinned_skill, source, images, documents } = parsed.body;
+  const { conversation_id: convId, message, enable_tools, enable_planning, source, images, documents } = parsed.body;
 
   // 上传了图片但当前模型不支持看图 → 自动切到配置里首个支持看图的模型，并告知前端
-  let model = parsed.body.model;
-  let visionSwitched = false;
-  if (images.length > 0 && !(await isVisionModel(model))) {
-    const visionModel = (await getAvailableModels()).models.find((m) => m.vision)?.id;
-    if (visionModel) {
-      model = visionModel;
-      visionSwitched = true;
-    }
-  }
+  const { model, visionSwitched } = await resolveVisionModel(parsed.body.model, images);
 
   // 校验 LLM_API_KEY 是否已配置
   const llmErr = await validateLlmConfig(model);
@@ -845,106 +1115,19 @@ router.post('/send', async (req: Request, res: Response) => {
   });
 
   // 3) 准备工具列表 + system prompt
-  //    web_search 工具需要用户在输入框工具栏手动开启「联网搜索」开关（enable_web_search=true）才会被加入，
-  //    避免 LLM 在默认场景下频繁调用联网接口产生额外费用。
-  const allTools = enable_tools ? getAvailableTools(permissions) : [];
-  const availableTools = enable_web_search
-    ? allTools
-    : allTools.filter((t: { name: string }) => t.name !== 'web_search');
-
-  // 用户在输入框显式指定了工具 → 本轮只保留该工具并锁死调用：
-  //   - "tool:<name>"：只留该工具，强制本轮调它（新增的增删改工具也能这样精确指定）
-  // 卡片技能选择器已下线，其它取值一律忽略并退化为「AI 自行判断」，不阻断对话。
-  const PINNED_TOOL_PREFIX = 'tool:';
-  let pinnedTool = '';
-  if (pinned_skill.startsWith(PINNED_TOOL_PREFIX)) {
-    const wanted = pinned_skill.slice(PINNED_TOOL_PREFIX.length).trim();
-    if (availableTools.some((t: { name: string }) => t.name === wanted)) {
-      pinnedTool = wanted;
-    } else {
-      console.warn(`[ai-chat] 忽略无权限或不存在的 pinned tool=${wanted}，按自动模式处理`);
-    }
-  } else if (pinned_skill) {
-    console.warn(`[ai-chat] 忽略已下线的技能指定 pinned_skill=${pinned_skill}，按自动模式处理`);
-  }
-  const finalTools = pinnedTool
-    ? availableTools.filter((t: { name: string }) => t.name === pinnedTool)
-    : availableTools;
-
-  // 动态裁剪：pinned 场景用户已指定唯一工具，不再按语义裁剪；
-  // 普通场景用工具说明书的触发语义给本轮问题打分，只下发最相关的一小组工具
-  const pinned = Boolean(pinnedTool);
-  const toolDocs: Record<string, ToolTriggerDoc> = {};
-  listToolRecords().forEach((record, name) => {
-    toolDocs[name] = { description: record.description, body: record.body };
-  });
-  const toolScope = pinned
-    ? { tools: finalTools, scenarios: ['pinned'], full: true }
-    : selectToolsByScenario(finalTools, conv.messages, { docs: toolDocs });
-  let scopedTools = toolScope.tools;
-  // 两级路由：召回层保证正确工具不被挡在门外，重排层判断本轮是否真的需要它。
-  // 重排不可用（超时 / 解析失败）时退回字面分数前 6，清单始终收敛且结果确定。
-  let reranked = false;
-  if (!pinned && finalTools.length > 0) {
-    const candidates = scopedTools
-      .filter((t) => !BASE_TOOL_NAMES.includes(t.name))
-      .map((t) => ({ name: t.name, description: toolDocs[t.name]?.description ?? '' }));
-    const picked = await rerankTools(userText, candidates, model);
-    reranked = picked !== null;
-    const chosen = picked ?? rankToolMatches(userText, finalTools, toolDocs).slice(0, 6).map((m) => m.name);
-    scopedTools = finalTools.filter((t) => BASE_TOOL_NAMES.includes(t.name) || chosen.includes(t.name));
-  }
+  const tools = await prepareSendTools(permissions, parsed.body, conv.messages, userText, model);
 
   // 提前生成运行追踪 ID：记忆命中明细与 trace 共用，便于按 run_id 关联本轮上下文
   const runId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  // 长期记忆：按本轮提问的相关度召回并注入 system prompt（内部会计一次命中并落召回明细）
-  // 记忆开关同时管「沉淀」与「注入」，关闭后不再把历史记忆带进上下文
-  const memories = (await isMemoryEnabled(model))
-    ? await pickMemoryForPrompt(email, userText, 10, conv.id, runId)
-    : [];
-  // md 技能索引：主会话按用户权限全量注入（含 action / mutation 类说明书）。
-  // pinned 场景工具列表被裁到只剩一个，load_skill 已不在其中，此时不注入索引（否则模型会去调不存在的工具）
-  const basePrompt = buildSystemPrompt(
-    enable_tools,
-    scopedTools.map((t: { name: string; }) => t.name),
-    memories,
-    pinned ? [] : listSkillMetas(),
+  const systemPrompt = await prepareSystemPrompt(
+    email, conv.id, runId, userText, model, enable_tools, tools,
   );
-  // pinned 场景工具表只剩一个，调不到 load_skill，直接把该工具的说明书拼进提示词
-  const pinnedToolDoc = pinnedTool ? findSkillDocByTool(pinnedTool) : undefined;
-  const systemPrompt: ChatMessage = {
-    role: 'system',
-    content: pinnedTool
-      ? `${basePrompt}\n\n## 本轮用户已指定工具\n用户已在输入框选择工具「${pinnedTool}」，本轮你只有这一个工具可用。`
-        + `本轮必须调用 ${pinnedTool}，按它的参数要求作答，不要声称没有相关工具；`
-        + `若它确实回答不了用户的问题，如实说明原因并建议用户切回「自动」换个工具。`
-        + (pinnedToolDoc ? `\n\n${pinnedToolDoc.body}` : '')
-      : basePrompt,
-  };
 
   // 4) 配置 SSE 响应头 + abort 监听
   const abortController = setupSseResponse(res);
 
   // 5) 立即发送 meta 事件，告知前端会话 ID 与可用工具
-  writeSse(res, 'meta', {
-    conversation_id: conv.id,
-    title: conv.title,
-    available_tools: scopedTools.map((t) => ({ name: t.name, description: getToolRecord(t.name)?.description ?? '' })),
-    tool_scope: {
-      scenarios: toolScope.scenarios,
-      full: toolScope.full,
-      count: scopedTools.length,
-      reranked,
-      // 相关度前 5 名，便于回溯「本轮为什么给了这些工具」
-      ranked: pinned ? [] : rankToolMatches(userText, finalTools, toolDocs).slice(0, 5),
-    },
-    pinned_skill: pinnedTool ? `tool:${pinnedTool}` : '',
-  });
-
-  // 模型被自动切换时给用户一个可见提示（前端以过程提示形式展示在气泡内）
-  if (visionSwitched) {
-    writeSse(res, 'notice', { message: `当前模型不支持看图，已自动切换为 ${parseModelKey(model).modelId}` });
-  }
+  writeSendMeta(res, conv, tools, userText, visionSwitched, model);
 
   // 6) 跑 Agent Loop，按事件转发到 SSE
   //    落库保留全部历史，但只把最近 N 条上下文发给 LLM，避免历史无限增长撑爆 token；
@@ -956,7 +1139,7 @@ router.post('/send', async (req: Request, res: Response) => {
     const generator = runAgentLoop({
       messages: [systemPrompt, ...contextMessages],
       context: { userEmail: email, userPermissions: permissions },
-      tools: scopedTools,
+      tools: tools.scopedTools,
       enableTools: enable_tools,
       enablePlanning: enable_planning,
       model,
@@ -966,37 +1149,8 @@ router.post('/send', async (req: Request, res: Response) => {
     });
     const { finalMessages, trace } = await pumpAgentEventsToSse(res, generator);
 
-    // 7) 落库：finalMessages = [system, ...contextMessages, ...本轮新增]
-    //    只把本轮新增追加到完整历史后面，避免用裁剪后的上下文覆盖掉更早的回话
-    if (finalMessages) {
-      const persisted = finalMessages.filter((m) => m.role !== 'system');
-      const newMessages = persisted.slice(contextMessages.length);
-      await replaceMessages(email, conv.id, [...conv.messages, ...newMessages]);
-    }
-    // 8) Trace 落盘：成本 / 延迟 / 工具失败率的可观测数据源（失败不影响响应）
-    if (trace) {
-      trace.source = source;
-      appendRunTrace(trace);
-    }
-    // 9) 长期记忆沉淀：异步执行，不阻塞本次响应；失败只记日志
-    if (finalMessages) {
-      const lastAssistant = [...finalMessages].reverse().find((m) => m.role === 'assistant');
-      // 连续追问常是「那它呢」这类指代，把上一问一起交给抽取器，跨轮语义才沉淀得下来
-      const previousUser = conv.messages
-        .slice(0, -1)
-        .filter((m) => m.role === 'user')
-        .slice(-1)
-        .map((m) => extractMessageText(m.content))
-        .join('');
-      const turnUserText = previousUser ? `上一问：${previousUser}\n本轮：${userText}` : userText;
-      void rememberFromTurn({
-        userEmail: email,
-        conversationId: conv.id,
-        userText: turnUserText,
-        assistantText: lastAssistant ? extractMessageText(lastAssistant.content) : '',
-        model,
-      });
-    }
+    // 7)~9) 落库、Trace 落盘、长期记忆沉淀
+    await persistSendResult(email, conv, contextMessages, finalMessages, trace, source, userText, model);
     writeSse(res, 'done', { conversation_id: conv.id });
   } catch (err) {
     writeSse(res, 'error', { message: (err as Error).message });

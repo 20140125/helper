@@ -1,5 +1,5 @@
 import { readAiModelGroups } from './ai-model-config';
-import type { AiModelFetchBody, RemoteModelOption } from '@/types/ai-model-config';
+import type { AiModelFetchBody, AiModelGroup, RemoteModelOption } from '@/types/ai-model-config';
 
 /** 拉取模型列表的超时时间（毫秒） */
 const FETCH_TIMEOUT_MS = 10000;
@@ -127,6 +127,59 @@ const normalizeRemoteModels = (list: unknown[]): RemoteModelOption[] => {
 };
 
 /**
+ * 解析本次拉取使用的接口地址与 API Key
+ * @param {AiModelFetchBody} input - 接口地址、Key 或已保存的配置组 ID
+ * @param {AiModelGroup | undefined} existing - 按 groupId 找到的原配置组
+ * @returns {{ baseUrl: string; apiKey: string }} 归一化后的地址与 Key
+ * @description 脱敏串或空 Key 回退到服务端已保存的真实 Key
+ */
+const resolveFetchCredentials = (
+  input: AiModelFetchBody,
+  existing: AiModelGroup | undefined,
+): { baseUrl: string; apiKey: string } => {
+  const baseUrl = String(input.baseUrl ?? existing?.baseUrl ?? '').trim().replace(/\/+$/, '');
+  const inputKey = String(input.apiKey ?? '').trim();
+  const apiKey = !inputKey || inputKey.includes('*') ? existing?.apiKey ?? '' : inputKey;
+  return { baseUrl, apiKey };
+};
+
+/**
+ * 尝试从单个候选地址拉取模型列表
+ * @param {string} endpoint - 候选 /models 地址
+ * @param {string} apiKey - 请求使用的 API Key
+ * @returns {Promise<{ models: RemoteModelOption[] | null; error: string }>} 成功时 models 非空，失败时给出最后一次错误原因
+ * @description 超时控制与 finally 清理保持原样；失败原因交由调用方继续尝试下一个地址
+ */
+const tryFetchModels = async (
+  endpoint: string,
+  apiKey: string,
+): Promise<{ models: RemoteModelOption[] | null; error: string }> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const resp = await fetch(endpoint, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!resp.ok) return { models: null, error: `HTTP ${resp.status}` };
+    const payload: unknown = await resp.json();
+    const list = pickModelList(payload);
+    if (!list || list.length === 0) return { models: null, error: '接口返回的模型列表为空' };
+    const models = normalizeRemoteModels(list);
+    if (models.length === 0) return { models: null, error: '接口返回的模型缺少 id 字段' };
+    return { models, error: '' };
+  } catch (err) {
+    const error = err instanceof Error && err.name === 'AbortError'
+      ? '请求超时'
+      : (err instanceof Error ? err.message : '请求失败');
+    return { models: null, error };
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/**
  * 调用接口提供的模型列表并归一化
  * @param {AiModelFetchBody} input - 接口地址、Key 或已保存的配置组 ID
  * @returns {Promise<{ models: RemoteModelOption[]; baseUrl: string; endpoint: string }>} 可导入的模型列表
@@ -139,46 +192,16 @@ export const fetchRemoteModels = async (
   const existing = input.groupId
     ? (await readAiModelGroups()).find((group) => group.id === input.groupId)
     : undefined;
-  const baseUrl = String(input.baseUrl ?? existing?.baseUrl ?? '').trim().replace(/\/+$/, '');
-  const inputKey = String(input.apiKey ?? '').trim();
-  const apiKey = !inputKey || inputKey.includes('*') ? existing?.apiKey ?? '' : inputKey;
+  const { baseUrl, apiKey } = resolveFetchCredentials(input, existing);
 
   if (!/^https?:\/\//i.test(baseUrl)) throw new Error('请先填写 http(s) 开头的接口地址');
   if (!apiKey) throw new Error('请先填写 API Key');
 
   let lastError = '接口未响应';
   for (const endpoint of buildCandidateUrls(baseUrl)) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-    try {
-      const resp = await fetch(endpoint, {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
-        signal: controller.signal,
-      });
-      if (!resp.ok) {
-        lastError = `HTTP ${resp.status}`;
-        continue;
-      }
-      const payload: unknown = await resp.json();
-      const list = pickModelList(payload);
-      if (!list || list.length === 0) {
-        lastError = '接口返回的模型列表为空';
-        continue;
-      }
-      const models = normalizeRemoteModels(list);
-      if (models.length === 0) {
-        lastError = '接口返回的模型缺少 id 字段';
-        continue;
-      }
-      return { models, baseUrl, endpoint };
-    } catch (err) {
-      lastError = err instanceof Error && err.name === 'AbortError'
-        ? '请求超时'
-        : (err instanceof Error ? err.message : '请求失败');
-    } finally {
-      clearTimeout(timer);
-    }
+    const result = await tryFetchModels(endpoint, apiKey);
+    if (result.models) return { models: result.models, baseUrl, endpoint };
+    lastError = result.error;
   }
   throw new Error(`未能获取模型列表（${lastError}）；请检查接口地址与 API Key，或改用手动添加模型`);
 };

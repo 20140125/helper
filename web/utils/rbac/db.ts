@@ -1,4 +1,5 @@
 import type { RowDataPacket } from 'mysql2';
+import type { PoolConnection } from 'mysql2/promise';
 import { getPool } from '@/utils/database/connection';
 import { syncSupportSeatsByRole } from '@/utils/support-seats';
 import { formatDate } from '@/utils/script';
@@ -123,6 +124,139 @@ export const readRbacConfigFromDb = async (): Promise<RbacConfig> => {
 };
 
 /**
+ * 补齐单个权限码（缺少权限元信息时用自定义默认值）
+ * @param {PoolConnection} conn - RBAC 写入事务的连接
+ * @param {string} code - 角色中引用的权限码
+ * @param {PermissionMeta | undefined} meta - 权限元信息，缺失时走自定义默认值
+ * @returns {Promise<void>}
+ * @description 已存在的权限码只刷新 label，其余列沿用整份覆盖前的口径
+ */
+const upsertPermissionCode = async (conn: PoolConnection, code: string, meta?: PermissionMeta): Promise<void> => {
+  await conn.execute(
+    `INSERT INTO hp_permissions (enum_key, code, group_id, group_name, label, description, type, route)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE label = VALUES(label)`,
+    [toEnumKey(code), code, meta?.group_id ?? 'custom', meta?.group_name ?? '自定义',
+      meta?.label ?? code, meta?.description ?? '', meta?.type ?? 'edit', meta?.route ?? null],
+  );
+};
+
+/**
+ * 补齐配置引用的权限码并读取权限码到数字主键的映射
+ * @param {PoolConnection} conn - RBAC 写入事务的连接
+ * @param {RbacConfig} config - 完整 RBAC 配置
+ * @returns {Promise<Map<string, number>>} 权限码到 hp_permissions.id 的映射
+ * @description 元信息从主池读取，写入与主键查询走同一事务连接
+ */
+const ensurePermissionCodes = async (conn: PoolConnection, config: RbacConfig): Promise<Map<string, number>> => {
+  const metaByCode = new Map((await readPermissionMetasFromDb()).map((m) => [String(m.code), m]));
+  const codes = new Set<string>();
+  config.roles.forEach((role) => role.permissions.forEach((p) => codes.add(String(p))));
+  for (const code of codes) {
+    await upsertPermissionCode(conn, code, metaByCode.get(code));
+  }
+  const [permissionRows] = await conn.query<RowDataPacket[]>('SELECT id, code FROM hp_permissions');
+  return new Map(permissionRows.map((row) => [String(row.code), Number(row.id)]));
+};
+
+/**
+ * UPSERT 单个角色并重建其权限关联
+ * @param {PoolConnection} conn - RBAC 写入事务的连接
+ * @param {RoleConfig} role - 待写入的角色
+ * @param {Map<string, number>} permissionIds - 权限码到数字主键的映射
+ * @returns {Promise<void>}
+ * @description 先清空该角色的旧关联，再按映射逐条补回权限
+ */
+const upsertRoleWithPermissions = async (
+  conn: PoolConnection,
+  role: RoleConfig,
+  permissionIds: Map<string, number>,
+): Promise<void> => {
+  await conn.execute(
+    `INSERT INTO hp_roles (role_key, name, description, builtin, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description),
+       builtin = VALUES(builtin), updated_at = VALUES(updated_at)`,
+    [role.id, role.name, role.description, role.builtin ? 1 : 0,
+      normalizeDbDateTime(role.created_at) ?? formatDate(),
+      normalizeDbDateTime(role.updated_at) ?? formatDate()],
+  );
+  const [roleRows] = await conn.query<RowDataPacket[]>('SELECT id FROM hp_roles WHERE role_key = ?', [role.id]);
+  const roleId = Number(roleRows[0].id);
+  await conn.execute('DELETE FROM hp_role_permissions WHERE role_id = ?', [roleId]);
+  for (const code of role.permissions) {
+    const permissionId = permissionIds.get(String(code));
+    if (permissionId !== undefined) {
+      await conn.execute(
+        'INSERT IGNORE INTO hp_role_permissions (role_id, permission_id) VALUES (?, ?)',
+        [roleId, permissionId],
+      );
+    }
+  }
+};
+
+/**
+ * 按配置顺序 UPSERT 全部角色并重建权限关联
+ * @param {PoolConnection} conn - RBAC 写入事务的连接
+ * @param {RbacConfig} config - 完整 RBAC 配置
+ * @param {Map<string, number>} permissionIds - 权限码到数字主键的映射
+ * @returns {Promise<void>}
+ */
+const upsertRolesAndPermissions = async (
+  conn: PoolConnection,
+  config: RbacConfig,
+  permissionIds: Map<string, number>,
+): Promise<void> => {
+  for (const role of config.roles) {
+    await upsertRoleWithPermissions(conn, role, permissionIds);
+  }
+};
+
+/**
+ * 删除已从配置中移除的角色（外键级联清理关联）
+ * @param {PoolConnection} conn - RBAC 写入事务的连接
+ * @param {RbacConfig} config - 完整 RBAC 配置
+ * @returns {Promise<void>}
+ * @description 配置为空时清空整张角色表
+ */
+const removeStaleRoles = async (conn: PoolConnection, config: RbacConfig): Promise<void> => {
+  if (config.roles.length > 0) {
+    const placeholders = config.roles.map(() => '?').join(', ');
+    await conn.execute(
+      `DELETE FROM hp_roles WHERE role_key NOT IN (${placeholders})`,
+      config.roles.map((role) => role.id),
+    );
+  } else {
+    await conn.execute('DELETE FROM hp_roles');
+  }
+};
+
+/**
+ * 用户-角色绑定整体重建（用户不存在时先补一条用户记录）
+ * @param {PoolConnection} conn - RBAC 写入事务的连接
+ * @param {RbacConfig} config - 完整 RBAC 配置
+ * @returns {Promise<void>}
+ * @description 用户与角色均存在时才写入绑定，assigned_at 走时间归一
+ */
+const rebuildUserRoleBindings = async (conn: PoolConnection, config: RbacConfig): Promise<void> => {
+  await conn.execute('DELETE FROM hp_user_roles');
+  for (const binding of config.userRoles) {
+    await conn.execute(
+      'INSERT INTO hp_users (email) VALUES (?) ON DUPLICATE KEY UPDATE email = VALUES(email)',
+      [binding.email],
+    );
+    const [userRows] = await conn.query<RowDataPacket[]>('SELECT id FROM hp_users WHERE email = ?', [binding.email]);
+    const [roleRows] = await conn.query<RowDataPacket[]>('SELECT id FROM hp_roles WHERE role_key = ?', [binding.roleId]);
+    if (userRows.length > 0 && roleRows.length > 0) {
+      await conn.execute(
+        'INSERT IGNORE INTO hp_user_roles (user_id, role_id, assigned_at) VALUES (?, ?, ?)',
+        [Number(userRows[0].id), Number(roleRows[0].id), normalizeDbDateTime(binding.assignedAt) ?? formatDate()],
+      );
+    }
+  }
+};
+
+/**
  * 把 RBAC 配置整体持久化到数据库
  * @param {RbacConfig} config - 完整 RBAC 配置
  * @returns {Promise<void>}
@@ -135,74 +269,16 @@ export const writeRbacConfigToDb = async (config: RbacConfig): Promise<void> => 
     await conn.beginTransaction();
 
     // 1. 补齐角色中引用但权限表里尚不存在的权限码
-    const metaByCode = new Map((await readPermissionMetasFromDb()).map((m) => [String(m.code), m]));
-    const codes = new Set<string>();
-    config.roles.forEach((role) => role.permissions.forEach((p) => codes.add(String(p))));
-    for (const code of codes) {
-      const meta = metaByCode.get(code);
-      await conn.execute(
-        `INSERT INTO hp_permissions (enum_key, code, group_id, group_name, label, description, type, route)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE label = VALUES(label)`,
-        [toEnumKey(code), code, meta?.group_id ?? 'custom', meta?.group_name ?? '自定义',
-          meta?.label ?? code, meta?.description ?? '', meta?.type ?? 'edit', meta?.route ?? null],
-      );
-    }
-    const [permissionRows] = await conn.query<RowDataPacket[]>('SELECT id, code FROM hp_permissions');
-    const permissionIds = new Map(permissionRows.map((row) => [String(row.code), Number(row.id)]));
+    const permissionIds = await ensurePermissionCodes(conn, config);
 
     // 2. 角色 UPSERT + 权限重建
-    for (const role of config.roles) {
-      await conn.execute(
-        `INSERT INTO hp_roles (role_key, name, description, builtin, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description),
-           builtin = VALUES(builtin), updated_at = VALUES(updated_at)`,
-        [role.id, role.name, role.description, role.builtin ? 1 : 0,
-          normalizeDbDateTime(role.created_at) ?? formatDate(),
-          normalizeDbDateTime(role.updated_at) ?? formatDate()],
-      );
-      const [roleRows] = await conn.query<RowDataPacket[]>('SELECT id FROM hp_roles WHERE role_key = ?', [role.id]);
-      const roleId = Number(roleRows[0].id);
-      await conn.execute('DELETE FROM hp_role_permissions WHERE role_id = ?', [roleId]);
-      for (const code of role.permissions) {
-        const permissionId = permissionIds.get(String(code));
-        if (permissionId !== undefined) {
-          await conn.execute(
-            'INSERT IGNORE INTO hp_role_permissions (role_id, permission_id) VALUES (?, ?)',
-            [roleId, permissionId],
-          );
-        }
-      }
-    }
+    await upsertRolesAndPermissions(conn, config, permissionIds);
 
     // 3. 删除已从配置中移除的角色（外键级联清理关联）
-    if (config.roles.length > 0) {
-      const placeholders = config.roles.map(() => '?').join(', ');
-      await conn.execute(
-        `DELETE FROM hp_roles WHERE role_key NOT IN (${placeholders})`,
-        config.roles.map((role) => role.id),
-      );
-    } else {
-      await conn.execute('DELETE FROM hp_roles');
-    }
+    await removeStaleRoles(conn, config);
 
     // 4. 用户-角色绑定整体重建（用户不存在时先补一条用户记录）
-    await conn.execute('DELETE FROM hp_user_roles');
-    for (const binding of config.userRoles) {
-      await conn.execute(
-        'INSERT INTO hp_users (email) VALUES (?) ON DUPLICATE KEY UPDATE email = VALUES(email)',
-        [binding.email],
-      );
-      const [userRows] = await conn.query<RowDataPacket[]>('SELECT id FROM hp_users WHERE email = ?', [binding.email]);
-      const [roleRows] = await conn.query<RowDataPacket[]>('SELECT id FROM hp_roles WHERE role_key = ?', [binding.roleId]);
-      if (userRows.length > 0 && roleRows.length > 0) {
-        await conn.execute(
-          'INSERT IGNORE INTO hp_user_roles (user_id, role_id, assigned_at) VALUES (?, ?, ?)',
-          [Number(userRows[0].id), Number(roleRows[0].id), normalizeDbDateTime(binding.assignedAt) ?? formatDate()],
-        );
-      }
-    }
+    await rebuildUserRoleBindings(conn, config);
 
     // 5. 坐席按客服角色对账：与角色绑定同事务，避免席位仍指向已不是客服的账号
     await syncSupportSeatsByRole(conn, config);

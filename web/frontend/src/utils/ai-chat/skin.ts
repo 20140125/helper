@@ -19,6 +19,61 @@ const SAFE_BACKGROUND_URL = /^(?:data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-
 const UNSAFE_CSS_PATTERN = /[<>{};"']|javascript:|url\s*\(/i;
 
 /**
+ * 判断预设 CSS 值是否为安全字符串
+ * @param {unknown} value - 待校验的字段值
+ * @returns {boolean} 是字符串且不含危险片段时返回 true
+ * @description 预设值最终进入 style 与 CSS 变量，非字符串或含危险片段一律丢弃
+ */
+const isSafeCssValue = (value: unknown): value is string =>
+  typeof value === 'string' && !UNSAFE_CSS_PATTERN.test(value);
+
+/**
+ * 规范化预设变量字典
+ * @param {unknown} rawVars - 预设的 vars 字段
+ * @returns {Record<string, string>} 键为 --xxx 且值安全的变量字典
+ * @description 非对象或数组一律视作空字典；逐条过滤非法键与危险 CSS 值
+ */
+const normalizeAiChatSkinVars = (rawVars: unknown): Record<string, string> => {
+  const vars: Record<string, string> = {};
+  if (!rawVars || typeof rawVars !== 'object' || Array.isArray(rawVars)) return vars;
+  for (const [key, itemValue] of Object.entries(rawVars as Record<string, unknown>)) {
+    if (!/^--[a-z0-9-]+$/i.test(key)) continue;
+    if (!isSafeCssValue(itemValue)) continue;
+    vars[key] = itemValue;
+  }
+  return vars;
+};
+
+/**
+ * 校验并组装单条皮肤预设
+ * @param {unknown} item - 预设列表中的单条原始数据
+ * @param {number} fallbackSortOrder - 缺少合法排序值时的兜底序号
+ * @returns {AiChatSkinPreset | null} 字段合法时返回预设，否则返回 null
+ * @description ID、双语名称、色块与背景图均须合法；变量字典单独规范化
+ */
+const normalizeAiChatSkinPreset = (
+  item: unknown,
+  fallbackSortOrder: number,
+): AiChatSkinPreset | null => {
+  if (!item || typeof item !== 'object') return null;
+  const value = item as Record<string, unknown>;
+  if (typeof value.skinKey !== 'string' || !/^[a-z0-9_-]{1,32}$/i.test(value.skinKey)) return null;
+  const { labelZh, labelEn, swatch, bgImage } = value;
+  if (typeof labelZh !== 'string' || typeof labelEn !== 'string') return null;
+  if (!isSafeCssValue(swatch) || !isSafeCssValue(bgImage)) return null;
+  return {
+    skinKey: value.skinKey,
+    labelZh,
+    labelEn,
+    swatch,
+    bgImage,
+    vars: normalizeAiChatSkinVars(value.vars),
+    sortOrder: typeof value.sortOrder === 'number' ? value.sortOrder : fallbackSortOrder,
+    enabled: value.enabled !== false,
+  };
+};
+
+/**
  * 规范化服务端返回的预设列表
  * @param {unknown} raw - GET /skin/presets 的 data.presets
  * @returns {AiChatSkinPreset[]} 合法预设；全部非法时返回空数组由 Store 兜底
@@ -28,30 +83,9 @@ export const normalizeAiChatSkinPresets = (raw: unknown): AiChatSkinPreset[] => 
   if (!Array.isArray(raw)) return [];
   const result: AiChatSkinPreset[] = [];
   for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const value = item as Record<string, unknown>;
-    if (typeof value.skinKey !== 'string' || !/^[a-z0-9_-]{1,32}$/i.test(value.skinKey)) continue;
-    if (typeof value.labelZh !== 'string' || typeof value.labelEn !== 'string') continue;
-    if (typeof value.swatch !== 'string' || UNSAFE_CSS_PATTERN.test(value.swatch)) continue;
-    if (typeof value.bgImage !== 'string' || UNSAFE_CSS_PATTERN.test(value.bgImage)) continue;
-    const vars: Record<string, string> = {};
-    if (value.vars && typeof value.vars === 'object' && !Array.isArray(value.vars)) {
-      for (const [key, itemValue] of Object.entries(value.vars as Record<string, unknown>)) {
-        if (!/^--[a-z0-9-]+$/i.test(key)) continue;
-        if (typeof itemValue !== 'string' || UNSAFE_CSS_PATTERN.test(itemValue)) continue;
-        vars[key] = itemValue;
-      }
-    }
-    result.push({
-      skinKey: value.skinKey,
-      labelZh: value.labelZh,
-      labelEn: value.labelEn,
-      swatch: value.swatch,
-      bgImage: value.bgImage,
-      vars,
-      sortOrder: typeof value.sortOrder === 'number' ? value.sortOrder : result.length + 1,
-      enabled: value.enabled !== false,
-    });
+    const preset = normalizeAiChatSkinPreset(item, result.length + 1);
+    if (!preset) continue;
+    result.push(preset);
   }
   return result.sort((a, b) => a.sortOrder - b.sortOrder);
 };

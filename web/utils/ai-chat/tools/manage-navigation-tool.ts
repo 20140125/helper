@@ -136,6 +136,102 @@ const deleteEntry = async (target: NavigationTarget, key: string): Promise<ToolR
 };
 
 /**
+ * 校验动作、目标与稳定标识
+ * @param {string} action - 归一化后的动作
+ * @param {string} target - 归一化后的目标
+ * @param {string} key - 归一化后的稳定标识
+ * @returns {ToolResult | null} 不通过返回错误结果，通过返回 null
+ * @description 顺序与提示同审批通过后的原入口一致：action → target → key。
+ */
+const validateParams = (action: string, target: string, key: string): ToolResult | null => {
+  if (!(ACTIONS as readonly string[]).includes(action)) {
+    return invalid(`未知 action：${action || '空'}（可选 ${ACTIONS.join(' / ')}）`);
+  }
+  if (!(TARGETS as readonly string[]).includes(target)) {
+    return invalid(`未知 target：${target || '空'}（可选 ${TARGETS.join(' / ')}）`);
+  }
+  if (!key) return invalid('key 必填：分组填 group_key，页面填 route_name；清单用 query_pages');
+  return null;
+};
+
+/**
+ * 保存分组：字段白名单 + normalize 校验
+ * @param {Record<string, unknown>} args - 工具入参
+ * @param {NavGroup | NavItem | undefined} current - 库内现有行
+ * @param {string} key - 稳定标识
+ * @returns {Promise<ToolResult | null>} 失败返回错误结果，成功返回 null
+ */
+const saveGroupEntry = async (
+  args: Record<string, unknown>, current: NavGroup | NavItem | undefined, key: string,
+): Promise<ToolResult | null> => {
+  const body = { ...(current ?? {}), ...pick(args, GROUP_FIELDS), groupKey: key };
+  const group = normalizeNavGroup(body);
+  if (!group) return invalid('分组参数不合法：labelKey 必填且 ≤64 字符，groupKey ≤32 字符');
+  await saveNavGroup(group);
+  return null;
+};
+
+/**
+ * 保存页面：字段白名单 + normalize + 引用校验
+ * @param {Record<string, unknown>} args - 工具入参
+ * @param {NavGroup | NavItem | undefined} current - 库内现有行
+ * @param {string} key - 稳定标识
+ * @param {Set<string>} groupKeys - 现有分组标识
+ * @param {Set<string>} permissionCodes - 现有权限码
+ * @returns {Promise<ToolResult | null>} 失败返回错误结果，成功返回 null
+ */
+const saveItemEntry = async (
+  args: Record<string, unknown>, current: NavGroup | NavItem | undefined, key: string,
+  groupKeys: Set<string>, permissionCodes: Set<string>,
+): Promise<ToolResult | null> => {
+  const body = { ...(current ?? {}), ...pick(args, ITEM_FIELDS), routeName: key };
+  const item = normalizeNavItem(body);
+  if (!item) return invalid('页面参数不合法：path 必填且以 / 开头，labelKey 必填且 ≤64 字符');
+  const refError = validateItemRefs(item, args, groupKeys, permissionCodes);
+  if (refError) return refError;
+  await saveNavItem(item);
+  return null;
+};
+
+/**
+ * 审批通过后的写库演算（含原有异常兜底）
+ * @param {Record<string, unknown>} args - 工具入参
+ * @param {NavigationAction} action - 动作
+ * @param {NavigationTarget} target - 目标
+ * @param {string} key - 稳定标识
+ * @returns {Promise<ToolResult>} 工具结果
+ * @description 读导航与权限元数据后判定存在性，再按目标分派到删除 / 保存分组 / 保存页面。
+ */
+const execute = async (
+  args: Record<string, unknown>, action: NavigationAction, target: NavigationTarget, key: string,
+): Promise<ToolResult> => {
+  try {
+    const [{ groups, items }, metas] = await Promise.all([listNavigation(), readPermissionMetas()]);
+    const groupKeys = new Set(groups.map((g) => g.groupKey));
+    const permissionCodes = new Set(metas.map((m) => m.code));
+    if (action === 'delete') return deleteEntry(target, key);
+
+    const exists = target === 'group'
+      ? groups.some((g) => g.groupKey === key)
+      : items.some((i) => i.routeName === key);
+    if (action === 'create' && exists) return invalid(`标识已存在：${key}（修改请用 action=update）`);
+    if (action === 'update' && !exists) return invalid(`标识不存在：${key}（新增请用 action=create）`);
+
+    // update 以现有行打底，只覆盖显式传入的白名单字段；create 只给白名单字段
+    const current: NavGroup | NavItem | undefined = target === 'group'
+      ? groups.find((g) => g.groupKey === key)
+      : items.find((i) => i.routeName === key);
+    const writeError = target === 'group'
+      ? await saveGroupEntry(args, current, key)
+      : await saveItemEntry(args, current, key, groupKeys, permissionCodes);
+    if (writeError) return writeError;
+    return success(action, target, key);
+  } catch (err) {
+    return invalid(`写入导航数据失败：${(err as Error).message}`);
+  }
+};
+
+/**
  * manage_navigation 工具实现（导航分组 / 页面入口增删改）
  * @description 与「导航数据管理」页同源：复用 normalizeNavGroup / normalizeNavItem 做字段白名单与长度钳制，
  *   update 以库内现有行合并传入字段，避免漏传把其它列清零；属 MUTATION_TOOLS，严格模式自动建审批单。
@@ -148,48 +244,9 @@ export const manageNavigationTool: ToolImplementation = {
     const action = text(args.action);
     const target = text(args.target);
     const key = text(args.key);
-    if (!(ACTIONS as readonly string[]).includes(action)) {
-      return invalid(`未知 action：${action || '空'}（可选 ${ACTIONS.join(' / ')}）`);
-    }
-    if (!(TARGETS as readonly string[]).includes(target)) {
-      return invalid(`未知 target：${target || '空'}（可选 ${TARGETS.join(' / ')}）`);
-    }
-    if (!key) return invalid('key 必填：分组填 group_key，页面填 route_name；清单用 query_pages');
+    const paramError = validateParams(action, target, key);
+    if (paramError) return paramError;
 
-    try {
-      const [{ groups, items }, metas] = await Promise.all([listNavigation(), readPermissionMetas()]);
-      const groupKeys = new Set(groups.map((g) => g.groupKey));
-      const permissionCodes = new Set(metas.map((m) => m.code));
-      const navAction = action as NavigationAction;
-      const navTarget = target as NavigationTarget;
-      if (navAction === 'delete') return deleteEntry(navTarget, key);
-
-      const exists = navTarget === 'group'
-        ? groups.some((g) => g.groupKey === key)
-        : items.some((i) => i.routeName === key);
-      if (navAction === 'create' && exists) return invalid(`标识已存在：${key}（修改请用 action=update）`);
-      if (navAction === 'update' && !exists) return invalid(`标识不存在：${key}（新增请用 action=create）`);
-
-      // update 以现有行打底，只覆盖显式传入的白名单字段；create 只给白名单字段
-      const current: NavGroup | NavItem | undefined = navTarget === 'group'
-        ? groups.find((g) => g.groupKey === key)
-        : items.find((i) => i.routeName === key);
-      if (navTarget === 'group') {
-        const body = { ...(current ?? {}), ...pick(args, GROUP_FIELDS), groupKey: key };
-        const group = normalizeNavGroup(body);
-        if (!group) return invalid('分组参数不合法：labelKey 必填且 ≤64 字符，groupKey ≤32 字符');
-        await saveNavGroup(group);
-      } else {
-        const body = { ...(current ?? {}), ...pick(args, ITEM_FIELDS), routeName: key };
-        const item = normalizeNavItem(body);
-        if (!item) return invalid('页面参数不合法：path 必填且以 / 开头，labelKey 必填且 ≤64 字符');
-        const refError = validateItemRefs(item, args, groupKeys, permissionCodes);
-        if (refError) return refError;
-        await saveNavItem(item);
-      }
-      return success(navAction, navTarget, key);
-    } catch (err) {
-      return invalid(`写入导航数据失败：${(err as Error).message}`);
-    }
+    return execute(args, action as NavigationAction, target as NavigationTarget, key);
   },
 };

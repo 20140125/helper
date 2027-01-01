@@ -397,6 +397,222 @@ const buildMinimalArgs = (
 };
 
 /**
+ * 作废本轮新建且仍待审批的审批单
+ * @param {ToolContext} context - 上下文（内登记本轮新建的单）
+ * @returns {Promise<void>} 无返回值
+ * @description 回复未成功送达（限流/异常/中止）时调用，避免用户看不到回复却反复重试堆重复单
+ */
+const discardPendingApprovals = async (context: ToolContext): Promise<void> => {
+  if (context.createdApprovalIds && context.createdApprovalIds.length > 0) {
+    await cancelPendingApprovals(
+      context.createdApprovalIds,
+      '本轮 AI 回复未成功送达（限流/异常/中止），审批单已自动作废，请重新发起',
+    );
+    context.createdApprovalIds = [];
+  }
+};
+
+/**
+ * 构造审批阶段的执行结果（工具未真正 invoke）
+ * @param {ChatToolCall} tc - 对应的 tool_call
+ * @param {string} hint - 回给模型的提示文本
+ * @param {Record<string, unknown>} payload - 写回 LLM 的 JSON 数据
+ * @returns {ToolExecOutcome} 含内容、Trace 与结果事件的执行结果
+ */
+const buildApprovalOutcome = (
+  tc: ChatToolCall,
+  hint: string,
+  payload: Record<string, unknown>,
+): ToolExecOutcome => ({
+  tc,
+  content: wrapToolResult(tc.function.name, JSON.stringify(payload)),
+  trace: buildToolCallTrace(tc, { ok: true, duration_ms: 0, result: hint }),
+  events: [{
+    type: 'tool_call_result',
+    tool_call_id: tc.id,
+    name: tc.function.name,
+    ok: true,
+    data: hint,
+    duration_ms: 0,
+  }],
+});
+
+/**
+ * 清洗审批参数：去掉一次性预览凭证
+ * @param {string} name - 工具名
+ * @param {Record<string, unknown>} args - 原始参数
+ * @returns {Record<string, unknown>} 可落审批单的业务参数
+ * @description preview_token 是一次性短时效凭证，审批可能隔很久才发生，
+ *   带着它执行会因过期而失败；预览一致性在用户确认那一刻已经校验过。
+ */
+const buildApprovalArgs = (name: string, args: Record<string, unknown>): Record<string, unknown> => {
+  const approvalArgs = { ...args };
+  if (name === 'create_rule') {
+    delete approvalArgs.preview;
+    delete approvalArgs.preview_token;
+  }
+  return approvalArgs;
+};
+
+/**
+ * 严格模式下为增删改工具建审批单（或复用同内容的待审批单）
+ * @param {ChatToolCall} tc - 待执行的 tool_call
+ * @param {Record<string, unknown>} parsedArgs - 已解析参数
+ * @param {ToolContext} context - 上下文
+ * @returns {Promise<ToolExecOutcome>} 审批单创建/复用结果
+ * @description 审批通过后走 executeApproval → tool.invoke，不经过本函数，因此不会二次建单
+ */
+const runApprovalFlow = async (
+  tc: ChatToolCall,
+  parsedArgs: Record<string, unknown>,
+  context: ToolContext,
+): Promise<ToolExecOutcome> => {
+  const approvalArgs = buildApprovalArgs(tc.function.name, parsedArgs);
+  // 防重：同工具 + 同参数的待审批单已存在时直接复用（用户没看到回复就重试是重复单的主要来源）
+  const argsJson = JSON.stringify(approvalArgs);
+  const duplicate = (await listApprovals()).find(
+    (a) => a.status === 'pending' && a.tool === tc.function.name && JSON.stringify(a.args ?? {}) === argsJson,
+  );
+  if (duplicate) {
+    const dupHint = `已有同内容的待审批单 ${duplicate.id}，未重复创建，等它被审批即可`;
+    return buildApprovalOutcome(tc, dupHint, {
+      ok: true,
+      approval_id: duplicate.id,
+      status: duplicate.status,
+      duplicate: true,
+      hint: dupHint,
+    });
+  }
+
+  const rawReason = typeof parsedArgs.reason === 'string' ? parsedArgs.reason.trim() : '';
+  const approval = await createApproval({
+    user: context.userEmail,
+    conversationId: context.conversationId ?? '',
+    tool: tc.function.name,
+    args: approvalArgs,
+    reason: rawReason || `严格模式：${tc.function.name} 需人工审批`,
+  });
+  // 登记到本轮上下文：若本轮 LLM 回复失败（限流/中止），失败出口会把这些单统一作废
+  context.createdApprovalIds?.push(approval.id);
+  const hint = `已创建审批单 ${approval.id}，需超级管理员在 Web「AI 审批」页通过后才会执行`;
+  return buildApprovalOutcome(tc, hint, {
+    ok: true,
+    approval_id: approval.id,
+    status: approval.status,
+    hint,
+  });
+};
+
+/**
+ * 调用工具并在只读工具失败时做一次「只保留必填参数」的降级重试
+ * @param {ToolImpl} tool - 工具实现
+ * @param {ChatToolCall} tc - 对应的 tool_call
+ * @param {Record<string, unknown>} parsedArgs - 已解析参数
+ * @param {ToolContext} context - 上下文
+ * @returns {Promise<{ result: ToolResult; retried: boolean }>} 最终结果与是否降级重试过
+ * @description 副作用工具（发消息/跑脚本/启停服务）与联网搜索不重试——重复推送和重复计费都不可接受
+ */
+const invokeWithFallback = async (
+  tool: ToolImpl,
+  tc: ChatToolCall,
+  parsedArgs: Record<string, unknown>,
+  context: ToolContext,
+): Promise<{ result: ToolResult; retried: boolean }> => {
+  let result: ToolResult = await tool.invoke(parsedArgs, context);
+  let retried = false;
+  // 降级重试：仅只读工具，且原始参数里确实带了可选参数时才值得再试一次
+  if (!result.ok && !NO_RETRY_TOOLS.has(tc.function.name)) {
+    const minimal = buildMinimalArgs(tool, parsedArgs);
+    if (minimal) {
+      retried = true;
+      const retry = await tool.invoke(minimal, context);
+      if (retry.ok) {
+        result = {
+          ...retry,
+          summary: `${retry.summary ?? ''}（已降级重试：仅保留必填参数）`.trim(),
+        };
+      }
+    }
+  }
+  return { result, retried };
+};
+
+/**
+ * 构造工具返回（含 ok=false 的业务失败）的执行结果
+ * @param {ChatToolCall} tc - 对应的 tool_call
+ * @param {AgentEvent[]} events - 待转发事件数组（就地追加结果事件）
+ * @param {number} started - 本次调用开始时间戳
+ * @param {ToolResult} result - 工具返回结果
+ * @param {boolean} retried - 是否降级重试过
+ * @returns {ToolExecOutcome} 含写回内容、Trace 与事件的执行结果
+ */
+const buildInvokeOutcome = (
+  tc: ChatToolCall,
+  events: AgentEvent[],
+  started: number,
+  result: ToolResult,
+  retried: boolean,
+): ToolExecOutcome => {
+  // 工具返回是不可信输入：清洗注入句式后统一包裹边界，防止数据通道劫持模型
+  const injectionHits = detectInjection(typeof result.data === 'string' ? result.data : JSON.stringify(result.data ?? ''));
+  if (injectionHits.length > 0) {
+    console.warn(`[ai-guard] 工具 ${tc.function.name} 返回疑似提示注入：${injectionHits.join('、')}`);
+  }
+  const duration = Date.now() - started;
+  events.push({
+    type: 'tool_call_result',
+    tool_call_id: tc.id,
+    name: tc.function.name,
+    ok: result.ok,
+    data: result.data,
+    summary: result.summary,
+    duration_ms: duration,
+  });
+  return {
+    tc,
+    content: wrapToolResult(tc.function.name, JSON.stringify({ ok: result.ok, data: result.data, summary: result.summary })),
+    trace: buildToolCallTrace(tc, {
+      ok: result.ok,
+      duration_ms: duration,
+      result: result.summary ?? result.data,
+      error: result.ok ? '' : clipTraceText(result.summary ?? result.data),
+      retried,
+    }),
+    events,
+  };
+};
+
+/**
+ * 构造工具抛异常时的执行结果
+ * @param {ChatToolCall} tc - 对应的 tool_call
+ * @param {AgentEvent[]} events - 待转发事件数组（就地追加结果事件）
+ * @param {number} duration - 已耗时（毫秒）
+ * @param {string} errMsg - 异常信息
+ * @returns {ToolExecOutcome} 错误转为 ok=false 的执行结果
+ */
+const buildErrorOutcome = (
+  tc: ChatToolCall,
+  events: AgentEvent[],
+  duration: number,
+  errMsg: string,
+): ToolExecOutcome => {
+  events.push({
+    type: 'tool_call_result',
+    tool_call_id: tc.id,
+    name: tc.function.name,
+    ok: false,
+    data: errMsg,
+    duration_ms: duration,
+  });
+  return {
+    tc,
+    content: wrapToolResult(tc.function.name, JSON.stringify({ ok: false, error: errMsg })),
+    trace: buildToolCallTrace(tc, { ok: false, duration_ms: duration, error: errMsg, result: errMsg }),
+    events,
+  };
+};
+
+/**
  * 执行单个 tool_call（非生成器版本，便于并发）
  * @param {ChatToolCall} tc - 待执行的 tool_call
  * @param {ToolContext} context - 上下文
@@ -435,134 +651,15 @@ const executeToolCallOnce = async (
 
   // 严格模式：增删改类工具不当场执行，先建审批单等超级管理员拍板。
   // 推送/跑脚本/启停服务属于「动作」，不占用审批队列，仍受 consent 与权限码约束。
-  // 审批通过后走 executeApproval → tool.invoke，不经过本函数，因此不会二次建单。
   if (isStrictSideEffects() && MUTATION_TOOLS.includes(tc.function.name) && !isRulePreview) {
-    // 审批单只留业务字段：preview_token 是一次性短时效凭证，审批可能隔很久才发生，
-    // 带着它执行会因过期而失败；预览一致性在用户确认那一刻已经校验过。
-    const approvalArgs = { ...parsedArgs };
-    if (tc.function.name === 'create_rule') {
-      delete approvalArgs.preview;
-      delete approvalArgs.preview_token;
-    }
-    // 防重：同工具 + 同参数的待审批单已存在时直接复用（用户没看到回复就重试是重复单的主要来源）
-    const argsJson = JSON.stringify(approvalArgs);
-    const duplicate = (await listApprovals()).find(
-      (a) => a.status === 'pending' && a.tool === tc.function.name && JSON.stringify(a.args ?? {}) === argsJson,
-    );
-    if (duplicate) {
-      const dupHint = `已有同内容的待审批单 ${duplicate.id}，未重复创建，等它被审批即可`;
-      return {
-        tc,
-        content: wrapToolResult(
-          tc.function.name,
-          JSON.stringify({ ok: true, approval_id: duplicate.id, status: duplicate.status, duplicate: true, hint: dupHint }),
-        ),
-        trace: buildToolCallTrace(tc, { ok: true, duration_ms: 0, result: dupHint }),
-        events: [
-          {
-            type: 'tool_call_result',
-            tool_call_id: tc.id,
-            name: tc.function.name,
-            ok: true,
-            data: dupHint,
-            duration_ms: 0,
-          },
-        ],
-      };
-    }
-
-    const rawReason = typeof parsedArgs.reason === 'string' ? parsedArgs.reason.trim() : '';
-    const approval = await createApproval({
-      user: context.userEmail,
-      conversationId: context.conversationId ?? '',
-      tool: tc.function.name,
-      args: approvalArgs,
-      reason: rawReason || `严格模式：${tc.function.name} 需人工审批`,
-    });
-    // 登记到本轮上下文：若本轮 LLM 回复失败（限流/中止），失败出口会把这些单统一作废
-    context.createdApprovalIds?.push(approval.id);
-    const hint = `已创建审批单 ${approval.id}，需超级管理员在 Web「AI 审批」页通过后才会执行`;
-    return {
-      tc,
-      content: wrapToolResult(
-        tc.function.name,
-        JSON.stringify({ ok: true, approval_id: approval.id, status: approval.status, hint }),
-      ),
-      trace: buildToolCallTrace(tc, { ok: true, duration_ms: 0, result: hint }),
-      events: [
-        {
-          type: 'tool_call_result',
-          tool_call_id: tc.id,
-          name: tc.function.name,
-          ok: true,
-          data: hint,
-          duration_ms: 0,
-        },
-      ],
-    };
+    return runApprovalFlow(tc, parsedArgs, context);
   }
 
   try {
-    let result: ToolResult = await tool!.invoke(parsedArgs, context);
-    let retried = false;
-    // 降级重试：仅只读工具，且原始参数里确实带了可选参数时才值得再试一次
-    if (!result.ok && !NO_RETRY_TOOLS.has(tc.function.name)) {
-      const minimal = buildMinimalArgs(tool!, parsedArgs);
-      if (minimal) {
-        retried = true;
-        const retry = await tool!.invoke(minimal, context);
-        if (retry.ok) {
-          result = {
-            ...retry,
-            summary: `${retry.summary ?? ''}（已降级重试：仅保留必填参数）`.trim(),
-          };
-        }
-      }
-    }
-    // 工具返回是不可信输入：清洗注入句式后统一包裹边界，防止数据通道劫持模型
-    const injectionHits = detectInjection(typeof result.data === 'string' ? result.data : JSON.stringify(result.data ?? ''));
-    if (injectionHits.length > 0) {
-      console.warn(`[ai-guard] 工具 ${tc.function.name} 返回疑似提示注入：${injectionHits.join('、')}`);
-    }
-    const duration = Date.now() - started;
-    events.push({
-      type: 'tool_call_result',
-      tool_call_id: tc.id,
-      name: tc.function.name,
-      ok: result.ok,
-      data: result.data,
-      summary: result.summary,
-      duration_ms: duration,
-    });
-    return {
-      tc,
-      content: wrapToolResult(tc.function.name, JSON.stringify({ ok: result.ok, data: result.data, summary: result.summary })),
-      trace: buildToolCallTrace(tc, {
-        ok: result.ok,
-        duration_ms: duration,
-        result: result.summary ?? result.data,
-        error: result.ok ? '' : clipTraceText(result.summary ?? result.data),
-        retried,
-      }),
-      events,
-    };
+    const { result, retried } = await invokeWithFallback(tool!, tc, parsedArgs, context);
+    return buildInvokeOutcome(tc, events, started, result, retried);
   } catch (err) {
-    const errMsg = (err as Error).message;
-    const duration = Date.now() - started;
-    events.push({
-      type: 'tool_call_result',
-      tool_call_id: tc.id,
-      name: tc.function.name,
-      ok: false,
-      data: errMsg,
-      duration_ms: duration,
-    });
-    return {
-      tc,
-      content: wrapToolResult(tc.function.name, JSON.stringify({ ok: false, error: errMsg })),
-      trace: buildToolCallTrace(tc, { ok: false, duration_ms: duration, error: errMsg, result: errMsg }),
-      events,
-    };
+    return buildErrorOutcome(tc, events, Date.now() - started, (err as Error).message);
   }
 };
 
@@ -722,18 +819,60 @@ const finalizeTrace = async (draft: TraceDraft): Promise<AgentRunTrace> => {
   };
 };
 
+/** Agent 循环运行期状态：拆分出的各阶段函数通过它共享并回写进度 */
+interface LoopState {
+  /** 当前对话上下文 */
+  conversationMessages: ChatMessage[];
+  /** 当前轮下发给模型的工具清单；收尾补写时置空，禁止模型再调工具 */
+  currentToolDefs: ReturnType<typeof buildToolDefinitions> | undefined;
+  /** 执行白名单 */
+  allowedTools: Map<string, ToolImpl>;
+  /** 工具名清单（规划/反思用） */
+  toolNames: string[];
+  /** 用户目标 */
+  userGoal: string;
+  /** 规划结果 */
+  plan: AgentPlan | null;
+  /** 是否启用 L3 规划/反思 */
+  planningEnabled: boolean;
+  /** 已进行的反思轮次 */
+  reflectionCount: number;
+  /** 本轮是否调用过工具 */
+  usedTools: boolean;
+  /** 是否已尝试过收尾补写，避免空回答时反复重试 */
+  finalAnswerAttempted: boolean;
+  /** 收尾补写的输出预算（至少 FINAL_ANSWER_MIN_TOKENS） */
+  finalAnswerTokens: number | undefined;
+  /** 循环是否因迭代上限停在「最后一轮仍在调工具」（用于给出可见提示） */
+  lastRoundHadToolCalls: boolean;
+  /** 最大迭代轮次 */
+  maxIterations: number;
+  /** 多轮累加 usage */
+  aggregatedUsage: UsageInfo | undefined;
+  /** 最后一条 assistant 消息（收尾挂 usage） */
+  lastAssistantMessage: ChatMessage | undefined;
+}
+
+/** 单轮迭代结束后主循环的推进指令 */
+type IterationDisposition = 'return' | 'continue' | 'break' | 'next';
+
+/** 单轮 LLM 输出与本轮明细的准备结果 */
+interface PreparedIteration {
+  /** 单轮 LLM 累积结果 */
+  streamResult: IterationStreamResult;
+  /** 本轮 Trace 明细（工具调用后回填） */
+  iterationTrace: IterationTrace;
+  /** 解析出的 tool_calls */
+  toolCalls: ChatToolCall[];
+}
+
 /**
- * 运行 Agent 多轮循环（本体）
+ * 创建循环运行期状态，并把本轮需要的字段注入上下文
  * @param {RunAgentLoopInput} input - 输入
- * @param {TraceDraft} draft - Trace 草稿（边跑边写入）
- * @returns {AsyncGenerator<AgentEvent>} 事件流生成器
- * @description 每次迭代：调用 LLM → 解析增量 → 若有 tool_calls 则执行工具并把结果作为 tool 消息追加 → 继续下一轮，直到 finish_reason 不是 tool_calls 或达到上限
+ * @returns {LoopState} 初始状态
  */
-async function* runLoopBody(
-  input: RunAgentLoopInput,
-  draft: TraceDraft,
-): AsyncGenerator<AgentEvent> {
-  const { context, tools, enableTools, signal, model } = input;
+const createLoopState = (input: RunAgentLoopInput): LoopState => {
+  const { context, tools, enableTools } = input;
   const conversationMessages: ChatMessage[] = [...input.messages];
   const toolDefs = enableTools && tools.length > 0 ? buildToolDefinitions(tools) : undefined;
   // 下发给模型的清单同时也是执行白名单，裁剪不只是「少给几个 schema」
@@ -744,224 +883,379 @@ async function* runLoopBody(
   context.createdApprovalIds ??= [];
   // 会话 ID 注入上下文：建审批单时带上，审批出结果后据此把结果回写到本条对话
   context.conversationId ??= input.conversationId ?? '';
-  const discardPendingApprovals = async () => {
-    if (context.createdApprovalIds && context.createdApprovalIds.length > 0) {
-      await cancelPendingApprovals(
-        context.createdApprovalIds,
-        '本轮 AI 回复未成功送达（限流/异常/中止），审批单已自动作废，请重新发起',
-      );
-      context.createdApprovalIds = [];
-    }
-  };
-
-  // 多轮工具调用累加 usage：循环结束（或 break 退出）时把累计值写到最后一条 assistant 消息上，随 final_messages 落盘
-  let aggregatedUsage: UsageInfo | undefined;
-  let lastAssistantMessage: ChatMessage | undefined;
 
   // ── L3 前置：规划 ──
   // 仅「开了工具 + 工具非空」时才规划；纯对话场景规划没有意义，白白多一次 LLM 调用。
   const planningEnabled = (input.enablePlanning ?? false) && enableTools && tools.length > 0;
-  const toolNames = tools.map((t) => t.name);
-  const userGoal = lastUserText(conversationMessages);
-  let plan: AgentPlan | null = null;
-  let reflectionCount = 0;
-  let usedTools = false;
+  return {
+    conversationMessages,
+    currentToolDefs: toolDefs,
+    allowedTools,
+    toolNames: tools.map((t) => t.name),
+    userGoal: lastUserText(conversationMessages),
+    plan: null,
+    planningEnabled,
+    reflectionCount: 0,
+    usedTools: false,
+    finalAnswerAttempted: false,
+    finalAnswerTokens: undefined,
+    lastRoundHadToolCalls: false,
+    maxIterations: input.maxIterations ?? MAX_AGENT_LOOP_ITERATIONS,
+    aggregatedUsage: undefined,
+    lastAssistantMessage: undefined,
+  };
+};
 
-  if (planningEnabled) {
-    plan = await generatePlan(userGoal, toolNames, model, signal);
-    if (plan) {
-      yield {
-        type: 'plan_start',
-        goal: plan.goal,
-        steps: plan.steps.map((s) => ({ id: s.id, title: s.title, tool: s.tool })),
-      };
-      conversationMessages.push(formatPlanAsMessage(plan));
-    }
+/**
+ * L3 前置：生成计划并产出 plan_start 事件
+ * @param {RunAgentLoopInput} input - 输入
+ * @param {LoopState} state - 运行期状态（就地回写 plan）
+ * @returns {AsyncGenerator<AgentEvent>} 事件流
+ */
+async function* runPlanningPhase(input: RunAgentLoopInput, state: LoopState): AsyncGenerator<AgentEvent> {
+  if (!state.planningEnabled) return;
+  const plan = await generatePlan(state.userGoal, state.toolNames, input.model, input.signal);
+  if (!plan) return;
+  state.plan = plan;
+  yield {
+    type: 'plan_start',
+    goal: plan.goal,
+    steps: plan.steps.map((s) => ({ id: s.id, title: s.title, tool: s.tool })),
+  };
+  state.conversationMessages.push(formatPlanAsMessage(plan));
+}
+
+/**
+ * 累加本轮 usage 到 Trace 与汇总值
+ * @param {TraceDraft} draft - Trace 草稿
+ * @param {LoopState} state - 运行期状态（就地累加）
+ * @param {number} iteration - 当前迭代序号
+ * @param {UsageInfo | undefined} usage - 本轮 usage（缺失时不产出事件）
+ * @returns {AsyncGenerator<AgentEvent>} usage 事件
+ * @description 多轮工具调用累加 usage：循环结束（或 break 退出）时把累计值写到最后一条 assistant 消息上，随 final_messages 落盘
+ */
+async function* recordIterationUsage(
+  draft: TraceDraft,
+  state: LoopState,
+  iteration: number,
+  usage: UsageInfo | undefined,
+): AsyncGenerator<AgentEvent> {
+  if (!usage) return;
+  yield { type: 'iteration_usage', iteration, usage };
+  state.aggregatedUsage = {
+    prompt_tokens: (state.aggregatedUsage?.prompt_tokens ?? 0) + (usage.prompt_tokens ?? 0),
+    completion_tokens: (state.aggregatedUsage?.completion_tokens ?? 0) + (usage.completion_tokens ?? 0),
+    total_tokens: (state.aggregatedUsage?.total_tokens ?? 0) + (usage.total_tokens ?? 0),
+  };
+  draft.promptTokens += usage.prompt_tokens ?? 0;
+  draft.completionTokens += usage.completion_tokens ?? 0;
+}
+
+/**
+ * 跑完单轮 LLM 并准备本轮 Trace 明细
+ * @param {RunAgentLoopInput} input - 输入
+ * @param {TraceDraft} draft - Trace 草稿
+ * @param {LoopState} state - 运行期状态
+ * @param {number} iteration - 当前迭代序号
+ * @returns {AsyncGenerator<AgentEvent, PreparedIteration | null>} 准备结果；中止/上游失败时返回 null
+ */
+async function* prepareIteration(
+  input: RunAgentLoopInput,
+  draft: TraceDraft,
+  state: LoopState,
+  iteration: number,
+): AsyncGenerator<AgentEvent, PreparedIteration | null> {
+  if (input.signal?.aborted) {
+    draft.error = '会话已被终止';
+    yield { type: 'error', message: draft.error };
+    await discardPendingApprovals(input.context);
+    return null;
+  }
+  draft.iterations += 1;
+  state.lastRoundHadToolCalls = false;
+
+  const streamResult = yield* streamOneIteration(
+    state.conversationMessages, state.currentToolDefs, input.signal, input.model, state.finalAnswerTokens,
+  );
+  if (!streamResult) {
+    // 客户端 abort 或上游错误，事件已 yield，直接结束。
+    // 本轮已建的审批单一并作废：用户没看到任何回复，留着只会诱导重复申请。
+    await discardPendingApprovals(input.context);
+    return null;
   }
 
-  const maxIterations = input.maxIterations ?? MAX_AGENT_LOOP_ITERATIONS;
-  /** 当前轮下发给模型的工具清单；收尾补写时置空，禁止模型再调工具 */
-  let currentToolDefs = toolDefs;
-  /** 是否已尝试过收尾补写，避免空回答时反复重试 */
-  let finalAnswerAttempted = false;
-  /** 收尾补写的输出预算（至少 FINAL_ANSWER_MIN_TOKENS） */
-  let finalAnswerTokens: number | undefined;
-  /** 循环是否因迭代上限停在「最后一轮仍在调工具」（用于给出可见提示） */
-  let lastRoundHadToolCalls = false;
-  for (let iteration = 0; iteration < maxIterations; iteration += 1) {
-    if (signal?.aborted) {
-      draft.error = '会话已被终止';
-      yield { type: 'error', message: draft.error };
-      await discardPendingApprovals();
-      return;
-    }
-    draft.iterations += 1;
-    lastRoundHadToolCalls = false;
+  yield { type: 'iteration_end', iteration, finish_reason: streamResult.finishReason || 'stop' };
+  yield* recordIterationUsage(draft, state, iteration, streamResult.usage);
+  // 本轮明细（usage 缺失时补零，保证 steps 与 iterations 一一对应）
+  const iterationTrace: IterationTrace = {
+    iteration,
+    usage: {
+      prompt_tokens: streamResult.usage?.prompt_tokens ?? 0,
+      completion_tokens: streamResult.usage?.completion_tokens ?? 0,
+      total_tokens: streamResult.usage?.total_tokens ?? 0,
+    },
+    tool_calls: [],
+  };
+  draft.steps.push(iterationTrace);
+  return {
+    streamResult,
+    iterationTrace,
+    toolCalls: buildToolCalls(streamResult.partialToolCalls),
+  };
+}
 
-    const streamResult = yield* streamOneIteration(
-      conversationMessages, currentToolDefs, signal, model, finalAnswerTokens,
-    );
-    if (!streamResult) {
-      // 客户端 abort 或上游错误，事件已 yield，直接结束。
-      // 本轮已建的审批单一并作废：用户没看到任何回复，留着只会诱导重复申请。
-      await discardPendingApprovals();
-      return;
-    }
-
-    yield { type: 'iteration_end', iteration, finish_reason: streamResult.finishReason || 'stop' };
-    if (streamResult.usage) {
-      yield { type: 'iteration_usage', iteration, usage: streamResult.usage };
-      aggregatedUsage = {
-        prompt_tokens: (aggregatedUsage?.prompt_tokens ?? 0) + (streamResult.usage.prompt_tokens ?? 0),
-        completion_tokens: (aggregatedUsage?.completion_tokens ?? 0) + (streamResult.usage.completion_tokens ?? 0),
-        total_tokens: (aggregatedUsage?.total_tokens ?? 0) + (streamResult.usage.total_tokens ?? 0),
-      };
-      draft.promptTokens += streamResult.usage.prompt_tokens ?? 0;
-      draft.completionTokens += streamResult.usage.completion_tokens ?? 0;
-    }
-    // 本轮明细（usage 缺失时补零，保证 steps 与 iterations 一一对应）
-    const iterationTrace: IterationTrace = {
-      iteration,
-      usage: {
-        prompt_tokens: streamResult.usage?.prompt_tokens ?? 0,
-        completion_tokens: streamResult.usage?.completion_tokens ?? 0,
-        total_tokens: streamResult.usage?.total_tokens ?? 0,
-      },
-      tool_calls: [],
-    };
-    draft.steps.push(iterationTrace);
-
-    const toolCalls = buildToolCalls(streamResult.partialToolCalls);
-    // 思考型模型把输出预算全部用在 reasoning 上（finish_reason=length），或反复调工具却不写结论：
-    // 不落盘空 assistant 消息，禁用工具 + 放大预算，补一次「只输出结论」的调用。
-    // iteration + 1 < maxIterations 保证补写真的能跑到下一轮。
-    if (
-      toolCalls.length === 0
-      && !streamResult.assistantContent.trim()
-      && !finalAnswerAttempted
-      && iteration + 1 < maxIterations
-      && !signal?.aborted
-    ) {
-      finalAnswerAttempted = true;
-      currentToolDefs = undefined;
-      finalAnswerTokens = Math.max((await getLlmConfigForModel(model)).maxTokens, FINAL_ANSWER_MIN_TOKENS);
-      conversationMessages.push({
-        role: 'system',
-        content: FINAL_ANSWER_HINT,
-        created_at: Date.now(),
-      });
-      yield { type: 'notice', message: '本轮模型未输出结论，正在基于已有结果补写回答…' };
-      continue;
-    }
-    const assistantMessage: ChatMessage = {
-      role: 'assistant',
-      content: streamResult.assistantContent,
+/**
+ * 空回答时尝试收尾补写：禁用工具 + 放大预算，补一次「只输出结论」的调用
+ * @param {RunAgentLoopInput} input - 输入
+ * @param {LoopState} state - 运行期状态（就地回写标志与预算）
+ * @param {IterationStreamResult} streamResult - 单轮 LLM 累积结果
+ * @param {ChatToolCall[]} toolCalls - 本轮 tool_calls
+ * @param {number} iteration - 当前迭代序号
+ * @returns {AsyncGenerator<AgentEvent, boolean>} 是否触发补写（触发时主循环 continue）
+ * @description 思考型模型把输出预算全部用在 reasoning 上（finish_reason=length），或反复调工具却不写结论：
+ *   不落盘空 assistant 消息，禁用工具 + 放大预算，补一次「只输出结论」的调用。
+ *   iteration + 1 < maxIterations 保证补写真的能跑到下一轮。
+ */
+async function* tryFinalAnswer(
+  input: RunAgentLoopInput,
+  state: LoopState,
+  streamResult: IterationStreamResult,
+  toolCalls: ChatToolCall[],
+  iteration: number,
+): AsyncGenerator<AgentEvent, boolean> {
+  if (
+    toolCalls.length === 0
+    && !streamResult.assistantContent.trim()
+    && !state.finalAnswerAttempted
+    && iteration + 1 < state.maxIterations
+    && !input.signal?.aborted
+  ) {
+    state.finalAnswerAttempted = true;
+    state.currentToolDefs = undefined;
+    state.finalAnswerTokens = Math.max((await getLlmConfigForModel(input.model)).maxTokens, FINAL_ANSWER_MIN_TOKENS);
+    state.conversationMessages.push({
+      role: 'system',
+      content: FINAL_ANSWER_HINT,
       created_at: Date.now(),
-    };
-    if (toolCalls.length > 0) {
-      assistantMessage.tool_calls = toolCalls;
-    }
-    conversationMessages.push(assistantMessage);
-    lastAssistantMessage = assistantMessage;
+    });
+    yield { type: 'notice', message: '本轮模型未输出结论，正在基于已有结果补写回答…' };
+    return true;
+  }
+  return false;
+}
 
-    if (toolCalls.length === 0 || !enableTools) {
-      // 补写后仍没有正文：给出可见的错误状态，不再静默发 done 让用户只看到工具卡片
-      if (!streamResult.assistantContent.trim()) {
-        draft.error = '模型未输出正文（输出预算可能已被思考耗尽）';
-        yield { type: 'error', message: '模型本轮只完成了思考或工具调用，未生成回答。可调大模型的 max_tokens，或点击「重新回答」重试。' };
-        break;
-      }
-      // ── L3 收尾：自我反思 ──
-      // 模型已经给出「最终回答」但还没返回给用户，先让质检员判一次分：
-      // 判定未完成时把缺口注入上下文并 continue（受 MAX_REFLECTION_ROUNDS 与迭代上限双重约束）。
-      let needRetry = false;
-      // 只有「本轮本该用工具」才反思：纯闲聊 / 规划器判定无需工具时直接收尾，
-      // 否则每句「你好」都要多花一次反思调用，纯粹烧 token。
-      const worthReflecting = usedTools || Boolean(plan && plan.steps.length > 0);
-      if (
-        planningEnabled
-        && worthReflecting
-        && reflectionCount < MAX_REFLECTION_ROUNDS
-        && iteration + 1 < MAX_AGENT_LOOP_ITERATIONS
-        && !signal?.aborted
-      ) {
-        reflectionCount += 1;
-        draft.reflections = reflectionCount;
-        const reflection: AgentReflection | null = await runReflection(
-          userGoal,
-          lastAssistantText(conversationMessages),
-          toolNames,
-          reflectionCount,
-          model,
-          signal,
-        );
-        if (reflection) {
-          yield {
-            type: 'reflection',
-            round: reflection.round,
-            complete: reflection.complete,
-            missing: reflection.missing,
-            hint: reflection.hint,
-          };
-          if (!reflection.complete && reflection.hint) {
-            conversationMessages.push(formatReflectionAsMessage(reflection));
-            needRetry = true;
-          }
-        }
-      }
-      if (needRetry) {
-        // 下一轮会重写整份回答，已吐出的正文作废：不通知消费方清空，
-        // 最终文本就会变成「第一轮 + 第二轮」拼接的重复内容
-        yield { type: 'content_reset' };
-        continue;
-      }
-      break;
-    }
-
-    usedTools = true;
-    lastRoundHadToolCalls = true;
-    // 只读工具并发、副作用工具串行；事件在内部按序 yield，UI 表现与串行一致
-    const outcomes = yield* runToolCalls(toolCalls, context, allowedTools);
-    for (const outcome of outcomes) {
-      conversationMessages.push({
-        role: 'tool',
-        content: outcome.content,
-        tool_call_id: outcome.tc.id,
-        name: outcome.tc.function.name,
-        created_at: Date.now(),
-      });
-      iterationTrace.tool_calls.push(outcome.trace);
-      draft.toolCalls += 1;
-      if (!outcome.trace.ok) draft.toolFailures += 1;
-      // 计划推进：把刚执行完的工具结果映射到计划步骤上，失败也如实标记
-      if (plan) {
-        const step = advancePlanStep(plan, outcome.tc.function.name, outcome.trace.ok);
-        if (step) {
-          yield { type: 'plan_step', step_id: step.id, title: step.title, status: step.status };
-        }
+/**
+ * L3 收尾：自我反思，判定未完成时把缺口注入上下文
+ * @param {RunAgentLoopInput} input - 输入
+ * @param {TraceDraft} draft - Trace 草稿
+ * @param {LoopState} state - 运行期状态
+ * @param {number} iteration - 当前迭代序号
+ * @returns {AsyncGenerator<AgentEvent, boolean>} 是否需要重写整份回答
+ * @description 模型已经给出「最终回答」但还没返回给用户，先让质检员判一次分：
+ *   判定未完成时把缺口注入上下文并 continue（受 MAX_REFLECTION_ROUNDS 与迭代上限双重约束）。
+ *   只有「本轮本该用工具」才反思：纯闲聊 / 规划器判定无需工具时直接收尾，
+ *   否则每句「你好」都要多花一次反思调用，纯粹烧 token。
+ */
+async function* runReflectionPhase(
+  input: RunAgentLoopInput,
+  draft: TraceDraft,
+  state: LoopState,
+  iteration: number,
+): AsyncGenerator<AgentEvent, boolean> {
+  const worthReflecting = state.usedTools || Boolean(state.plan && state.plan.steps.length > 0);
+  if (
+    state.planningEnabled
+    && worthReflecting
+    && state.reflectionCount < MAX_REFLECTION_ROUNDS
+    && iteration + 1 < MAX_AGENT_LOOP_ITERATIONS
+    && !input.signal?.aborted
+  ) {
+    state.reflectionCount += 1;
+    draft.reflections = state.reflectionCount;
+    const reflection: AgentReflection | null = await runReflection(
+      state.userGoal,
+      lastAssistantText(state.conversationMessages),
+      state.toolNames,
+      state.reflectionCount,
+      input.model,
+      input.signal,
+    );
+    if (reflection) {
+      yield {
+        type: 'reflection',
+        round: reflection.round,
+        complete: reflection.complete,
+        missing: reflection.missing,
+        hint: reflection.hint,
+      };
+      if (!reflection.complete && reflection.hint) {
+        state.conversationMessages.push(formatReflectionAsMessage(reflection));
+        return true;
       }
     }
   }
+  return false;
+}
 
+/**
+ * 处理没有 tool_calls 的收尾轮：空正文报错、反思判定、决定继续或结束
+ * @param {RunAgentLoopInput} input - 输入
+ * @param {TraceDraft} draft - Trace 草稿
+ * @param {LoopState} state - 运行期状态
+ * @param {IterationStreamResult} streamResult - 单轮 LLM 累积结果
+ * @param {number} iteration - 当前迭代序号
+ * @returns {AsyncGenerator<AgentEvent, IterationDisposition>} 主循环推进指令
+ */
+async function* runFinalTurn(
+  input: RunAgentLoopInput,
+  draft: TraceDraft,
+  state: LoopState,
+  streamResult: IterationStreamResult,
+  iteration: number,
+): AsyncGenerator<AgentEvent, IterationDisposition> {
+  // 补写后仍没有正文：给出可见的错误状态，不再静默发 done 让用户只看到工具卡片
+  if (!streamResult.assistantContent.trim()) {
+    draft.error = '模型未输出正文（输出预算可能已被思考耗尽）';
+    yield { type: 'error', message: '模型本轮只完成了思考或工具调用，未生成回答。可调大模型的 max_tokens，或点击「重新回答」重试。' };
+    return 'break';
+  }
+  // ── L3 收尾：自我反思 ──
+  if (yield* runReflectionPhase(input, draft, state, iteration)) {
+    // 下一轮会重写整份回答，已吐出的正文作废：不通知消费方清空，
+    // 最终文本就会变成「第一轮 + 第二轮」拼接的重复内容
+    yield { type: 'content_reset' };
+    return 'continue';
+  }
+  return 'break';
+}
+
+/**
+ * 执行本轮工具调用，把结果写回对话上下文与 Trace
+ * @param {RunAgentLoopInput} input - 输入
+ * @param {TraceDraft} draft - Trace 草稿
+ * @param {LoopState} state - 运行期状态
+ * @param {ChatToolCall[]} toolCalls - 本轮 tool_calls
+ * @param {IterationTrace} iterationTrace - 本轮 Trace 明细
+ * @returns {AsyncGenerator<AgentEvent>} 计划推进事件
+ */
+async function* runToolOutcomes(
+  input: RunAgentLoopInput,
+  draft: TraceDraft,
+  state: LoopState,
+  toolCalls: ChatToolCall[],
+  iterationTrace: IterationTrace,
+): AsyncGenerator<AgentEvent> {
+  // 只读工具并发、副作用工具串行；事件在内部按序 yield，UI 表现与串行一致
+  const outcomes = yield* runToolCalls(toolCalls, input.context, state.allowedTools);
+  for (const outcome of outcomes) {
+    state.conversationMessages.push({
+      role: 'tool',
+      content: outcome.content,
+      tool_call_id: outcome.tc.id,
+      name: outcome.tc.function.name,
+      created_at: Date.now(),
+    });
+    iterationTrace.tool_calls.push(outcome.trace);
+    draft.toolCalls += 1;
+    if (!outcome.trace.ok) draft.toolFailures += 1;
+    // 计划推进：把刚执行完的工具结果映射到计划步骤上，失败也如实标记
+    if (state.plan) {
+      const step = advancePlanStep(state.plan, outcome.tc.function.name, outcome.trace.ok);
+      if (step) {
+        yield { type: 'plan_step', step_id: step.id, title: step.title, status: step.status };
+      }
+    }
+  }
+}
+
+/**
+ * 单轮迭代本体：准备 → 补写判定 → 落 assistant 消息 → 收尾或执行工具
+ * @param {RunAgentLoopInput} input - 输入
+ * @param {TraceDraft} draft - Trace 草稿
+ * @param {LoopState} state - 运行期状态
+ * @param {number} iteration - 当前迭代序号
+ * @returns {AsyncGenerator<AgentEvent, IterationDisposition>} 主循环推进指令
+ */
+async function* runIteration(
+  input: RunAgentLoopInput,
+  draft: TraceDraft,
+  state: LoopState,
+  iteration: number,
+): AsyncGenerator<AgentEvent, IterationDisposition> {
+  const prepared = yield* prepareIteration(input, draft, state, iteration);
+  if (!prepared) return 'return';
+  const { streamResult, iterationTrace, toolCalls } = prepared;
+  if (yield* tryFinalAnswer(input, state, streamResult, toolCalls, iteration)) return 'continue';
+
+  const assistantMessage: ChatMessage = {
+    role: 'assistant',
+    content: streamResult.assistantContent,
+    created_at: Date.now(),
+  };
+  if (toolCalls.length > 0) {
+    assistantMessage.tool_calls = toolCalls;
+  }
+  state.conversationMessages.push(assistantMessage);
+  state.lastAssistantMessage = assistantMessage;
+
+  if (toolCalls.length === 0 || !input.enableTools) {
+    return yield* runFinalTurn(input, draft, state, streamResult, iteration);
+  }
+
+  state.usedTools = true;
+  state.lastRoundHadToolCalls = true;
+  yield* runToolOutcomes(input, draft, state, toolCalls, iterationTrace);
+  return 'next';
+}
+
+/**
+ * 循环收尾：上限提示、计划步骤 skipped、usage 落盘、final_messages
+ * @param {TraceDraft} draft - Trace 草稿
+ * @param {LoopState} state - 运行期状态
+ * @returns {AsyncGenerator<AgentEvent>} 收尾事件流
+ */
+async function* finishLoop(draft: TraceDraft, state: LoopState): AsyncGenerator<AgentEvent> {
   // 迭代轮次耗尽且最后一轮仍在调工具：没有生成任何结论，明确告知用户而不是静默结束
-  if (lastRoundHadToolCalls) {
+  if (state.lastRoundHadToolCalls) {
     draft.error = '达到工具调用轮次上限，未生成结论';
     yield { type: 'error', message: '本轮已达到工具调用轮次上限，未生成结论。请缩小问题范围，或点击「重新回答」重试。' };
   }
 
   // 收尾：计划里没跑到的步骤统一标记 skipped，避免前端一直显示「准备中」
-  if (plan) {
-    for (const step of skipRestPlanSteps(plan)) {
+  if (state.plan) {
+    for (const step of skipRestPlanSteps(state.plan)) {
       yield { type: 'plan_step', step_id: step.id, title: step.title, status: step.status };
     }
   }
 
   // 把多轮累加的 usage 落到最后一条 assistant 消息上，随 final_messages 一起持久化
-  if (lastAssistantMessage && aggregatedUsage) {
-    lastAssistantMessage.usage = aggregatedUsage;
+  if (state.lastAssistantMessage && state.aggregatedUsage) {
+    state.lastAssistantMessage.usage = state.aggregatedUsage;
   }
 
-  yield { type: 'final_messages', messages: conversationMessages };
+  yield { type: 'final_messages', messages: state.conversationMessages };
+}
+
+/**
+ * 运行 Agent 多轮循环（本体）
+ * @param {RunAgentLoopInput} input - 输入
+ * @param {TraceDraft} draft - Trace 草稿（边跑边写入）
+ * @returns {AsyncGenerator<AgentEvent>} 事件流生成器
+ * @description 每次迭代：调用 LLM → 解析增量 → 若有 tool_calls 则执行工具并把结果作为 tool 消息追加 → 继续下一轮，直到 finish_reason 不是 tool_calls 或达到上限；
+ *   各阶段通过 LoopState 共享并回写进度，主循环只按单轮推进指令决定 return / break / continue。
+ */
+async function* runLoopBody(
+  input: RunAgentLoopInput,
+  draft: TraceDraft,
+): AsyncGenerator<AgentEvent> {
+  const state = createLoopState(input);
+  yield* runPlanningPhase(input, state);
+  for (let iteration = 0; iteration < state.maxIterations; iteration += 1) {
+    const disposition = yield* runIteration(input, draft, state, iteration);
+    if (disposition === 'return') return;
+    if (disposition === 'break') break;
+  }
+  yield* finishLoop(draft, state);
 }
 
 /**

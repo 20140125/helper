@@ -97,6 +97,78 @@ const safeBlock = async <T>(loader: () => Promise<T>): Promise<T | undefined> =>
 };
 
 /**
+ * 判断一个并发数据块是否需要加载
+ * @param {BootstrapDataKey} key - 数据块标识
+ * @param {Permission} permission - 该块沿用原接口的权限码
+ * @param {Permission[]} permissions - 当前登录用户的权限码列表
+ * @param {BootstrapDataKey[]} wanted - 本轮需要构造的数据块
+ * @returns {boolean} only 命中且有权限时才加载
+ * @description 等价于聚合函数内原来的 wants(key) && can(permission)，抽出来避免决策点在数组里重复叠加
+ */
+const shouldLoadBlock = (
+  key: BootstrapDataKey,
+  permission: Permission,
+  permissions: Permission[],
+  wanted: BootstrapDataKey[],
+): boolean => wanted.includes(key) && permissions.includes(permission);
+
+/**
+ * 并发构造配置 / 页面专属的 10 个数据块
+ * @param {Permission[]} permissions - 当前登录用户的权限码列表
+ * @param {BootstrapDataKey[]} wanted - 本轮需要构造的数据块
+ * @returns {Promise<unknown[]>} 按固定顺序排列的加载结果，跳过的块为 undefined
+ * @description 各块在同一 tick 内按数组顺序依次点火，再统一等待；未命中 only 或无权限的块
+ *   以 Promise.resolve(undefined) 占位，保证结果与块位置一一对应。除 Web 服务状态与日志外，
+ *   其余块沿用 safeBlock 兜底：单块失败只让前端对该块降级到原接口，不拖垮整份聚合响应
+ */
+const loadBootstrapBlocks = (permissions: Permission[], wanted: BootstrapDataKey[]) => {
+  const should = (key: BootstrapDataKey, permission: Permission): boolean =>
+    shouldLoadBlock(key, permission, permissions, wanted);
+  return Promise.all([
+    should('webService', 'web-service:view') ? readWebServiceStatusAsync() : Promise.resolve(undefined),
+    should('logs', 'logs:view') ? listLogSources() : Promise.resolve(undefined),
+    should('config', 'config:view')
+      ? safeBlock(async () => ({ config: await readPublicEnvConfig() })) : Promise.resolve(undefined),
+    should('webhooks', 'config:view')
+      ? safeBlock(async () => ({ webhooks: await readMaskedWebhooks() })) : Promise.resolve(undefined),
+    should('templates', 'templates:view') ? safeBlock(readTemplates) : Promise.resolve(undefined),
+    should('playground', 'playground:view')
+      ? safeBlock(async () => ({ data: await listTemplates() })) : Promise.resolve(undefined),
+    should('amapConfig', 'skill-map:view') ? safeBlock(getAmapJsConfig) : Promise.resolve(undefined),
+    should('rbacRoles', 'rbac:roles:view') ? safeBlock(getRbacRolesView) : Promise.resolve(undefined),
+    should('apiCategories', 'api-category:view')
+      ? safeBlock(async () => ({ categories: await readApiCategories() })) : Promise.resolve(undefined),
+    should('apiItems', 'api-management:view')
+      ? safeBlock(async () => ({ items: await readApiItems() })) : Promise.resolve(undefined),
+  ]);
+};
+
+/**
+ * 把并发结果按块顺序写入聚合数据
+ * @param {BootstrapData} data - 待填充的聚合数据对象
+ * @param {Awaited<ReturnType<typeof loadBootstrapBlocks>>} blocks - 并发加载结果元组
+ * @returns {void}
+ * @description 沿用原来的真值判断：只有非 undefined（且不为空值）的结果才写入，跳过或失败的块不下发
+ */
+const applyBootstrapBlocks = (
+  data: BootstrapData,
+  blocks: Awaited<ReturnType<typeof loadBootstrapBlocks>>,
+): void => {
+  const [webService, logs, config, webhooks, templates, playground, amapConfig,
+    rbacRoles, apiCategories, apiItems] = blocks;
+  if (webService) data.webService = webService;
+  if (logs) data.logs = logs;
+  if (config) data.config = config;
+  if (webhooks) data.webhooks = webhooks;
+  if (templates) data.templates = templates;
+  if (playground) data.playground = playground;
+  if (amapConfig) data.amapConfig = amapConfig;
+  if (rbacRoles) data.rbacRoles = rbacRoles;
+  if (apiCategories) data.apiCategories = apiCategories;
+  if (apiItems) data.apiItems = apiItems;
+};
+
+/**
  * 构建首屏聚合数据
  * @param {Permission[]} permissions - 当前登录用户的权限码列表
  * @param {BootstrapDataKey[]} [only] - 只构造指定的数据块，缺省时只构造首页首屏 4 块
@@ -120,34 +192,8 @@ export const buildBootstrapData = async (
   if (wants('system') && can('dashboard:view')) data.system = await getSystemStatus();
   if (wants('rules') && can('rules:view')) data.rules = await readRules();
 
-  const [webService, logs, config, webhooks, templates, playground, amapConfig,
-    rbacRoles, apiCategories, apiItems] = await Promise.all([
-      wants('webService') && can('web-service:view') ? readWebServiceStatusAsync() : Promise.resolve(undefined),
-      wants('logs') && can('logs:view') ? listLogSources() : Promise.resolve(undefined),
-      wants('config') && can('config:view')
-        ? safeBlock(async () => ({ config: await readPublicEnvConfig() })) : Promise.resolve(undefined),
-      wants('webhooks') && can('config:view')
-        ? safeBlock(async () => ({ webhooks: await readMaskedWebhooks() })) : Promise.resolve(undefined),
-      wants('templates') && can('templates:view') ? safeBlock(readTemplates) : Promise.resolve(undefined),
-      wants('playground') && can('playground:view')
-        ? safeBlock(async () => ({ data: await listTemplates() })) : Promise.resolve(undefined),
-      wants('amapConfig') && can('skill-map:view') ? safeBlock(getAmapJsConfig) : Promise.resolve(undefined),
-      wants('rbacRoles') && can('rbac:roles:view') ? safeBlock(getRbacRolesView) : Promise.resolve(undefined),
-      wants('apiCategories') && can('api-category:view')
-        ? safeBlock(async () => ({ categories: await readApiCategories() })) : Promise.resolve(undefined),
-      wants('apiItems') && can('api-management:view')
-        ? safeBlock(async () => ({ items: await readApiItems() })) : Promise.resolve(undefined),
-    ]);
-  if (webService) data.webService = webService;
-  if (logs) data.logs = logs;
-  if (config) data.config = config;
-  if (webhooks) data.webhooks = webhooks;
-  if (templates) data.templates = templates;
-  if (playground) data.playground = playground;
-  if (amapConfig) data.amapConfig = amapConfig;
-  if (rbacRoles) data.rbacRoles = rbacRoles;
-  if (apiCategories) data.apiCategories = apiCategories;
-  if (apiItems) data.apiItems = apiItems;
+  const blocks = await loadBootstrapBlocks(permissions, wanted);
+  applyBootstrapBlocks(data, blocks);
 
   return data;
 };

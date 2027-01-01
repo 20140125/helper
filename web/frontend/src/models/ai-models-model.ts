@@ -328,7 +328,38 @@ export class AiModelsModel extends BaseModel {
     const valid = await this.aiModelFormRef?.validate();
     if (valid !== true) return;
 
-    const form = this.aiModelInlineForm.value;
+    const payload = this.buildAiModelPayload(this.aiModelInlineForm.value);
+    if (!payload) return;
+    await this.saveAiModelConfig(payload);
+  };
+
+  /**
+   * 删除模型配置组
+   * @param {string} id - 配置组 ID
+   * @returns {Promise<void>}
+   */
+  removeAiModelGroup = async (id: string): Promise<void> => {
+    try {
+      await this.aiModelService.deleteAiModelConfig(id);
+      await this.loadAiModelConfigs();
+      MessagePlugin.success(this.localeStore.t.config.modelDeleted);
+    } catch (err) {
+      MessagePlugin.error(
+        err instanceof Error ? err.message : this.localeStore.t.common.deleteFailedRetry,
+      );
+    }
+  };
+
+  // ==============================
+  // 私有方法
+  // ==============================
+
+  /**
+   * 规范化并校验行内表单的模型条目
+   * @param {Record<string, unknown>} form - 行内表单数据
+   * @description 裁剪 ID、标签与描述，条目为空或 ID 非法时提示文案并返回 null
+   */
+  private normalizeAiModelEntries(form: Record<string, unknown>): AiModelEntry[] | null {
     const models: AiModelEntry[] = Array.isArray(form.models)
       ? (form.models as AiModelEntry[]).map((model) => ({
           ...model,
@@ -339,19 +370,29 @@ export class AiModelsModel extends BaseModel {
       : [];
     if (models.length === 0) {
       MessagePlugin.warning(this.localeStore.t.playground.schema.aiModelNamesRequired);
-      return;
+      return null;
     }
     if (models.some((model) => !isAiModelIdValid(model.id))) {
       MessagePlugin.warning(this.localeStore.t.playground.schema.aiModelNamesInvalid);
-      return;
+      return null;
     }
+    return models;
+  }
+
+  /**
+   * 构建模型配置组提交载荷
+   * @param {Record<string, unknown>} form - 行内表单数据
+   * @description 条目或单价校验失败时提示文案并返回 null，合法时按原默认值兜底组装载荷
+   */
+  private buildAiModelPayload(form: Record<string, unknown>): AiModelGroupPayload | null {
+    const models = this.normalizeAiModelEntries(form);
+    if (!models) return null;
     const pricing = parseAiModelPricing(String(form.pricingJson ?? ''));
     if (pricing === null) {
       MessagePlugin.warning(this.localeStore.t.playground.schema.aiModelPricingInvalid);
-      return;
+      return null;
     }
-
-    const payload: AiModelGroupPayload = {
+    return {
       name: String(form.name ?? '').trim(),
       baseUrl: String(form.baseUrl ?? '').trim(),
       apiKey: String(form.apiKey ?? ''),
@@ -360,6 +401,14 @@ export class AiModelsModel extends BaseModel {
       pricing,
       models,
     };
+  }
+
+  /**
+   * 保存模型配置组并刷新列表
+   * @param {AiModelGroupPayload} payload - 已校验的配置组载荷
+   * @description 按编辑 ID 选择更新或新增接口，失败时优先展示后端给出的具体原因
+   */
+  private async saveAiModelConfig(payload: AiModelGroupPayload): Promise<void> {
     const editingId = this.editingAiModelId.value;
     this.aiModelInlineSaving.value = true;
     try {
@@ -383,24 +432,7 @@ export class AiModelsModel extends BaseModel {
     } finally {
       this.aiModelInlineSaving.value = false;
     }
-  };
-
-  /**
-   * 删除模型配置组
-   * @param {string} id - 配置组 ID
-   * @returns {Promise<void>}
-   */
-  removeAiModelGroup = async (id: string): Promise<void> => {
-    try {
-      await this.aiModelService.deleteAiModelConfig(id);
-      await this.loadAiModelConfigs();
-      MessagePlugin.success(this.localeStore.t.config.modelDeleted);
-    } catch (err) {
-      MessagePlugin.error(
-        err instanceof Error ? err.message : this.localeStore.t.common.deleteFailedRetry,
-      );
-    }
-  };
+  }
 
   // ==============================
   // 生命周期方法

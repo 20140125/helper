@@ -70,6 +70,8 @@ export default tseslint.config(
       '@typescript-eslint/no-namespace': ['error', { allowDeclarations: true }],
 
       // ── 通用 ──
+      // 圈复杂度门禁：前后端同源，存量已全部收敛到 20 以内；新增分支须先拆函数
+      complexity: ['error', 20],
       'no-console': 'off',
     },
   },

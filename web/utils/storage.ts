@@ -1,4 +1,5 @@
 import type { RowDataPacket } from 'mysql2';
+import type { PoolConnection } from 'mysql2/promise';
 import { Rule } from '@/types/rule';
 import { Webhook } from '@/types/webhook';
 import { formatDate } from './script';
@@ -30,6 +31,90 @@ export const readRules = async (): Promise<Rule[]> => {
 };
 
 /**
+ * 按展示序号 UPSERT 单条规则
+ * @param {PoolConnection} conn - 规则写入事务的连接
+ * @param {Rule} rule - 快照中的单条规则
+ * @param {number} sortOrder - 数组下标，即展示顺序
+ * @returns {Promise<void>}
+ * @description 时间字段经 normalizeDbDateTime 归一，空串与非法文本写 NULL，
+ *   避免 MySQL 严格模式报 Incorrect datetime value；last_triggered_at 不回写
+ */
+const upsertRuleRow = async (conn: PoolConnection, rule: Rule, sortOrder: number): Promise<void> => {
+  await conn.execute(
+    `INSERT INTO hp_custom_rules
+     (rule_key, name, type, condition_value, time, message, template_id, enabled,
+      created_at, updated_at, last_triggered_at, sort_order)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE name = VALUES(name), type = VALUES(type),
+       condition_value = VALUES(condition_value), time = VALUES(time),
+       message = VALUES(message), template_id = VALUES(template_id),
+       enabled = VALUES(enabled), updated_at = VALUES(updated_at),
+       sort_order = VALUES(sort_order)`,
+    [String(rule.id), String(rule.name ?? ''), String(rule.type ?? 'daily'),
+      String(rule.condition ?? ''), String(rule.time ?? '09:00'), String(rule.message ?? ''),
+      rule.template_id ?? null, rule.enabled === false ? 0 : 1,
+      normalizeDbDateTime(rule.created_at) ?? formatDate(),
+      normalizeDbDateTime(rule.updated_at) ?? formatDate(),
+      normalizeDbDateTime(rule.lastTriggeredAt), sortOrder],
+  );
+};
+
+/**
+ * 按快照顺序写入全部规则行
+ * @param {PoolConnection} conn - 规则写入事务的连接
+ * @param {Rule[]} list - 规则完整快照
+ * @returns {Promise<void>}
+ * @description 无 id 的规则跳过，其余按数组下标作 sort_order
+ */
+const upsertRuleRows = async (conn: PoolConnection, list: Rule[]): Promise<void> => {
+  for (const [sortOrder, rule] of list.entries()) {
+    if (!rule?.id) continue;
+    await upsertRuleRow(conn, rule, sortOrder);
+  }
+};
+
+/**
+ * 删除不在快照里的规则；空数组表示清空。关联行由 fk_rw_rule ON DELETE CASCADE 清理
+ * @param {PoolConnection} conn - 规则写入事务的连接
+ * @param {Rule[]} list - 规则完整快照
+ * @returns {Promise<void>}
+ */
+const deleteStaleRules = async (conn: PoolConnection, list: Rule[]): Promise<void> => {
+  const keys = list.map((rule) => String(rule.id)).filter(Boolean);
+  if (keys.length === 0) {
+    await conn.query('DELETE FROM hp_custom_rules');
+  } else {
+    await conn.query('DELETE FROM hp_custom_rules WHERE rule_key NOT IN (?)', [keys]);
+  }
+};
+
+/**
+ * 按 webhook_key 重建关联表（先删该规则旧关联，再用子查询解析数字外键）
+ * @param {PoolConnection} conn - 规则写入事务的连接
+ * @param {Rule[]} list - 规则完整快照
+ * @returns {Promise<void>}
+ * @description webhookIds 去重后按 webhook_key 解析成数字外键
+ */
+const rebuildRuleWebhooks = async (conn: PoolConnection, list: Rule[]): Promise<void> => {
+  for (const rule of list) {
+    if (!rule?.id) continue;
+    await conn.execute(
+      'DELETE FROM hp_rule_webhooks WHERE rule_id = (SELECT id FROM hp_custom_rules WHERE rule_key = ?)',
+      [String(rule.id)],
+    );
+    for (const key of Array.from(new Set((rule.webhookIds ?? []).map(String)))) {
+      if (!key.trim()) continue;
+      await conn.execute(
+        `INSERT INTO hp_rule_webhooks (rule_id, webhook_id)
+         SELECT cr.id, w.id FROM hp_custom_rules cr, hp_webhooks w
+         WHERE cr.rule_key = ? AND w.webhook_key = ?`,
+        [String(rule.id), String(key)],
+      );
+    }
+  }
+};
+
+/**
  * 写入自定义规则列表（事务内整份覆盖）
  * @param {Rule[]} rules - 规则列表，**必须是 readRules() 的完整快照**
  * @returns {Promise<void>}
@@ -46,52 +131,13 @@ export const writeRules = async (rules: Rule[]): Promise<void> => {
   const conn = await getPool().getConnection();
   try {
     await conn.beginTransaction();
-    for (const [sortOrder, rule] of list.entries()) {
-      if (!rule?.id) continue;
-      await conn.execute(
-        `INSERT INTO hp_custom_rules
-         (rule_key, name, type, condition_value, time, message, template_id, enabled,
-          created_at, updated_at, last_triggered_at, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE name = VALUES(name), type = VALUES(type),
-           condition_value = VALUES(condition_value), time = VALUES(time),
-           message = VALUES(message), template_id = VALUES(template_id),
-           enabled = VALUES(enabled), updated_at = VALUES(updated_at),
-           sort_order = VALUES(sort_order)`,
-        [String(rule.id), String(rule.name ?? ''), String(rule.type ?? 'daily'),
-          String(rule.condition ?? ''), String(rule.time ?? '09:00'), String(rule.message ?? ''),
-          rule.template_id ?? null, rule.enabled === false ? 0 : 1,
-          normalizeDbDateTime(rule.created_at) ?? formatDate(),
-          normalizeDbDateTime(rule.updated_at) ?? formatDate(),
-          normalizeDbDateTime(rule.lastTriggeredAt), sortOrder],
-      );
-    }
+    await upsertRuleRows(conn, list);
 
     // 删除不在快照里的规则；空数组表示清空。关联行由 fk_rw_rule ON DELETE CASCADE 清理
-    const keys = list.map((rule) => String(rule.id)).filter(Boolean);
-    if (keys.length === 0) {
-      await conn.query('DELETE FROM hp_custom_rules');
-    } else {
-      await conn.query('DELETE FROM hp_custom_rules WHERE rule_key NOT IN (?)', [keys]);
-    }
+    await deleteStaleRules(conn, list);
 
     // 按 webhook_key 重建关联表（先删该规则旧关联，再用子查询解析数字外键）
-    for (const rule of list) {
-      if (!rule?.id) continue;
-      await conn.execute(
-        'DELETE FROM hp_rule_webhooks WHERE rule_id = (SELECT id FROM hp_custom_rules WHERE rule_key = ?)',
-        [String(rule.id)],
-      );
-      for (const key of Array.from(new Set((rule.webhookIds ?? []).map(String)))) {
-        if (!key.trim()) continue;
-        await conn.execute(
-          `INSERT INTO hp_rule_webhooks (rule_id, webhook_id)
-           SELECT cr.id, w.id FROM hp_custom_rules cr, hp_webhooks w
-           WHERE cr.rule_key = ? AND w.webhook_key = ?`,
-          [String(rule.id), String(key)],
-        );
-      }
-    }
+    await rebuildRuleWebhooks(conn, list);
     await conn.commit();
   } catch (err) {
     await conn.rollback();

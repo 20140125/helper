@@ -668,114 +668,177 @@ export class ConfigModel extends BaseModel {
   // ==============================
 
   /**
+   * 按字段默认值表从原始配置回填表单
+   * @param {Record<string, string>} config - 原始配置键值对
+   * @param {Record<string, string>} defaults - 字段名到默认值（决定结果键序）
+   * @param {Record<string, (value: string) => unknown>} converters - 指定字段的值转换函数
+   * @returns {Record<string, unknown>} 与 defaults 同键序的表单数据
+   * @description 先按 ?? 回退默认值，再执行该字段的转换，顺序与原逐字段赋值一致
+   */
+  private fillFormValues = (
+    config: Record<string, string>,
+    defaults: Record<string, string>,
+    converters: Record<string, (value: string) => unknown> = {},
+  ): Record<string, unknown> =>
+    Object.fromEntries(Object.entries(defaults).map(([key, fallback]): [string, unknown] => {
+      const value = config[key] ?? fallback;
+      const convert = converters[key];
+      return [key, convert ? convert(value) : value];
+    }));
+
+  /**
+   * 按字段默认值表把表单值转为配置键值对
+   * @param {Record<string, unknown>} form - 表单数据
+   * @param {Record<string, string>} defaults - 字段名到默认值（决定结果键序）
+   * @param {Record<string, (value: unknown) => string>} converters - 指定字段的值转换函数
+   * @returns {Record<string, string>} 与 defaults 同键序的配置键值对
+   * @description 先按 ?? 回退默认值，未指定转换的字段统一 String()，与原逐字段 String(x ?? '') 一致
+   */
+  private collectFormValues = (
+    form: Record<string, unknown>,
+    defaults: Record<string, string>,
+    converters: Record<string, (value: unknown) => string> = {},
+  ): Record<string, string> =>
+    Object.fromEntries(Object.entries(defaults).map(([key, fallback]): [string, string] => {
+      const value = form[key] ?? fallback;
+      const convert = converters[key];
+      return [key, convert ? convert(value) : String(value)];
+    }));
+
+  /**
    * 将原始配置数据填充到各 section 表单
    * @param {Record<string, string>} config - 原始配置键值对
    * @param {string} projectDir - 项目目录（来自 status 接口）
+   * @description 各 section 按字段默认值表分组回填，转换规则集中在 converters 中
    */
   private fillForms = (config: Record<string, string>, projectDir?: string): void => {
+    const stripEdgeQuotes = (v: string): string => v.replace(/^"|"$/g, '');
+    const asText = (v: string): string => String(v).replace(/^"|"$/g, '');
+    const isTrue = (v: string): boolean => v === 'true';
+    const isNotFalse = (v: string): boolean => v !== 'false';
+
     this.weatherForm.value = {
-      JUHE_WEATHER_KEY: config.JUHE_WEATHER_KEY ?? '',
-      WEATHER_CITY_NAME: config.WEATHER_CITY_NAME ?? '',
-      WEATHER_CITY_AREA_PATH: config.WEATHER_CITY_AREA_PATH ?? '',
-      WEATHER_CITY_AREA_CODE: config.WEATHER_CITY_AREA_CODE ?? '',
+      ...this.fillFormValues(config, {
+        JUHE_WEATHER_KEY: '',
+        WEATHER_CITY_NAME: '',
+        WEATHER_CITY_AREA_PATH: '',
+        WEATHER_CITY_AREA_CODE: '',
+      }),
       _isEditing: false,
     };
 
     this.almanacForm.value = {
-      JUHE_ALMANAC_KEY: config.JUHE_ALMANAC_KEY ?? '',
+      ...this.fillFormValues(config, { JUHE_ALMANAC_KEY: '' }),
       _isEditing: false,
     };
 
     this.horoscopeForm.value = {
-      JUHE_HOROSCOPE_KEY: config.JUHE_HOROSCOPE_KEY ?? '',
+      ...this.fillFormValues(config, { JUHE_HOROSCOPE_KEY: '' }),
       _isEditing: false,
     };
 
     this.amapForm.value = {
-      AMAP_KEY: config.AMAP_KEY ?? '',
       // 地址值按约定以引号写入 .env（防 shell 特殊字符），回显时剥掉，避免概览/编辑态看到引号
-      AMAP_HOME_ADDR: this.stripQuotes(config.AMAP_HOME_ADDR ?? ''),
-      AMAP_WORK_ADDR: this.stripQuotes(config.AMAP_WORK_ADDR ?? ''),
-      AMAP_JS_KEY: config.AMAP_JS_KEY ?? '',
-      AMAP_JS_SECRET: config.AMAP_JS_SECRET ?? '',
+      ...this.fillFormValues(config, {
+        AMAP_KEY: '',
+        AMAP_HOME_ADDR: '',
+        AMAP_WORK_ADDR: '',
+        AMAP_JS_KEY: '',
+        AMAP_JS_SECRET: '',
+      }, {
+        AMAP_HOME_ADDR: (v) => this.stripQuotes(v),
+        AMAP_WORK_ADDR: (v) => this.stripQuotes(v),
+      }),
       _isEditing: false,
     };
 
     this.projectForm.value = {
       PROJECT_DIR: projectDir ?? config.PROJECT_DIR ?? '',
-      WEB_PORT: config.WEB_PORT ?? '',
-      VITE_PORT: config.VITE_PORT ?? '',
+      ...this.fillFormValues(config, { WEB_PORT: '', VITE_PORT: '' }),
     };
 
     // 生日相关字段（带格式转换）
-    const birthdayList = (config.BIRTHDAY_LIST ?? '').replace(/^"|"$/g, '');
-    const reminderTime = (config.BIRTHDAY_REMINDER_TIME ?? '09:00').replace(/^"|"$/g, '');
-    this.birthdayForm.value = {
-      BIRTHDAY_LIST: birthdayList,
-      BIRTHDAY_ADVANCE_DAYS: config.BIRTHDAY_ADVANCE_DAYS ?? '0',
-      BIRTHDAY_REMINDER_TIME: reminderTime,
-      BIRTHDAY_SEND_ON_BIRTHDAY: config.BIRTHDAY_SEND_ON_BIRTHDAY === 'true',
-    };
+    this.birthdayForm.value = this.fillFormValues(config, {
+      BIRTHDAY_LIST: '',
+      BIRTHDAY_ADVANCE_DAYS: '0',
+      BIRTHDAY_REMINDER_TIME: '09:00',
+      BIRTHDAY_SEND_ON_BIRTHDAY: '',
+    }, {
+      BIRTHDAY_LIST: stripEdgeQuotes,
+      BIRTHDAY_REMINDER_TIME: stripEdgeQuotes,
+      BIRTHDAY_SEND_ON_BIRTHDAY: isTrue,
+    });
 
     // 卡片全局配置（取数超时与时区）
-    this.skillsMapForm.value = {
-      CARD_CURL_TIMEOUT: config.CARD_CURL_TIMEOUT ?? '10',
-      CARD_TIMEZONE: config.CARD_TIMEZONE ?? 'Asia/Shanghai',
-    };
+    this.skillsMapForm.value = this.fillFormValues(config, {
+      CARD_CURL_TIMEOUT: '10',
+      CARD_TIMEZONE: 'Asia/Shanghai',
+    });
 
     // 邮件配置（登录验证码）
-    this.mailForm.value = {
-      MAIL_HOST: config.MAIL_HOST ?? '',
-      MAIL_PORT: config.MAIL_PORT ?? '465',
-      MAIL_USERNAME: config.MAIL_USERNAME ?? '',
-      MAIL_PASSWORD: config.MAIL_PASSWORD ?? '',
-      MAIL_ENCRYPTION: config.MAIL_ENCRYPTION ?? 'ssl',
-      MAIL_FROM_ADDRESS: config.MAIL_FROM_ADDRESS ?? '',
-      MAIL_FROM_NAME: config.MAIL_FROM_NAME ?? '',
-      DEFAULT_AUTH_CODE: config.DEFAULT_AUTH_CODE ?? '',
-    };
+    this.mailForm.value = this.fillFormValues(config, {
+      MAIL_HOST: '',
+      MAIL_PORT: '465',
+      MAIL_USERNAME: '',
+      MAIL_PASSWORD: '',
+      MAIL_ENCRYPTION: 'ssl',
+      MAIL_FROM_ADDRESS: '',
+      MAIL_FROM_NAME: '',
+      DEFAULT_AUTH_CODE: '',
+    });
 
     // 登录验证码邮件文案（空值回退到与 32 号种子一致的默认值）
-    this.authCodeMailForm.value = Object.fromEntries(
-      Object.entries(AUTH_CODE_MAIL_FORM_DEFAULTS).map(([key, fallback]) => [key, config[key] ?? fallback]),
-    );
+    this.authCodeMailForm.value = this.fillFormValues(config, AUTH_CODE_MAIL_FORM_DEFAULTS);
 
     // 长期记忆与单价表已下沉到每个模型配置组，由 /api/ai-model-configs 单独加载
 
     // 定时巡检与外部消息入口
-    this.inspectorForm.value = {
-      AI_INSPECTOR_ENABLED: config.AI_INSPECTOR_ENABLED === 'true',
-      AI_INSPECTOR_TIME: (config.AI_INSPECTOR_TIME ?? '09:30').replace(/^"|"$/g, ''),
-      AI_INSPECTOR_SCHEDULE: config.AI_INSPECTOR_SCHEDULE ?? '',
-      AI_INSPECTOR_PUSH: config.AI_INSPECTOR_PUSH !== 'false',
-      AI_INSPECTOR_EMAIL: config.AI_INSPECTOR_EMAIL ?? '',
-      AI_INSPECTOR_CATCHUP_MINUTES: config.AI_INSPECTOR_CATCHUP_MINUTES ?? '60',
-      AI_INSPECTOR_MAX_FAILS: config.AI_INSPECTOR_MAX_FAILS ?? '3',
-      AI_CHAT_WEBHOOK_TOKEN: config.AI_CHAT_WEBHOOK_TOKEN ?? '',
-      AI_CHAT_WEBHOOK_EMAIL: config.AI_CHAT_WEBHOOK_EMAIL ?? '',
-      AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS: config.AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS === 'true',
+    this.inspectorForm.value = this.fillFormValues(config, {
+      AI_INSPECTOR_ENABLED: '',
+      AI_INSPECTOR_TIME: '09:30',
+      AI_INSPECTOR_SCHEDULE: '',
+      AI_INSPECTOR_PUSH: '',
+      AI_INSPECTOR_EMAIL: '',
+      AI_INSPECTOR_CATCHUP_MINUTES: '60',
+      AI_INSPECTOR_MAX_FAILS: '3',
+      AI_CHAT_WEBHOOK_TOKEN: '',
+      AI_CHAT_WEBHOOK_EMAIL: '',
+      AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS: '',
       // 规则提醒实时推送总开关：单值存 hp_env_config，对全体用户生效
-      REALTIME_PUSH_ENABLED: config.REALTIME_PUSH_ENABLED !== 'false',
-    };
+      REALTIME_PUSH_ENABLED: '',
+    }, {
+      AI_INSPECTOR_ENABLED: isTrue,
+      AI_INSPECTOR_TIME: stripEdgeQuotes,
+      AI_INSPECTOR_PUSH: isNotFalse,
+      AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS: isTrue,
+      REALTIME_PUSH_ENABLED: isNotFalse,
+    });
 
     // 定时任务调度（时间留空即停用该任务）
-    const asText = (v: unknown, fallback: string): string => String(v ?? fallback).replace(/^"|"$/g, '');
-    this.scheduleForm.value = {
-      SCHED_POLL_SECONDS: asText(config.SCHED_POLL_SECONDS, '30'),
-      SCHED_WINDOW_MINUTES: asText(config.SCHED_WINDOW_MINUTES, '2'),
-      SCHED_PREFETCH_TIME: asText(config.SCHED_PREFETCH_TIME, '01:00'),
-      SCHED_PREFETCH_BACKUP_TIME: asText(config.SCHED_PREFETCH_BACKUP_TIME, '07:55'),
-      SCHED_ANNUAL_POLL_SECONDS: asText(config.SCHED_ANNUAL_POLL_SECONDS, '60'),
-      SCHED_ANNUAL_UPDATE_DATE: asText(config.SCHED_ANNUAL_UPDATE_DATE, '12-31'),
-      SCHED_ANNUAL_UPDATE_TIME: asText(config.SCHED_ANNUAL_UPDATE_TIME, '23:59'),
-      SCHED_BACKUP_TIME: asText(config.SCHED_BACKUP_TIME, ''),
-      BACKUP_RETENTION_DAYS: asText(config.BACKUP_RETENTION_DAYS, '7'),
+    const scheduleDefaults: Record<string, string> = {
+      SCHED_POLL_SECONDS: '30',
+      SCHED_WINDOW_MINUTES: '2',
+      SCHED_PREFETCH_TIME: '01:00',
+      SCHED_PREFETCH_BACKUP_TIME: '07:55',
+      SCHED_ANNUAL_POLL_SECONDS: '60',
+      SCHED_ANNUAL_UPDATE_DATE: '12-31',
+      SCHED_ANNUAL_UPDATE_TIME: '23:59',
+      SCHED_BACKUP_TIME: '',
+      BACKUP_RETENTION_DAYS: '7',
     };
+    this.scheduleForm.value = this.fillFormValues(
+      config,
+      scheduleDefaults,
+      Object.fromEntries(
+        Object.keys(scheduleDefaults).map((key): [string, (value: string) => string] => [key, asText]),
+      ),
+    );
   };
 
   /**
    * 将各 section 表单数据合并为配置键值对
    * @returns {Record<string, string>} 合并后的配置键值对
+   * @description 各 section 按字段默认值表分组收集，布尔/加引号等转换集中在 converters 中
    */
   private collectForms = (): Record<string, string> => {
     const weather = this.weatherForm.value;
@@ -789,65 +852,93 @@ export class ConfigModel extends BaseModel {
     const schedule = this.scheduleForm.value;
     const mail = this.mailForm.value;
 
+    const asBool = (v: unknown): string => (v ? 'true' : 'false');
+    const quoted = (v: unknown): string => `"${String(v)}"`;
+    const quotedIfPresent = (v: unknown): string => {
+      const text = String(v);
+      return text ? `"${text}"` : '';
+    };
+
     const result: Record<string, string> = {
-      JUHE_WEATHER_KEY: String(weather.JUHE_WEATHER_KEY ?? ''),
-      WEATHER_CITY_NAME: String(weather.WEATHER_CITY_NAME ?? ''),
-      WEATHER_CITY_AREA_PATH: String(weather.WEATHER_CITY_AREA_PATH ?? ''),
-      WEATHER_CITY_AREA_CODE: String(weather.WEATHER_CITY_AREA_CODE ?? ''),
-      JUHE_ALMANAC_KEY: String(almanac.JUHE_ALMANAC_KEY ?? ''),
-      JUHE_HOROSCOPE_KEY: String(horoscope.JUHE_HOROSCOPE_KEY ?? ''),
-      AMAP_KEY: String(amap.AMAP_KEY ?? ''),
-      AMAP_HOME_ADDR: String(amap.AMAP_HOME_ADDR ?? ''),
-      AMAP_WORK_ADDR: String(amap.AMAP_WORK_ADDR ?? ''),
-      AMAP_JS_KEY: String(amap.AMAP_JS_KEY ?? ''),
-      AMAP_JS_SECRET: String(amap.AMAP_JS_SECRET ?? ''),
-      WEB_PORT: String(project.WEB_PORT ?? ''),
-      VITE_PORT: String(project.VITE_PORT ?? ''),
-      CARD_CURL_TIMEOUT: String(skillsMap.CARD_CURL_TIMEOUT ?? ''),
-      CARD_TIMEZONE: String(skillsMap.CARD_TIMEZONE ?? ''),
-      MAIL_HOST: String(mail.MAIL_HOST ?? ''),
-      MAIL_PORT: String(mail.MAIL_PORT ?? ''),
-      MAIL_USERNAME: String(mail.MAIL_USERNAME ?? ''),
-      MAIL_PASSWORD: String(mail.MAIL_PASSWORD ?? ''),
-      MAIL_ENCRYPTION: String(mail.MAIL_ENCRYPTION ?? ''),
-      MAIL_FROM_ADDRESS: String(mail.MAIL_FROM_ADDRESS ?? ''),
-      MAIL_FROM_NAME: String(mail.MAIL_FROM_NAME ?? ''),
-      DEFAULT_AUTH_CODE: String(mail.DEFAULT_AUTH_CODE ?? ''),
+      ...this.collectFormValues(weather, {
+        JUHE_WEATHER_KEY: '',
+        WEATHER_CITY_NAME: '',
+        WEATHER_CITY_AREA_PATH: '',
+        WEATHER_CITY_AREA_CODE: '',
+      }),
+      ...this.collectFormValues(almanac, { JUHE_ALMANAC_KEY: '' }),
+      ...this.collectFormValues(horoscope, { JUHE_HOROSCOPE_KEY: '' }),
+      ...this.collectFormValues(amap, {
+        AMAP_KEY: '',
+        AMAP_HOME_ADDR: '',
+        AMAP_WORK_ADDR: '',
+        AMAP_JS_KEY: '',
+        AMAP_JS_SECRET: '',
+      }),
+      ...this.collectFormValues(project, { WEB_PORT: '', VITE_PORT: '' }),
+      ...this.collectFormValues(skillsMap, { CARD_CURL_TIMEOUT: '', CARD_TIMEZONE: '' }),
+      ...this.collectFormValues(mail, {
+        MAIL_HOST: '',
+        MAIL_PORT: '',
+        MAIL_USERNAME: '',
+        MAIL_PASSWORD: '',
+        MAIL_ENCRYPTION: '',
+        MAIL_FROM_ADDRESS: '',
+        MAIL_FROM_NAME: '',
+        DEFAULT_AUTH_CODE: '',
+      }),
       ...Object.fromEntries(
         Object.keys(AUTH_CODE_MAIL_FORM_DEFAULTS)
           .map((key) => [key, String(this.authCodeMailForm.value[key] ?? '')]),
       ),
-      REALTIME_PUSH_ENABLED: inspector.REALTIME_PUSH_ENABLED ? 'true' : 'false',
-      AI_INSPECTOR_ENABLED: inspector.AI_INSPECTOR_ENABLED ? 'true' : 'false',
-      AI_INSPECTOR_TIME: String(inspector.AI_INSPECTOR_TIME ?? ''),
-      AI_INSPECTOR_SCHEDULE: String(inspector.AI_INSPECTOR_SCHEDULE ?? ''),
-      AI_INSPECTOR_PUSH: inspector.AI_INSPECTOR_PUSH ? 'true' : 'false',
-      AI_INSPECTOR_EMAIL: String(inspector.AI_INSPECTOR_EMAIL ?? ''),
-      AI_INSPECTOR_CATCHUP_MINUTES: String(inspector.AI_INSPECTOR_CATCHUP_MINUTES ?? ''),
-      AI_INSPECTOR_MAX_FAILS: String(inspector.AI_INSPECTOR_MAX_FAILS ?? ''),
-      AI_CHAT_WEBHOOK_TOKEN: String(inspector.AI_CHAT_WEBHOOK_TOKEN ?? ''),
-      AI_CHAT_WEBHOOK_EMAIL: String(inspector.AI_CHAT_WEBHOOK_EMAIL ?? ''),
-      AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS: inspector.AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS ? 'true' : 'false',
-      SCHED_POLL_SECONDS: String(schedule.SCHED_POLL_SECONDS ?? ''),
-      SCHED_WINDOW_MINUTES: String(schedule.SCHED_WINDOW_MINUTES ?? ''),
-      SCHED_PREFETCH_TIME: `"${String(schedule.SCHED_PREFETCH_TIME ?? '')}"`,
-      SCHED_PREFETCH_BACKUP_TIME: `"${String(schedule.SCHED_PREFETCH_BACKUP_TIME ?? '')}"`,
-      SCHED_ANNUAL_POLL_SECONDS: String(schedule.SCHED_ANNUAL_POLL_SECONDS ?? ''),
-      SCHED_ANNUAL_UPDATE_DATE: String(schedule.SCHED_ANNUAL_UPDATE_DATE ?? ''),
-      SCHED_ANNUAL_UPDATE_TIME: `"${String(schedule.SCHED_ANNUAL_UPDATE_TIME ?? '')}"`,
-      // 这两键存 hp_env_config（不是 .env），值不加引号；时间留空即关闭服务器落盘备份
-      SCHED_BACKUP_TIME: String(schedule.SCHED_BACKUP_TIME ?? ''),
-      BACKUP_RETENTION_DAYS: String(schedule.BACKUP_RETENTION_DAYS ?? ''),
+      ...this.collectFormValues(inspector, {
+        REALTIME_PUSH_ENABLED: '',
+        AI_INSPECTOR_ENABLED: '',
+        AI_INSPECTOR_TIME: '',
+        AI_INSPECTOR_SCHEDULE: '',
+        AI_INSPECTOR_PUSH: '',
+        AI_INSPECTOR_EMAIL: '',
+        AI_INSPECTOR_CATCHUP_MINUTES: '',
+        AI_INSPECTOR_MAX_FAILS: '',
+        AI_CHAT_WEBHOOK_TOKEN: '',
+        AI_CHAT_WEBHOOK_EMAIL: '',
+        AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS: '',
+      }, {
+        REALTIME_PUSH_ENABLED: asBool,
+        AI_INSPECTOR_ENABLED: asBool,
+        AI_INSPECTOR_PUSH: asBool,
+        AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS: asBool,
+      }),
+      ...this.collectFormValues(schedule, {
+        SCHED_POLL_SECONDS: '',
+        SCHED_WINDOW_MINUTES: '',
+        SCHED_PREFETCH_TIME: '',
+        SCHED_PREFETCH_BACKUP_TIME: '',
+        SCHED_ANNUAL_POLL_SECONDS: '',
+        SCHED_ANNUAL_UPDATE_DATE: '',
+        SCHED_ANNUAL_UPDATE_TIME: '',
+        // 这两键存 hp_env_config（不是 .env），值不加引号；时间留空即关闭服务器落盘备份
+        SCHED_BACKUP_TIME: '',
+        BACKUP_RETENTION_DAYS: '',
+      }, {
+        SCHED_PREFETCH_TIME: quoted,
+        SCHED_PREFETCH_BACKUP_TIME: quoted,
+        SCHED_ANNUAL_UPDATE_TIME: quoted,
+      }),
     };
 
     // 生日字段（带格式转换）
     if (this.hasBirthdayConfig.value) {
-      const list = String(birthday.BIRTHDAY_LIST ?? '');
-      result.BIRTHDAY_LIST = list ? `"${list}"` : '';
-      result.BIRTHDAY_ADVANCE_DAYS = String(birthday.BIRTHDAY_ADVANCE_DAYS ?? '0');
-      const time = String(birthday.BIRTHDAY_REMINDER_TIME ?? '09:00');
-      result.BIRTHDAY_REMINDER_TIME = time ? `"${time}"` : '';
-      result.BIRTHDAY_SEND_ON_BIRTHDAY = birthday.BIRTHDAY_SEND_ON_BIRTHDAY ? 'true' : 'false';
+      Object.assign(result, this.collectFormValues(birthday, {
+        BIRTHDAY_LIST: '',
+        BIRTHDAY_ADVANCE_DAYS: '0',
+        BIRTHDAY_REMINDER_TIME: '09:00',
+        BIRTHDAY_SEND_ON_BIRTHDAY: '',
+      }, {
+        BIRTHDAY_LIST: quotedIfPresent,
+        BIRTHDAY_REMINDER_TIME: quotedIfPresent,
+        BIRTHDAY_SEND_ON_BIRTHDAY: asBool,
+      }));
     }
 
     return result;

@@ -351,17 +351,13 @@ export const maskAiModelGroup = (group: AiModelGroup): AiModelGroup => ({
 });
 
 /**
- * 校验新增/编辑配置组的字段
+ * 校验配置组的基础字段与单价表
  * @param {AiModelGroupBody} body - 请求体
  * @param {boolean} isCreate - 是否为新增（新增时 API Key 必填且不允许脱敏串）
  * @returns {string | null} 错误描述，null 表示校验通过
- * @description 模型 ID 只需在组内唯一：不同配置组（平台）可以提供同名模型，
- *   运行时用「配置组 ID :: 模型 ID」选择键区分，不再做跨组唯一校验
+ * @description 校验顺序为名称、地址、Key、最大 token、单价表，逐项早返回保证文案一致
  */
-export const validateAiModelGroupBody = (
-  body: AiModelGroupBody,
-  isCreate: boolean,
-): string | null => {
+const validateGroupBasics = (body: AiModelGroupBody, isCreate: boolean): string | null => {
   if (!body.name?.trim()) return '配置名称不能为空';
   if (!body.baseUrl?.trim()) return '接口地址不能为空';
   if (isCreate && !body.apiKey?.trim()) return 'API Key 不能为空';
@@ -370,13 +366,19 @@ export const validateAiModelGroupBody = (
   if (!Number.isFinite(tokens) || tokens < 100 || tokens > 999999) {
     return '单次最大 token 需为 100-999999 的整数';
   }
-  const pricingError = validateAiModelPricing(body.pricing);
-  if (pricingError) return pricingError;
-  if (!Array.isArray(body.models) || body.models.length === 0) {
-    return '至少填写一个模型名称';
-  }
+  return validateAiModelPricing(body.pricing);
+};
+
+/**
+ * 校验模型 ID 的格式与组内唯一性
+ * @param {AiModelEntry[]} models - 请求体中的模型列表
+ * @returns {string | null} 错误描述，null 表示校验通过
+ * @description 模型 ID 只需在组内唯一：不同配置组（平台）可以提供同名模型，
+ *   运行时用「配置组 ID :: 模型 ID」选择键区分，不再做跨组唯一校验
+ */
+const validateModelIds = (models: AiModelEntry[]): string | null => {
   const seen = new Set<string>();
-  for (const model of body.models) {
+  for (const model of models) {
     const id = String(model?.id ?? '').trim();
     if (!MODEL_ID_PATTERN.test(id)) {
       return `模型 ID「${id}」只能包含字母、数字、点、下划线、冒号、连字符`;
@@ -386,6 +388,48 @@ export const validateAiModelGroupBody = (
   }
   return null;
 };
+
+/**
+ * 校验新增/编辑配置组的字段
+ * @param {AiModelGroupBody} body - 请求体
+ * @param {boolean} isCreate - 是否为新增（新增时 API Key 必填且不允许脱敏串）
+ * @returns {string | null} 错误描述，null 表示校验通过
+ * @description 基础字段 → 单价表 → 模型列表非空 → 模型 ID，校验顺序与原来一致
+ */
+export const validateAiModelGroupBody = (
+  body: AiModelGroupBody,
+  isCreate: boolean,
+): string | null => {
+  const basicsError = validateGroupBasics(body, isCreate);
+  if (basicsError) return basicsError;
+  if (!Array.isArray(body.models) || body.models.length === 0) {
+    return '至少填写一个模型名称';
+  }
+  return validateModelIds(body.models);
+};
+
+/**
+ * 解析最终写入的 API Key
+ * @param {AiModelGroupBody} body - 请求体
+ * @param {AiModelGroup} [existing] - 编辑时的原配置组
+ * @returns {string} 可持久化的 Key
+ * @description 脱敏串或空值表示沿用原 Key；新增场景取请求体里的明文 Key
+ */
+const resolveGroupApiKey = (body: AiModelGroupBody, existing?: AiModelGroup): string => {
+  const masked = typeof body.apiKey === 'string' && body.apiKey.includes('*');
+  const keepOldKey = existing && (masked || !String(body.apiKey ?? '').trim());
+  return keepOldKey ? existing!.apiKey : String(body.apiKey ?? '').trim();
+};
+
+/**
+ * 归一化请求体中的模型列表
+ * @param {AiModelGroupBody} body - 请求体
+ * @returns {AiModelEntry[]} 去掉空 ID 后的模型条目
+ */
+const normalizeGroupModels = (body: AiModelGroupBody): AiModelEntry[] =>
+  (body.models ?? [])
+    .map((m) => normalizeEntry(m as unknown as Record<string, unknown>))
+    .filter((m) => m.id.length > 0);
 
 /**
  * 由请求体构造完整的配置组
@@ -398,17 +442,13 @@ export const buildAiModelGroup = (
   existing?: AiModelGroup,
 ): AiModelGroup => {
   const now = formatDate();
-  const masked = typeof body.apiKey === 'string' && body.apiKey.includes('*');
-  const keepOldKey = existing && (masked || !String(body.apiKey ?? '').trim());
   return {
     id: existing?.id ?? `group_${Date.now()}`,
     name: body.name?.trim() ?? '',
     baseUrl: body.baseUrl?.trim() ?? '',
-    apiKey: keepOldKey ? existing!.apiKey : String(body.apiKey ?? '').trim(),
+    apiKey: resolveGroupApiKey(body, existing),
     maxTokens: Number(body.maxTokens) || DEFAULT_MAX_TOKENS,
-    models: (body.models ?? [])
-      .map((m) => normalizeEntry(m as unknown as Record<string, unknown>))
-      .filter((m) => m.id.length > 0),
+    models: normalizeGroupModels(body),
     memoryEnabled: typeof body.memoryEnabled === 'boolean' ? body.memoryEnabled : existing?.memoryEnabled,
     pricing: normalizeAiModelPricing(body.pricing ?? existing?.pricing),
     created_at: existing?.created_at ?? now,
