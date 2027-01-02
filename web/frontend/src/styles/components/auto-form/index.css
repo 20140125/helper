@@ -62,6 +62,21 @@
   white-space: nowrap;
 }
 
+/* 选填标记与 label 同行：留出间距，其宽度已计入 --auto-form-label-width，
+   避免「空气质量 API Token 选填」这类长标签把标记挤到输入框上 */
+.auto-form-label-optional {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.auto-form-optional-tag {
+  flex: 0 0 auto;
+  color: var(--text-muted) !important;
+  background-color: color-mix(in srgb, var(--text-muted) 18%, transparent) !important;
+}
+
 .auto-form:not(.auto-form--label-top) :deep(.t-form__controls) {
   flex: 1 1 auto;
   min-width: 0;

@@ -196,16 +196,31 @@ const LABEL_EXTRA_WIDTH = 14;
 /** 标签宽度下限（避免短标签与控件贴太近）与上限（避免超长标签把控件挤没） */
 const MIN_LABEL_WIDTH = 96;
 const MAX_LABEL_WIDTH = 280;
+/** 选填标记（t-tag size="small"）12px 字号下的字宽 */
+const TAG_CJK_CHAR_WIDTH = 12;
+const TAG_LATIN_CHAR_WIDTH = 6.5;
+/** 选填标记左右内边距（各 6px）、边框（2px）与 label 文字后的 gap（6px） */
+const TAG_EXTRA_WIDTH = 20;
+
+/** 估算选填标记占用的额外宽度：中英文文案随语言切换同步变化（选填 / Optional） */
+export const computeOptionalTagWidth = (text: string): number => {
+  let width = TAG_EXTRA_WIDTH;
+  for (const char of text ?? '') {
+    width += (char.codePointAt(0) ?? 0) > 0x2e80 ? TAG_CJK_CHAR_WIDTH : TAG_LATIN_CHAR_WIDTH;
+  }
+  return Math.round(width);
+};
 
 /**
  * 按当前表单的标签文本计算 labelWidth
  * @param {string[]} labels - 已解析 i18n 的标签文本（跟随语言切换）
+ * @param {number} extraWidth - 标签内附加内容的宽度（如选填标记），同表所有字段共用
  * @returns {string} `${px}px`，宽度钳制在 [96, 280]
  * @description 中文全角按 16px/字、拉丁按 8.5px/字符估算，取最长标签加星号与余量；
  *   中英文无需各配一份，切换语言时由调用方重新计算。返回的是整表唯一宽度，
  *   调用方须作为整个表单的 label-width / CSS 变量使用，逐字段计算会破坏同一表单的对齐
  */
-export const computeAutoFormLabelWidth = (labels: string[]): string => {
+export const computeAutoFormLabelWidth = (labels: string[], extraWidth = 0): string => {
   const widest = labels.reduce((max, label) => {
     let width = 0;
     for (const char of label ?? '') {
@@ -213,6 +228,6 @@ export const computeAutoFormLabelWidth = (labels: string[]): string => {
     }
     return Math.max(max, width);
   }, 0);
-  const clamped = Math.min(MAX_LABEL_WIDTH, Math.max(MIN_LABEL_WIDTH, widest + LABEL_EXTRA_WIDTH));
+  const clamped = Math.min(MAX_LABEL_WIDTH, Math.max(MIN_LABEL_WIDTH, widest + LABEL_EXTRA_WIDTH + extraWidth));
   return `${Math.round(clamped)}px`;
 };

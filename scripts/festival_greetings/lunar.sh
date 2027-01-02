@@ -12,31 +12,42 @@
 #
 # 依赖：
 #   - date_utils.py（农历日期转换）
-#   - greetings_loader.sh（祝福语加载器）
+#   - greetings_loader.sh（get_greeting_date_rules 日期规则 + get_lunar_festival_greeting 祝福语）
 #   - template_utils.sh（消息模板工具）
-#   - hp_env_config.LUNAR_FESTIVALS（日期清单，MM-DD=名称;...）
+#   - hp_greetings.date_rule（日期与正文同在，脚本内无静态副本）
 #
 # 作者：智能提醒系统
-# 更新：2026-12-30
+# 更新：2027-01-02
 # ======================================
 
-# 日期清单由 hp_env_config.LUNAR_FESTIVALS 提供，名称对应 hp_greetings 的 lunar_festivals 分类
+# 来源为 hp_greetings.date_rule 的 lunar_festivals 分类（lunar:MM-DD），
+# 经 date_utils.py 换算后按公历 MM-DD 存节日名称
 declare -A LUNAR_FESTIVALS_MAP=()
 
 _load_lunar_festivals() {
     log_info "🔄 正在转换农历节日为 ${CURRENT_YEAR} 年公历日期..."
 
-    if [ -z "${LUNAR_FESTIVALS:-}" ]; then
-        log_error "hp_env_config 未配置 LUNAR_FESTIVALS"
+    # 只取 lunar_festivals 分类，去掉 lunar: 前缀，收集 MM-DD=名称 每行一条
+    local rules lunar_lines='' category date_rule name
+    rules="$(get_greeting_date_rules)" || rules=''
+    while IFS='|' read -r category date_rule name; do
+        if [ "$category" = "lunar_festivals" ] && [[ "$date_rule" == lunar:* ]] \
+            && [ -n "${date_rule#lunar:}" ] && [ -n "$name" ]; then
+            lunar_lines+="${date_rule#lunar:}=${name}"$'\n'
+        fi
+    done <<< "$rules"
+
+    if [ -z "$lunar_lines" ]; then
+        log_error "hp_greetings.date_rule 未配置 lunar_festivals 日期规则"
         return 1
     fi
 
-    # MM-DD=名称;... → date_utils.py 需要的 JSON
+    # MM-DD=名称 每行一条 → date_utils.py 需要的 JSON
     local festivals_json
-    festivals_json="$(printf '%s' "$LUNAR_FESTIVALS" | python3 -c '
+    festivals_json="$(printf '%s' "$lunar_lines" | python3 -c '
 import json, sys
 out = {}
-for item in sys.stdin.read().strip().split(";"):
+for item in sys.stdin.read().strip().splitlines():
     if "=" not in item:
         continue
     d, n = item.split("=", 1)
@@ -47,7 +58,7 @@ print(json.dumps(out))
 ')" || festivals_json=''
 
     if [ -z "$festivals_json" ] || [ "$festivals_json" = "{}" ]; then
-        log_error "LUNAR_FESTIVALS 配置格式无效（需 MM-DD=名称;...）"
+        log_error "hp_greetings.date_rule 的农历日期规则格式无效（需 lunar:MM-DD）"
         return 1
     fi
 
@@ -57,7 +68,7 @@ print(json.dumps(out))
         if [ -n "$mmdd" ] && [ -n "$label" ]; then
             expected_count=$((expected_count+1))
         fi
-    done < <(printf '%s' "$LUNAR_FESTIVALS" | tr ';' '\n')
+    done <<< "$lunar_lines"
 
     local output
     output=$(python3 "${PROJECT_DIR}/date_utils.py" lunar_festivals "$festivals_json" 2>/dev/null)

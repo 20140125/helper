@@ -248,6 +248,29 @@ export interface Locale {
     birthdayListHelp: string;
     birthdayDatePlaceholder: string;
     birthdayLunar: string;
+    runtimeOverviewTitle: string;
+    runtimeOverviewHint: string;
+    runtimeOverviewConfigured: string;
+    runtimeOverviewEmpty: string;
+    runtimeOverviewChars: (arg0: unknown) => string;
+    runtimeOverviewRows: (arg0: unknown) => string;
+    runtimeOverviewItems: (arg0: unknown) => string;
+    runtimeOverviewPersona: string;
+    runtimeOverviewBackup: string;
+    runtimeOverviewScriptOnly: string;
+    runtimeOverviewDesc: Record<string, string>;
+    runtimeOverviewColKey: string;
+    runtimeOverviewColDesc: string;
+    runtimeOverviewColSource: string;
+    runtimeOverviewColStatus: string;
+    runtimeOverviewColValue: string;
+    runtimeOverviewEntriesTitle: string;
+    runtimeOverviewViewDetail: string;
+    runtimeOverviewDetailTitle: string;
+    runtimeOverviewDataTitle: string;
+    runtimeOverviewDataMasked: string;
+    runtimeOverviewEditHint: string;
+    runtimeOverviewSaveFailed: string;
   };
   aiModels: {
     pageTitle: string;
@@ -969,6 +992,15 @@ export interface Locale {
       backupRetentionLabel: string;
       backupRetentionHelp: string;
       backupRetentionPattern: string;
+      waqiTokenLabel: string;
+      waqiTokenPlaceholder: string;
+      waqiTokenHelp: string;
+      schedAnnualIntervalLabel: string;
+      schedAnnualIntervalHelp: string;
+      logRetentionLabel: string;
+      logRetentionHelp: string;
+      strictSideEffectsLabel: string;
+      strictSideEffectsHelp: string;
     };
   };
   home: {
@@ -1107,6 +1139,7 @@ export interface Locale {
     aiInstructionPlaceholder: string;
     aiWriteSuccess: string;
     aiWriteFailed: string;
+    colDateRule: string;
   };
   reminderQuotes: {
     pageTitle: string;

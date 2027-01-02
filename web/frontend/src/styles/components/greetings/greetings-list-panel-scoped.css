@@ -1,3 +1,8 @@
+/* 节日日期列：等宽字体对齐 MM-DD / lunar:MM-DD */
+.greeting-date-rule-tag {
+  font-family: 'SFMono-Regular', Consolas, monospace;
+}
+
 /* 表格 preview 单元格：Markdown 单行 inline 渲染，完整内容由 tooltip 查看 */
 .preview-cell {
   display: inline-block;

@@ -15,13 +15,16 @@ export type GreetingAction = typeof GREETING_ACTIONS[number];
 /** 单批最多条目数，防止一次调用把整库冲掉 */
 export const MAX_ITEMS = 50;
 /** items 元素可从顶层继承的字段（单条批量时等价于顶层单条写法） */
-const INHERITABLE_KEYS = ['id', 'group', 'name', 'content', 'new_name', 'new_group'] as const;
+const INHERITABLE_KEYS = ['id', 'group', 'name', 'content', 'new_name', 'new_group', 'date_rule'] as const;
 /** 多条批量时只共享定位类字段，避免把同一正文 / 名称误写到每一条 */
 const SHARED_KEYS = ['group'] as const;
 /** 名称最大长度，与 hp_greetings.name 的 VARCHAR(100) 一致 */
 const MAX_NAME_LENGTH = 100;
 /** 单条正文最大字节数（hp_greetings.content 为 MEDIUMTEXT，这里留足 Markdown 空间） */
 const MAX_CONTENT_BYTES = 64 * 1024;
+/** date_rule 格式：空串（清除）、公历 MM-DD 或农历 lunar:MM-DD，与 Web CRUD 校验一致 */
+const DATE_RULE_PATTERN = /^(\d{2}-\d{2}|lunar:\d{2}-\d{2})$/;
+const DATE_RULE_HINT = 'date_rule 只能是空串、公历 MM-DD 或农历 lunar:MM-DD';
 
 /** 归一化后的一条写入请求 */
 export interface GreetingWrite {
@@ -39,6 +42,10 @@ export interface GreetingWrite {
   newName: string;
   /** 改组后的分组 */
   newGroup: GreetingsGroup | '';
+  /** 节日日期规则（hp_greetings.date_rule），空串表示清除 */
+  dateRule: string;
+  /** 是否显式给了 date_rule（未给时 update 沿用原值） */
+  dateRuleProvided: boolean;
 }
 
 /** 单条变更记录 */
@@ -184,12 +191,31 @@ const parseContent = (
 };
 
 /**
+ * 解析节日日期规则（delete 与未给参数时不生效）
+ * @param {Record<string, unknown>} item - 归一化前的条目对象
+ * @param {string} prefix - 错误定位前缀
+ * @returns {Verdict<{ dateRule: string; dateRuleProvided: boolean }>} 日期规则结果
+ * @description 空串是「清除日期」的合法值，因此用「是否显式给字段」区分未提供与清除；
+ *   格式与 Web CRUD 的 400 校验保持一致，避免工具写入绕过契约。
+ */
+const parseDateRule = (
+  item: Record<string, unknown>, prefix: string,
+): Verdict<{ dateRule: string; dateRuleProvided: boolean }> => {
+  const provided = item.date_rule !== undefined;
+  const dateRule = text(item.date_rule);
+  if (provided && (typeof item.date_rule !== 'string' || (dateRule !== '' && !DATE_RULE_PATTERN.test(dateRule)))) {
+    return { ok: false, result: fail(`${prefix}${DATE_RULE_HINT}`) };
+  }
+  return { ok: true, value: { dateRule, dateRuleProvided: provided } };
+};
+
+/**
  * 解析单条写入请求
  * @param {unknown} raw - items 里的元素或顶层单条参数
  * @param {GreetingAction} action - 本批动作
  * @param {number} index - 元素序号（用于错误定位）
  * @returns {Verdict<GreetingWrite>} 解析结果
- * @description 按「对象 → 定位 → 改名 → 正文」的顺序依次校验，任一环节失败即返回原错误。
+ * @description 按「对象 → 定位 → 改名 → 正文 → 日期规则」的顺序依次校验，任一环节失败即返回原错误。
  */
 const parseOne = (raw: unknown, action: GreetingAction, index: number): Verdict<GreetingWrite> => {
   const prefix = `items[${index}] `;
@@ -204,9 +230,11 @@ const parseOne = (raw: unknown, action: GreetingAction, index: number): Verdict<
   if (!rename.ok) return rename;
   const content = parseContent(item, action, prefix);
   if (!content.ok) return content;
+  const dateRule = parseDateRule(item, prefix);
+  if (!dateRule.ok) return dateRule;
   return {
     ok: true,
-    value: { action, id, ...target.value, content: content.value, ...rename.value },
+    value: { action, id, ...target.value, content: content.value, ...rename.value, ...dateRule.value },
   };
 };
 
@@ -324,7 +352,10 @@ const applyCreate = (items: GreetingItem[], write: GreetingWrite, changes: Greet
   const createdId = group === 'birthday'
     ? `birthday::${items.filter((i) => i.group === 'birthday').length}`
     : `${group}::${name}`;
-  items.push({ id: createdId, group, name, content: write.content });
+  items.push({
+    id: createdId, group, name, content: write.content,
+    ...(write.dateRuleProvided ? { date_rule: write.dateRule } : {}),
+  });
   changes.push({ action: 'created', id: createdId, group, name });
   return null;
 };
@@ -357,7 +388,10 @@ const applyUpdate = (
   const group = write.newGroup || old.group;
   const name = group === 'birthday' ? '' : (write.newName || old.name);
   const nextId = group === 'birthday' ? old.id : `${group}::${name}`;
-  const next: GreetingItem = { ...old, id: nextId, group, name, content: write.content || old.content };
+  const next: GreetingItem = {
+    ...old, id: nextId, group, name, content: write.content || old.content,
+    ...(write.dateRuleProvided ? { date_rule: write.dateRule } : {}),
+  };
   items[target] = next;
   changes.push({ action: 'updated', id: nextId, group, name });
 };

@@ -2,7 +2,14 @@ import { ref, computed, onMounted, onBeforeUnmount, type Ref, type ComputedRef }
 import { MessagePlugin } from 'tdesign-vue-next';
 import { BaseModel } from '@/models/base-model';
 import { GreetingsService } from '@/services/greetings-service';
-import { buildContentPreview, buildMarkdownPreviewHtml, buildMarkdownFullHtml, groupGreetingsByGroup } from '@/utils/greetings';
+import {
+  buildContentPreview,
+  buildMarkdownPreviewHtml,
+  buildMarkdownFullHtml,
+  groupGreetingsByGroup,
+  shouldShowGreetingDateRule,
+  formatGreetingDateRule,
+} from '@/utils/greetings';
 import {
   GREETINGS_GROUPS,
   GREETINGS_GROUP_LOCALE_KEYS,
@@ -109,20 +116,6 @@ export class GreetingsModel extends BaseModel {
     ];
   });
 
-  /**
-   * 表格列定义
-   * @type {ComputedRef<TableColumn[]>}
-   */
-  columns: ComputedRef<TableColumn[]> = computed(() => {
-    const { t } = this.localeStore;
-    return [
-      { colKey: 'group', title: t.greetings.colGroup, width: 180 },
-      { colKey: 'name', title: t.greetings.colName, width: 160 },
-      { colKey: 'preview', title: t.greetings.colPreview, ellipsis: true },
-      { colKey: 'actions', title: t.greetings.colActions, width: 120, fixed: 'right' },
-    ];
-  });
-
   // ==============================
   // 工具方法
   // ==============================
@@ -138,6 +131,28 @@ export class GreetingsModel extends BaseModel {
     const localeKey = GREETINGS_GROUP_LOCALE_KEYS[group];
     const dict = this.localeStore.t.greetings as unknown as Record<string, string>;
     return dict[localeKey] ?? group;
+  };
+
+  /**
+   * 构造分组对应的表格列定义
+   * @param {GreetingsGroup} group - 分组 key
+   * @returns {TableColumn[]} 该分组的列定义
+   * @description 仅带日期规则的分组在「名称」后插入「节日日期」列，其余分组不出现空列
+   */
+  getColumns = (group: GreetingsGroup): TableColumn[] => {
+    const { t } = this.localeStore;
+    const columns: TableColumn[] = [
+      { colKey: 'group', title: t.greetings.colGroup, width: 180 },
+      { colKey: 'name', title: t.greetings.colName, width: 160 },
+    ];
+    if (shouldShowGreetingDateRule(group)) {
+      columns.push({ colKey: 'dateRule', title: t.greetings.colDateRule, width: 140 });
+    }
+    columns.push(
+      { colKey: 'preview', title: t.greetings.colPreview, ellipsis: true },
+      { colKey: 'actions', title: t.greetings.colActions, width: 120, fixed: 'right' },
+    );
+    return columns;
   };
 
   /**
@@ -160,6 +175,14 @@ export class GreetingsModel extends BaseModel {
    * @returns {string} 完整内容渲染后的 HTML 字符串（用于 tooltip 悬浮展示全部）
    */
   getRowFullHtml = (row: GreetingItem): string => buildMarkdownFullHtml(row.content);
+
+  /**
+   * 构造条目的日期标签文本
+   * @param {GreetingItem} row - 当前行条目
+   * @returns {string} 农历为 lunar:MM-DD、公历为 MM-DD，无有效日期时为空串
+   * @description 读取 date_rule 并做格式校验，避免把脏数据显示为日期
+   */
+  getDateRuleText = (row: GreetingItem): string => formatGreetingDateRule(row.date_rule);
 
   // ==============================
   // 公共方法

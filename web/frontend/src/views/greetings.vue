@@ -32,10 +32,11 @@
       :t="t"
       :key="group.group"
       :group="group"
-      :columns="columns"
+      :columns="getColumns(group.group)"
       :can-edit="canEdit"
       :view-permission="'greetings:view'"
       :get-group-label="getGroupLabel"
+      :get-date-rule-text="getDateRuleText"
       :get-row-preview-html="getRowPreviewHtml"
       :get-row-full-html="getRowFullHtml"
       @delete="removeItem"
@@ -69,11 +70,12 @@ const {
   keyword,
   filteredGroups,
   groupOptions,
-  columns,
 
   loadItems,
   removeItem,
   getGroupLabel,
+  getColumns,
+  getDateRuleText,
   getRowPreviewHtml,
   getRowFullHtml,
 

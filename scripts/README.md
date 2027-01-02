@@ -446,7 +446,7 @@ Web 端「系统配置 → 系统任务调度」分区可直接修改这些键�
 4. 假期倒计时
 5. 常规早安提醒（星座+黄历+励志语录）
 
-> 农历节日 / 特殊节日的日期清单由 `hp_env_config` 的 `LUNAR_FESTIVALS` / `SPECIAL_DAYS` 维护（`MM-DD=名称;...`），
+> 农历节日 / 特殊节日的日期与正文同在 `hp_greetings.date_rule`（公历 `MM-DD` / 农历 `lunar:MM-DD`），脚本内无静态副本；
 > 祝福语正文以 `hp_greetings` 为唯一真源；`BIRTHDAY_LIST` 同理，脚本内不再保留任何人员数据兜底。
 > 其它由配置页维护的数据清单：`CITY_SLUG_MAP`（城市名归一化）、`HOLIDAY_TIPS`（节假日文案）、
 > `SKILL_TEXT_LLM_PROMPT`（LLM 排版提示词）、`AIR_QUALITY_LEVELS`（AQI 等级与建议），脚本内均无静态副本。

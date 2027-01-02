@@ -16,12 +16,13 @@ import { createConfigHandlers, mergeHandlerRegistries } from '@/utils/handler-re
 import { readSectionColumns, writeSectionColumns } from '@/utils/config-section-order';
 import { normalizeWeatherCityName } from '@/utils/city-area';
 import { parseBirthdayList, validateBirthdayEntries } from '@/utils/birthday-list';
+import { buildRuntimeOverviewEntries, buildRuntimeOverviewItems } from '@/utils/runtime-config-overview';
 import { BaseModel } from '@/models/base-model';
 import { WebhookInlineFormData } from '@/data/initiate-data';
 import type { TemplateItem } from '@/types/playground';
 import type { CityAreaSearchItem } from '@/types/city-area';
 import type { AutoFormField } from '@/types/auto-form';
-import type { AutoFormRef, ConfigWebHook } from '@/types/config';
+import type { AutoFormRef, ConfigWebHook, RuntimeOverviewEntryItem, RuntimeOverviewItem } from '@/types/config';
 import type { WebhookPayload } from '@/types/webhook';
 
 /** 系统配置页单个分区（sections 数组元素） */
@@ -137,10 +138,11 @@ export class ConfigModel extends BaseModel {
   /**
    * 天气服务表单数据
    * @type {Ref<Record<string, unknown>>}
-   * @description 天气接口 key、天气城市名与搜索选中的完整五级链路（名称路径 + 节点代码）
+   * @description 天气与空气质量接口 key、天气城市名与搜索选中的完整五级链路（名称路径 + 节点代码）
    */
   weatherForm: Ref<Record<string, unknown>> = ref({
     JUHE_WEATHER_KEY: '',
+    WAQI_TOKEN: '',
     WEATHER_CITY_NAME: '',
     WEATHER_CITY_AREA_PATH: '',
     WEATHER_CITY_AREA_CODE: '',
@@ -251,7 +253,7 @@ export class ConfigModel extends BaseModel {
   /**
    * 定时巡检与外部消息入口表单数据
    * @type {Ref<Record<string, unknown>>}
-   * @description 巡检开关、时间/cron、是否推群、执行身份、补跑窗口与失败上限，以及外部渠道令牌
+   * @description 巡检开关、时间/cron、是否推群、执行身份、补跑窗口与失败上限，外部渠道令牌与 AI 严格模式
    */
   inspectorForm: Ref<Record<string, unknown>> = ref({
     AI_INSPECTOR_ENABLED: false,
@@ -264,6 +266,7 @@ export class ConfigModel extends BaseModel {
     AI_CHAT_WEBHOOK_TOKEN: '',
     AI_CHAT_WEBHOOK_EMAIL: '',
     AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS: false,
+    AI_STRICT_SIDE_EFFECTS: true,
     REALTIME_PUSH_ENABLED: true,
   });
 
@@ -281,6 +284,8 @@ export class ConfigModel extends BaseModel {
     SCHED_ANNUAL_POLL_SECONDS: '60',
     SCHED_ANNUAL_UPDATE_DATE: '12-31',
     SCHED_ANNUAL_UPDATE_TIME: '23:59',
+    SCHED_ANNUAL_UPDATE_INTERVAL_MINUTES: '60',
+    LOG_RETENTION_DAYS: '15',
     SCHED_BACKUP_TIME: '',
     BACKUP_RETENTION_DAYS: '7',
   });
@@ -695,6 +700,28 @@ export class ConfigModel extends BaseModel {
     return columns;
   });
 
+  /**
+   * 运行时数据概览顶部的专属维护入口
+   * @type {ComputedRef<RuntimeOverviewEntryItem[]>}
+   * @description 有专属页面的项只从这里跳转，不重复出现在下方状态表
+   */
+  runtimeOverviewEntries: ComputedRef<RuntimeOverviewEntryItem[]> = computed(() =>
+    buildRuntimeOverviewEntries(this.originalConfig.value, this.localeStore.t));
+
+  /**
+   * 运行时数据概览条目（不含表单字段与专属入口）
+   * @type {ComputedRef<RuntimeOverviewItem[]>}
+   * @description 全量配置与表单字段自动求差，新增配置键无需登记即可看到状态；只读展示，编辑入口仍唯一
+   */
+  runtimeOverviewItems: ComputedRef<RuntimeOverviewItem[]> = computed(() => {
+    const formKeys = new Set(
+      Object.values(this.rawTemplates.value).flat()
+        .map((field) => String((field as { name?: string }).name ?? ''))
+        .filter(Boolean),
+    );
+    return buildRuntimeOverviewItems(this.originalConfig.value, formKeys, this.localeStore.t);
+  });
+
   // ==============================
   // 私有方法
   // ==============================
@@ -752,6 +779,7 @@ export class ConfigModel extends BaseModel {
     this.weatherForm.value = {
       ...this.fillFormValues(config, {
         JUHE_WEATHER_KEY: '',
+        WAQI_TOKEN: '',
         WEATHER_CITY_NAME: '',
         WEATHER_CITY_AREA_PATH: '',
         WEATHER_CITY_AREA_CODE: '',
@@ -837,6 +865,8 @@ export class ConfigModel extends BaseModel {
       AI_CHAT_WEBHOOK_TOKEN: '',
       AI_CHAT_WEBHOOK_EMAIL: '',
       AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS: '',
+      // 严格模式：开启后 AI 增删改类工具自动建审批单，默认开启
+      AI_STRICT_SIDE_EFFECTS: '',
       // 规则提醒实时推送总开关：单值存 hp_env_config，对全体用户生效
       REALTIME_PUSH_ENABLED: '',
     }, {
@@ -844,6 +874,7 @@ export class ConfigModel extends BaseModel {
       AI_INSPECTOR_TIME: stripEdgeQuotes,
       AI_INSPECTOR_PUSH: isNotFalse,
       AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS: isTrue,
+      AI_STRICT_SIDE_EFFECTS: isNotFalse,
       REALTIME_PUSH_ENABLED: isNotFalse,
     });
 
@@ -856,6 +887,8 @@ export class ConfigModel extends BaseModel {
       SCHED_ANNUAL_POLL_SECONDS: '60',
       SCHED_ANNUAL_UPDATE_DATE: '12-31',
       SCHED_ANNUAL_UPDATE_TIME: '23:59',
+      SCHED_ANNUAL_UPDATE_INTERVAL_MINUTES: '60',
+      LOG_RETENTION_DAYS: '15',
       SCHED_BACKUP_TIME: '',
       BACKUP_RETENTION_DAYS: '7',
     };
@@ -896,6 +929,7 @@ export class ConfigModel extends BaseModel {
     const result: Record<string, string> = {
       ...this.collectFormValues(weather, {
         JUHE_WEATHER_KEY: '',
+        WAQI_TOKEN: '',
         WEATHER_CITY_NAME: '',
         WEATHER_CITY_AREA_PATH: '',
         WEATHER_CITY_AREA_CODE: '',
@@ -937,11 +971,13 @@ export class ConfigModel extends BaseModel {
         AI_CHAT_WEBHOOK_TOKEN: '',
         AI_CHAT_WEBHOOK_EMAIL: '',
         AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS: '',
+        AI_STRICT_SIDE_EFFECTS: '',
       }, {
         REALTIME_PUSH_ENABLED: asBool,
         AI_INSPECTOR_ENABLED: asBool,
         AI_INSPECTOR_PUSH: asBool,
         AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS: asBool,
+        AI_STRICT_SIDE_EFFECTS: asBool,
       }),
       ...this.collectFormValues(schedule, {
         SCHED_POLL_SECONDS: '',
@@ -951,6 +987,8 @@ export class ConfigModel extends BaseModel {
         SCHED_ANNUAL_POLL_SECONDS: '',
         SCHED_ANNUAL_UPDATE_DATE: '',
         SCHED_ANNUAL_UPDATE_TIME: '',
+        SCHED_ANNUAL_UPDATE_INTERVAL_MINUTES: '',
+        LOG_RETENTION_DAYS: '',
         // 这两键存 hp_env_config（不是 .env），值不加引号；时间留空即关闭服务器落盘备份
         SCHED_BACKUP_TIME: '',
         BACKUP_RETENTION_DAYS: '',
@@ -1104,17 +1142,37 @@ export class ConfigModel extends BaseModel {
   };
 
   /**
-   * 保存指定 section 的配置（仅提交有变更的配置项）
+   * 保存运行时数据概览的编辑值
+   * @param {string} key - 配置键名
+   * @param {string} value - 编辑后的全文
+   * @description 复用 POST /api/config：后端按 key 校验格式并同步 53 号种子；
+   *   成功后更新原始配置让概览状态即时刷新，失败把后端原因抛给组件原地显示
+   */
+  saveRuntimeData = async (key: string, value: string): Promise<void> => {
+    try {
+      await this.configService.saveConfig({ [key]: value });
+    } catch (err) {
+      const reason = (err as { response?: { data?: { message?: string } } }).response?.data?.message;
+      throw new Error(reason ?? (err instanceof Error ? err.message : String(err)));
+    }
+    this.originalConfig.value = { ...this.originalConfig.value, [key]: value };
+  };
+
+  /**
+   * 保存指定 section 的配置（仅提交该分区内有变更的配置项）
    * @param {string} key - section key
+   * @description 只取当前分区表单的字段：配置加载失败或某键未下发时，其它分区表单仍是硬编码默认值，
+   *   若按全量表单求差提交，会把这些默认值写回库里，覆盖用户此前设为 true 的开关
    */
   handleSave = async (key: string): Promise<void> => {
     this.pageLoading.value = true;
     try {
       const current = this.collectForms();
+      const formKeys = new Set(Object.keys(this.sections.value.find((s) => s.key === key)?.form?.value ?? {}));
       const updates: Record<string, string> = {};
 
       Object.entries(current).forEach(([k, value]) => {
-        if (READONLY_KEYS.includes(k)) return;
+        if (READONLY_KEYS.includes(k) || !formKeys.has(k)) return;
         if (value !== this.originalConfig.value[k]) {
           updates[k] = value;
         }

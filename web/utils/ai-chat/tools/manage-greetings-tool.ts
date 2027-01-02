@@ -37,12 +37,16 @@ const buildSummary = (changes: GreetingChange[], total: number): string => {
  *   管理员（greetings:edit）一句话即可落地，无需反问目标位置；用户明确要求审批时走 request_approval。
  *   本工具列为 SIDE_EFFECT_TOOLS（串行、失败不重试），但刻意不列入 MUTATION_TOOLS：
  *   内容编辑等价于 Web 页的保存动作，严格模式下不当场建审批单。
+ *   参数 Schema 真源是 `hp_ai_skill_docs.parameters`（含 date_rule），本文件只做 invoke；
+ *   工具侧字段白名单与日期格式校验由 `_greetings-write.ts` 负责，与 Web CRUD 契约一致。
  *
  * 触发示例（仅供维护者参考，不会发送给 LLM）：
  *   - "更新系统的立春祝福语，按照三行的格式操作"
  *     → { group: 'solar_terms', name: '立春', content: '立春风暖，万物启新。\n...', user_consent_phrase: '更新系统的立春祝福语' }
  *   - "新增一条生日模板，再删掉春节祝福语"
  *     → { action: 'upsert', items: [{ group: 'birthday', content: '...' }], ... }
+ *   - "把腊八节的日期改成农历腊月初九"
+ *     → { action: 'update', group: 'lunar_festivals', name: '腊八节', date_rule: 'lunar:12-09', ... }
  */
 export const manageGreetingsTool: ToolImplementation = {
   invoke: async (args, ctx: ToolContext): Promise<ToolResult> => {

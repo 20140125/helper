@@ -2,7 +2,8 @@
 -- 22.1 API 条目使用说明（Markdown 全文）
 -- ============================================================
 -- 与 hp_api_items.doc_markdown 配套：按 item_key 幂等灌入初始文档。
--- 仅填充空文档（NULL 或空串），不会覆盖管理员在页面上编辑过的内容。
+-- 仅填充空文档（NULL 或空串），不覆盖已有正文；「接口管理」页已收敛为只读详情，
+-- 改说明由贾维斯 `update_api_item_doc` 工具经审批写回库内，存量措辞靠文末幂等 UPDATE 同步。
 -- 文档内容依据 web/routes/*.ts 的参数校验、web/types/*.ts 类型定义
 -- 与运行时 hp_api_permissions 权限映射整理。
 -- ============================================================
@@ -58,7 +59,7 @@ curl -X GET \'http://localhost:9527/api/ai-chat/conversations\' \\
 ## 备注
 
 - 按 req.userEmail 隔离；未识别用户返回 401；/send 与 /conversations 系列在 server.ts 统一按 view 权限鉴权
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_conversations_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -117,7 +118,7 @@ curl -X GET \'http://localhost:9527/api/ai-chat/conversations/<id>?before=<befor
 ## 备注
 
 - 聊天抽屉向上翻历史；页边界对齐到 user 消息，避免拆散同一轮的 assistant + tool 结果；会话不存在返回 404
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_conversation_detail' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -177,7 +178,7 @@ curl -X POST \'http://localhost:9527/api/ai-chat/conversations\' \\
 - 按 req.userEmail 创建；未识别用户返回 401
 - 已有空白对话（message_count = 0）时直接复用并返回，不新建；该会话被并发删除时回退新建
 - 复用只在「新建会话」入口生效；`/send` 不带会话 ID 与 fork 分支仍各自创建会话
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_conversation_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -233,7 +234,7 @@ curl -X DELETE \'http://localhost:9527/api/ai-chat/conversations/<id>\' \\
 ## 备注
 
 - 按当前用户隔离删除
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_conversation_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -287,7 +288,7 @@ curl -X GET \'http://localhost:9527/api/ai-chat/health\' \\
 ## 备注
 
 - 前端用于判断 LLM 是否已配置
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_health' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -341,7 +342,7 @@ curl -X GET \'http://localhost:9527/api/ai-chat/models\' \\
 ## 备注
 
 - 前端输入框模型选择器使用
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_models' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -406,7 +407,7 @@ curl -X POST \'http://localhost:9527/api/ai-chat/send\' \\
 ## 备注
 
 - SSE 流式响应；server.ts 单独把 /api/ai-chat/send 的 express.json 上限放宽到 AI_CHAT_SEND_BODY_LIMIT=32mb（必须放在全局 100kb parser 之前）；只接受 data:image/...;base64 图片，外链一律丢弃防 SSRF；上传图片但当前模型不支持看图时自动切换视觉模型并下发 notice；文生图/文生视频模型走 handleGenerativeModel 专用流程；server.ts 注释说明 /send 视为只读操作；落库 Trace 与长期记忆沉淀
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_send' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -463,7 +464,7 @@ curl -X GET \'http://localhost:9527/api/ai-chat/stats?days=<days>&scope=<scope>\
 ## 备注
 
 - 数据源为 hp_ai_run_traces（每次 /send 落一条记录）；普通用户只能看自己，避免探测他人用量
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_stats' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -523,7 +524,7 @@ curl -X POST \'http://localhost:9527/api/ai-chat/inspect\' \\
 ## 备注
 
 - 只「点火」后立即返回，调用方轮询 GET /api/ai-chat/inspect/status（running=false 时取 lastResult）；一轮巡检耗时几十秒到几分钟；与定时任务共用一把锁；push=true 无 webhook:edit 返回 403
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_inspect' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -584,7 +585,7 @@ curl -X POST \'http://localhost:9527/api/ai-chat/webhook\' \\
 ## 备注
 
 - 免登录 webhook：server.ts 对精确路径 /ai-chat/webhook 放行 JWT，且 aiWebhookRouter 注册在带 withPermission 的 aiChatRouter 之前；须在请求头 X-AI-Webhook-Token 携带与环境变量 AI_CHAT_WEBHOOK_TOKEN 一致的令牌（未配置 env 时入口关闭）；text 为空返回 400；只加载只读类技能说明书，副作用工具需 AI_CHAT_WEBHOOK_ALLOW_SIDE_EFFECTS=true
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_webhook' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -644,7 +645,7 @@ curl -X POST \'http://localhost:9527/api/ai-chat/conversations/<id>/fork\' \\
 ## 备注
 
 - 用于「从这里换个问法试试」，保留上文丢弃后续走向；原会话不存在返回 404
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_conversation_fork' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -700,7 +701,7 @@ curl -X GET \'http://localhost:9527/api/ai-chat/approvals?status=<status>\' \\
 ## 备注
 
 - 路由内要求 ai-approvals:view 权限，否则 403
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_approvals_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -758,7 +759,7 @@ curl -X POST \'http://localhost:9527/api/ai-chat/approvals/<id>/approve\' \\
 ## 备注
 
 - 通过并执行一张审批单：执行身份取审批人（谁批准谁负责），权限也按审批人算；需 ai-approvals:edit 权限且仅超级管理员可审批（isAdminEmail），否则 403；审批单不存在返回 404
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_approval_approve' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -816,7 +817,7 @@ curl -X POST \'http://localhost:9527/api/ai-chat/approvals/<id>/reject\' \\
 ## 备注
 
 - 需 ai-approvals:edit 权限且仅超级管理员可审批，否则 403；结果会回写发起人会话；审批单不存在返回 404
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_approval_reject' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -870,7 +871,7 @@ curl -X GET \'http://localhost:9527/api/ai-chat/memory\' \\
 ## 备注
 
 - 记忆由每轮对话结束自动沉淀，此接口用于审计；按 req.userEmail 隔离
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_memory_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -924,7 +925,7 @@ curl -X DELETE \'http://localhost:9527/api/ai-chat/memory\' \\
 ## 备注
 
 - 清空当前用户的长期记忆；按 req.userEmail 隔离
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_memory_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -985,7 +986,7 @@ curl -X GET \'http://localhost:9527/api/amap-static-map?location=<location>&zoom
 ## 备注
 
 - 挂载前缀为 /api/amap-static-map（非 /api/amap）。参数白名单收口，只接受上述 6 个 query，不允许前端透传 key/sig 等任意参数，AMAP_KEY 由服务端补齐，避免密钥泄露；需登录态且经 withPermission 校验权限映射；上游超时 8s 返回 504，未配置 AMAP_KEY 返回 500
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_amap_static_map' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1046,7 +1047,7 @@ curl -X GET \'http://localhost:9527/api/ai-chat-admin/runs?days=<days>&scope=<sc
 ## 备注
 
 - 需识别用户身份（req.userEmail），否则 401「未识别到用户身份」；普通用户只能看自己发起的运行，管理员（有 rbac:view/edit）可看全量；经 withPermission 校验权限
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_admin_runs_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1104,7 +1105,7 @@ curl -X GET \'http://localhost:9527/api/ai-chat-admin/runs/<runId>?messageScope=
 ## 备注
 
 - 非管理员只能读取自己发起的运行，记录不存在或不属于本人返回 404「运行记录不存在」；需登录态并经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_admin_run_detail_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1162,7 +1163,7 @@ curl -X GET \'http://localhost:9527/api/ai-memory?user=<user>\' \\
 ## 备注
 
 - 默认只操作当前登录用户自己的记忆；查看与召回验证按 view 权限，删除/清空按 edit 权限；记忆由对话自动沉淀，本路由不提供新增/改写正文接口
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_memory_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1216,7 +1217,7 @@ curl -X GET \'http://localhost:9527/api/ai-memory/users\' \\
 ## 备注
 
 - 仅具备 ai-memory:edit 权限的用户可用，否则 403「无权查看用户列表」；需识别用户身份（req.userEmail），否则 401
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_memory_users' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1276,7 +1277,7 @@ curl -X DELETE \'http://localhost:9527/api/ai-memory/<id>?user=<user>\' \\
 ## 备注
 
 - 只删除单条记忆，不影响 AI 自动沉淀的其它条目；删除按 edit 权限；需识别用户身份
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_memory_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1334,7 +1335,7 @@ curl -X DELETE \'http://localhost:9527/api/ai-memory?user=<user>\' \\
 ## 备注
 
 - 清空目标用户的全部长期记忆；按 edit 权限；需识别用户身份
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_memory_clear' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1396,7 +1397,7 @@ curl -X POST \'http://localhost:9527/api/ai-memory/recall?user=<user>\' \\
 ## 备注
 
 - 只读预演，不递增命中次数；按 view 权限放行
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_memory_recall' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1450,7 +1451,7 @@ curl -X GET \'http://localhost:9527/api/api-management/categories\' \\
 ## 备注
 
 - 挂载前缀为 /api/api-management/categories；经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_api_categories_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1510,7 +1511,7 @@ curl -X POST \'http://localhost:9527/api/api-management/categories\' \\
 ## 备注
 
 - 经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_api_categories_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1572,7 +1573,7 @@ curl -X PUT \'http://localhost:9527/api/api-management/categories/<item_key>\' \
 ## 备注
 
 - 仅 name、description 生效（均 !== undefined 时才更新）；经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_api_categories_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1628,7 +1629,7 @@ curl -X DELETE \'http://localhost:9527/api/api-management/categories/<item_key>\
 ## 备注
 
 - 级联删除：同步过滤删除该分类下的所有 API 条目（item.category_id === id）；经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_api_categories_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1684,7 +1685,7 @@ curl -X GET \'http://localhost:9527/api/api-management/items?category_id=<catego
 ## 备注
 
 - 挂载前缀为 /api/api-management/items；经 withPermission 校验（server.ts 注释：/execute 视为只读操作）
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_api_items_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1748,7 +1749,7 @@ curl -X POST \'http://localhost:9527/api/api-management/items\' \\
 ## 备注
 
 - 必填校验：category_id、name、method、path、item_key 任一缺失返回 400「缺少必填字段：category_id、name、method、path、item_key」；经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_api_items_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1813,7 +1814,7 @@ curl -X PUT \'http://localhost:9527/api/api-management/items/<item_key>\' \\
 ## 备注
 
 - UpdateApiItemBody 全部字段可选，仅 ! == undefined 的字段生效；经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_api_items_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1869,7 +1870,7 @@ curl -X DELETE \'http://localhost:9527/api/api-management/items/<item_key>\' \\
 ## 备注
 
 - 经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_api_items_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1931,7 +1932,7 @@ curl -X POST \'http://localhost:9527/api/api-management/items/execute\' \\
 ## 备注
 
 - 服务端代理执行用户指定的 HTTP 请求（按协议选 http/https），超时 PROXY_TIMEOUT_MS = 30000ms；server.ts 注释：/execute 视为只读操作，按 view 权限放行；URL 格式不正确返回 400，其余代理失败返回 500
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_api_items_execute' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -1989,7 +1990,7 @@ curl -X POST \'http://localhost:9527/api/auth/send-code\' \\
 ## 备注
 
 - 免登录：server.ts 对 /api/auth/* 全部跳过 JWT 鉴权；生成 6 位验证码并落库、5 分钟有效，经 SMTP 发送；系统配置了默认验证码且目标邮箱为超管时跳过邮件
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_auth_send_code' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2049,7 +2050,7 @@ curl -X POST \'http://localhost:9527/api/auth/login\' \\
 
 - 登记的 `/api/auth/login` 已下线，登录实际由 `POST /api/auth/verify-code` 完成
 - 免登录；验证通过后签发 JWT、写入 hp_users 登录记录、读取权限与角色，并同步下发 Cookie；超管邮箱可用系统配置的默认验证码直接登录（无需先发邮件）；验证成功后消费验证码
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_auth_login' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2107,7 +2108,7 @@ curl -X POST \'http://localhost:9527/api/auth/verify-token\' \\
 ## 备注
 
 - 免登录；用于页面初始化恢复登录状态，验证通过同时刷新 Cookie（便于地址栏直访接口）；仅接受 POST，GET 该路径会落到 /api 兜底 404
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_auth_verify_token' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2161,7 +2162,7 @@ curl -X GET \'http://localhost:9527/api/auth/admin-contact\' \\
 ## 备注
 
 - 免登录公开接口；生产环境不回显默认验证码，避免公开接口泄露通用验证码
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_auth_admin_contact' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2219,7 +2220,7 @@ curl -X GET \'http://localhost:9527/api/amap-geocode?keyword=<keyword>\' \\
 ## 备注
 
 - 只返回扁平行（row_key 为空串）的记录；只读由 CACHE_VIEW 保护，经 withPermission 按 hp_api_permissions 映射校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_amap_geocode_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2279,7 +2280,7 @@ curl -X PUT \'http://localhost:9527/api/amap-geocode\' \\
 ## 备注
 
 - 写入由 CACHE_EDIT 保护；validateAmapGeocodeWrite 校验地址长度与坐标格式；同名地址已存在时不允许覆盖（重命名场景）
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_amap_geocode_put' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2335,7 +2336,7 @@ curl -X DELETE \'http://localhost:9527/api/amap-geocode?address=<address>\' \\
 ## 备注
 
 - 删除由 CACHE_EDIT 保护；按 section=address 且 row_key 为空串删除
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_amap_geocode_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2388,8 +2389,8 @@ curl -X GET \'http://localhost:9527/api/config\' \\
 
 ## 备注
 
-- LLM_* 前缀的旧键一律剔除，避免 API Key 明文出现在响应里；读 hp_env_config 失败时仅返回 .env；经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- LLM_* 旧键、DB_* 引导连接 / 进程级变量与 JWT_SECRET 一律剔除，避免密钥明文出现在响应里；读 hp_env_config 失败时回退 web/.env 并按同一口径过滤；经 withPermission 校验
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_config_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2447,7 +2448,7 @@ curl -X POST \'http://localhost:9527/api/config\' \\
 ## 备注
 
 - 禁止修改 FORBIDDEN_KEYS = [\'PATH\',\'HOME\',\'USER\',\'SHELL\']，命中返回 403「不允许修改系统环境变量」；LLM_ 前缀键被忽略；所有键一律写 `hp_env_config` 并立即生效，不再回写 `web/.env`、无需重启 Web；`AI_PERSONA` 为空会被拒绝且保存后刷新内存快照让下一次对话生效；经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_config_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2501,7 +2502,7 @@ curl -X GET \'http://localhost:9527/api/ai-model-configs\' \\
 ## 备注
 
 - server.ts 注释：ai-models:* 只绑给 super_admin 角色，由权限配置限定访问；经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_model_configs_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2565,7 +2566,7 @@ curl -X POST \'http://localhost:9527/api/ai-model-configs\' \\
 ## 备注
 
 - 需 super_admin（ai-models:*）；写入后 ensureSingleDefaultModel 保证全局最多一个默认模型；模型 ID 仅允许字母、数字、点、下划线、冒号、连字符
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_model_configs_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2631,7 +2632,7 @@ curl -X PUT \'http://localhost:9527/api/ai-model-configs/<id>\' \\
 ## 备注
 
 - 需 super_admin；校验重复模型 ID 时排除自身配置组；写入后 ensureSingleDefaultModel 保证唯一默认模型
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_model_configs_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2687,7 +2688,7 @@ curl -X DELETE \'http://localhost:9527/api/ai-model-configs/<id>\' \\
 ## 备注
 
 - 需 super_admin（ai-models:*）；经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_model_configs_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2747,7 +2748,7 @@ curl -X POST \'http://localhost:9527/api/ai-model-configs/fetch-models\' \\
 ## 备注
 
 - 调用 OpenAI 兼容 /models 接口（多个候选地址逐个尝试）；仅返回候选列表，导入后才会出现在聊天里；server.ts 注释：/test-model 一类只做连通性探测、不修改配置的按只读权限放行
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_model_configs_fetch_models' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2808,7 +2809,7 @@ curl -X POST \'http://localhost:9527/api/ai-model-configs/test-model\' \\
 ## 备注
 
 - 只发一次非流式、max_tokens=16 的最小 chat/completions 探测，不写入任何配置；按只读权限放行（server.ts 注释）
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_model_configs_test_model' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2862,7 +2863,7 @@ curl -X GET \'http://localhost:9527/api/app-background\' \\
 ## 备注
 
 - 免登录：server.ts 的 JWT 中间件仅对精确 GET /app-background 放行，供登录页与首屏调用；按 req.userEmail 隔离读取 hp_user_appearance.background_url
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_app_background_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2920,7 +2921,7 @@ curl -X POST \'http://localhost:9527/api/app-background/upload\' \\
 ## 备注
 
 - 文件上传（multer 内存暂存）：仅允许 JPG/JPEG/PNG/WEBP/GIF 扩展名与对应 MIME，最大 5MB，超限返回 400；图片本体写入 hp_card_images，前端需再调用 PUT / 把短地址写进外观偏好；写操作只需登录态（全局 JWT 保证），不额外要求权限码；GET 精确路径免登录，POST/PUT/DELETE 仍需 JWT
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_app_background_upload' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -2978,7 +2979,7 @@ curl -X PUT \'http://localhost:9527/api/app-background\' \\
 ## 备注
 
 - 把短地址写入当前用户自己的 hp_user_appearance.background_url；需登录态（req.userEmail），未识别返回 401；不接受外链，防止 CSS 注入
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_app_background_set' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3032,7 +3033,7 @@ curl -X DELETE \'http://localhost:9527/api/app-background\' \\
 ## 备注
 
 - 清除当前用户自己的背景，只清空 background_url，保留同表其它外观偏好；需登录态
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_app_background_clear' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3086,7 +3087,7 @@ curl -X GET \'http://localhost:9527/api/navigation\' \\
 ## 备注
 
 - GET 精确路径在 server.ts JWT 白名单中放行（登录页与首屏都要用）；仍经 withPermission 权限映射；写操作需 CONFIG_EDIT
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_navigation_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3142,7 +3143,7 @@ curl -X POST \'http://localhost:9527/api/navigation/items\' \\
 ## 备注
 
 - body 整体交给 normalizeNavItem(req.body) 校验，路由内无字段解构/类型声明；工具函数中可见字段 routeName / path（须以 / 开头）/ labelKey（必填）、labelZh / icon / groupKey / inMenu / sortOrder / permissionCode / superAdminOnly / description / coveredByTools / enabled（可选）。写操作需 CONFIG_EDIT
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_navigation_items_post' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3200,7 +3201,7 @@ curl -X PUT \'http://localhost:9527/api/navigation/groups/<groupKey>\' \\
 ## 备注
 
 - body 整体交给 normalizeNavGroup({ ...req.body, groupKey: req.params.groupKey }) 校验，工具函数中可见字段 labelKey（必填且非空）、icon / sortOrder / enabled（可选）；写操作需 CONFIG_EDIT
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_navigation_groups_put' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3254,7 +3255,7 @@ curl -X GET \'http://localhost:9527/api/database/status\' \\
 ## 备注
 
 - server.ts 注释：database:* 只绑给 super_admin 角色、导航项 super_admin_only=1（可执行任意 SQL、初始化会重建全表）；经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_database_status' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3308,7 +3309,7 @@ curl -X GET \'http://localhost:9527/api/database/tables\' \\
 ## 备注
 
 - 需 database 相关权限（super_admin 角色）；表清单最多 500 条
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_database_tables' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3364,7 +3365,7 @@ curl -X GET \'http://localhost:9527/api/database/tables/<name>\' \\
 ## 备注
 
 - 需 database 相关权限（super_admin 角色）
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_database_table_schema' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3423,7 +3424,7 @@ curl -X GET \'http://localhost:9527/api/database/tables/<name>/rows?limit=<limit
 ## 备注
 
 - 只读预览；需 database 相关权限（super_admin 角色）
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_database_table_rows' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3477,7 +3478,7 @@ curl -X GET \'http://localhost:9527/api/database/scripts\' \\
 ## 备注
 
 - 需 database 相关权限（super_admin 角色）；脚本来自入口聚合器、项目 sql/ 目录与 `hp_database_backup_scripts` 表，`db://` 前缀的库内脚本仅超管可在「数据库管理」页查看
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_database_scripts' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3533,7 +3534,7 @@ curl -X GET \'http://localhost:9527/api/database/script?path=<path>\' \\
 ## 备注
 
 - `db://` 前缀走 readBackupScript 读 `hp_database_backup_scripts`，仅超管可读（否则 403）；其余路径由 resolveSqlFile 白名单校验，只允许 DATABASE_INIT_ENTRY（helper_database.sql）或以 \'sql/\' 开头的路径，且解析后必须位于项目目录内、扩展名为 .sql，否则返回 400「只允许访问 helper_database.sql 与 sql/ 目录下的脚本」/「SQL 脚本路径不合法」；文件不存在返回 404；需 database 相关权限
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_database_script' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3582,7 +3583,7 @@ curl -X GET \'http://localhost:9527/api/database/backup\' \\
 ## 备注
 
 - 脚本正文唯一真源是 `hp_database_backup_scripts` 的 `db://backup_mysql`，脚本标识由后端固定、不接受前端传入；服务器只产生 600 权限的临时脚本文件并立即清理，不生成任何备份文件
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_database_backup' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3640,7 +3641,7 @@ curl -X POST \'http://localhost:9527/api/database/query\' \\
 ## 备注
 
 - server.ts 注释：/query 是只读 SQL 查询，按 view 权限放行；database:* 只绑给 super_admin 角色；单条 SQL 最大 64KB、结果最多 500 行
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_database_query' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3698,7 +3699,7 @@ curl -X POST \'http://localhost:9527/api/database/execute\' \\
 ## 备注
 
 - server.ts 注释：/execute 按 edit 权限校验，需超级管理员；可执行任意写 SQL
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_database_execute' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3756,7 +3757,7 @@ curl -X POST \'http://localhost:9527/api/database/init\' \\
 ## 备注
 
 - 执行 helper_database.sql 初始化（递归展开 SOURCE 聚合脚本），会重建全表；需库名二次确认与 edit 权限（super_admin）；展开后脚本上限 4MB；按 edit 权限校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_database_init' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3813,7 +3814,7 @@ curl -X GET \'http://localhost:9527/api/i18n/translations/<lang>\' \\
 
 - 登记路径含 `:lang`，实际路由为 `GET /api/i18n/translations`（语言通过 query 传入）
 - 免登录公开：server.ts 对精确路径 /i18n/translations 放行 JWT（登录弹框与首屏都要用）；其余 i18n 接口仍需登录态
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_i18n_translations_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3872,7 +3873,7 @@ curl -X GET \'http://localhost:9527/api/i18n/pairs?namespace=<namespace>&keyword
 ## 备注
 
 - 所有登录用户可查看
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_i18n_pairs_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3933,7 +3934,7 @@ curl -X PUT \'http://localhost:9527/api/i18n/pairs/<keyPath>\' \\
 ## 备注
 
 - 路由内 requirePermission(\'database:edit\')；一次保存同一 key 的 zh / en 两条文案；任一非字符串返回 400
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_i18n_pairs_put' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -3994,7 +3995,7 @@ curl -X GET \'http://localhost:9527/api/external-data/batches?source=<source>&ch
 ## 备注
 
 - 只读接口由 CACHE_VIEW 保护（server.ts 经 withPermission 按 hp_api_permissions 映射）
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_external_data_batches' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4055,7 +4056,7 @@ curl -X GET \'http://localhost:9527/api/external-data/items?source=<source>&chan
 ## 备注
 
 - source / channel / slot 缺失或超长返回 400；只读由 CACHE_VIEW 保护
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_external_data_items' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4113,7 +4114,7 @@ curl -X DELETE \'http://localhost:9527/api/external-data/batch?source=<source>&c
 ## 备注
 
 - 删除整个批次的条目与批次记录；由 CACHE_EDIT 保护；三键缺失返回 400
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_external_data_batch_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4167,7 +4168,7 @@ curl -X GET \'http://localhost:9527/api/greetings\' \\
 ## 备注
 
 - 需 JWT 登录；server.ts 挂载 /api/greetings 并经 withPermission 权限映射
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_greetings_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4227,7 +4228,7 @@ curl -X POST \'http://localhost:9527/api/greetings\' \\
 ## 备注
 
 - 分组非法、内容为空、名称为空、同名条目已存在均返回 400；birthday 分组忽略 name 并追加内容到模板池，id 由 Date.now + 随机串生成
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_greetings_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4289,7 +4290,7 @@ curl -X PUT \'http://localhost:9527/api/greetings/<item_key>\' \\
 ## 备注
 
 - 支持改名 / 改组；采用先剔除旧条目再写入的方式重建文件；条目不存在返回 404
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_greetings_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4344,7 +4345,7 @@ curl -X DELETE \'http://localhost:9527/api/greetings/<item_key>\' \\
 
 ## 备注
 
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_greetings_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4398,7 +4399,8 @@ curl -X GET \'http://localhost:9527/api/knowledge\' \\
 ## 备注
 
 - 文档真源为数据库 hp_knowledge_docs；需 JWT 并经 withPermission 权限映射
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 管理页列表点击行打开只读详情抽屉，正文由 `GET /api/knowledge/docs/:name` 按文档路径读取后渲染 Markdown
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_knowledge_base_overview' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4422,7 +4424,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 读取文档正文
 
 | 占位符 | 说明 |
 | --- | --- |
-| `:name` | 路径参数，调用时替换为实际值 |
+| `:name` | 文档相对路径（如 `docs/00-导航.md`），调用时整体 URL 编码 |
 
 ## 请求参数
 
@@ -4454,7 +4456,8 @@ curl -X GET \'http://localhost:9527/api/knowledge/docs/<name>\' \\
 ## 备注
 
 - 文档不存在或路径不合法返回 404
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- `:name` 实际是文档相对路径（如 `docs/00-导航.md`），前端整体 encodeURIComponent 后传入；系统文档与可编辑文档均可读，详情抽屉用它取全文
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_knowledge_base_get_doc' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4467,7 +4470,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 新建文档
 
 ## 用途
 
-在 knowledge 目录新建知识文档并触发索引失效
+在 hp_knowledge_docs 的 knowledge 分组新建文档并触发索引失效
 
 ## 鉴权与权限
 
@@ -4513,7 +4516,8 @@ curl -X POST \'http://localhost:9527/api/knowledge/docs\' \\
 ## 备注
 
 - 文档名不合法 / 内容为空 / 超过 2MB / 同名文档已存在均返回 400；成功后重置知识索引
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 知识库管理页已移除新建表单，正文新建由贾维斯 `manage_knowledge` 的 `action=create` 承接（严格模式走审批）；接口仍保留
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_knowledge_base_create_doc' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4537,7 +4541,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 更新文档
 
 | 占位符 | 说明 |
 | --- | --- |
-| `:name` | 路径参数，调用时替换为实际值 |
+| `:name` | 文档相对路径（如 `docs/00-导航.md`），调用时整体 URL 编码 |
 
 ## 请求参数
 
@@ -4573,7 +4577,8 @@ curl -X PUT \'http://localhost:9527/api/knowledge/docs/<name>\' \\
 ## 备注
 
 - 仅 is_system=0 的可编辑文档能更新；系统文档只读返回 403，提示先导入改为可编辑状态；文档不存在返回 404
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 管理页不再提供编辑抽屉，正文修改由贾维斯 `manage_knowledge` 的 `action=update` 承接（严格模式走审批）；接口仍保留
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_knowledge_base_update_doc' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4597,7 +4602,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 删除文档
 
 | 占位符 | 说明 |
 | --- | --- |
-| `:name` | 路径参数，调用时替换为实际值 |
+| `:name` | 文档相对路径（如 `docs/00-导航.md`），调用时整体 URL 编码 |
 
 ## 请求参数
 
@@ -4629,7 +4634,8 @@ curl -X DELETE \'http://localhost:9527/api/knowledge/docs/<name>\' \\
 ## 备注
 
 - 系统文档只读，不可删除返回 403；文档不存在返回 404
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 管理页仅对可编辑文档显示删除按钮（按 knowledge-base:edit 权限显隐）
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_knowledge_base_delete_doc' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4685,7 +4691,7 @@ curl -X POST \'http://localhost:9527/api/knowledge/reindex\' \\
 ## 备注
 
 - 刷新数据库快照、清空内存缓存并全量重建索引；文档维护与索引重建按 edit 权限校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_knowledge_base_reindex' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4744,7 +4750,7 @@ curl -X POST \'http://localhost:9527/api/knowledge/search\' \\
 ## 备注
 
 - 检索测试只是读操作，按 view 权限放行；与贾维斯 query_knowledge 工具使用同一检索函数
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_knowledge_base_search' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4802,7 +4808,7 @@ curl -X POST \'http://localhost:9527/api/knowledge/docs/<docPath>/import\' \\
 ## 备注
 
 - 只把 is_system 置 0，原地转为可编辑、不新增记录；成功后 resetKnowledgeIndex；文档不存在或已是可编辑状态返回 400
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_knowledge_base_import_doc' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4863,7 +4869,7 @@ curl -X GET \'http://localhost:9527/api/logs/rows?page=<page>&pageSize=<pageSize
 ## 备注
 
 - 数据源为 hp_run_logs
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_logs_rows' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4919,7 +4925,7 @@ curl -X GET \'http://localhost:9527/api/logs/rows/<id>\' \\
 ## 备注
 
 - 日志 ID 无效返回 400，记录不存在返回 404
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_logs_row_detail' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -4973,7 +4979,7 @@ curl -X GET \'http://localhost:9527/api/playground\' \\
 ## 备注
 
 - 需 JWT 并经 withPermission 权限映射
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_playground_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5035,7 +5041,7 @@ curl -X POST \'http://localhost:9527/api/playground\' \\
 ## 备注
 
 - 追加到模板列表末尾；template 缺 label 或 fields 不是数组返回 400
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_playground_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5095,7 +5101,7 @@ curl -X PUT \'http://localhost:9527/api/playground/<item_key>\' \\
 ## 备注
 
 - 仅更新编辑后的 fields，不修改 label / category
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_playground_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5151,7 +5157,7 @@ curl -X DELETE \'http://localhost:9527/api/playground/<item_key>\' \\
 ## 备注
 
 - 未找到返回 400
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_playground_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5205,7 +5211,7 @@ curl -X GET \'http://localhost:9527/api/rbac/roles\' \\
 ## 备注
 
 - 无请求参数
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rbac_roles_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5265,7 +5271,7 @@ curl -X POST \'http://localhost:9527/api/rbac/roles\' \\
 ## 备注
 
 - 角色 id 由服务端生成 role_${Date.now()}，builtin=false，created_at/updated_at 由服务端填充
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rbac_roles_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5327,7 +5333,7 @@ curl -X PUT \'http://localhost:9527/api/rbac/roles/<item_key>\' \\
 ## 备注
 
 - id=\'super_admin\' 时禁止修改（返回 403 超级管理员角色不可修改）
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rbac_roles_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5383,7 +5389,7 @@ curl -X DELETE \'http://localhost:9527/api/rbac/roles/<item_key>\' \\
 ## 备注
 
 - 内置角色（builtin=true）不可删除；删除后把使用该角色的用户降级为 viewer
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rbac_roles_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5437,7 +5443,7 @@ curl -X GET \'http://localhost:9527/api/rbac/users\' \\
 ## 备注
 
 - 无请求参数
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rbac_users_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5498,7 +5504,7 @@ curl -X PUT \'http://localhost:9527/api/rbac/users/<email>/role\' \\
 
 - 超级管理员邮箱的角色不可修改；roleId=\'super_admin\' 不可手动分配给其他用户
 - 角色写入与客服坐席同事务对账：设成 `support_agent` 会复用空席位或新建 K### 坐席，改成其它角色 / 收回角色会解绑停用其席位（坐席不手工指定账号）
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rbac_users_update_role' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5552,7 +5558,7 @@ curl -X GET \'http://localhost:9527/api/rbac/permissions\' \\
 ## 备注
 
 - 无请求参数
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rbac_permissions_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5616,7 +5622,7 @@ curl -X POST \'http://localhost:9527/api/rbac/permissions\' \\
 ## 备注
 
 - validatePermissionFields 校验 group_id/group_name/label/type 非空、type 枚举、view 类型须有 route；code 另做非空校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rbac_permissions_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5681,7 +5687,7 @@ curl -X PUT \'http://localhost:9527/api/rbac/permissions/<code>\' \\
 ## 备注
 
 - body 同样 cast 为 PermissionBody，但 code 取自路径参数、不从 body 读取；调用 validatePermissionFields 做同上校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rbac_permissions_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5740,7 +5746,7 @@ curl -X POST \'http://localhost:9527/api/permission-apply/apply\' \\
 ## 备注
 
 - 需 JWT 登录（申请人取 req.userEmail，未识别返回 401）；路由内 requirePermission(\'dashboard:view\')；fromPath 为空返回 400；同一邮箱 + 路径已有 pending 申请时去重；向管理员发送企微通知，批准链接带 id 与 APPROVE_TOKEN
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_permission_apply' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5797,7 +5803,7 @@ curl -X GET \'http://localhost:9527/api/permission-apply/approve?id=<id>&token=<
 ## 备注
 
 - 管理员点击企微通知中的批准链接；需 JWT 登录（server.ts 白名单不含此路径）；可选 APPROVE_TOKEN 二次校验；批准成功后发邮件并推送企微通知
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_permission_approve_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5857,7 +5863,7 @@ curl -X POST \'http://localhost:9527/api/permission-apply/reject\' \\
 ## 备注
 
 - 路由内 requirePermission(\'rbac:requests:edit\')；发送拒绝邮件
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_permission_reject' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5915,7 +5921,7 @@ curl -X GET \'http://localhost:9527/api/permission-apply/list?status=<status>&pa
 ## 备注
 
 - 路由内 requirePermission(\'rbac:requests:view\')；server.ts 挂载 /api/permission-apply 时未包裹 withPermission，鉴权级别在路由内逐接口配置
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_permission_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -5969,7 +5975,7 @@ curl -X GET \'http://localhost:9527/api/reminder-quotes\' \\
 ## 备注
 
 - 无请求参数
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_reminder_quotes_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6028,7 +6034,7 @@ curl -X POST \'http://localhost:9527/api/reminder-quotes\' \\
 ## 备注
 
 - bucket 非法返回 400 bucket 非法；content 为空返回 400 内容不能为空
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_reminder_quotes_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6088,7 +6094,7 @@ curl -X PUT \'http://localhost:9527/api/reminder-quotes/<item_key>\' \\
 
 ## 备注
 
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_reminder_quotes_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6143,7 +6149,7 @@ curl -X DELETE \'http://localhost:9527/api/reminder-quotes/<item_key>\' \\
 
 ## 备注
 
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_reminder_quotes_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6197,7 +6203,7 @@ curl -X GET \'http://localhost:9527/api/rules\' \\
 ## 备注
 
 - 无请求参数
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rules_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6264,7 +6270,7 @@ curl -X POST \'http://localhost:9527/api/rules\' \\
 ## 备注
 
 - name、type 必填；内容与模板二选一；condition 仅 daily/workday 可省；id 由服务端生成 rule_${Date.now()}，created_at/updated_at/lastTriggeredAt 由服务端填充
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rules_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6337,7 +6343,7 @@ curl -X PUT \'http://localhost:9527/api/rules/<item_key>\' \\
 ## 备注
 
 - body cast 为 Partial<Rule>，可传 Rule 类型任意字段子集，服务端以原规则 spread 合并；custom_content 为真时清空 template_id、否则清空 message；id 与 updated_at 由服务端覆盖
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rules_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6392,7 +6398,7 @@ curl -X DELETE \'http://localhost:9527/api/rules/<item_key>\' \\
 
 ## 备注
 
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rules_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6450,7 +6456,7 @@ curl -X PUT \'http://localhost:9527/api/rules/order\' \\
 ## 备注
 
 - 必须注册在 PUT /:id 之前，否则 order 会被当作规则 ID；未出现在 ids 中的规则追加到末尾不丢弃
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rules_order' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6504,7 +6510,7 @@ curl -X GET \'http://localhost:9527/api/system\' \\
 ## 备注
 
 - server.ts 挂载 /api/system 并经 withPermission 权限映射；需 JWT 登录
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_system_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6560,7 +6566,7 @@ curl -X POST \'http://localhost:9527/api/daemon/start\' \\
 ## 备注
 
 - 固定脚本白名单：仅执行 scripts/daemon.sh（DAEMON_SCRIPT 常量），action 由路径固定为 start，不接受请求传入的任意脚本或参数；ACTION_TIMEOUT.start = 15000ms；脚本不存在返回 404；经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_daemon_start' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6616,7 +6622,7 @@ curl -X POST \'http://localhost:9527/api/daemon/stop\' \\
 ## 备注
 
 - 固定脚本 scripts/daemon.sh，action 固定为 stop，无请求参数；ACTION_TIMEOUT.stop = 10000ms；脚本不存在返回 404；经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_daemon_stop' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6672,7 +6678,7 @@ curl -X POST \'http://localhost:9527/api/daemon/restart\' \\
 ## 备注
 
 - 固定脚本 scripts/daemon.sh，action 固定为 restart，无请求参数；ACTION_TIMEOUT.restart = 45000ms（需依次停/启 daemon 与 annual）；脚本不存在返回 404；经 withPermission 校验
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_daemon_restart' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6726,7 +6732,7 @@ curl -X GET \'http://localhost:9527/api/launcher/status\' \\
 ## 备注
 
 - 通过 lsof 检查端口；需 JWT 并经 withPermission 权限映射
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_launcher_status' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6782,7 +6788,7 @@ curl -X POST \'http://localhost:9527/api/launcher/start\' \\
 ## 备注
 
 - 启动 Web 服务；代码中未读取任何请求参数
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_launcher_start' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6838,7 +6844,7 @@ curl -X GET \'http://localhost:9527/api/bootstrap?only=<only>\' \\
 ## 备注
 
 - 首页首屏聚合；全局 JWT 中间件保证登录态，但不设整路由权限基线，各数据块按原接口权限码在 utils 内裁剪；only 用于状态轮询轻量复用与配置页 / 表单预览 / 接口管理等页面的按需首屏数据；单块读取失败只省略该块，由前端降级到原单接口
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_bootstrap_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6892,7 +6898,7 @@ curl -X GET \'http://localhost:9527/api/templates\' \\
 ## 备注
 
 - 需 JWT 并经 withPermission 权限映射
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_templates_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -6945,7 +6951,7 @@ curl -X GET \'http://localhost:9527/api/templates/raw\' \\
 
 ## 备注
 
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_templates_raw_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -7003,7 +7009,7 @@ curl -X PUT \'http://localhost:9527/api/templates/raw\' \\
 ## 备注
 
 - 内容为空返回 400；JSON 格式错误（SyntaxError）返回 400，缓存库写入失败返回 500
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_templates_raw_put' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -7063,7 +7069,7 @@ curl -X POST \'http://localhost:9527/api/templates/preview\' \\
 ## 备注
 
 - 缺 type 或 style 返回 400；未传 template 且存储中取不到正文返回 404；自动从每日缓存读取真实数据填充占位符；只渲染 templates 里真实存在的正文，技能类模板无独立正文
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_templates_preview' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -7119,7 +7125,7 @@ curl -X POST \'http://localhost:9527/api/upload/file\' \\
 ## 备注
 
 - 文件上传：请求体为 multipart/form-data，文件字段名必须为 file（handleFileUpload 内 upload.single(\'file\')），非 JSON body 字段；保存到 public/uploads 目录；单文件最大 10MB，超限返回 400；server.ts 挂载 /api/upload 并经 withPermission 权限映射
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_upload_file' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -7173,7 +7179,7 @@ curl -X GET \'http://localhost:9527/api/web-service/status\' \\
 ## 备注
 
 - 无请求参数
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_web_service_status' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -7229,7 +7235,7 @@ curl -X POST \'http://localhost:9527/api/web-service/start\' \\
 ## 备注
 
 - 无请求参数；启动 9527 Web 服务，委托 startWebService(res)
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_web_service_start' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -7285,7 +7291,7 @@ curl -X POST \'http://localhost:9527/api/web-service/stop\' \\
 ## 备注
 
 - 无请求参数；停止会杀掉 9527 自身，故先响应
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_web_service_stop' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -7339,7 +7345,7 @@ curl -X GET \'http://localhost:9527/api/webhooks\' \\
 ## 备注
 
 - 无请求参数；只输出规范字段，剔除历史残留
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_webhooks_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -7399,7 +7405,7 @@ curl -X POST \'http://localhost:9527/api/webhooks\' \\
 ## 备注
 
 - name、url 必填，否则 400 缺少必填字段：name, url
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_webhooks_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -7461,7 +7467,7 @@ curl -X PUT \'http://localhost:9527/api/webhooks/<item_key>\' \\
 ## 备注
 
 - url 含 * 时拒绝保存（防止把列表脱敏值写回）；id/created_at 沿用原值
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_webhooks_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -7516,7 +7522,7 @@ curl -X DELETE \'http://localhost:9527/api/webhooks/<item_key>\' \\
 
 ## 备注
 
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_webhooks_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -7573,7 +7579,7 @@ curl -X GET \'http://localhost:9527/api/ai-skill-docs\' \\
 ## 备注
 
 - 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
-- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 「接口管理」页为只读详情；改说明由贾维斯 `update_api_item_doc` 工具经审批写回，去掉自动标记后转由人工维护，后续不再随元数据自动覆盖。
 - 最近同步：2026-11-29 00:00:00
 
 <!-- api-doc:auto-generated -->
@@ -7633,7 +7639,7 @@ curl -X GET \'http://localhost:9527/api/ai-skill-docs/:name\' \\
 ## 备注
 
 - 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
-- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 「接口管理」页为只读详情；改说明由贾维斯 `update_api_item_doc` 工具经审批写回，去掉自动标记后转由人工维护，后续不再随元数据自动覆盖。
 - 最近同步：2026-11-29 00:00:00
 
 <!-- api-doc:auto-generated -->
@@ -7693,7 +7699,7 @@ curl -X POST \'http://localhost:9527/api/ai-skill-docs\' \\
 ## 备注
 
 - 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
-- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 「接口管理」页为只读详情；改说明由贾维斯 `update_api_item_doc` 工具经审批写回，去掉自动标记后转由人工维护，后续不再随元数据自动覆盖。
 - 最近同步：2026-11-29 00:00:00
 
 <!-- api-doc:auto-generated -->
@@ -7755,7 +7761,7 @@ curl -X PUT \'http://localhost:9527/api/ai-skill-docs/:name\' \\
 ## 备注
 
 - 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
-- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 「接口管理」页为只读详情；改说明由贾维斯 `update_api_item_doc` 工具经审批写回，去掉自动标记后转由人工维护，后续不再随元数据自动覆盖。
 - 最近同步：2026-11-29 00:00:00
 
 <!-- api-doc:auto-generated -->
@@ -7815,7 +7821,7 @@ curl -X DELETE \'http://localhost:9527/api/ai-skill-docs/:name\' \\
 ## 备注
 
 - 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
-- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 「接口管理」页为只读详情；改说明由贾维斯 `update_api_item_doc` 工具经审批写回，去掉自动标记后转由人工维护，后续不再随元数据自动覆盖。
 - 最近同步：2026-11-29 00:00:00
 
 <!-- api-doc:auto-generated -->
@@ -7875,7 +7881,7 @@ curl -X POST \'http://localhost:9527/api/ai-skill-docs/reload\' \\
 ## 备注
 
 - 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
-- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 「接口管理」页为只读详情；改说明由贾维斯 `update_api_item_doc` 工具经审批写回，去掉自动标记后转由人工维护，后续不再随元数据自动覆盖。
 - 最近同步：2026-11-29 00:00:00
 
 <!-- api-doc:auto-generated -->
@@ -7933,7 +7939,7 @@ curl -X GET \'http://localhost:9527/api/ai-skill-docs/options\' \\
 ## 备注
 
 - 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
-- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 「接口管理」页为只读详情；改说明由贾维斯 `update_api_item_doc` 工具经审批写回，去掉自动标记后转由人工维护，后续不再随元数据自动覆盖。
 - 最近同步：2026-11-29 00:00:00
 
 <!-- api-doc:auto-generated -->
@@ -7996,7 +8002,7 @@ curl -X POST \'http://localhost:9527/api/api-management/items/:item_key/generate
 ## 备注
 
 - 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
-- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 「接口管理」页为只读详情；改说明由贾维斯 `update_api_item_doc` 工具经审批写回，去掉自动标记后转由人工维护，后续不再随元数据自动覆盖。
 - 最近同步：2026-11-29 00:00:00
 
 <!-- api-doc:auto-generated -->
@@ -8057,7 +8063,7 @@ curl -X POST \'http://localhost:9527/api/greetings/ai-draft\' \\
 
 - 需在 `hp_permissions` / `hp_role_permissions` 中登记并授予 `greetings:ai-write`，否则前端不显示按钮且后端拒绝调用。
 - 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。
-- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。
+- 「接口管理」页为只读详情；改说明由贾维斯 `update_api_item_doc` 工具经审批写回，去掉自动标记后转由人工维护，后续不再随元数据自动覆盖。
 - 最近同步：2026-12-02 00:00:00
 
 <!-- api-doc:auto-generated -->
@@ -8123,7 +8129,7 @@ curl -X DELETE \'http://localhost:9527/api/ai-chat/approvals/<id>\' \\
 ## 备注
 
 - DELETE 带 `status = failed` 条件做二次校验，防止读到删除之间状态被改；删除不回写发起人会话
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_approval_delete' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8229,7 +8235,7 @@ curl -X GET \'http://localhost:9527/api/ai-chat/skin\' \\
 
 - 配置存 `hp_ai_chat_skins`（一个用户一行）；无记录、预设已停用或读库异常时降级为默认皮肤 `{ skinId: "default", backgroundUrl: "" }`。
 - 历史 data URL 形态的 `backgroundUrl` 仍放行读取（前端有 Blob 兼容逻辑），新写入只接受站内短地址。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_skin_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8290,7 +8296,7 @@ curl -X PUT \'http://localhost:9527/api/ai-chat/skin\' \\
 
 - `/api/ai-chat/skin` 挂了 8mb 的 `express.json` 限制，用于兼容旧版图片本体；当前配置列只存短地址。
 - 写库异常返回 500「皮肤保存失败，请稍后重试」；上传图片走 `POST /api/ai-chat/skin/background`。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_skin_save' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8348,7 +8354,7 @@ curl -X POST \'http://localhost:9527/api/ai-chat/skin/background\' \\
 
 - 不落磁盘：multer 内存暂存后按 MIME 与扩展名校验，再以 `saveCardImageBuffer` 入库；超限返回 400「图片大小超过限制（最大 5MB）」，缺文件返回 400「未收到文件，请确认字段名为 file」。
 - 上传只返回短地址，需前端再调用 `PUT /api/ai-chat/skin` 把 `backgroundUrl` 写进皮肤配置；入库失败返回 500。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_skin_background_upload' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8403,7 +8409,7 @@ curl -X GET \'http://localhost:9527/api/ai-chat/skin/presets\' \\
 
 - 数据源为 `hp_ai_chat_skin_presets`，只取 `enabled = 1`；表为空或读库失败时降级返回内置种子 `AI_CHAT_SKIN_PRESET_SEEDS`。
 - `vars` 是 `--xxx` 形式的 CSS 变量字典，前端用于局部覆盖抽屉样式；预设的增删改走 `PUT /api/ai-chat/skin/presets/<key>`。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_skin_presets_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8470,7 +8476,7 @@ curl -X PUT \'http://localhost:9527/api/ai-chat/skin/presets/<key>\' \\
 
 - 以 `skin_key` 为唯一键 UPSERT；未传的 `vars` / `sortOrder` / `enabled` 会沿用同 key 的旧值，`enabled=false` 等价于软删除。
 - 路由先读含停用项的全量预设找旧值，再调用 `upsertAiChatSkinPreset` 写 `hp_ai_chat_skin_presets`；写库异常返回 500「皮肤预设保存失败，请稍后重试」。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_skin_preset_save' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8524,7 +8530,7 @@ curl -X GET \'http://localhost:9527/api/user-appearance\' \\
 ## 备注
 
 - 配置存 `hp_user_appearance`，一个用户一行；读库异常返回 500 并带出异常信息。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_user_appearance_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8582,7 +8588,7 @@ curl -X PUT \'http://localhost:9527/api/user-appearance\' \\
 ## 备注
 
 - `normalizeSurfaceOpacity` 先夹紧/校验再 `upsertUserAppearance` 写 `hp_user_appearance`；PUT 不设权限码，登录用户即可改自己的偏好。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_user_appearance_set' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8636,7 +8642,7 @@ curl -X GET \'http://localhost:9527/api/navigation/permission-codes\' \\
 ## 备注
 
 - 数据源是 `readPermissionMetas()` 返回的权限元信息，与 `GET /api/rbac/permissions` 同源但不要求 `rbac:permissions:view`。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_navigation_permission_codes' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8691,7 +8697,7 @@ curl -X GET \'http://localhost:9527/api/skill-store\' \\
 
 - `installed` 取自说明书行的 `enabled`；`version` 固定 1.0.0，`author` 按 `isSystem` 派生 system / web-admin。
 - `revision` 由 `getAiSkillDocRevision()` 给出，前端用于判断贾维斯内存快照是否需要刷新。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_skill_store_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8751,7 +8757,7 @@ curl -X POST \'http://localhost:9527/api/skill-store/install\' \\
 - `name` 须匹配 `^[a-z0-9][a-z0-9_-]{1,63}$`（小写字母/数字开头，长度 2~64）。
 - 内置说明书（`is_system=1`）返回 400「该技能是内置说明书，不支持覆盖安装」；找不到返回 404「技能库里没有可安装的技能」。
 - 不复制正文、不改工具定义；与 AI 工具严格模式的审批链路相互独立。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_skill_store_install' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8811,7 +8817,7 @@ curl -X POST \'http://localhost:9527/api/skill-store/uninstall\' \\
 - `name` 须匹配 `^[a-z0-9][a-z0-9_-]{1,63}$`（小写字母/数字开头，长度 2~64）。
 - 内置说明书返回 400「内置说明书不允许卸载」；找不到返回 404「未找到技能」。
 - 卸载只切 `enabled`，`hp_ai_skill_docs` 里的正文不删除，重新 `/install` 即可恢复。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_skill_store_uninstall' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8874,7 +8880,7 @@ curl -X POST \'http://localhost:9527/api/skill-store/ai-draft\' \\
 
 - LLM 配置由 `validateLlmConfig` 校验，单次生成 90 秒超时；模型输出必须是含 `description` / `content` 的 JSON，解析失败返回 500。
 - 草稿需人工确认后由 `POST /api/skill-store/update` 保存；本接口不会改动 `hp_ai_skill_docs`。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_skill_store_ai_draft' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8935,7 +8941,7 @@ curl -X POST \'http://localhost:9527/api/skill-store/update\' \\
 
 - `description` 或 `content` 为空返回 400「说明与说明书正文不能为空」；超限分别返回 400 对应字数提示。
 - 保存后并发执行 `refreshAiSkillDocs()` 与 `refreshToolSchemas()`；改名、工具定义、参数 Schema 不在本接口能力范围。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_skill_store_update' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -8990,7 +8996,7 @@ curl -X POST \'http://localhost:9527/api/skill-store/reload\' \\
 ## 备注
 
 - 无请求参数；用于直接改 `hp_ai_skill_docs` 后让进程内快照与库内一致，正常经技能库页操作无需调用。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_skill_store_reload' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -9048,7 +9054,7 @@ curl -X GET \'http://localhost:9527/api/city-areas?parent=110000\' \\
 
 - `parent` 非法返回 400「parent 必须是数字行政区划代码」，`maxLevel` 非法返回 400「maxLevel 必须是 1~3 的整数」。
 - 数据源 `hp_city_areas`，SQL `LIMIT 5000` 防止一次拉出 60 万村级节点；结果走 60 秒 TTL 的进程内查询缓存。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_city_areas_list' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -9105,7 +9111,7 @@ curl -X GET \'http://localhost:9527/api/city-areas/search?keyword=朝阳\' \\
 
 - `LIKE` 查询转义 `%` / `_` / 反斜杠，避免通配符变成全表匹配；最多返回 30 条并按层级、代码排序。
 - 祖先 `code` 由匹配节点按 2/4/6/9/12 位前缀推导后一次 `IN` 查询批量补全；结果同样走 60 秒 TTL 缓存。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_city_areas_search' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -9162,7 +9168,7 @@ curl -X GET \'http://localhost:9527/api/rules/<item_key>/push-content\' \\
 
 - 留档表 `hp_rule_push_logs` 只查当天，按 `rule_id` 精确匹配优先、其次规则名精确/包含匹配，取 `id` 最大的一条。
 - 旧记录未写 `rule_id` 时按规则名称兜底；正文来自实际推送而非模板预览。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_rules_today_push' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -9223,7 +9229,7 @@ curl -X POST \'http://localhost:9527/api/ai-chat/shares\' \\
 
 - `/api/ai-chat/shares` 挂 2mb 的 `express.json` 限制；token 由 `crypto.randomBytes(16)` 生成，唯一键冲突最多重试 3 次。
 - 快照写入 `hp_ai_chat_shares`，有效期 30 天且不随原会话变化；`/share/<token>` 只读页需登录态，但不受页面权限码限制。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_share_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -9280,7 +9286,7 @@ curl -X GET \'http://localhost:9527/api/ai-chat/shares/<token>\' \\
 
 - 只查 `expires_at > 当前时间` 的行；不存在或已过期统一返回 404「分享链接不存在或已过期」，顺带异步清理其它过期行。
 - 读库异常返回 500「读取分享内容失败，请稍后重试」；分享快照为只读，不提供更新/删除接口。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_ai_chat_share_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
 
@@ -9330,6 +9336,85 @@ curl -X GET \'http://localhost:9527/api/config/birthday-preview\' \\
 
 - 结果按 5 分钟缓存（cachedQuery），不每次刷新起 Python 进程。
 - 只读、不写库、不推送；与生日提醒脚本共用同一套换算口径。
-- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。
 '
 WHERE `item_key` = 'api_config_birthday_preview' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+-- 祝福语 CRUD 请求参数表补 date_rule 字段说明：幂等追加一行，不覆盖管理页人工编辑过的正文
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(
+  `doc_markdown`,
+  '| `content` | `string` | 是 | 祝福语内容（支持 Markdown），不能为空 |',
+  '| `content` | `string` | 是 | 祝福语内容（支持 Markdown），不能为空 |\n| `date_rule` | `string` | 否 | 节日日期规则（CreateGreetingBody.date_rule）：special_days 用公历 MM-DD、lunar_festivals 用农历 lunar:MM-DD；空串或不传表示不设日期，其它分组忽略；格式非法返回 400 |')
+WHERE `item_key` = 'api_greetings_create'
+  AND `doc_markdown` LIKE '%| `content` | `string` | 是 | 祝福语内容（支持 Markdown），不能为空 |%'
+  AND `doc_markdown` NOT LIKE '%| `date_rule` |%';
+
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(
+  `doc_markdown`,
+  '| `content` | `string` | 否 | 新内容，不传沿用原值 |',
+  '| `content` | `string` | 否 | 新内容，不传沿用原值 |\n| `date_rule` | `string` | 否 | 节日日期规则（UpdateGreetingBody.date_rule）：格式同创建接口，空串表示清除，不传沿用原值；改到其它分组时留空；格式非法返回 400 |')
+WHERE `item_key` = 'api_greetings_update'
+  AND `doc_markdown` LIKE '%| `content` | `string` | 否 | 新内容，不传沿用原值 |%'
+  AND `doc_markdown` NOT LIKE '%| `date_rule` |%';
+
+-- 知识库管理页收敛为只读详情：同步 8 份接口使用说明（只命中旧措辞，幂等）
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(`doc_markdown`, '- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。', '- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。')
+WHERE `item_key` LIKE 'api_knowledge_base_%' AND `doc_markdown` LIKE '%可在「接口管理」页的编辑抽屉中直接修改。%';
+
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(`doc_markdown`, '- 文档真源为数据库 hp_knowledge_docs；需 JWT 并经 withPermission 权限映射', '- 文档真源为数据库 hp_knowledge_docs；需 JWT 并经 withPermission 权限映射
+- 管理页列表点击行打开只读详情抽屉，正文由 `GET /api/knowledge/docs/:name` 按文档路径读取后渲染 Markdown')
+WHERE `item_key` = 'api_knowledge_base_overview' AND `doc_markdown` LIKE '%- 文档真源为数据库 hp_knowle%' AND `doc_markdown` NOT LIKE '%ame` 按文档路径读取后渲染 Markdown%';
+
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(`doc_markdown`, '| `:name` | 路径参数，调用时替换为实际值 |', '| `:name` | 文档相对路径（如 `docs/00-导航.md`），调用时整体 URL 编码 |')
+WHERE `item_key` = 'api_knowledge_base_get_doc' AND `doc_markdown` LIKE '%| `:name` | 路径参数，调用时%' AND `doc_markdown` NOT LIKE '%0-导航.md`），调用时整体 URL 编码 |%';
+
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(`doc_markdown`, '- 文档不存在或路径不合法返回 404', '- 文档不存在或路径不合法返回 404
+- `:name` 实际是文档相对路径（如 `docs/00-导航.md`），前端整体 encodeURIComponent 后传入；系统文档与可编辑文档均可读，详情抽屉用它取全文')
+WHERE `item_key` = 'api_knowledge_base_get_doc' AND `doc_markdown` LIKE '%- 文档不存在或路径不合法返回 404%' AND `doc_markdown` NOT LIKE '%；系统文档与可编辑文档均可读，详情抽屉用它取全文%';
+
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(`doc_markdown`, '在 knowledge 目录新建知识文档并触发索引失效', '在 hp_knowledge_docs 的 knowledge 分组新建文档并触发索引失效')
+WHERE `item_key` = 'api_knowledge_base_create_doc' AND `doc_markdown` LIKE '%在 knowledge 目录新建知识文档%' AND `doc_markdown` NOT LIKE '% knowledge 分组新建文档并触发索引失效%';
+
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(`doc_markdown`, '- 文档名不合法 / 内容为空 / 超过 2MB / 同名文档已存在均返回 400；成功后重置知识索引', '- 文档名不合法 / 内容为空 / 超过 2MB / 同名文档已存在均返回 400；成功后重置知识索引
+- 知识库管理页已移除新建表单，正文新建由贾维斯 `manage_knowledge` 的 `action=create` 承接（严格模式走审批）；接口仍保留')
+WHERE `item_key` = 'api_knowledge_base_create_doc' AND `doc_markdown` LIKE '%- 文档名不合法 / 内容为空 / 超过%' AND `doc_markdown` NOT LIKE '%reate` 承接（严格模式走审批）；接口仍保留%';
+
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(`doc_markdown`, '| `:name` | 路径参数，调用时替换为实际值 |', '| `:name` | 文档相对路径（如 `docs/00-导航.md`），调用时整体 URL 编码 |')
+WHERE `item_key` = 'api_knowledge_base_update_doc' AND `doc_markdown` LIKE '%| `:name` | 路径参数，调用时%' AND `doc_markdown` NOT LIKE '%0-导航.md`），调用时整体 URL 编码 |%';
+
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(`doc_markdown`, '- 仅 is_system=0 的可编辑文档能更新；系统文档只读返回 403，提示先导入改为可编辑状态；文档不存在返回 404', '- 仅 is_system=0 的可编辑文档能更新；系统文档只读返回 403，提示先导入改为可编辑状态；文档不存在返回 404
+- 管理页不再提供编辑抽屉，正文修改由贾维斯 `manage_knowledge` 的 `action=update` 承接（严格模式走审批）；接口仍保留')
+WHERE `item_key` = 'api_knowledge_base_update_doc' AND `doc_markdown` LIKE '%- 仅 is_system=0 的可编辑%' AND `doc_markdown` NOT LIKE '%pdate` 承接（严格模式走审批）；接口仍保留%';
+
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(`doc_markdown`, '| `:name` | 路径参数，调用时替换为实际值 |', '| `:name` | 文档相对路径（如 `docs/00-导航.md`），调用时整体 URL 编码 |')
+WHERE `item_key` = 'api_knowledge_base_delete_doc' AND `doc_markdown` LIKE '%| `:name` | 路径参数，调用时%' AND `doc_markdown` NOT LIKE '%0-导航.md`），调用时整体 URL 编码 |%';
+
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(`doc_markdown`, '- 系统文档只读，不可删除返回 403；文档不存在返回 404', '- 系统文档只读，不可删除返回 403；文档不存在返回 404
+- 管理页仅对可编辑文档显示删除按钮（按 knowledge-base:edit 权限显隐）')
+WHERE `item_key` = 'api_knowledge_base_delete_doc' AND `doc_markdown` LIKE '%- 系统文档只读，不可删除返回 403；%' AND `doc_markdown` NOT LIKE '%nowledge-base:edit 权限显隐）%';
+
+-- 「接口管理」页收敛为只读详情：全量同步旧页脚措辞（只命中旧措辞，幂等）
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(`doc_markdown`,
+  '- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。',
+  '- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理；「接口管理」页为只读详情，改说明由贾维斯 `update_api_item_doc` 工具经审批写回。')
+WHERE `doc_markdown` LIKE '%可在「接口管理」页的编辑抽屉中直接修改。%';
+
+-- 自动文档备注里的「编辑抽屉」已下线：同步 9 份带自动标记的说明（只命中旧措辞，幂等）
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(`doc_markdown`,
+  '- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。',
+  '- 「接口管理」页为只读详情；改说明由贾维斯 `update_api_item_doc` 工具经审批写回，去掉自动标记后转由人工维护，后续不再随元数据自动覆盖。')
+WHERE `doc_markdown` LIKE '%若在编辑抽屉中手工修改本文档%';

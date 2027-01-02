@@ -20,7 +20,7 @@
 # 
 # 数据来源：
 #   - 节假日配置：holiday_config.sh（hp_holiday_data）
-#   - 农历节日 / 特殊节日日期：hp_env_config 的 LUNAR_FESTIVALS / SPECIAL_DAYS
+#   - 农历节日 / 特殊节日：日期与正文同在 hp_greetings.date_rule，脚本内无静态副本
 #   - 祝福语配置：greetings.json 对应的已有业务表（各分类）
 #   - 祝福语加载器：greetings_loader.sh
 #   - 消息模板：message_templates.json 对应的已有业务表
@@ -34,7 +34,7 @@
 #   festival_greetings/special.sh      - 特殊节日提醒
 #
 # 作者：智能提醒系统
-# 更新：2026-03-24
+# 更新：2027-01-02
 # ======================================
 
 # ======================================

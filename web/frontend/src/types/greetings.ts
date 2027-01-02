@@ -11,6 +11,8 @@ export interface GreetingItem {
   name: string;
   /** 祝福语内容（Markdown） */
   content: string;
+  /** 节日日期规则：公历 MM-DD（special_days）、农历 lunar:MM-DD（lunar_festivals），其它分组为空 */
+  date_rule?: string;
 }
 // ── 响应类型 ──
 

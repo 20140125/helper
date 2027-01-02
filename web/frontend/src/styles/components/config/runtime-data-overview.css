@@ -1,0 +1,277 @@
+@import '@/styles/scrollbar.css';
+
+.runtime-data-overview {
+  margin-top: 20px;
+}
+
+.runtime-data-overview__hint {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.runtime-data-overview__section-title {
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* 顶部专属维护入口：两行卡片，键与状态在首行，维护入口与值摘要在次行 */
+.runtime-data-overview__entry-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+.runtime-data-overview__entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+  gap: 6px 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  text-decoration: none;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.runtime-data-overview__entry:hover,
+.runtime-data-overview__entry:focus-visible {
+  border-color: var(--accent-secondary);
+  background: var(--bg-hover);
+}
+
+.runtime-data-overview__entry > .runtime-data-overview__key {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.runtime-data-overview__entry > .runtime-data-overview__badge {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.runtime-data-overview__entry > .runtime-data-overview__source {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.runtime-data-overview__entry > .runtime-data-overview__summary {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+}
+
+.runtime-data-overview__entry > .runtime-data-overview__arrow {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  align-self: center;
+}
+
+.runtime-data-overview__arrow {
+  color: var(--text-muted);
+}
+
+.runtime-data-overview__table-section {
+  margin-top: 18px;
+}
+
+/* 只读状态表：列固定对齐，点击整行查看只读详情 */
+.runtime-data-overview__table {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.runtime-data-overview__row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.1fr) minmax(240px, 1.8fr) 88px minmax(100px, 0.8fr) 16px;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-top: 1px solid var(--border-color);
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  font-size: 13px;
+}
+
+.runtime-data-overview__row:first-child {
+  border-top: 0;
+}
+
+.runtime-data-overview__row--head {
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.runtime-data-overview__row--clickable {
+  cursor: pointer;
+}
+
+.runtime-data-overview__row--clickable:hover,
+.runtime-data-overview__row--clickable:focus-visible {
+  background: var(--bg-hover);
+}
+
+.runtime-data-overview__key,
+.runtime-data-overview__desc,
+.runtime-data-overview__source,
+.runtime-data-overview__summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runtime-data-overview__key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.runtime-data-overview__desc {
+  color: var(--text-secondary);
+}
+
+.runtime-data-overview__source {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.runtime-data-overview__badge {
+  justify-self: start;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--accent-green);
+  background: var(--accent-primary-bg);
+}
+
+.runtime-data-overview__badge.is-empty {
+  color: var(--text-muted);
+  background: var(--bg-hover);
+}
+
+.runtime-data-overview__summary {
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--text-muted);
+}
+
+/* 详情抽屉：字段按「标签 + 值」纵向排布 */
+.runtime-data-overview__detail {
+  display: grid;
+  gap: 16px;
+}
+
+.runtime-data-overview__detail .u-code-chip {
+  width: fit-content;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.runtime-data-overview__data {
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+/* markdown-preview 根节点默认 height:100%，在限高滚动容器里要还原为内容高度 */
+.runtime-data-overview__data :deep(.markdown-preview-wrap) {
+  height: auto;
+}
+
+/* 详情内唯一编辑区：与只读数据区互斥，不叠第三层容器 */
+.runtime-data-overview__editor {
+  width: 100%;
+  min-height: min(50vh, 360px);
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.runtime-data-overview__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.runtime-data-overview__error {
+  font-size: 13px;
+  color: var(--accent-red);
+}
+
+/* 非 Markdown 值直接落在唯一的限高容器里：保留换行、不自带边框 / 背景 / 内边距 / 滚动层 */
+.runtime-data-overview__raw {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 窄屏：入口改单列，状态表去掉表头并降级为堆叠行 */
+@media (max-width: 1120px) {
+  .runtime-data-overview__entry-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .runtime-data-overview__row--head {
+    display: none;
+  }
+
+  .runtime-data-overview__row {
+    grid-template-columns: minmax(0, 1fr) auto 16px;
+    gap: 6px 12px;
+  }
+
+  .runtime-data-overview__table > .runtime-data-overview__row:nth-child(2) {
+    border-top: 0;
+  }
+
+  .runtime-data-overview__row--clickable > .runtime-data-overview__key {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .runtime-data-overview__row--clickable > .runtime-data-overview__badge {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .runtime-data-overview__row--clickable > .runtime-data-overview__desc {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .runtime-data-overview__row--clickable > .runtime-data-overview__summary {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .runtime-data-overview__row--clickable > .runtime-data-overview__arrow {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+}

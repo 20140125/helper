@@ -180,7 +180,7 @@ export const generateApiDoc = (item: ApiItem, categoryName: string, syncedAt: st
     '## 备注',
     '',
     '- 本文档由「接口管理」页依据接口元数据自动生成；名称、方法、路径、描述、分类或启停状态变更时自动同步。',
-    '- 若在编辑抽屉中手工修改本文档，将转由人工维护，后续不再自动覆盖。',
+    '- 「接口管理」页为只读详情；改说明由贾维斯 `update_api_item_doc` 工具经审批写回，去掉自动标记后转由人工维护，后续不再随元数据自动覆盖。',
     `- 最近同步：${syncedAt}`,
     '',
     AUTO_DOC_MARKER,

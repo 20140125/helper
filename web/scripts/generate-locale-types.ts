@@ -54,6 +54,7 @@ const LANGS: Lang[] = ['zh', 'en'];
 /** 动态字典与数组字段：库里是展平的行，无法表达索引签名/数组元素结构，按原 TS 断言固化 */
 const DYNAMIC_NODE_TYPES: Record<string, string> = {
   'logs.labels': 'Record<string, string>',
+  'config.runtimeOverviewDesc': 'Record<string, string>',
   'reminderQuotes.bucketLabels': 'Record<string, string>',
   'messageTemplates.templateNames': 'Record<string, string>',
   'aiChat.welcomeCapabilities': 'Array<{ icon: string; title: string; desc: string; prompt: string }>',

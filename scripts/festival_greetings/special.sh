@@ -9,12 +9,12 @@
 #   2. 发送特殊节日祝福消息（情人节、妇女节等）
 #
 # 依赖：
-#   - greetings_loader.sh（祝福语加载器）
+#   - greetings_loader.sh（get_greeting_date_rules 日期规则 + get_special_day_greeting 祝福语）
 #   - template_utils.sh（消息模板工具）
-#   - hp_env_config.SPECIAL_DAYS（日期清单，MM-DD=名称;...）
+#   - hp_greetings.date_rule（日期与正文同在，脚本内无静态副本）
 #
 # 作者：智能提醒系统
-# 更新：2026-12-30
+# 更新：2027-01-02
 # ======================================
 
 _check_special_day() {
@@ -23,17 +23,19 @@ _check_special_day() {
 
     log_info "🔍 检查特殊节日（${today}）"
 
-    # 日期清单由 hp_env_config.SPECIAL_DAYS 提供，名称对应 hp_greetings 的 special_days 分类
-    if [ -z "${SPECIAL_DAYS:-}" ]; then
-        log_warning "hp_env_config 未配置 SPECIAL_DAYS，跳过特殊节日提醒"
+    # 日期规则取 hp_greetings.date_rule 的 special_days 分类（MM-DD），名称即同表 name
+    declare -A SPECIAL_DAYS_MAP=()
+    local category date_rule day_label
+    while IFS='|' read -r category date_rule day_label; do
+        if [ "$category" = "special_days" ] && [ -n "$date_rule" ] && [ -n "$day_label" ]; then
+            SPECIAL_DAYS_MAP["$date_rule"]="$day_label"
+        fi
+    done < <(get_greeting_date_rules)
+
+    if [ "${#SPECIAL_DAYS_MAP[@]}" -eq 0 ]; then
+        log_warning "hp_greetings.date_rule 未配置 special_days 日期规则，跳过特殊节日提醒"
         return 1
     fi
-
-    declare -A SPECIAL_DAYS_MAP=()
-    local mmdd day_label
-    while IFS='=' read -r mmdd day_label; do
-        [ -n "$mmdd" ] && [ -n "$day_label" ] && SPECIAL_DAYS_MAP["$mmdd"]="$day_label"
-    done < <(printf '%s' "$SPECIAL_DAYS" | tr ';' '\n')
 
     # 检查今天
     if [ -n "${SPECIAL_DAYS_MAP[$month_day]}" ]; then

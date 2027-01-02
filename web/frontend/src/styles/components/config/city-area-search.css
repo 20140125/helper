@@ -1,8 +1,13 @@
 /* 天气城市快速定位：控件挂在 auto-form 的 #content-WEATHER_CITY_NAME 插槽里，
-   label / 宽度 / 必填星号 / 移动端置顶都由 auto-form 统一渲染，本组件不再自带一套布局 */
+   label / 宽度 / 必填星号 / 移动端置顶都由 auto-form 统一渲染，本组件不再自带一套布局。
+   插槽内容落在 TDesign 的 .t-form__controls-content（flex 行）里，不撑满会按内容收缩，
+   导致下拉框比同卡片输入框窄；这里只占满控件区，不与 auto-form 的 label 宽度口径重复 */
 .city-area-search {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
+  align-self: flex-start;
+  width: 100%;
   min-width: 0;
 }
 

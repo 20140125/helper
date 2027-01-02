@@ -15,8 +15,9 @@
 #       入参会先经 normalize_city_slug 归一化，归一化值作 channel；URL 仍用入参原样。
 #
 # 数据源：
-#   WAQI（World Air Quality Index）。token 读 .env 的 WAQI_TOKEN，未配置时用官方
-#   demo token —— demo token 对任何城市都返回同一个站点的数据，需自备 token 才准确。
+#   WAQI（World Air Quality Index）。token 读 .env 的 WAQI_TOKEN，为必填项；
+#   未配置时退回官方 demo token 并告警 —— demo token 对任何城市都返回同一个（上海）
+#   站点的数据，会把上海 AQI 当成当前城市，只有自备 token 才准确。
 #
 # 使用方式：
 #   bash scripts/tools/air_quality.sh                # 默认深圳
@@ -49,8 +50,11 @@ fetch_collect() {
     # URL 用入参原样（仅小写 + 空格转 -）
     local city_slug
     city_slug=$(printf '%s' "$city" | tr '[:upper:]' '[:lower:]' | tr ' ' '-')
-    # token 优先读 .env 的 WAQI_TOKEN；未配置时退回官方 demo token。
+    # token 优先读 .env 的 WAQI_TOKEN；未配置时退回官方 demo token 并显式告警（数据是上海站点）。
     local token="${WAQI_TOKEN:-demo}"
+    if [ "$token" = "demo" ]; then
+        log_warning "未配置 WAQI_TOKEN，回退官方 demo token：任何城市都返回上海站点数据，请在配置页填写真实 token"
+    fi
     local url="https://api.waqi.info/feed/${city_slug}/?token=${token}"
     local result
     result="$(curl -fsS --max-time 15 "$url" \

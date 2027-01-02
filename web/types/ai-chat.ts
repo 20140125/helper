@@ -700,6 +700,8 @@ export const SIDE_EFFECT_TOOLS: string[] = [
   'skill_store',
   // 导航写能力下沉到贾维斯：分组 / 页面入口增删改，工具内部强制走审批
   'manage_navigation',
+  // 城市别名清单按行维护：写 hp_env_config 并同步种子，串行执行且走审批
+  'manage_city_slug',
 ];
 
 /**
@@ -725,6 +727,7 @@ export const MUTATION_TOOLS: string[] = [
   'manage_api_categories',
   'manage_skill_docs',
   'manage_navigation',
+  'manage_city_slug',
 ];
 
 /**

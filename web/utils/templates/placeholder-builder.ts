@@ -1,3 +1,10 @@
+import path from 'path';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import type { RowDataPacket } from 'mysql2';
+import { cachedQuery } from '@/utils/query-cache';
+import { SCRIPTS_DIR } from '@/utils/paths';
+import { getPool } from '@/utils/database/connection';
 import { readDailyData } from '@/utils/database/calendar-cache';
 import { readGreetingsFile } from '@/utils/greetings';
 import { readReminderQuotesFile } from '@/utils/reminder-quotes';
@@ -193,29 +200,87 @@ const findNearestSolarTerm = (currentMMDD: number): string => {
  * @param {TimeContext} time - 时间上下文
  * @returns {object} 节气/农历节日上下文
  */
-const buildTermAndFestivalContext = (greetingsData: GreetingsFile, time: TimeContext) => {
+/** 按当年公历日期挑距今最近的农历节日；换算不可用或名称无祝福语时回退按月份挑选 */
+const findNearestLunarFestivalName = (
+  todayMMDD: string, dates: Record<string, string>, names: string[], month: number,
+): string => {
+  const sorted = Object.keys(dates).sort();
+  if (sorted.length > 0) {
+    const name = dates[sorted.find((d) => d >= todayMMDD) ?? sorted[0]];
+    if (name && names.includes(name)) return name;
+  }
+  return pickSeed(names, month);
+};
+
+const buildTermAndFestivalContext = (
+  greetingsData: GreetingsFile, time: TimeContext, lunarFestivalDates: Record<string, string>,
+) => {
   const nearestTermName = findNearestSolarTerm(time.currentMMDD);
   const termGreeting = greetingsData?.solar_terms?.[nearestTermName] ?? '';
-  // 农历节日：按当前月份选取合适的节日预览
+  // 农历节日：按 hp_greetings.date_rule 换算出的当年公历日期挑最近的一个，与 lunar.sh 触发口径一致
   const lunarFestivalNames = Object.keys(greetingsData?.lunar_festivals ?? {});
-  const dynamicFestivalName = pickSeed(lunarFestivalNames, time.now.getMonth());
+  const dynamicFestivalName = findNearestLunarFestivalName(
+    time.todayMMDD, lunarFestivalDates, lunarFestivalNames, time.now.getMonth(),
+  );
   const lunarFestivalGreeting = greetingsData?.lunar_festivals?.[dynamicFestivalName] ?? '';
   return { nearestTermName, termGreeting, dynamicFestivalName, lunarFestivalGreeting };
 };
 
-/** 找到距今最近的特殊日期；跨年回绕到第一个 */
-const findSpecialDayName = (todayMMDD: string, greetingsData: GreetingsFile): string => {
-  const specialDayDates: Record<string, string> = {
-    '02-14': '情人节',
-    '03-08': '妇女节',
-    '06-01': '儿童节',
-    '09-10': '教师节',
-    '10-24': '程序员节',
-    '12-25': '圣诞节',
-  };
+const execFileAsync = promisify(execFile);
+const DATE_UTILS = path.join(SCRIPTS_DIR, 'date_utils.py');
+
+/**
+ * 节日日期清单：唯一真源是 hp_greetings.date_rule（与祝福语正文同表，脚本内无静态副本）
+ * @description special_days 的公历 MM-DD 直接作为 key；lunar_festivals 去掉 `lunar:` 前缀后作为 key，
+ *   交给 resolveLunarFestivalDates 换算成当年公历日期；其它分组的 date_rule 留空不参与
+ * @returns {Promise<{specialDays: Record<string,string>, lunarFestivals: Record<string,string>}>} MM-DD → 名称
+ */
+const readFestivalDates = async (): Promise<{ specialDays: Record<string, string>; lunarFestivals: Record<string, string> }> => {
+  const [rows] = await getPool().query<RowDataPacket[]>(
+    "SELECT category, name, date_rule FROM hp_greetings WHERE date_rule <> '' ORDER BY id",
+  );
+  const specialDays: Record<string, string> = {};
+  const lunarFestivals: Record<string, string> = {};
+  for (const row of rows) {
+    const rule = String(row.date_rule ?? '').trim();
+    const name = String(row.name ?? '').trim();
+    if (!name) continue;
+    if (String(row.category) === 'special_days' && /^\d{2}-\d{2}$/.test(rule)) {
+      specialDays[rule] = name;
+    } else if (String(row.category) === 'lunar_festivals' && rule.startsWith('lunar:')) {
+      const mmdd = rule.slice('lunar:'.length);
+      if (/^\d{2}-\d{2}$/.test(mmdd)) lunarFestivals[mmdd] = name;
+    }
+  }
+  return { specialDays, lunarFestivals };
+};
+
+/** 农历节日换算为当年公历 MM-DD → 名称，复用推送脚本同一份 date_utils.py（按天缓存） */
+const resolveLunarFestivalDates = async (lunarFestivals: Record<string, string>): Promise<Record<string, string>> =>
+  cachedQuery('config:lunar-festival-dates', async () => {
+    if (Object.keys(lunarFestivals).length === 0) return {};
+    try {
+      const { stdout } = await execFileAsync(
+        'python3', [DATE_UTILS, 'lunar_festivals', JSON.stringify(lunarFestivals)], { timeout: 5000 },
+      );
+      const dates: Record<string, string> = {};
+      for (const line of stdout.split('\n')) {
+        const [mmdd, name] = line.split('|');
+        if (/^\d{2}-\d{2}$/.test(mmdd ?? '') && name?.trim()) dates[mmdd] = name.trim();
+      }
+      return dates;
+    } catch {
+      return {};
+    }
+  }, { ttlMs: 5 * 60 * 1000 });
+
+/** 找到距今最近的特殊日期；跨年回绕到第一个，配置缺失时回退祝福语库里的名称 */
+const findSpecialDayName = (
+  todayMMDD: string, greetingsData: GreetingsFile, specialDayDates: Record<string, string>,
+): string => {
   const sortedDates = Object.keys(specialDayDates).sort();
   const found = sortedDates.find(d => d >= todayMMDD);
-  return specialDayDates[found || sortedDates[0]]
+  return specialDayDates[found ?? sortedDates[0]]
     ?? Object.keys(greetingsData?.special_days ?? {}).sort()[0]
     ?? '';
 };
@@ -234,9 +299,11 @@ const buildBirthdayWish = (birthdayTemplates: string[], previewName: string, day
  * @param {TimeContext} time - 时间上下文
  * @returns {object} 特殊日期/生日上下文
  */
-const buildSpecialDayContext = (greetingsData: GreetingsFile, time: TimeContext) => {
+const buildSpecialDayContext = (
+  greetingsData: GreetingsFile, time: TimeContext, specialDayDates: Record<string, string>,
+) => {
   const previewName = '小明';
-  const dynamicDayName = findSpecialDayName(time.todayMMDD, greetingsData);
+  const dynamicDayName = findSpecialDayName(time.todayMMDD, greetingsData, specialDayDates);
   const specialDayGreeting = greetingsData?.special_days?.[dynamicDayName] ?? '';
   const birthdayTemplates = greetingsData?.birthday?.templates ?? [];
   const dynamicBirthdayWish = buildBirthdayWish(birthdayTemplates, previewName, time.dayOfYear);
@@ -439,6 +506,8 @@ const buildRulePlaceholders = (rules: RuleList, now: Date): Record<string, strin
  * @param {GreetingsFile} greetingsData - 祝福语数据
  * @param {HolidayConfig} holidayConfig - 节假日配置
  * @param {RuleList} rules - 自定义规则列表
+ * @param {Record<string, string>} specialDayDates - 特殊节日日期清单（hp_greetings.date_rule）
+ * @param {Record<string, string>} lunarFestivalDates - 农历节日换算后的当年公历日期清单
  * @returns {object} 占位符构建状态
  */
 const collectContexts = (
@@ -448,13 +517,15 @@ const collectContexts = (
   greetingsData: GreetingsFile,
   holidayConfig: HolidayConfig,
   rules: RuleList,
+  specialDayDates: Record<string, string>,
+  lunarFestivalDates: Record<string, string>,
 ) => {
   const cache = buildCacheContext(dailyData);
   const quotes = buildQuotesContext(quotesData, cache.quoteFromCache, time.dayOfYear);
   const reminder = buildReminderBuckets(quotesData, time.dayOfYear);
   const meals = buildMealsContext(quotesData, time.weekdayKey, time.dayOfYear);
-  const termAndFestival = buildTermAndFestivalContext(greetingsData, time);
-  const specialDay = buildSpecialDayContext(greetingsData, time);
+  const termAndFestival = buildTermAndFestivalContext(greetingsData, time, lunarFestivalDates);
+  const specialDay = buildSpecialDayContext(greetingsData, time, specialDayDates);
   const holiday = buildHolidayContext(holidayConfig.holidays, time.today, greetingsData, time.now);
   const adjust = buildAdjustContext(
     holidayConfig.adjustDays, holidayConfig.holidays, holiday.todayEpoch, time.tomorrowStr, holiday.dynamicHolidayName,
@@ -587,14 +658,20 @@ export const loadDailyPlaceholders = async (type?: string): Promise<Record<strin
   // ══════════════════════════════════════
   // 并行读取所有缓存条目（真源为 已有业务表，不再触碰磁盘）
   // ══════════════════════════════════════
-  const [dailyData, quotesData, greetingsData, holidayConfig, rules] = await Promise.all([
+  const [dailyData, quotesData, greetingsData, holidayConfig, rules, festivalDates] = await Promise.all([
     readDailyData(time.today),
     readReminderQuotesFile(),
     readGreetingsFile(),
     parseHolidayConfig(),
     readRules(),
+    readFestivalDates(),
   ]);
-  const state = collectContexts(time, dailyData, quotesData, greetingsData, holidayConfig, rules);
+  // 农历节日换算依赖 lunar_python，失败时返回空表，由 buildTermAndFestivalContext 回退按月份挑选
+  const lunarFestivalDates = await resolveLunarFestivalDates(festivalDates.lunarFestivals);
+  const state = collectContexts(
+    time, dailyData, quotesData, greetingsData, holidayConfig, rules,
+    festivalDates.specialDays, lunarFestivalDates,
+  );
   const status = await buildStatusPlaceholders({
     type, now,
     currentYear: state.currentYear, currentMonth: state.currentMonth,

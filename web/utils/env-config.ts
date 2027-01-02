@@ -144,9 +144,10 @@ export const readEnvConfigMap = async (): Promise<Record<string, string>> =>
 
 /**
  * 读取下发给前端的运行时配置
- * @returns {Promise<Record<string, string>>} 剔除 LLM_* 旧键并附加 PROJECT_DIR 的配置映射
+ * @returns {Promise<Record<string, string>>} 剔除 LLM_* 旧键、引导键与签名密钥并附加 PROJECT_DIR 的配置映射
  * @description 供 GET /api/config 与 /api/bootstrap 的 config 数据块复用，保证两处口径一致；
- *   数据库不可用时回退读 web/.env，让配置页仍有内容
+ *   引导连接由 web/.env 提供、JWT_SECRET 只在服务端注入 process.env，两者都不应出现在响应里；
+ *   数据库不可用时回退读 web/.env，仍按同一口径过滤，让配置页有内容但不泄露引导凭据
  */
 export const readPublicEnvConfig = async (): Promise<Record<string, string>> => {
   let config: Record<string, string>;
@@ -157,7 +158,7 @@ export const readPublicEnvConfig = async (): Promise<Record<string, string>> => 
     config = readEnvFile();
   }
   Object.keys(config).forEach((key) => {
-    if (key.startsWith(LEGACY_LLM_KEY_PREFIX)) delete config[key];
+    if (key.startsWith(LEGACY_LLM_KEY_PREFIX) || PUBLIC_CONFIG_HIDDEN_KEYS.has(key)) delete config[key];
   });
   config.PROJECT_DIR = PROJECT_DIR;
   return config;
@@ -168,6 +169,9 @@ const BOOTSTRAP_ENV_KEYS = new Set([
   'DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME',
   'NODE_ENV', 'PATH', 'HOME', 'USER', 'SHELL',
 ]);
+
+/** 不下发到浏览器的键：引导连接 / 进程级变量，以及登录令牌签名密钥 */
+const PUBLIC_CONFIG_HIDDEN_KEYS = new Set([...BOOTSTRAP_ENV_KEYS, 'JWT_SECRET']);
 
 /** 可安全注入 process.env 的键名：大写字母、数字、下划线 */
 const ENV_KEY_PATTERN = /^[A-Z0-9_]+$/;

@@ -1,4 +1,5 @@
 import { readEnvConfigMap, upsertEnvConfig } from '@/utils/env-config';
+import { validateRuntimeData, syncRuntimeDataSeed } from '@/utils/runtime-data';
 import type { ToolImplementation, ToolResult } from '@/types/ai-chat';
 
 /** 命中即视为敏感值（回显时脱敏，不把密钥原文写进会话上下文） */
@@ -116,10 +117,14 @@ export const updateConfigTool: ToolImplementation = {
     const env = await readEnvConfigMap();
     const rejected = validateEnv(env, key, value);
     if (rejected) return rejected;
+    // 脚本直读的运行时数据与配置页共用格式校验，写坏 JSON / 清单会让取数脚本直接失效
+    const formatError = validateRuntimeData(key, value);
+    if (formatError) return { ok: false, data: formatError };
 
     const before = env[key];
     // 同配置页：直接写库，值原样保存，不需要为 shell source 补引号
     await upsertEnvConfig({ [key]: value });
+    syncRuntimeDataSeed(key, value);
 
     const sensitive = SENSITIVE_PATTERN.test(key);
     return buildResult(key, before, value, sensitive);

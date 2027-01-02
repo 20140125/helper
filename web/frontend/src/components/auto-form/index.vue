@@ -181,9 +181,9 @@
         </template>
         <!-- label 插槽：需要显示选填标记时使用 -->
         <template v-if="!resolveRequiredMark(field)" #label>
-          <div>
-            {{ field.label }}
-            <t-tag size="small" variant="light">{{ t.optional }}</t-tag>
+          <div class="auto-form-label-optional">
+            <span>{{ field.label }}</span>
+            <t-tag class="auto-form-optional-tag" size="small" variant="light">{{ t.optional }}</t-tag>
           </div>
         </template>
         
@@ -805,7 +805,7 @@ import AutoUpload from './auto-upload.vue';
 import AutoMapPicker from './auto-map-picker.vue';
 import MarkdownEditor from '@/components/common/markdown-editor.vue';
 import { useLocaleStore } from '@/stores/locale';
-import { resolveI18nString, deepResolveI18n, computeAutoFormLabelWidth } from '@/utils/field-enhancer';
+import { resolveI18nString, deepResolveI18n, computeAutoFormLabelWidth, computeOptionalTagWidth } from '@/utils/field-enhancer';
 import type { AutoFormField, AutoFormFieldType, AutoFormGroupChild, AutoFormOption, AutoFormRule, AutoFormTreeNode, AutoFormUploadFile } from '@/types/auto-form';
 import { useViewportStore } from '@/stores/viewport';
 
@@ -901,12 +901,17 @@ const labelAlign = computed(() => {
   if (isMobile.value) return 'top';
   return props.labelAlign ?? 'left';
 });
-/** 标签宽度：整表唯一值，按当前表单最长 label 估算（中英文按字宽区分，随语言切换），props 可覆盖；
+/** 标签宽度：整表唯一值，按当前表单最长 label + 选填标记估算（中英文按字宽区分，随语言切换），props 可覆盖；
  * 同时注入 t-form 的 label-width 与根元素 CSS 变量，所有字段共用同一宽度以保证控件左边缘对齐，
  * 不要改成逐字段计算；移动端 label 置顶（auto） */
 const labelWidth = computed(() => {
   if (isMobile.value) return 'auto';
-  return props.labelWidth ?? computeAutoFormLabelWidth(visibleFields.value.map((field) => field.label));
+  if (props.labelWidth) return props.labelWidth;
+  const hasOptional = visibleFields.value.some((field) => !resolveRequiredMark(field));
+  return computeAutoFormLabelWidth(
+    visibleFields.value.map((field) => field.label),
+    hasOptional ? computeOptionalTagWidth(t.value.optional) : 0,
+  );
 });
 
 /**  */

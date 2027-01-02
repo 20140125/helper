@@ -112,6 +112,13 @@
         </config-section-card>
       </div>
     </div>
+    <runtime-data-overview
+      :t="t"
+      :entries="runtimeOverviewEntries"
+      :items="runtimeOverviewItems"
+      :can-edit="canEdit('config:edit')"
+      :save-data="saveRuntimeData"
+    />
   </page-layout>
 </template>
 
@@ -126,6 +133,7 @@ import BackgroundSection from '@/components/config/background-section.vue';
 import AuthCodeMailPreview from '@/components/config/auth-code-mail-preview.vue';
 import CityAreaSearch from '@/components/config/city-area-search.vue';
 import BirthdayListEditor from '@/components/config/birthday-list-editor.vue';
+import RuntimeDataOverview from '@/components/config/runtime-data-overview.vue';
 
 const {
   t,
@@ -135,12 +143,15 @@ const {
   birthdayShowErrors,
   editingKey,
   sectionColumns,
+  runtimeOverviewEntries,
+  runtimeOverviewItems,
   getColumnRef,
   canEdit,
   setSectionFormRef,
   setBirthdayList,
   applyCityAreaSelection,
   handleSaveWithValidate,
+  saveRuntimeData,
   toggleEdit,
   cancelEdit,
   webhooksStore,

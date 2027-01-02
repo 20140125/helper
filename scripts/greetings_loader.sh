@@ -16,15 +16,17 @@
 #   get_lunar_festival_greeting <节日> - 获取农历节日祝福语
 #   get_birthday_greeting              - 获取生日祝福语
 #   get_special_day_greeting <节日名>  - 获取特殊节日祝福语
+#   get_greeting_date_rules            - 获取节日日期规则清单（category|date_rule|name）
 #
 # 数据来源：
 #   - greetings.json 对应的已有业务表（统一祝福语数据文件，缓存数据库唯一真源）
+#   - hp_greetings.date_rule（节日日期规则，与祝福语正文同表，脚本内无静态副本）
 #
 # 使用方式：
 #   source "${PROJECT_DIR}/greetings_loader.sh"
 #
 # 作者：智能提醒系统
-# 更新：2026-11-28
+# 更新：2027-01-02
 # ======================================
 
 # 获取脚本所在目录，加载项目路径配置
@@ -234,9 +236,18 @@ except Exception as e:
 PYEOF
 }
 
+# 从 hp_greetings.date_rule 读取节日日期规则清单
+# 输出: 每行 category|date_rule|name（date_rule 非空；公历 MM-DD / 农历 lunar:MM-DD）
+#       无数据时无输出、返回 0，由调用方判断是否跳过
+get_greeting_date_rules() {
+    db_query "SELECT category, name, date_rule FROM hp_greetings WHERE date_rule <> '' ORDER BY id" \
+        | jq -r '.[] | "\(.category)|\(.date_rule)|\(.name)"'
+}
+
 # 导出函数
 export -f get_solar_term_greeting
 export -f get_holiday_greeting
 export -f get_lunar_festival_greeting
 export -f get_birthday_greeting
 export -f get_special_day_greeting
+export -f get_greeting_date_rules

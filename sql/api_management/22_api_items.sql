@@ -118,7 +118,7 @@ FROM (
   SELECT 'api_ai_model_configs_test_model' AS item_key, 'cat_config' AS cat_key, '测试模型可用性' AS name, 'POST' AS method, '/api/ai-model-configs/test-model' AS path, '对指定模型发一次最小 chat/completions 探测，返回是否可用、耗时与失败原因；不修改配置' AS description, 1 AS enabled, '2026-11-20 16:00:00' AS created_at, '2026-11-20 16:00:00' AS updated_at UNION ALL
   SELECT 'api_knowledge_base_overview' AS item_key, 'cat_knowledge_base' AS cat_key, '知识库概览' AS name, 'GET' AS method, '/api/knowledge' AS path, '获取全部知识文档列表' AS description, 1 AS enabled, '2026-11-21 00:41:59' AS created_at, '2026-11-21 00:41:59' AS updated_at UNION ALL
   SELECT 'api_knowledge_base_get_doc' AS item_key, 'cat_knowledge_base' AS cat_key, '读取文档正文' AS name, 'GET' AS method, '/api/knowledge/docs/:name' AS path, '读取指定知识文档的 Markdown 正文' AS description, 1 AS enabled, '2026-11-21 00:41:59' AS created_at, '2026-11-21 00:41:59' AS updated_at UNION ALL
-  SELECT 'api_knowledge_base_create_doc' AS item_key, 'cat_knowledge_base' AS cat_key, '新建文档' AS name, 'POST' AS method, '/api/knowledge/docs' AS path, '在 knowledge 目录新建知识文档并触发索引失效' AS description, 1 AS enabled, '2026-11-21 00:41:59' AS created_at, '2026-11-21 00:41:59' AS updated_at UNION ALL
+  SELECT 'api_knowledge_base_create_doc' AS item_key, 'cat_knowledge_base' AS cat_key, '新建文档' AS name, 'POST' AS method, '/api/knowledge/docs' AS path, '在 hp_knowledge_docs 的 knowledge 分组新建文档并触发索引失效' AS description, 1 AS enabled, '2026-11-21 00:41:59' AS created_at, '2026-11-21 00:41:59' AS updated_at UNION ALL
   SELECT 'api_knowledge_base_update_doc' AS item_key, 'cat_knowledge_base' AS cat_key, '更新文档' AS name, 'PUT' AS method, '/api/knowledge/docs/:name' AS path, '覆盖更新指定知识文档并触发索引失效' AS description, 1 AS enabled, '2026-11-21 00:41:59' AS created_at, '2026-11-21 00:41:59' AS updated_at UNION ALL
   SELECT 'api_knowledge_base_delete_doc' AS item_key, 'cat_knowledge_base' AS cat_key, '删除文档' AS name, 'DELETE' AS method, '/api/knowledge/docs/:name' AS path, '删除指定知识文档并触发索引失效' AS description, 1 AS enabled, '2026-11-21 00:41:59' AS created_at, '2026-11-21 00:41:59' AS updated_at UNION ALL
   SELECT 'api_knowledge_base_reindex' AS item_key, 'cat_knowledge_base' AS cat_key, '重建索引' AS name, 'POST' AS method, '/api/knowledge/reindex' AS path, '刷新数据库快照并全量重建内存索引' AS description, 1 AS enabled, '2026-11-21 00:41:59' AS created_at, '2026-11-21 00:41:59' AS updated_at UNION ALL
@@ -479,3 +479,9 @@ UPDATE `hp_api_items`
 SET `description` = '为当前用户创建空会话；已存在 0 条消息的空白对话时直接复用该会话，可选传入初始标题'
 WHERE `item_key` = 'api_ai_chat_conversation_create'
   AND `description` = '为当前用户创建一个新的空会话，可选传入初始标题';
+
+-- 「知识库管理」页收敛为只读详情：新建文档描述与接口使用说明口径一致（只命中旧描述，幂等）
+UPDATE `hp_api_items`
+SET `description` = '在 hp_knowledge_docs 的 knowledge 分组新建文档并触发索引失效'
+WHERE `item_key` = 'api_knowledge_base_create_doc'
+  AND `description` = '在 knowledge 目录新建知识文档并触发索引失效';

@@ -430,7 +430,7 @@ INSERT IGNORE INTO `hp_ai_skill_docs`
 - 副作用工具（`SIDE_EFFECT_TOOLS`）：串行执行、失败不重试；与 Web 页保存等价，严格模式下不自动建审批单，管理员一句话直接生效。
 - 用户明确说「先别执行 / 走审批」时改用 `request_approval`（`tool=manage_greetings`），`args` 里必须带 `user_consent_phrase`，审批通过后由超管执行。
 - 事务内整表写回；整批参数先演算再落库，不会出现局部写入。
-- 不要把 `content` 里的换行压成一行，也不要自己加 Markdown 标题；用户给三行就原样写三行。', '{"type":"object","required":["user_consent_phrase"],"properties":{"action":{"enum":["upsert","create","update","delete"],"type":"string","description":"默认 upsert：有则改、无则加；create 只新建、update 只改、delete 删除"},"items":{"type":"array","description":"批量写入条目（最多 50 条），元素字段与顶层同名单条参数一致；元素缺省字段继承顶层（多条时只共享 group），不传时用顶层字段写一条","items":{"type":"object","properties":{"id":{"type":"string","description":"目标条目 id（query_cache 返回）；birthday 的 update/delete 必填"},"group":{"enum":["solar_terms","holidays","lunar_festivals","special_days","birthday"],"type":"string","description":"分组；给 id 时可省略（从 id 反推）"},"name":{"type":"string","description":"条目名称；命名型分组必填，birthday 忽略"},"content":{"type":"string","description":"祝福语正文，可含换行与 Markdown；新建必填"},"new_name":{"type":"string","description":"改名后的名称"},"new_group":{"enum":["solar_terms","holidays","lunar_festivals","special_days","birthday"],"type":"string","description":"改组后的分组"}}}},"group":{"enum":["solar_terms","holidays","lunar_festivals","special_days","birthday"],"type":"string","description":"单条写入时的分组；给 id 时可省略；items 元素未给 group 时作为公共分组"},"name":{"type":"string","description":"单条写入时的条目名称"},"content":{"type":"string","description":"单条写入时的祝福语正文（可含换行与 Markdown）"},"user_consent_phrase":{"type":"string","description":"用户原话中体现该写入意图的短句摘录（≤100 字），禁止编造"}}}', '["greetings:edit"]', 1, 0),
+- 不要把 `content` 里的换行压成一行，也不要自己加 Markdown 标题；用户给三行就原样写三行。', '{"type":"object","required":["user_consent_phrase"],"properties":{"action":{"enum":["upsert","create","update","delete"],"type":"string","description":"默认 upsert：有则改、无则加；create 只新建、update 只改、delete 删除"},"items":{"type":"array","description":"批量写入条目（最多 50 条），元素字段与顶层同名单条参数一致；元素缺省字段继承顶层（多条时只共享 group），不传时用顶层字段写一条","items":{"type":"object","properties":{"id":{"type":"string","description":"目标条目 id（query_cache 返回）；birthday 的 update/delete 必填"},"group":{"enum":["solar_terms","holidays","lunar_festivals","special_days","birthday"],"type":"string","description":"分组；给 id 时可省略（从 id 反推）"},"name":{"type":"string","description":"条目名称；命名型分组必填，birthday 忽略"},"content":{"type":"string","description":"祝福语正文，可含换行与 Markdown；新建必填"},"new_name":{"type":"string","description":"改名后的名称"},"new_group":{"enum":["solar_terms","holidays","lunar_festivals","special_days","birthday"],"type":"string","description":"改组后的分组"},"date_rule":{"type":"string","description":"节日触发日期：special_days 用公历 MM-DD、lunar_festivals 用农历 lunar:MM-DD；空串清除，其它分组忽略"}}}},"group":{"enum":["solar_terms","holidays","lunar_festivals","special_days","birthday"],"type":"string","description":"单条写入时的分组；给 id 时可省略；items 元素未给 group 时作为公共分组"},"name":{"type":"string","description":"单条写入时的条目名称"},"content":{"type":"string","description":"单条写入时的祝福语正文（可含换行与 Markdown）"},"date_rule":{"type":"string","description":"节日触发日期：special_days 用公历 MM-DD、lunar_festivals 用农历 lunar:MM-DD；空串清除，其它分组忽略"},"user_consent_phrase":{"type":"string","description":"用户原话中体现该写入意图的短句摘录（≤100 字），禁止编造"}}}', '["greetings:edit"]', 1, 0),
   ('manage_knowledge', '写入 RAG 知识库：`create` 新建、`update` 覆盖、`delete` 删除可编辑文档、`import` 导入系统文档。「把结论存成知识库文档」时用；检索片段用 `query_knowledge`。`action` 必填，`docs/` 只读，需 `knowledge-base:edit`；严格模式自动建审批单，`delete` 不可恢复。', 'mutation', '["manage_knowledge"]', '# manage_knowledge
 
 写入 RAG 知识库的用户文档，典型触发是「把结论写入知识库」「删掉某篇用户文档」。
@@ -2157,4 +2157,39 @@ SET `description` = '按 `table` 查当前管理员权限可见的数据表，�
     `parameters` = '{"type":"object","properties":{"table":{"type":"string","description":"按表名查数据：取清单模式 available_tables 里的 name，仅字母数字下划线；不传返回表清单"},"keyword":{"type":"string","description":"清单模式按表名/注释/权限码筛选表；查表模式对当前页行的字符串值做大小写不敏感子串过滤，不跨页"},"columns":{"type":"array","items":{"type":"string"},"description":"只取这些列（最多 10 列，列名见查表结果的 available_columns）；能显著缩小返回体积、避免无关列干扰"},"limit":{"type":"number","description":"返回条数，默认 20、上限 100"},"offset":{"type":"number","description":"翻页偏移量，默认 0、上限 100000；has_more=true 时用 next_offset 续查"}}}'
 WHERE `name` = 'query_cache' AND `parameters` NOT LIKE '%"columns"%';
 
+
+-- manage_greetings：节日日期并入 hp_greetings.date_rule 后，参数 Schema 补 date_rule（幂等）
+UPDATE `hp_ai_skill_docs`
+SET `parameters` = JSON_SET(
+  `parameters`,
+  '$.properties.date_rule', CAST('{"type":"string","description":"节日触发日期：special_days 用公历 MM-DD、lunar_festivals 用农历 lunar:MM-DD；空串清除，其它分组忽略"}' AS JSON),
+  '$.properties.items.items.properties.date_rule', CAST('{"type":"string","description":"节日触发日期：special_days 用公历 MM-DD、lunar_festivals 用农历 lunar:MM-DD；空串清除，其它分组忽略"}' AS JSON)
+)
+WHERE `name` = 'manage_greetings' AND `parameters` IS NOT NULL;
+
 SET SESSION sql_mode = @old_sql_mode;
+
+-- manage_city_slug：城市别名清单按行维护工具（INSERT IGNORE 幂等）
+INSERT IGNORE INTO `hp_ai_skill_docs`
+  (`name`, `description`, `effect`, `tools`, `content`, `parameters`, `required_permissions`, `enabled`, `is_system`) VALUES
+  ('manage_city_slug', '按行维护 `hp_env_config.CITY_SLUG_MAP` 的城市别名：`list` 查清单、`upsert` 加/改一行、`delete` 删命中行。「给杭州加个别名」时用；整表长文本不进对话，改完写库并同步 53 号种子。需 `config:edit`，`upsert` 需 `aliases` 与 `slug`，严格模式自动建审批单。', 'mutation', '["manage_city_slug"]', '# manage_city_slug
+
+按行维护 `CITY_SLUG_MAP`（城市名归一化表，每行 别名1|别名2=slug）。取数脚本写库与展示读库共用归一化后的 channel，改一行即影响两端。
+
+## 何时使用
+- 「给杭州加个别名」「把 shenzhen 的别名补上」「删掉某城市映射」这类单行维护；
+- 不确定现有写法时先 `action=list` 看清单，不要猜别名。
+
+## 何时不用
+- 改其它配置键用 `update_config`；整表重排或长文本编辑去「系统配置 → 运行时数据概览」的详情里改；
+- 只想看配置状态用 `query_cache` 的 `table=hp_env_config`。
+
+## 步骤
+1. `action=list` 确认现有行；
+2. `action=upsert` 传 `aliases`（逗号或竖线分隔）与 `slug`，命中同别名或同 slug 的旧行会被替换；`action=delete` 传 `aliases` 或 `slug` 删命中行；
+3. 按返回的 `lines_before` / `lines_after` / `changed` 报告；`seed_synced=false` 要提示种子未同步。
+
+## 注意事项
+- 别名重复、slug 非法、行格式不合法都会被拒绝，不会写坏清单；
+- 拼音撞车的城市不能收表：不同城市落到同一 slug 会互相覆盖外部数据；
+- mutation 工具，权限码 `config:edit`；严格模式下自动建审批单，超管通过后执行，写库立即生效。', '{"type":"object","required":["action"],"properties":{"action":{"enum":["list","upsert","delete"],"type":"string","description":"list 列出 / upsert 新增或改一行 / delete 删除命中行"},"aliases":{"type":"string","description":"城市别名，逗号或竖线分隔，如 深圳|深圳市|shenzhen"},"slug":{"type":"string","description":"拼音 slug，小写字母数字连字符，如 shenzhen"}}}', '["config:edit"]', 1, 0);

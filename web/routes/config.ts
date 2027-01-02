@@ -9,6 +9,7 @@ import {
   getBirthdayPreview,
 } from './utils';
 import { UpdateConfigBody, FORBIDDEN_KEYS, LEGACY_LLM_KEY_PREFIX } from '@/types/config';
+import { validateRuntimeData, syncRuntimeDataSeed } from '@/utils/runtime-data';
 
 const router = Router();
 
@@ -66,9 +67,15 @@ router.post('/', async (req, res) => {
     if (key.startsWith(LEGACY_LLM_KEY_PREFIX)) return;
     dbUpdates[key] = String(value ?? '');
   });
+  // 脚本直读的运行时数据先按 key 校验格式，避免写坏 JSON / 清单让取数与展示立即失效
+  for (const [key, value] of Object.entries(dbUpdates)) {
+    const invalid = validateRuntimeData(key, value);
+    if (invalid) return returnResponse(res, ErrorCode.BAD_REQUEST, {}, invalid);
+  }
 
   try {
     if (Object.keys(dbUpdates).length > 0) await upsertEnvConfig(dbUpdates);
+    Object.entries(dbUpdates).forEach(([key, value]) => syncRuntimeDataSeed(key, value));
     if (AI_PERSONA_KEY in dbUpdates) await refreshAiPrompt();
     return returnResponse(res, ErrorCode.SUCCESS, {}, '配置已保存到数据库，立即生效');
   } catch (err) {

@@ -17,6 +17,20 @@
         <span v-if="row.name">{{ row.name }}</span>
         <span v-else style="color: var(--text-muted);">{{ t.greetings.noName }}</span>
       </template>
+      <template #dateRule="{ row }">
+        <!-- 节日日期：农历带 lunar: 前缀，公历为 MM-DD；无有效日期时留占位 -->
+        <t-tag
+          v-if="getDateRuleText(row)"
+          class="greeting-date-rule-tag"
+          theme="primary"
+          variant="light"
+          size="small"
+        >
+          <t-icon name="calendar" size="12px" style="margin-right: 4px;" />
+          <span>{{ getDateRuleText(row) }}</span>
+        </t-tag>
+        <span v-else class="u-text-muted">—</span>
+      </template>
       <!-- eslint-disable vue/no-v-html -- 列表预览：内容经 greetings-model 渲染并已由 DOMPurify 净化 -->
       <template #preview="{ row }">
         <t-tooltip placement="top-left" :show-arrow="true" overlay-class-name="greeting-preview-tip">
@@ -69,6 +83,8 @@ defineProps<{
   viewPermission: Permission;
   /** 通过分组 key 取标签文案 */
   getGroupLabel: (group: GreetingsGroup) => string;
+  /** 取条目的日期列文本（农历含 lunar: 前缀，公历为 MM-DD） */
+  getDateRuleText: (row: GreetingItem) => string;
   /** 表格单元格预览 HTML（单行 inline） */
   getRowPreviewHtml: (row: GreetingItem) => string;
   /** tooltip 渲染的完整 HTML */

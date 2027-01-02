@@ -5,15 +5,12 @@
  *   - 祝福语 / 寄语 / 消息模板均已直连各自业务表；
  *   - 查询函数把原始 JSON 转换成原有的扁平 / 字典返回结构，供 AI 工具与路由复用。
  */
-import { readGreetingsFile } from '@/utils/greetings';
+import { readGreetingsFile, flattenGreetings as flattenGreetingsFile } from '@/utils/greetings';
 import { readReminderQuotesFile } from '@/utils/reminder-quotes';
 import { readTemplates } from '@/utils/templates/core';
 import type { GreetingItem, GreetingsFile } from '@/types/greetings';
 import type { ReminderQuoteItem, ReminderQuotesBucket, ReminderQuotesFile } from '@/types/reminder-quotes';
 
-
-/** 命名型祝福语分组（birthday 单独按模板数组处理） */
-const NAMED_GROUPS = ['solar_terms', 'holidays', 'lunar_festivals', 'special_days'] as const;
 
 /** 三餐与星期（用于寄语桶扁平化） */
 const MEALS = ['breakfast', 'lunch', 'dinner'] as const;
@@ -23,21 +20,11 @@ const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'weeke
  * 把祝福语 KV JSON 展开为扁平条目
  * @param {GreetingsFile | null} file - KV 解析结果
  * @returns {GreetingItem[]} 祝福语列表
- * @description 与旧结构化表读取结果同构：命名分组 id 为 `<group>::<name>`，生日模板 name 为空
+ * @description 与领域模块同构：命名分组 id 为 `<group>::<name>`，生日模板 name 为空；
+ *   直接复用 flattenGreetings，保证 date_rule 与 Web 路由 / 贾维斯写入链路读取口径一致
  */
-const flattenGreetings = (file: GreetingsFile | null): GreetingItem[] => {
-  if (!file) return [];
-  const items: GreetingItem[] = [];
-  for (const group of NAMED_GROUPS) {
-    for (const [name, content] of Object.entries(file[group] ?? {})) {
-      items.push({ id: `${group}::${name}`, group, name, content: String(content) });
-    }
-  }
-  (file.birthday?.templates ?? []).forEach((content, index) => {
-    items.push({ id: `birthday::${index}`, group: 'birthday', name: '', content: String(content) });
-  });
-  return items;
-};
+const flattenGreetings = (file: GreetingsFile | null): GreetingItem[] =>
+  (file ? flattenGreetingsFile(file) : []);
 
 /**
  * 把寄语 KV JSON 按桶展开为取值清单
