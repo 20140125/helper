@@ -19,12 +19,13 @@
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <t-tag
-          :theme="executedToday ? 'success' : 'default'"
+          v-if="status?.label"
+          :theme="status?.theme ?? 'default'"
           variant="light"
           size="small"
           :title="lastTriggeredAt ? t.rules.lastTriggeredAt + ': ' + lastTriggeredAt : t.rules.neverExecuted"
         >
-          {{ executedToday ? t.rules.executedToday : t.rules.notExecutedToday }}
+          {{ status?.label }}
         </t-tag>
         <t-tag :theme="tagTheme" variant="light" size="small">{{ tagLabel }}</t-tag>
         <span v-if="showActions" class="flex items-center" @click.stop>
@@ -48,6 +49,7 @@
     <div v-if="custom_content || templateLabel" class="flex items-center gap-1.5 mb-2">
       <t-tag v-if="custom_content" theme="warning" variant="light" size="small">✏️ 自定义</t-tag>
       <t-tag v-else-if="templateLabel" theme="success" variant="light" size="small">{{ templateLabel }}</t-tag>
+      <t-tag v-if="todayTemplateLabel" theme="primary" variant="light" size="small">{{ todayTemplateLabel }}</t-tag>
       <span v-if="webhookCount > 0" class="flex items-center gap-0.5 text-xs" style="color: var(--text-muted);">
         <t-icon name="chat" size="12px" /> {{ webhookCount }} 个群
       </span>
@@ -84,10 +86,12 @@
         <span v-if="updated_at" :title="t.rules.updatedAt + ': ' + updated_at">✏️ {{ updated_at }}</span>
       </div>
       <div v-if="showActions" class="flex items-center gap-1" @click.stop>
-        <t-tooltip :content="t.common.test">
+        <t-tooltip :content="testing ? t.common.loading : t.common.test">
           <t-button
             variant="text"
             size="medium"
+            :loading="testing"
+            :disabled="testing"
             @click="$emit('test')"
           >
             <template #icon><t-icon name="play-circle" /></template>
@@ -144,8 +148,10 @@ withDefaults(defineProps<{
   created_at?: string;
   /** 最后修改时间文案 */
   updated_at?: string;
-  /** 今日是否已执行（最后触发日期与今天相同） */
-  executedToday?: boolean;
+  /** 今日推送状态文案与标签主题（由当日推送留档派生） */
+  status?: { label: string; theme: TagTheme };
+  /** 今日按状态匹配到的模板名（*_all 规则预览，非触发日为空） */
+  todayTemplateLabel?: string;
   /** 最后触发时间，用于状态标签的悬浮提示 */
   lastTriggeredAt?: string | null;
   /** 测试中状态（点击"测试"后的加载指示） */
@@ -168,10 +174,10 @@ withDefaults(defineProps<{
   webhookCount: 0,
   created_at: '',
   updated_at: '',
-  executedToday: false,
   lastTriggeredAt: null,
   testing: false,
   result: null,
+  todayTemplateLabel: '',
   showActions: true,
 });
 

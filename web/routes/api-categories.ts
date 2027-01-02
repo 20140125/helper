@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import {
   returnResponse,
   ErrorCode,
+  asyncHandler,
   formatDate,
   readApiCategories,
   writeApiCategories,
@@ -24,17 +25,17 @@ const CATEGORY_KEY_PATTERN = /^cat_[a-z][a-z0-9_]*$/;
  * 获取所有接口分类
  * @route GET /
  */
-router.get('/', async (_req: Request, res: Response) => {
+router.get('/', asyncHandler(async (_req: Request, res: Response) => {
   const categories = await readApiCategories();
   return returnResponse(res, ErrorCode.SUCCESS, { categories } as Record<string, unknown>, '');
-});
+}));
 
 /**
  * 创建接口分类
  * @route POST /
  * @body {CreateApiCategoryBody}
  */
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', asyncHandler(async (req: Request, res: Response) => {
   const { name, description = '', category_key } = req.body as CreateApiCategoryBody;
   if (!name?.trim()) {
     return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '缺少必填字段：name');
@@ -72,14 +73,14 @@ router.post('/', async (req: Request, res: Response) => {
   categories.push(newCategory);
   await writeApiCategories(categories);
   return returnResponse(res, ErrorCode.SUCCESS, { category: newCategory } as Record<string, unknown>, '创建成功');
-});
+}));
 
 /**
  * 更新接口分类
  * @route PUT /:id
  * @body {UpdateApiCategoryBody}
  */
-router.put('/:id', async (req: Request, res: Response) => {
+router.put('/:id', asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
   const { name, description } = req.body as UpdateApiCategoryBody;
   const categories = await readApiCategories();
@@ -92,13 +93,13 @@ router.put('/:id', async (req: Request, res: Response) => {
   categories[index].updated_at = formatDate();
   await writeApiCategories(categories);
   return returnResponse(res, ErrorCode.SUCCESS, { category: categories[index] } as Record<string, unknown>, '更新成功');
-});
+}));
 
 /**
  * 删除接口分类
  * @route DELETE /:id
  */
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
   const categories = await readApiCategories();
   const index = categories.findIndex((c) => c.category_key === id);
@@ -111,6 +112,6 @@ router.delete('/:id', async (req: Request, res: Response) => {
   const items = (await readApiItems()).filter((item) => item.category_id !== id);
   await writeApiItems(items);
   return returnResponse(res, ErrorCode.SUCCESS, {} as Record<string, unknown>, '删除成功');
-});
+}));
 
 export default router;

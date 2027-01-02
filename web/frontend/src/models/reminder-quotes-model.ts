@@ -9,13 +9,13 @@ import {
   REMINDER_QUOTES_SCENES,
   REMINDER_QUOTES_SCENE_LOCALE_KEYS,
   REMINDER_QUOTES_SCENE_ICONS,
-  type ReminderQuotesScene,
 } from '@/constants/reminder-quotes';
 import type { TableColumn } from '@/types/table';
 import type {
   ReminderQuoteItem,
   ReminderQuotesBucket,
   ReminderQuotesGroupBucket,
+  ReminderQuotesScene,
 } from '@/types/reminder-quotes';
 
 /**

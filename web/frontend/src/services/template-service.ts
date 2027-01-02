@@ -31,7 +31,7 @@ export class TemplateService extends BaseService {
   /**
    * 获取指定类型和风格的模板内容
    * @param {string} type - 消息类型（如 morning、lunch 等）
-   * @param {string} style - 模板风格（如 default、brief、formal）
+   * @param {string} style - 模板风格（当前只有 default）
    * @returns {Promise<TemplateContentResponse>} 模板内容
    * @description 按消息类型与风格双维度读取单个模板的实际文本内容
    * @example

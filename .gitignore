@@ -14,6 +14,9 @@ web/public/
 # IDE / 插件运行时日志
 .codebuddy/logs
 
+# Node 进程崩溃转储（core dump，体积大且含进程内存）
+core
+
 # 安装钩子时从平台级 hooksPath 拷贝来的副本（.githooks/pre-commit 需入库）
 .githooks/prepare-commit-msg
 

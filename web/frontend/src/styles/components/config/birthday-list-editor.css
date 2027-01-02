@@ -1,0 +1,102 @@
+/* 生日列表：浏览态按人展示，编辑态一行一人 */
+.birthday-editor {
+  width: 100%;
+  min-width: 0;
+}
+
+.birthday-editor__empty {
+  margin: 4px 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.birthday-editor__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.birthday-editor__item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--card-bg);
+  font-size: 14px;
+}
+
+.birthday-editor__name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.birthday-editor__date {
+  color: var(--text-secondary);
+}
+
+.birthday-editor__hint,
+.birthday-editor__warn,
+.birthday-editor__error {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.birthday-editor__warn,
+.birthday-editor__error {
+  color: var(--accent-red);
+}
+
+.birthday-editor__row {
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--card-bg);
+  margin-bottom: 8px;
+}
+
+.birthday-editor__fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.birthday-editor__name-input {
+  flex: 1 1 130px;
+  min-width: 110px;
+}
+
+.birthday-editor__date-picker {
+  flex: 1 1 160px;
+  min-width: 150px;
+}
+
+.birthday-editor__tag {
+  padding: 1px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.birthday-editor__error {
+  margin: 6px 0 0;
+}
+
+.birthday-editor--editing > .t-button {
+  margin-top: 2px;
+}
+
+@media (max-width: 768px) {
+  .birthday-editor__hint,
+  .birthday-editor__warn {
+    margin-left: 0;
+  }
+}

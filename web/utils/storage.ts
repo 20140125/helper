@@ -5,19 +5,21 @@ import { Webhook } from '@/types/webhook';
 import { formatDate } from './script';
 import { getPool } from '@/utils/database/connection';
 import { toDateText, normalizeDbDateTime } from '@/utils/database/datetime';
+import { readTodayPushedRuleIds } from './messaging';
 
 /**
  * 读取自定义规则列表
  * @returns {Promise<Rule[]>} 规则列表
  * @description 直连 hp_custom_rules，webhookIds 来自 hp_rule_webhooks 关联行；
- *   按 sort_order 返回拖拽排序后的展示顺序，同序号（含未排序的历史数据）按 id 兜底
+ *   按 sort_order 返回拖拽排序后的展示顺序，同序号（含未排序的历史数据）按 id 兜底；
+ *   pushedToday 由当天推送留档批量派生，供卡片区分「已推送 / 无需推送 / 待推送」
  */
 export const readRules = async (): Promise<Rule[]> => {
   const rows = (await getPool().query<RowDataPacket[]>(
     `SELECT r.*, (SELECT GROUP_CONCAT(h.webhook_key) FROM hp_rule_webhooks w JOIN hp_webhooks h ON h.id = w.webhook_id WHERE w.rule_id = r.id) AS webhook_ids
      FROM hp_custom_rules r ORDER BY r.sort_order, r.id`,
   ))[0];
-  return rows.map((row) => ({
+  const rules = rows.map((row) => ({
     id: String(row.rule_key), name: String(row.name ?? ''), type: String(row.type),
     condition: String(row.condition_value ?? ''), time: String(row.time ?? ''),
     message: String(row.message ?? ''), template_id: row.template_id ?? null,
@@ -28,6 +30,8 @@ export const readRules = async (): Promise<Rule[]> => {
     updated_at: toDateText(row.updated_at),
     lastTriggeredAt: row.last_triggered_at ? toDateText(row.last_triggered_at) : null,
   })) as unknown as Rule[];
+  const pushedIds = await readTodayPushedRuleIds(rules);
+  return rules.map((rule) => ({ ...rule, pushedToday: pushedIds.has(rule.id) }));
 };
 
 /**

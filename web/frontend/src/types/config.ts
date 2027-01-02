@@ -13,6 +13,17 @@ export type AutoFormRef = { validate: () => Promise<boolean | Record<string, unk
  */
 export type ConfigResult = ApiResponse<{ config: Record<string, string> }>;
 
+/** 农历生日换算预览项 */
+export interface BirthdayLunarPreview {
+  /** 当年对应的公历日期 YYYY-MM-DD */
+  solarDate: string;
+  /** 距下次生日的天数 */
+  daysLeft: number;
+}
+
+/** 生日列表预览结果：以 `姓名|lunar:MM-DD` 为键 */
+export type BirthdayPreviewResult = ApiResponse<{ preview: Record<string, BirthdayLunarPreview> }>;
+
 /**
  * 配置保存结果接口
  * @description 描述保存配置的返回结果（无数据返回）

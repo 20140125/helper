@@ -64,19 +64,15 @@ export class MessageTemplatesModel extends BaseModel {
    */
   selectedType: Ref<string> = ref('morning');
 
-  /**
-   * 当前选中的模板风格
-   * @type {Ref<string>}
-   * @description 默认 default，可在模板选择器中切换
-   */
-  selectedStyle: Ref<string> = ref('default');
+  /** 模板风格固定为 default（已收敛为单一风格） */
+  private readonly templateStyle = 'default';
 
   /**
    * 选择器表单数据
    * @type {Ref<Record<string, unknown>>}
    * @description 供 auto-form 的 v-model 使用
    */
-  selectorValues: Ref<Record<string, unknown>> = ref({ type: 'morning', style: 'default' });
+  selectorValues: Ref<Record<string, unknown>> = ref({ type: 'morning' });
 
   /**
    * 预览内容
@@ -99,6 +95,13 @@ export class MessageTemplatesModel extends BaseModel {
    */
   editTemplateContent: Ref<string> = ref('');
 
+  /**
+   * 模板保存中标记
+   * @type {Ref<boolean>}
+   * @description 控制保存按钮 loading 与禁用，防止重复提交
+   */
+  saving: Ref<boolean> = ref(false);
+
   // ==============================
   // 计算属性（computed）
   // ==============================
@@ -114,27 +117,11 @@ export class MessageTemplatesModel extends BaseModel {
   );
 
   /**
-   * 风格下拉选项
-   * @type {ComputedRef<Array<{ value: string; label: string }>>}
-   */
-  styleOptions: ComputedRef<Array<{ value: string; label: string }>> = computed(
-    () => this.templatesStore.styleOptions,
-  );
-
-  /**
    * 当前选中类型的标签
    * @type {ComputedRef<string>}
    */
   selectedTypeLabel: ComputedRef<string> = computed(
     () => this.templatesStore.typeNameMap[this.selectedType.value] ?? this.selectedType.value,
-  );
-
-  /**
-   * 当前选中风格的标签
-   * @type {ComputedRef<string>}
-   */
-  selectedStyleLabel: ComputedRef<string> = computed(
-    () => this.templatesStore.styleNameMap[this.selectedStyle.value] ?? this.selectedStyle.value,
   );
 
   /**
@@ -168,16 +155,13 @@ export class MessageTemplatesModel extends BaseModel {
       onTypeChange: (val: unknown) => {
         this.selectedType.value = val as string;
       },
-      onStyleChange: (val: unknown) => {
-        this.selectedStyle.value = val as string;
-      },
     });
   }
 
   /**
-   * 类型 & 风格选择器的 auto-form 字段配置（从 JSON 加载并增强）
+   * 类型选择器的 auto-form 字段配置（从 JSON 加载并增强）
    * @type {ComputedRef<AutoFormField[]>}
-   * @description 动态读取 templateTypes / templateStyles 生成 select 选项
+   * @description 动态读取模板类型生成 select 选项
    */
   selectorFields: ComputedRef<AutoFormField[]> = computed(() => {
     if (this.rawSelectorFields.value.length === 0) return [];
@@ -193,15 +177,17 @@ export class MessageTemplatesModel extends BaseModel {
    * @returns {Promise<void>}
    */
   handleSaveTemplate = async (): Promise<void> => {
+    if (this.saving.value) return;
     if (!this.editTemplateContent.value.trim()) {
       MessagePlugin.warning(this.localeStore.t.templates.contentEmpty);
       return;
     }
+    this.saving.value = true;
     this.pageLoading.value = true;
     try {
       const result = await this.templateService.saveTemplate(
         this.selectedType.value,
-        this.selectedStyle.value,
+        this.templateStyle,
         this.editTemplateContent.value,
       );
       if (result.code === 0) {
@@ -212,6 +198,7 @@ export class MessageTemplatesModel extends BaseModel {
     } catch (e) {
       MessagePlugin.error(e instanceof Error ? e.message : this.localeStore.t.common.saveFailed);
     } finally {
+      this.saving.value = false;
       this.pageLoading.value = false;
     }
   };
@@ -253,7 +240,7 @@ export class MessageTemplatesModel extends BaseModel {
     try {
       const { data: { template } } = await this.templateService.fetchTemplate(
         this.selectedType.value,
-        this.selectedStyle.value,
+        this.templateStyle,
       );
       // 标记本次写入为程序化赋值，watcher 据此跳过重复的防抖预览
       this.lastSyncedTemplate = template;
@@ -268,7 +255,7 @@ export class MessageTemplatesModel extends BaseModel {
       // 调用后端 preview 接口获取渲染后内容（占位符替换为真实数据）
       this.loadPreviewContent();
     } catch {
-      // 静默失败，不影响主功能
+      MessagePlugin.warning(this.localeStore.t.common.operationFailedRetry);
     }
   };
 
@@ -282,7 +269,7 @@ export class MessageTemplatesModel extends BaseModel {
       // 图片由后端以 ![](url) 拼进 preview 正文，此处只管正文
       const { data: { preview } } = await this.templateService.previewTemplate(
         this.selectedType.value,
-        this.selectedStyle.value,
+        this.templateStyle,
         customTemplate,
       );
       this.previewRenderedContent.value = preview;
@@ -348,25 +335,22 @@ export class MessageTemplatesModel extends BaseModel {
 
   /**
    * 组件挂载时调用的生命周期方法
-   * @description 加载模板列表与配置，并注册类型/风格/内容变化的响应式监听
+   * @description 加载模板列表与配置，并注册类型/内容变化的响应式监听
    */
   mounted = async (): Promise<void> => {
     this.pageLoading.value = true;
 
-    // 监听类型/风格切换，自动重新加载当前模板内容
-    watch(
-      [this.selectedType, this.selectedStyle],
-      ([type, style]) => {
-        this.loadCurrentTemplate();
-        // 同步更新 selectorValues，保持 auto-form 显示与实际选中值一致
-        this.selectorValues.value = { type, style };
-      },
-    );
+    // 监听类型切换，自动重新加载当前模板内容
+    watch(this.selectedType, (type) => {
+      this.loadCurrentTemplate();
+      // 同步更新 selectorValues，保持 auto-form 显示与实际选中值一致
+      this.selectorValues.value = { type };
+    });
 
     // 监听编辑器内容变化，同步更新 previewContent 并防抖调用后端 preview 接口
     watch(this.editTemplateContent, (val) => {
       this.previewContent.value = val;
-      // 切换类型/风格时程序化写入的模板已由 loadCurrentTemplate 直接触发一次预览，
+      // 切换类型时程序化写入的模板已由 loadCurrentTemplate 直接触发一次预览，
       // 与 lastSyncedTemplate 相同则跳过，避免同一次切换发出两次 preview 请求
       if (val === this.lastSyncedTemplate) return;
       if (val) {

@@ -203,6 +203,11 @@ export interface DatabaseBackupStatus {
   directory: string;
   /** 最近的备份文件（按修改时间倒序） */
   files: DatabaseBackupFileInfo[];
+  /**
+   * 初始化窗口内是否已有成功备份（hasRecentSuccessfulBackup(DATABASE_INIT_BACKUP_WINDOW_MINUTES)）
+   * @description 供数据库初始化抽屉判断已有近期备份，无需在本会话重新下载一次全库备份
+   */
+  hasRecentBackup: boolean;
 }
 
 /** 备份完整性校验结果 */

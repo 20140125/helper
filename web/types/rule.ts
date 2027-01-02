@@ -25,6 +25,8 @@ export interface Rule {
   custom_content: boolean;
   /** 最近触发时间，未触发过为 null（对应 hp_custom_rules.last_triggered_at DATETIME NULL） */
   lastTriggeredAt: string | null;
+  /** 今天是否实际推送过消息（由当天 hp_rule_push_logs 留档派生，非表字段） */
+  pushedToday?: boolean;
   /** 卡片技能的输出形态：text=数据文本（默认）/ card=图片卡片 */
   output_mode?: typeof VALID_OUTPUT_MODES[number];
 }

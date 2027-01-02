@@ -172,9 +172,6 @@ current_day=$(date +%d)
 
 # 主函数
 main() {
-    # 规则委托时由 runner.sh 指定本次只发的模板；手动触发为空，保持按当天状态判断
-    local only_template="${RULE_TEMPLATE_ID:-}"
-
     # 记录脚本启动日志
     log_info "======================================"
     log_info "🚀 月度提醒脚本启动"
@@ -183,86 +180,64 @@ main() {
 
     # 从JSON配置加载月份信息
     load_month_config "$current_month" "$current_year"
-
     log_info "📅 当前日期: ${current_year}-${current_month}-${current_day}，本月共 ${last_day} 天"
 
-    # 月初提醒（规则指定了别的模板时跳过本分支）
-    if [ "$current_day" = "01" ] && { [ -z "$only_template" ] || [ "$only_template" = "monthly_start" ]; }; then
-        log_info "📅 触发月初提醒"
-
-        # 计算本月工作日天数
-        MONTHLY_WORKDAYS=$(calculate_monthly_workdays)
-        local local_rest_days=$((last_day - MONTHLY_WORKDAYS))
-        local local_workday_ratio=$(echo "scale=1; $MONTHLY_WORKDAYS * 100 / $last_day" | bc)
-
-        # 使用模板渲染月初消息
-        msg=$(get_message "monthly_start" "$MESSAGE_STYLE" \
-            "date_time=$(date '+%Y年%m月%d日 %H:%M')" \
-            "month_name=${month_name}" \
-            "current_year=${current_year}" \
-            "current_month=${current_month}" \
-            "last_day=${last_day}" \
-            "monthly_workdays=${MONTHLY_WORKDAYS}" \
-            "rest_days=${local_rest_days}" \
-            "workday_ratio=${local_workday_ratio}"
-        )
-
-        if [ $? -ne 0 ]; then
-            log_error "月初消息模板渲染失败"
-        else
-            log_info "📤 正在发送月初提醒消息..."
-            send_wecom_message "$msg"
-        fi
-    fi
-
-    # 月底提醒（规则指定了别的模板时跳过本分支）
-    if [ "$current_day" = "$last_day" ] && { [ -z "$only_template" ] || [ "$only_template" = "monthly_end" ]; }; then
-        log_info "📅 触发月底提醒"
-
-        # 动态计算下个月信息
-        local next_month
-        case "$current_month" in
-            "01") next_month="${current_year}年02月" ;;
-            "02") next_month="${current_year}年03月" ;;
-            "03") next_month="${current_year}年04月" ;;
-            "04") next_month="${current_year}年05月" ;;
-            "05") next_month="${current_year}年06月" ;;
-            "06") next_month="${current_year}年07月" ;;
-            "07") next_month="${current_year}年08月" ;;
-            "08") next_month="${current_year}年09月" ;;
-            "09") next_month="${current_year}年10月" ;;
-            "10") next_month="${current_year}年11月" ;;
-            "11") next_month="${current_year}年12月" ;;
-            "12") next_month="$((current_year + 1))年01月" ;;
-            *) next_month="${current_year}年${current_month}月" ;;
-        esac
-
-        # 计算本月工作日天数
-        MONTHLY_WORKDAYS=$(calculate_monthly_workdays)
-
-        # 使用模板渲染月底消息
-        msg=$(get_message "monthly_end" "$MESSAGE_STYLE" \
-            "date_time=$(date '+%Y年%m月%d日 %H:%M')" \
-            "current_year=${current_year}" \
-            "current_month=${current_month}" \
-            "last_day=${last_day}" \
-            "monthly_workdays=${MONTHLY_WORKDAYS}" \
-            "next_month=${next_month}"
-        )
-
-        if [ $? -ne 0 ]; then
-            log_error "月底消息模板渲染失败"
-        else
-            log_info "📤 正在发送月底提醒消息..."
-            send_wecom_message "$msg"
-        fi
-    fi
-
-    # 只在非月初和月底时显示跳过提醒的信息
-    if [ "$current_day" != "01" ] && [ "$current_day" != "$last_day" ]; then
+    # 模板只有 monthly_all 一个：按当天状态生成阶段文案与建议
+    local phase="" tip=""
+    if [ "$current_day" = "01" ]; then
+        phase="${current_year}年${current_month}月第一天"
+        tip="建议先明确本月重点与交付时间，把上月遗留排进计划。"
+    elif [ "$current_day" = "$last_day" ]; then
+        phase="${current_year}年${current_month}月最后一天"
+        tip="建议今日内完成月度总结、报表与报销，跨月事项做好交接。"
+    else
         log_info "📊 今天不是月初(1号)也不是月底(${last_day}号)，跳过月度提醒"
+        log_success "脚本执行完成"
+        log_info "======================================"
+        return 0
     fi
 
+    # 下个月信息（月初/月底两种状态都传，避免模板出现未替换占位符）
+    local next_month
+    case "$current_month" in
+        "01") next_month="${current_year}年02月" ;;
+        "02") next_month="${current_year}年03月" ;;
+        "03") next_month="${current_year}年04月" ;;
+        "04") next_month="${current_year}年05月" ;;
+        "05") next_month="${current_year}年06月" ;;
+        "06") next_month="${current_year}年07月" ;;
+        "07") next_month="${current_year}年08月" ;;
+        "08") next_month="${current_year}年09月" ;;
+        "09") next_month="${current_year}年10月" ;;
+        "10") next_month="${current_year}年11月" ;;
+        "11") next_month="${current_year}年12月" ;;
+        "12") next_month="$((current_year + 1))年01月" ;;
+        *) next_month="${current_year}年${current_month}月" ;;
+    esac
+
+    MONTHLY_WORKDAYS=$(calculate_monthly_workdays)
+    local local_rest_days=$((last_day - MONTHLY_WORKDAYS))
+    local local_workday_ratio=$(echo "scale=1; $MONTHLY_WORKDAYS * 100 / $last_day" | bc)
+
+    log_info "📅 月度提醒阶段: ${phase}"
+    msg=$(get_message 'monthly_all' "$MESSAGE_STYLE" \
+        "date_time=$(date '+%Y年%m月%d日 %H:%M')" \
+        "month_name=${month_name}" \
+        "current_year=${current_year}" \
+        "current_month=${current_month}" \
+        "last_day=${last_day}" \
+        "monthly_workdays=${MONTHLY_WORKDAYS}" \
+        "rest_days=${local_rest_days}" \
+        "workday_ratio=${local_workday_ratio}" \
+        "next_month=${next_month}" \
+        "month_phase=${phase}" \
+        "phase_tip=${tip}"
+    )
+    if [ $? -ne 0 ] || [ -z "$msg" ]; then
+        log_error "月度消息模板渲染失败"
+        return 1
+    fi
+    send_or_preview_message "monthly_all" "$msg"
     log_success "脚本执行完成"
     log_info "======================================"
 }

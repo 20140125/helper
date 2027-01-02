@@ -153,7 +153,11 @@ run_test_rule() {
         log_info "💬 提醒内容: ${RULE_MESSAGE}"
     fi
     log_info "======================================"
-    log_info "⚡ 测试模式：忽略触发条件，直接发送消息"
+    if [ "${RULE_PREVIEW:-}" = "1" ]; then
+        log_info "⚡ 预览模式：忽略触发条件，按当天状态渲染文案（不发送）"
+    else
+        log_info "⚡ 测试模式：忽略触发条件，直接发送消息"
+    fi
 
     run_rule "$RULE_NAME" "$RULE_MESSAGE" "$RULE_TYPE" "$RULE_CONDITION" "$RULE_TIME" "$RULE_WEBHOOK_IDS" "$RULE_TEMPLATE_ID" "$RULE_CUSTOM_CONTENT" "$RULE_OUTPUT_MODE" "$rule_id"
 

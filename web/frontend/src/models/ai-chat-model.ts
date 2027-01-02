@@ -765,6 +765,7 @@ export class AiChatModel extends BaseModel {
   /**
    * 创建新会话并切换到它
    * @returns {Promise<void>}
+   * @description 后端已有 0 条消息的空白对话时会直接复用并返回其 ID，不会重复堆积空会话
    */
   createNewConversation = async (): Promise<void> => {
     this.stopStreaming();
@@ -933,12 +934,11 @@ export class AiChatModel extends BaseModel {
    */
   private finishStreamingError = (assistantMsg: UiMessage, errorMessage: string): void => {
     assistantMsg.streaming = false;
-    assistantMsg.content += assistantMsg.content
-      ? `\n\n❌ ${errorMessage}`
-      : `❌ ${errorMessage}`;
+    // 错误不是答案：不写进 content（否则会被复制/导出，且刷新后落盘的空消息呈现两套 UI），
+    // 只标记错误态，由气泡就地给出可见文案与「重新回答」入口
+    assistantMsg.error = errorMessage;
     this.streaming.value = false;
     this.currentAbort.value = null;
-    MessagePlugin.error(errorMessage);
   };
 
   /**
@@ -1029,7 +1029,14 @@ export class AiChatModel extends BaseModel {
       this.scrollToBottomIfFollowing();
     },
     onDone: () => this.finishStreamingSuccess(assistantMsg),
-    onError: (p: { message: string }) => this.finishStreamingError(assistantMsg, p.message),
+    onError: (p: { message: string }) => {
+      // 主动停止（stopStreaming 已清空 currentAbort）不是错误，别把气泡标红
+      if (this.currentAbort.value === null) {
+        this.finishStreamingSuccess(assistantMsg);
+        return;
+      }
+      this.finishStreamingError(assistantMsg, p.message);
+    },
   });
 
   /**

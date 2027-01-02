@@ -139,6 +139,9 @@ SOURCE sql/ai/54_ai_chat_shares.sql;
 -- ──────────────── 贾维斯运行追踪入口来源列（幂等补列） ────────────────
 SOURCE sql/ai/55_ai_run_trace_source.sql;
 
+-- ──────────────── 规则模板内容效果反馈（CREATE TABLE IF NOT EXISTS，存量库启动补建） ────────────────
+SOURCE sql/messaging/57_rule_feedback.sql;
+
 -- ──────────────── 业务表数据（高德地理编码 / 每日一词沉淀库，非响应缓存） ────────────────
 SOURCE sql/cache_data.sql;
 

@@ -20,8 +20,8 @@ const maskUrl = (url: string): string => {
 /** 支持的 action 白名单 */
 const VALID_ACTIONS = ['create', 'update', 'delete'];
 
-/** Webhook 消息风格白名单（与 hp_webhooks.style 约定一致） */
-const VALID_STYLES = ['default', 'brief', 'formal'];
+/** Webhook 消息风格白名单（与 hp_webhooks.style 约定一致；模板只保留默认风格） */
+const VALID_STYLES = ['default'];
 
 /** name / url 的 DB 列宽（VARCHAR(200) / VARCHAR(1000)） */
 const NAME_MAX_LENGTH = 200;

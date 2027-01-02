@@ -11,18 +11,6 @@ const buildWebhookUrlRules = (editingWebhookId: string | null | undefined) => {
 };
 
 /**
- * 生日提前天数下拉选项（0~3 天）
- * @description label 通过 locale 动态生成，切换语言时自动刷新；供 config-birthday 表单复用。
- */
-const buildAdvanceDaysOptions = () => {
-  const schema = getLocaleText().playground.schema as Record<string, string>;
-  return [0, 1, 2, 3].map((n) => ({
-    value: String(n),
-    label: schema[`daysAhead${n}`] ?? `${n}`,
-  }));
-};
-
-/**
  * 创建配置页面的 handler 注册表
  * @description 将配置页面的所有动态逻辑集中注册，供 config 页面和 playground 等场景复用
  * @param options - 可选配置
@@ -36,9 +24,6 @@ export const createConfigHandlers = (options?: {
 }): HandlerRegistry => ({
   // ── 密码切换（编辑时显示明文，非编辑时显示密码） ──
   'config.passwordToggle': (data: FormData) => isEditing(data) ? 'text' : 'password',
-
-  // ── 生日提前天数下拉选项 ──
-  'config.advanceDaysOptions': buildAdvanceDaysOptions,
 
   // ── 信息卡片时区下拉选项 ──
   'config.timezoneOptions': [

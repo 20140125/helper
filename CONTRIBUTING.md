@@ -241,6 +241,7 @@ cd web && npm run lint:fix
 - [ ] 改过权限码 / 触发脚本配置后已同步对应种子（`sql/rbac/03_permissions.sql`、`sql/trigger/43_trigger_scripts.sql`）
 - [ ] 新增接口已在 `hp_api_permissions` 登记映射并同步 `sql/rbac/07_api_permissions.sql`
 - [ ] 新增页面已同步 `hp_nav_items`（经贾维斯 `manage_navigation` 审批变更，或补 `sql/navigation/41_navigation.sql` 种子；`/navigation-admin` 为只读详情）
+- [ ] 删除 / 收起页面前已核对 `hp_nav_items` 注册表、贾维斯 `query_pages` 工具、仪表盘快捷入口与路由依赖（从菜单收起的隐藏页仍是贾维斯直连入口，不可直接删路由）
 - [ ] 改过前端源码（含 CSS）后已 `cd web/frontend && npm run build`
 - [ ] `CHANGELOG` 已记录本次变更
 - [ ] 提交信息符合 Conventional Commits 规范

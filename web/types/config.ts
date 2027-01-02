@@ -1,3 +1,11 @@
+/** 农历生日浏览态换算结果（与推送脚本共用 date_utils.py） */
+export interface BirthdayLunarPreview {
+  /** 当年对应的公历日期 YYYY-MM-DD */
+  solarDate: string;
+  /** 距下次生日的天数 */
+  daysLeft: number;
+}
+
 /** 更新配置请求体 */
 export interface UpdateConfigBody {
   updates?: Record<string, string>;

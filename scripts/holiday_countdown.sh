@@ -1,26 +1,22 @@
 #!/bin/bash
 
 # ======================================
-# 假期倒计时脚本
+# 假期提醒脚本
 # ======================================
-# 
+#
 # 功能说明：
-#   1. 假期前3天、2天、1天发送倒计时提醒
-#   2. 假期中间天发送"假期进行中"进度提醒
-#   3. 假期最后一天发送"余额不足"提醒
-#   4. 自动从节假日配置读取假期信息
-#   5. 提供假期准备建议和收心提示
-#   6. 节假日期间不发送早安数据（由工作日提醒脚本负责）
-# 
+#   1. 假期前3天、2天、1天 / 假期中间天 / 假期最后一天各发一次「假期提醒」
+#   2. 只有一个模板 holiday_all，状态文案通过 {holiday_phase} / {phase_tip} 注入
+#   3. 自动从节假日配置读取假期信息
+#   4. 节假日期间不发送早安数据（由工作日提醒脚本负责）
+#
 # 注意：假期第一天的祝福由 festival_greetings.sh holiday 负责，避免重复发送
-# 
+#
 # 触发时机：
-#   - 假期前3天：提醒做好工作收尾
-#   - 假期前2天：提醒最后冲刺
-#   - 假期前1天：提醒明天放假
-#   - 假期中间天：发送假期进度提醒
-#   - 假期最后一天：提醒假期余额不足
-# 
+#   - 假期前3天 / 2天 / 1天：节前收尾
+#   - 假期中间天：假期进度
+#   - 假期最后一天：返岗准备
+#
 # 数据来源：
 #   - 节假日配置：holiday_config.sh
 # 
@@ -162,14 +158,11 @@ get_holidays() {
 
 # 主函数
 main() {
-    # 规则委托时由 runner.sh 指定本次只发的模板；手动触发为空，保持按当天状态判断
-    local only_template="${RULE_TEMPLATE_ID:-}"
-
     log_info "======================================"
-    log_info "🚀 假期倒计时脚本启动"
+    log_info "🚀 假期提醒脚本启动"
     log_info "📅 当前日期: $(date '+%Y-%m-%d %H:%M:%S')"
     log_info "======================================"
-    log_debug " 检查假期倒计时（${current_date}）"
+    log_debug " 检查假期提醒（${current_date}）"
 
     # 获取假期列表
     holidays_list=$(get_holidays)
@@ -179,65 +172,45 @@ main() {
         exit 1
     fi
 
-    # 遍历假期
+    # 遍历假期：按当天状态生成一份「假期提醒」，模板只有 holiday_all 一个
     while IFS='|' read -r holiday_start holiday_end holiday_name holiday_days; do
-        
         days=$(days_until "$holiday_start")
-        
-        # 假期前3天倒计时（规则指定了别的模板时跳过本分支）
-        if { [ "$days" -eq 3 ] || [ "$days" -eq 2 ] || [ "$days" -eq 1 ]; } \
-            && { [ -z "$only_template" ] || [ "$only_template" = "holiday_countdown" ]; }; then
-            log_info "⏰ ${holiday_name}倒计时${days}天（${holiday_start}至${holiday_end}，共${holiday_days}）"
-            local date_time
-            date_time=$(date '+%Y年%m月%d日 %H:%M')
-            msg=$(get_message 'holiday_countdown' "$MESSAGE_STYLE" \
-                "date_time=${date_time}" \
-                "holiday_name=${holiday_name}" \
-                "holiday_start=${holiday_start}" \
-                "holiday_end=${holiday_end}" \
-                "holiday_days=${holiday_days}" \
-                "days=${days}")
-            send_wecom_message "$msg"
-        fi
-        
-        # 节假日中间天提醒（不含第一天和最后一天）
-        # 注意：假期第一天的祝福由 festival_greetings.sh holiday 负责，此处不重复发送
         current_epoch=$(pc_date_to_epoch "$current_date")
         start_epoch=$(pc_date_to_epoch "$holiday_start")
         end_epoch=$(pc_date_to_epoch "$holiday_end")
-        if [ "$current_epoch" -gt "$start_epoch" ] && [ "$current_epoch" -lt "$end_epoch" ] \
-            && { [ -z "$only_template" ] || [ "$only_template" = "holiday_progress" ]; }; then
+        local phase="" tip=""
+
+        if [ "$days" -eq 3 ] || [ "$days" -eq 2 ] || [ "$days" -eq 1 ]; then
+            phase="距${holiday_name}还有 ${days} 天"
+            tip="建议在放假前完成工作交接与行程安排。"
+        elif [ "$current_epoch" -gt "$start_epoch" ] && [ "$current_epoch" -lt "$end_epoch" ]; then
+            # 假期中间天（不含第一天和最后一天）：第一天的祝福由 festival_greetings.sh holiday 负责
             days_passed=$(( (current_epoch - start_epoch) / 86400 ))
             days_left=$(( (end_epoch - current_epoch) / 86400 ))
-            log_info "🏖️ ${holiday_name}假期进行中（已过${days_passed}天，还剩${days_left}天）"
-            local date_time
-            date_time=$(date '+%Y年%m月%d日 %H:%M')
-            msg=$(get_message 'holiday_progress' "$MESSAGE_STYLE" \
-                "date_time=${date_time}" \
-                "holiday_name=${holiday_name}" \
-                "holiday_start=${holiday_start}" \
-                "holiday_end=${holiday_end}" \
-                "holiday_days=${holiday_days}" \
-                "days_passed=${days_passed}" \
-                "days_left=${days_left}")
-            send_wecom_message "$msg"
+            phase="${holiday_name}进行中，已过 ${days_passed} 天、还剩 ${days_left} 天"
+            tip="返程和收心提前想一下，剩下的日子更好好过。"
+        elif [ "$current_date" = "$holiday_end" ]; then
+            phase="${holiday_name}今天最后一天，明日恢复上班"
+            tip="今晚调整作息、列好待办，明早从容一些。"
+        else
+            continue
         fi
-        
-        # 假期最后一天提醒
-        if [ "$current_date" = "$holiday_end" ] \
-            && { [ -z "$only_template" ] || [ "$only_template" = "holiday_end" ]; }; then
-            log_warning "${holiday_name}最后一天（${holiday_start}至${holiday_end}，共${holiday_days}）"
-            local date_time
-            date_time=$(date '+%Y年%m月%d日 %H:%M')
-            msg=$(get_message 'holiday_end' "$MESSAGE_STYLE" \
-                "date_time=${date_time}" \
-                "holiday_name=${holiday_name}" \
-                "holiday_days=${holiday_days}")
-            send_wecom_message "$msg"
-        fi
+
+        log_info "🏖️ ${phase}（${holiday_start}至${holiday_end}，共${holiday_days}）"
+        local date_time
+        date_time=$(date '+%Y年%m月%d日 %H:%M')
+        msg=$(get_message 'holiday_all' "$MESSAGE_STYLE" \
+            "date_time=${date_time}" \
+            "holiday_name=${holiday_name}" \
+            "holiday_start=${holiday_start}" \
+            "holiday_end=${holiday_end}" \
+            "holiday_days=${holiday_days}" \
+            "holiday_phase=${phase}" \
+            "phase_tip=${tip}")
+        send_or_preview_message "holiday_all" "$msg"
     done <<< "$holidays_list"
 
-    log_success "假期倒计时检查完成"
+    log_success "假期提醒检查完成"
     log_info "======================================"
 }
 

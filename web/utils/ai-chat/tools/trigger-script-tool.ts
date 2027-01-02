@@ -30,10 +30,17 @@ const SCRIPT_RUNTIME_OVERRIDES: Record<string, { timeoutMs: number; outputTailLe
 const parseScriptName = (args: Record<string, unknown>): string =>
   (typeof args.script_name === 'string' ? args.script_name : '');
 
-/** 校验脚本名：必须是合法的 .sh 文件名 */
+/** 公共库脚本：只被其他脚本 source，不进入清单也不允许触发 */
+const LIBRARY_SCRIPTS = new Set(['card_utils.sh', 'instance_lock.sh']);
+const isLibraryScript = (name: string): boolean => name.startsWith('_') || LIBRARY_SCRIPTS.has(name);
+
+/** 校验脚本名：必须是合法的 .sh 文件名，且不是公共库 */
 const validateScriptName = (name: string): ToolResult | null => {
   if (!name || !/^[a-z0-9_]+\.sh$/i.test(name)) {
     return { ok: false, data: 'script_name 必须是合法的 .sh 文件名（仅字母数字下划线）' };
+  }
+  if (isLibraryScript(name)) {
+    return { ok: false, data: `${name} 是公共库脚本，不能被触发；不传 script_name 可查看可用脚本清单` };
   }
   return null;
 };
@@ -63,7 +70,7 @@ const listAvailableScripts = (): ToolResult => {
     const absDir = path.join(PROJECT_DIR, dir);
     if (!fs.existsSync(absDir)) return [] as string[];
     return fs.readdirSync(absDir)
-      .filter((file) => /^[a-z0-9_]+\.sh$/i.test(file))
+      .filter((file) => /^[a-z0-9_]+\.sh$/i.test(file) && !isLibraryScript(file))
       .map((file) => `${dir}/${file}`);
   });
   return {

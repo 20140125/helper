@@ -31,11 +31,8 @@ OUTPUT_FILE="${CARD_OUTPUT_DIR}/almanac_card.png"
 SVG_FILE="/tmp/almanac_card.svg"
 EXTERNAL_SOURCE="almanac"
 
-# store.sh 自带 set -euo pipefail：统一放进子 shell 调用，避免改变本脚本运行环境
-_external_data_call() {
-    local fn="$1"; shift
-    ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )
-}
+# 外部数据采集通道由 tools/_common.sh 统一提供（子 shell 隔离 store.sh 的 shell 选项）
+source "${SCRIPT_DIR}/_common.sh"
 
 # 读新结构化表：返回接口原生 JSON（结构同 curl 响应），空表返回非 0
 _read_almanac_from_db() {
@@ -55,8 +52,11 @@ for row in rows:
         continue
     extra = row.get("extra")
     if isinstance(extra, dict) and str(extra.get("error_code")) == "0":
-        print(json.dumps(extra, ensure_ascii=False))
-        sys.exit(0)
+        # error_code=0 但 result=null 是接口「该日期暂无数据」，不能当有效数据命中
+        result = extra.get("result")
+        if isinstance(result, dict) and (result.get("yangli") or result.get("yinli")):
+            print(json.dumps(extra, ensure_ascii=False))
+            sys.exit(0)
 sys.exit(1)
 '
 }
@@ -73,6 +73,21 @@ normalize_date() {
     else
         date +%Y%m%d
     fi
+}
+
+# 校验接口响应确有黄历数据：error_code=0 但 result=null 属「该日期暂无数据」
+# 参数：$1 - 接口原生 JSON
+# 返回：0 有效；1 无数据（避免生成只有空字段的卡片 / 数据文本）
+_almanac_has_data() {
+    printf '%s' "$1" | python3 -c '
+import json, sys
+try:
+    doc = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+result = doc.get("result") if isinstance(doc, dict) else None
+sys.exit(0 if isinstance(result, dict) and (result.get("yangli") or result.get("yinli")) else 1)
+'
 }
 
 fetch_raw() {
@@ -95,6 +110,10 @@ fetch_raw() {
     body="$(curl -fsS --max-time 10 "http://v.juhe.cn/laohuangli/d?key=${key}&date=${date_str}" 2>/dev/null)" || return 1
     if [ -z "$body" ]; then
         log_error "黄历 API 返回为空"
+        return 1
+    fi
+    if ! _almanac_has_data "$body"; then
+        log_error "黄历接口暂无 ${date_str} 数据（error_code=0 但 result 为空）"
         return 1
     fi
     printf '%s' "$body"

@@ -121,6 +121,8 @@
       :database-name="databaseName"
       :impact="initImpact"
       :backup-ready="backupReady"
+      :backup-checking="backupStatusLoading"
+      :backup-error="backupStatusError"
       :is-mobile="isMobile"
       @confirm="submitInit"
     />
@@ -195,6 +197,8 @@ const {
   databaseName,
   initImpact,
   backupReady,
+  backupStatusLoading,
+  backupStatusError,
   canEdit,
   loadStatus,
   selectTable,

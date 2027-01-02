@@ -11,6 +11,8 @@ import {
   type AdjustWorkday,
 } from './helpers';
 import { parseHolidayConfig } from './holiday-parser';
+import { buildStatusPlaceholders } from './status-placeholders';
+import { loadContentPlaceholders, normalizeQuoteBlock } from './content-config';
 
 /** 各取数函数的返回类型（不新增依赖，直接由函数签名推导） */
 type DailyData = Awaited<ReturnType<typeof readDailyData>>;
@@ -469,7 +471,7 @@ const collectContexts = (
  * @param {PlaceholderState} state - 占位符构建状态
  * @returns {Record<string, string>} 占位符键值映射
  */
-const buildPlaceholders = (type: string | undefined, state: PlaceholderState): Record<string, string> => ({
+const buildPlaceholders = (type: string | undefined, state: PlaceholderState, status: Record<string, string>): Record<string, string> => ({
   // ── 通用时间 ──
   date: state.now.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' }),
   date_time: state.dateTime,
@@ -498,8 +500,8 @@ const buildPlaceholders = (type: string | undefined, state: PlaceholderState): R
   dinner_suggestion: state.dynamicDinnerSuggestion,
   tips: resolveTips(type, state),
 
-  // ── 晚间问候（寄语库无对应桶，留空）──
-  wish: '',
+  // ── 晚间问候（脚本 evening.sh 传固定短句与空值，预览侧跟随同一口径）──
+  wish: status.wish ?? '',
   tomorrow_tips: '',
 
   // ── 生日（动态从 hp_greetings 读取模板）──
@@ -510,16 +512,21 @@ const buildPlaceholders = (type: string | undefined, state: PlaceholderState): R
 
   // ── 节假日（动态从 hp_greetings + 节假日配置读取）──
   holiday_name: state.isSolemnHoliday ? `${state.dynamicHolidayName}安康` : `${state.dynamicHolidayName}快乐`,
-  holiday_tips: '',
+  holiday_tips: status.holiday_tips ?? '',
 
-  // ── 周末/周报（由 weekly_data.sh 计算，预览侧无数据即留空）──
-  week_summary: '',
-  next_monday_reminder: '',
-  next_week_preview: '',
+  // ── 周末/周报（按 weekly_data.sh 口径从 hp_holiday_data 计算）──
+  week_summary: status.week_summary ?? '',
+  next_monday_reminder: status.next_monday_reminder ?? '',
+  next_week_preview: status.next_week_preview ?? '',
 
   // ── 调休提醒（从 holiday_config.sh 动态读取最近调休日）──
   adjustment_date: state.dynamicAdjustDate,
   reason: state.dynamicAdjustReason,
+
+  // ── 月度 / 年度提醒（阶段文案按对应脚本口径计算，按预览的模板类型选取）──
+  month_phase: status.month_phase ?? '',
+  year_phase: status.year_phase ?? '',
+  year_workdays: status.year_workdays ?? '',
 
   // ── 月度（实时计算）──
   month_name: state.monthName,
@@ -535,12 +542,14 @@ const buildPlaceholders = (type: string | undefined, state: PlaceholderState): R
   // ── 农历节日（动态从 greetings.json 读取）──
   festival_name: state.dynamicFestivalName,
 
-  // ── 假期倒计时（从 holiday_config.sh 动态计算）──
+  // ── 假期提醒（日期从 holiday_config.sh 动态计算，阶段文案由 status-placeholders 按脚本口径给出）──
   holiday_start: state.dynamicHolidayStart,
   holiday_end: state.dynamicHolidayEnd,
   holiday_days: state.dynamicHolidayDays,
   days_passed: state.dynamicDaysPassed,
   days_left: state.dynamicDaysLeft,
+  holiday_phase: status.holiday_phase ?? '',
+  phase_tip: status.phase_tip ?? '',
 
   // ── 自定义规则（取 hp_custom_rules 的一条真实规则）──
   ...buildRulePlaceholders(state.rules, state.now),
@@ -548,12 +557,12 @@ const buildPlaceholders = (type: string | undefined, state: PlaceholderState): R
   // ── 特殊日期（动态从 hp_greetings 读取）──
   day_name: state.dynamicDayName,
 
-  // ── 年度更新报告（由更新脚本产出，预览侧无数据即留空）──
-  holiday_status: '',
-  special_holiday_detail: '',
-  month_status: '',
-  solar_terms_status: '',
-  lunar_festivals_status: '',
+  // ── 年度更新报告（按 send_annual_report.sh 口径从业务表核对）──
+  holiday_status: status.holiday_status ?? '',
+  special_holiday_detail: status.special_holiday_detail ?? '',
+  month_status: status.month_status ?? '',
+  solar_terms_status: status.solar_terms_status ?? '',
+  lunar_festivals_status: status.lunar_festivals_status ?? '',
 });
 
 /**
@@ -585,5 +594,13 @@ export const loadDailyPlaceholders = async (type?: string): Promise<Record<strin
     parseHolidayConfig(),
     readRules(),
   ]);
-  return buildPlaceholders(type, collectContexts(time, dailyData, quotesData, greetingsData, holidayConfig, rules));
+  const state = collectContexts(time, dailyData, quotesData, greetingsData, holidayConfig, rules);
+  const status = await buildStatusPlaceholders({
+    type, now,
+    currentYear: state.currentYear, currentMonth: state.currentMonth,
+    holidayName: state.dynamicHolidayName,
+  });
+  const base = buildPlaceholders(type, state, status);
+  if (base.quote) base.quote = normalizeQuoteBlock(base.quote);
+  return { ...base, ...(await loadContentPlaceholders(base)) };
 };

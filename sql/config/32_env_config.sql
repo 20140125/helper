@@ -32,11 +32,6 @@ VALUES ('SCHED_BACKUP_TIME', '', '定时任务', 'MySQL 全库服务器落盘备
 INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
 VALUES ('BACKUP_RETENTION_DAYS', '7', '定时任务', 'MySQL 全库服务器落盘备份保留天数（1-365，默认 7）', 0, 94);
 
--- 旧版系统背景图配置键：图片本体已统一存 hp_card_images，按用户配置存
--- hp_user_appearance.background_url（40 号表），此行仅为空值占位以兼容老配置页，运行时不再读取。
-INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
-VALUES ('APP_BACKGROUND_URL', '', '界面', '旧版背景图地址（已废弃，图片现存 hp_card_images）', 0, 91);
-
 -- 贾维斯完整 system prompt：唯一真源是下面这行的 env_value，代码里不保留任何内置默认正文。
 -- 初始人设全文随全库初始化写入；Web「贾维斯人设」页保存后写库并刷新内存快照，下一次对话即时生效。
 -- 正文里的 {{AVAILABLE_TOOLS}} / {{SKILL_INDEX}} / {{MEMORY_ITEMS}} 由 buildSystemPrompt 按本轮会话替换成纯数据；

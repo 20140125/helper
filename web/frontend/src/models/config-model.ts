@@ -15,6 +15,7 @@ import { enhanceFields, type HandlerRegistry } from '@/utils/field-enhancer';
 import { createConfigHandlers, mergeHandlerRegistries } from '@/utils/handler-registry';
 import { readSectionColumns, writeSectionColumns } from '@/utils/config-section-order';
 import { normalizeWeatherCityName } from '@/utils/city-area';
+import { parseBirthdayList, validateBirthdayEntries } from '@/utils/birthday-list';
 import { BaseModel } from '@/models/base-model';
 import { WebhookInlineFormData } from '@/data/initiate-data';
 import type { TemplateItem } from '@/types/playground';
@@ -191,14 +192,18 @@ export class ConfigModel extends BaseModel {
   /**
    * 生日提醒表单数据
    * @type {Ref<Record<string, unknown>>}
-   * @description 生日名单、提前天数、提醒时间等
+   * @description 生日名单、提醒时间等
    */
   birthdayForm: Ref<Record<string, unknown>> = ref({
     BIRTHDAY_LIST: '',
-    BIRTHDAY_ADVANCE_DAYS: '0',
-    BIRTHDAY_REMINDER_TIME: '09:00',
-    BIRTHDAY_SEND_ON_BIRTHDAY: false,
   });
+
+  /**
+   * 生日列表逐行校验错误是否已展示
+   * @type {Ref<boolean>}
+   * @description 仅在保存校验不通过后打开，编辑值变化时关闭，避免输入即校验
+   */
+  birthdayShowErrors: Ref<boolean> = ref(false);
 
   /**
    * 卡片全局配置表单数据
@@ -208,6 +213,16 @@ export class ConfigModel extends BaseModel {
   skillsMapForm: Ref<Record<string, unknown>> = ref({
     CARD_CURL_TIMEOUT: '10',
     CARD_TIMEZONE: 'Asia/Shanghai',
+  });
+
+  /**
+   * 消息内容配置表单数据
+   * @type {Ref<Record<string, unknown>>}
+   * @description 品牌落款与骨架语言
+   */
+  messageContentForm: Ref<Record<string, unknown>> = ref({
+    BRAND_FOOTER: '',
+    MESSAGE_LANG: 'zh',
   });
 
   /**
@@ -344,7 +359,7 @@ export class ConfigModel extends BaseModel {
    * @description 配置中是否存在生日相关的键
    */
   hasBirthdayConfig: ComputedRef<boolean> = computed(() =>
-    ['BIRTHDAY_LIST', 'BIRTHDAY_ADVANCE_DAYS', 'BIRTHDAY_SEND_ON_BIRTHDAY', 'BIRTHDAY_REMINDER_TIME']
+    ['BIRTHDAY_LIST']
       .some((k) => k in this.originalConfig.value),
   );
 
@@ -444,6 +459,14 @@ export class ConfigModel extends BaseModel {
    */
   private get birthdayFields(): AutoFormField[] {
     return this.getEnhancedFields('config-birthday');
+  }
+
+  /**
+   * 消息内容配置字段配置
+   * @returns {AutoFormField[]} 从 JSON 模板增强后的字段配置
+   */
+  private get messageContentFields(): AutoFormField[] {
+    return this.getEnhancedFields('config-message-content');
   }
 
   /**
@@ -577,6 +600,15 @@ export class ConfigModel extends BaseModel {
         barColor: 'linear-gradient(180deg, #f43f5e, #fb7185)',
         form: this.birthdayForm,
         fields: this.birthdayFields,
+      },
+      {
+        key: 'messageContent',
+        title: this.localeStore.t.config.sectionMessageContent,
+        icon: 'edit',
+        iconColor: '#8b5cf6',
+        barColor: 'linear-gradient(180deg, #8b5cf6, #a78bfa)',
+        form: this.messageContentForm,
+        fields: this.messageContentFields,
       },
       {
         key: 'skillsMap',
@@ -760,13 +792,14 @@ export class ConfigModel extends BaseModel {
     // 生日相关字段（带格式转换）
     this.birthdayForm.value = this.fillFormValues(config, {
       BIRTHDAY_LIST: '',
-      BIRTHDAY_ADVANCE_DAYS: '0',
-      BIRTHDAY_REMINDER_TIME: '09:00',
-      BIRTHDAY_SEND_ON_BIRTHDAY: '',
     }, {
       BIRTHDAY_LIST: stripEdgeQuotes,
-      BIRTHDAY_REMINDER_TIME: stripEdgeQuotes,
-      BIRTHDAY_SEND_ON_BIRTHDAY: isTrue,
+    });
+
+    // 消息内容配置（落款 / 语言）
+    this.messageContentForm.value = this.fillFormValues(config, {
+      BRAND_FOOTER: '',
+      MESSAGE_LANG: 'zh',
     });
 
     // 卡片全局配置（取数超时与时区）
@@ -847,6 +880,7 @@ export class ConfigModel extends BaseModel {
     const amap = this.amapForm.value;
     const project = this.projectForm.value;
     const birthday = this.birthdayForm.value;
+    const messageContent = this.messageContentForm.value;
     const skillsMap = this.skillsMapForm.value;
     const inspector = this.inspectorForm.value;
     const schedule = this.scheduleForm.value;
@@ -927,17 +961,18 @@ export class ConfigModel extends BaseModel {
       }),
     };
 
-    // 生日字段（带格式转换）
-    if (this.hasBirthdayConfig.value) {
+    // 消息内容配置字段
+    Object.assign(result, this.collectFormValues(messageContent, {
+      BRAND_FOOTER: '',
+      MESSAGE_LANG: 'zh',
+    }));
+
+    // 生日字段（带格式转换）：配置未初始化时，编辑生日卡片也要能写入新名单
+    if (this.hasBirthdayConfig.value || this.editingKey.value === 'birthday') {
       Object.assign(result, this.collectFormValues(birthday, {
         BIRTHDAY_LIST: '',
-        BIRTHDAY_ADVANCE_DAYS: '0',
-        BIRTHDAY_REMINDER_TIME: '09:00',
-        BIRTHDAY_SEND_ON_BIRTHDAY: '',
       }, {
         BIRTHDAY_LIST: quotedIfPresent,
-        BIRTHDAY_REMINDER_TIME: quotedIfPresent,
-        BIRTHDAY_SEND_ON_BIRTHDAY: asBool,
       }));
     }
 
@@ -973,10 +1008,21 @@ export class ConfigModel extends BaseModel {
   };
 
   /**
+   * 回填生日列表行编辑器序列化后的原始串
+   * @param {string} value - BIRTHDAY_LIST 配置值
+   * @description 编辑值变化即收起上一次保存的逐行错误
+   */
+  setBirthdayList = (value: string): void => {
+    this.birthdayForm.value = { ...this.birthdayForm.value, BIRTHDAY_LIST: value };
+    this.birthdayShowErrors.value = false;
+  };
+
+  /**
    * 进入指定 section 的编辑模式
    * @param {string} key - section key
    */
   toggleEdit = (key: string): void => {
+    this.birthdayShowErrors.value = false;
     this.editingKey.value = key;
     this.syncEditingFlag(key, true);
   };
@@ -987,6 +1033,7 @@ export class ConfigModel extends BaseModel {
    */
   cancelEdit = (key: string): void => {
     this.fillForms(this.originalConfig.value);
+    this.birthdayShowErrors.value = false;
     this.editingKey.value = null;
     this.syncEditingFlag(key, false);
   };
@@ -1103,6 +1150,18 @@ export class ConfigModel extends BaseModel {
     if (key === 'weather' && !String(this.weatherForm.value.WEATHER_CITY_NAME ?? '').trim()) {
       MessagePlugin.warning(this.localeStore.t.playground.schema.weatherCityRequired);
       return;
+    }
+    // 生日名单由行编辑器维护，提交前逐条校验并在对应行标红
+    if (key === 'birthday') {
+      const issues = validateBirthdayEntries(
+        parseBirthdayList(String(this.birthdayForm.value.BIRTHDAY_LIST ?? '')),
+      );
+      if (issues.length > 0) {
+        this.birthdayShowErrors.value = true;
+        MessagePlugin.warning(this.localeStore.t.config.birthdayErrorSummary(issues.length));
+        return;
+      }
+      this.birthdayShowErrors.value = false;
     }
     const formRef = this.formRefs[key];
     const result = await (formRef ? formRef.validate() : Promise.resolve(true));

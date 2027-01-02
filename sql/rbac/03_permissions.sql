@@ -53,6 +53,8 @@ INSERT INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `lab
   ('TRIGGER_HOLIDAY_COUNTDOWN_EDIT', 'trigger:holiday-countdown:edit', 'trigger-festival', '手动触发·节日节气', '执行假期倒计时', '手动触发假期倒计时脚本', 'edit', NULL),
   ('TRIGGER_ANNUAL_UPDATE_VIEW', 'trigger:annual-update:view', 'trigger-system', '手动触发·系统工具', '查看年度数据更新', '查看年度数据更新工具卡片', 'view', NULL),
   ('TRIGGER_ANNUAL_UPDATE_EDIT', 'trigger:annual-update:edit', 'trigger-system', '手动触发·系统工具', '执行年度数据更新', '手动触发公司年度数据更新工具', 'edit', NULL),
+  ('TRIGGER_ANNUAL_REMINDER_VIEW', 'trigger:annual-reminder:view', 'trigger-system', '手动触发·系统工具', '查看年度提醒', '查看年度提醒脚本卡片', 'view', NULL),
+  ('TRIGGER_ANNUAL_REMINDER_EDIT', 'trigger:annual-reminder:edit', 'trigger-system', '手动触发·系统工具', '执行年度提醒', '手动触发年度提醒脚本', 'edit', NULL),
   ('LOGS_VIEW', 'logs:view', 'logs', '运行日志', '查看运行日志', '查看各脚本运行日志', 'view', '/logs'),
   ('LOGS_EDIT', 'logs:edit', 'logs', '运行日志', '编辑日志文件', '清空运行日志文件', 'edit', NULL),
   ('CACHE_VIEW', 'cache:view', 'cache', '缓存数据', '查看缓存数据', '查看外部抓取批次、地理编码等缓存类业务表', 'view', '/external-data'),
@@ -103,3 +105,9 @@ INSERT IGNORE INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name
 -- ── 节日祝福语 AI 编写独立权限（幂等补充）──────────────────
 INSERT IGNORE INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `label`, `description`, `type`, `route`) VALUES
   ('GREETINGS_AI_WRITE', 'greetings:ai-write', 'greetings', '节日祝福语', 'AI 编写祝福语', '使用 AI 生成或润色节日祝福语草稿；保存仍受 greetings:edit 控制，viewer 默认不授予', 'edit', NULL);
+
+-- ── 消息中心权限码（幂等补充，本脚本为唯一真源）──────────────
+INSERT IGNORE INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `label`, `description`, `type`, `route`) VALUES
+  ('MESSAGES_VIEW', 'messages:view', 'messages', '消息中心', '查看消息中心', '查看系统公告、规则提醒与用户沟通', 'view', '/messages'),
+  ('MESSAGES_EDIT', 'messages:edit', 'messages', '消息中心', '发布公告与发送消息', '发布系统公告、发送聊天消息、调整推送开关', 'edit', NULL),
+  ('MESSAGES_SUPPORT', 'messages:support', 'messages', '消息中心', '人工坐席', '接入并回复消息中心的人工客服会话，仅聊天相关能力', 'edit', NULL);

@@ -130,7 +130,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 创建会话
 
 ## 用途
 
-为当前用户创建一个新的空会话，可选传入初始标题
+为当前用户创建空会话，可选传入初始标题；若已存在 0 条消息的空白对话，直接复用并返回该会话，不再新建
 
 ## 鉴权与权限
 
@@ -161,7 +161,7 @@ UPDATE `hp_api_items` SET `doc_markdown` = '# 创建会话
 { "code": 0, "data": { ... }, "message": "" }
 ```
 
-- `data`：data = { conversation }：新建的会话对象
+- `data`：data = { conversation }：新建或复用的会话对象
 
 ## 调用示例
 
@@ -175,6 +175,8 @@ curl -X POST \'http://localhost:9527/api/ai-chat/conversations\' \\
 ## 备注
 
 - 按 req.userEmail 创建；未识别用户返回 401
+- 已有空白对话（message_count = 0）时直接复用并返回，不新建；该会话被并发删除时回退新建
+- 复用只在「新建会话」入口生效；`/send` 不带会话 ID 与 fork 分支仍各自创建会话
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_ai_chat_conversation_create' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
@@ -9281,3 +9283,53 @@ curl -X GET \'http://localhost:9527/api/ai-chat/shares/<token>\' \\
 - 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
 '
 WHERE `item_key` = 'api_ai_chat_share_get' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');
+
+-- 「新建会话」改为优先复用空白对话：只替换旧说明，不覆盖管理页人工编辑过的正文
+UPDATE `hp_api_items`
+SET `doc_markdown` = REPLACE(
+  REPLACE(`doc_markdown`,
+    '为当前用户创建一个新的空会话，可选传入初始标题',
+    '为当前用户创建空会话，可选传入初始标题；若已存在 0 条消息的空白对话，直接复用并返回该会话，不再新建'),
+  '- `data`：data = { conversation }：新建的会话对象',
+  '- `data`：data = { conversation }：新建或复用的会话对象')
+WHERE `item_key` = 'api_ai_chat_conversation_create'
+  AND `doc_markdown` LIKE '%为当前用户创建一个新的空会话%';
+
+UPDATE `hp_api_items` SET `doc_markdown` = '# 生日列表农历换算预览
+
+`GET /api/config/birthday-preview`
+
+- 接口标识：`api_config_birthday_preview`
+- 分类：`cat_config`
+
+## 用途
+
+按 `hp_env_config.BIRTHDAY_LIST` 里的 `lunar:MM-DD` 条目，复用 `scripts/date_utils.py`（lunar_python）算出当年对应的公历日期与距下次生日的天数，供配置页「生日列表」浏览态显示与公历条目一致的倒计时。
+
+## 鉴权与权限
+
+- 全局 JWT 中间件：请求头 `Authorization: Bearer <JWT>`（登录 / 验证码 / Webhook 等公开端点除外）。
+- 前缀 `/api/config` → `config:view`（读方法取 read_permission_code）；由 `withPermission` 中间件按 `hp_api_permissions` 校验。
+
+## 请求参数
+
+无
+
+## 响应
+
+统一由 `returnResponse` 包装，`data.preview` 以 `姓名|lunar:MM-DD` 为键，值为 `{ solarDate, daysLeft }`（当年公历日期与剩余天数）。无农历条目、换算失败或 Python 依赖缺失时返回空对象，界面回退「农历，每年自动换算」说明，不影响配置页。
+
+## 调用示例
+
+```bash
+curl -X GET \'http://localhost:9527/api/config/birthday-preview\' \\
+  -H \'Authorization: Bearer <JWT>\'
+```
+
+## 备注
+
+- 结果按 5 分钟缓存（cachedQuery），不每次刷新起 Python 进程。
+- 只读、不写库、不推送；与生日提醒脚本共用同一套换算口径。
+- 本文档依据 `web/routes/*.ts` 的参数校验与 `web/types/*.ts` 类型定义整理，可在「接口管理」页的编辑抽屉中直接修改。
+'
+WHERE `item_key` = 'api_config_birthday_preview' AND (`doc_markdown` IS NULL OR `doc_markdown` = '');

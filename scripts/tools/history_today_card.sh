@@ -33,12 +33,8 @@ OUTPUT_FILE="${CARD_OUTPUT_DIR}/history_today_card.png"
 SVG_FILE="/tmp/history_today_card.svg"
 EXTERNAL_SOURCE="history_today"
 
-# store.sh 自带 set -euo pipefail：统一放进子 shell 调用，
-# 既避免改变本脚本的 shell 选项，也不把外部数据采集模块的函数带进本脚本
-_external_data_call() {
-    local fn="$1"; shift
-    ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )
-}
+# 外部数据采集通道由 tools/_common.sh 统一提供（子 shell 隔离 store.sh 的 shell 选项）
+source "${SCRIPT_DIR}/_common.sh"
 
 # 月日 → channel，与 collect / show 保持一致
 history_channel() {

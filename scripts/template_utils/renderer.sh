@@ -45,6 +45,7 @@ render_template() {
     local message
     message=$(python3 - "$template" "${py_args[@]}" <<'PYEOF'
 import sys
+import re
 
 template = sys.argv[1]
 args = sys.argv[2:]
@@ -56,6 +57,9 @@ while i + 1 < len(args):
     value = args[i + 1]
     template = template.replace('{' + key + '}', value)
     i += 2
+
+# 可选占位符为空时折叠多余空行（Web 侧 core.ts 同口径）
+template = re.sub(r'\n{3,}', '\n\n', template)
 
 print(template, end='')
 PYEOF

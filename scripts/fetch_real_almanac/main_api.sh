@@ -12,16 +12,13 @@
 
 EXTERNAL_SOURCE="almanac"
 
+# 外部数据采集通道由 tools/_common.sh 统一提供（子 shell 隔离 store.sh 的 shell 选项）
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../tools/_common.sh"
+
 # -----------------------------------------
 # 三个 almanac 子模块共用的读写 helper（只定义一次）
 # -----------------------------------------
-if ! declare -F _external_data_call >/dev/null 2>&1; then
-    # store.sh 自带 set -euo pipefail：放进子 shell 调用，避免改变主脚本运行环境
-    _external_data_call() {
-        local fn="$1"; shift
-        ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )
-    }
-
+if ! declare -F _almanac_read_from_db >/dev/null 2>&1; then
     # 轻量 JSON 字段提取（自包含，不再依赖 api_archive.sh）
     json_get_string() {
         local json="$1" key="$2" nth="${3:-1}"
@@ -55,8 +52,11 @@ for row in rows:
         continue
     extra = row.get("extra")
     if isinstance(extra, dict) and str(extra.get("error_code")) == "0":
-        print(json.dumps(extra, ensure_ascii=False))
-        sys.exit(0)
+        # error_code=0 但 result=null 是接口「该日期暂无数据」，不能当有效数据命中
+        result = extra.get("result")
+        if isinstance(result, dict) and (result.get("yangli") or result.get("yinli")):
+            print(json.dumps(extra, ensure_ascii=False))
+            sys.exit(0)
 sys.exit(1)
 '
     }
@@ -77,17 +77,19 @@ except Exception:
 if not isinstance(doc, dict) or str(doc.get("error_code")) != "0":
     sys.exit(1)
 title, channel = sys.argv[1], sys.argv[2]
+result = doc.get("result")
+if isinstance(result, str):
+    try:
+        result = json.loads(result)
+    except Exception:
+        result = None
+# error_code=0 且 result 为空表示接口该日期暂无数据：不写空条目、不报成功，留给下游直调重试
+if not isinstance(result, dict) or not (result.get("yangli") or result.get("yinli")):
+    sys.exit(1)
 # 默认（精简）：写库结构保持现状；FULL_FIELDS=1 时携带标准列 + raw + __compact。
-# extra 始终是接口原生 doc，_almanac_read_from_db 校验 error_code 后原样返回，输出不变。
+# extra 始终是接口原生 doc，_almanac_read_from_db 校验 error_code 与 result 后原样返回，输出不变。
 compact = {"rank_no": 1, "title": title, "extra": doc}
 if os.environ.get("FULL_FIELDS") == "1":
-    result = doc.get("result")
-    if isinstance(result, str):
-        try:
-            result = json.loads(result)
-        except Exception:
-            result = None
-    result = result if isinstance(result, dict) else {}
     def pick(*keys):
         for k in keys:
             v = result.get(k)
@@ -228,9 +230,12 @@ get_real_almanac() {
     log_info "   宜:   ${yi:-<空>}"
     log_info "   忌:   ${ji:-<空>}"
 
-    # 关键字段缺失告警
+    # 关键字段缺失：接口 error_code=0 但 result 为空（如跨年数据未更新），
+    # 明确返回失败标记，不输出只有标题和空字段的「空壳黄历」
     if [ -z "$yangli" ] && [ -z "$yinli" ]; then
-        log_warning "⚠️  关键字段（yangli/yinli）均为空，API 结构可能已变更"
+        log_error "黄历接口暂无 ${date_str} 数据（error_code=0 但 result 为空）"
+        echo "ALMANAC_DATA_UNAVAILABLE"
+        return 1
     fi
 
     # 生成Markdown格式

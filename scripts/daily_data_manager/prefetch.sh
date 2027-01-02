@@ -97,8 +97,8 @@ cmd_prefetch() {
         if echo "$almanac_data" | grep -q "^##"; then
             log_success "黄历数据获取成功（聚合数据API）"
         else
-            log_error "黄历API调用失败：${almanac_data}"
-            almanac_data="API_FAILED"
+            log_error "黄历API调用失败：${almanac_data}（本日黄历留空，不把错误标记写进缓存）"
+            almanac_data=""
         fi
     else
         log_error "fetch_real_almanac.sh 不存在"

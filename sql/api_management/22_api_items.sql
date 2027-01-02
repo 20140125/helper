@@ -39,6 +39,7 @@ FROM (
   SELECT 'api_auth_admin_contact' AS item_key, 'cat_auth' AS cat_key, '获取管理员联系邮箱' AS name, 'GET' AS method, '/api/auth/admin-contact' AS path, '返回超级管理员邮箱（开发模式附带默认验证码），供无权限页面展示联系方式（公开接口，无需鉴权）' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_config_get' AS item_key, 'cat_config' AS cat_key, '获取配置' AS name, 'GET' AS method, '/api/config' AS path, '读取 hp_env_config 运行时配置项，并附加 PROJECT_DIR' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_config_update' AS item_key, 'cat_config' AS cat_key, '更新配置' AS name, 'POST' AS method, '/api/config' AS path, '更新 hp_env_config 运行时配置项（保存后立即生效），禁止修改系统环境变量' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
+  SELECT 'api_config_birthday_preview' AS item_key, 'cat_config' AS cat_key, '生日列表农历换算预览' AS name, 'GET' AS method, '/api/config/birthday-preview' AS path, '按 BIRTHDAY_LIST 里的农历条目返回当年公历日期与剩余天数，配置页浏览态展示倒计时' AS description, 1 AS enabled, '2027-01-02 00:00:00' AS created_at, '2027-01-02 00:00:00' AS updated_at UNION ALL
   SELECT 'api_rules_list' AS item_key, 'cat_rules' AS cat_key, '获取规则列表' AS name, 'GET' AS method, '/api/rules' AS path, '获取所有自定义提醒规则列表' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_rules_create' AS item_key, 'cat_rules' AS cat_key, '创建规则' AS name, 'POST' AS method, '/api/rules' AS path, '创建新的自定义提醒规则' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
   SELECT 'api_rules_update' AS item_key, 'cat_rules' AS cat_key, '更新规则' AS name, 'PUT' AS method, '/api/rules/:item_key' AS path, '更新指定 item_key 的自定义规则' AS description, 1 AS enabled, '2026-04-17 02:47:00' AS created_at, '2026-04-17 02:47:00' AS updated_at UNION ALL
@@ -93,7 +94,7 @@ FROM (
   SELECT 'api_reminder_quotes_delete' AS item_key, 'cat_reminder_quotes' AS cat_key, '删除提醒寄语' AS name, 'DELETE' AS method, '/api/reminder-quotes/:item_key' AS path, '删除指定 item_key 的提醒寄语条目' AS description, 1 AS enabled, '2026-04-21 16:32:00' AS created_at, '2026-04-21 16:32:00' AS updated_at UNION ALL
   SELECT 'api_ai_chat_conversations_list' AS item_key, 'cat_ai_chat' AS cat_key, '获取会话列表' AS name, 'GET' AS method, '/api/ai-chat/conversations' AS path, '获取当前用户的全部 AI 聊天会话摘要（id/标题/消息数/时间戳）' AS description, 1 AS enabled, '2026-05-29 10:01:41' AS created_at, '2026-05-29 10:01:41' AS updated_at UNION ALL
   SELECT 'api_ai_chat_conversation_detail' AS item_key, 'cat_ai_chat' AS cat_key, '获取会话详情' AS name, 'GET' AS method, '/api/ai-chat/conversations/:id' AS path, '获取指定会话的完整消息列表（含 user/assistant/tool 消息）' AS description, 1 AS enabled, '2026-05-29 10:01:41' AS created_at, '2026-05-29 10:01:41' AS updated_at UNION ALL
-  SELECT 'api_ai_chat_conversation_create' AS item_key, 'cat_ai_chat' AS cat_key, '创建会话' AS name, 'POST' AS method, '/api/ai-chat/conversations' AS path, '为当前用户创建一个新的空会话，可选传入初始标题' AS description, 1 AS enabled, '2026-05-29 10:01:41' AS created_at, '2026-05-29 10:01:41' AS updated_at UNION ALL
+  SELECT 'api_ai_chat_conversation_create' AS item_key, 'cat_ai_chat' AS cat_key, '创建会话' AS name, 'POST' AS method, '/api/ai-chat/conversations' AS path, '为当前用户创建空会话；已存在 0 条消息的空白对话时直接复用该会话，可选传入初始标题' AS description, 1 AS enabled, '2026-05-29 10:01:41' AS created_at, '2026-05-29 10:01:41' AS updated_at UNION ALL
   SELECT 'api_ai_chat_conversation_delete' AS item_key, 'cat_ai_chat' AS cat_key, '删除会话' AS name, 'DELETE' AS method, '/api/ai-chat/conversations/:id' AS path, '删除当前用户的指定会话及其全部消息记录' AS description, 1 AS enabled, '2026-05-29 10:01:41' AS created_at, '2026-05-29 10:01:41' AS updated_at UNION ALL
   SELECT 'api_ai_chat_health' AS item_key, 'cat_ai_chat' AS cat_key, 'AI 配置健康检查' AS name, 'GET' AS method, '/api/ai-chat/health' AS path, '检查 LLM_API_KEY 等大模型相关配置是否正常，前端用于决定是否禁用 AI 入口' AS description, 1 AS enabled, '2026-05-29 10:01:41' AS created_at, '2026-05-29 10:01:41' AS updated_at UNION ALL
   SELECT 'api_ai_chat_models' AS item_key, 'cat_ai_chat' AS cat_key, '获取可用模型列表' AS name, 'GET' AS method, '/api/ai-chat/models' AS path, '获取前端模型选择器使用的可选模型列表及默认模型标识' AS description, 1 AS enabled, '2026-05-29 10:01:41' AS created_at, '2026-05-29 10:01:41' AS updated_at UNION ALL
@@ -456,3 +457,25 @@ INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, 
 SELECT 'api_ai_chat_share_get', c.id, '读取会话分享快照', 'GET', '/api/ai-chat/shares/:token',
        '按 token 读取未过期的分享快照（标题、正文、分享人、时间），供只读分享页渲染', 1, '2026-12-30 00:00:00', '2026-12-30 00:00:00'
 FROM `hp_api_categories` c WHERE c.category_key = 'cat_ai_chat';
+
+-- ── 规则今日模板预览（复用 cat_rules 分类）──
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_rules_today_preview', c.id, '预览规则今日模板内容', 'GET', '/api/rules/:item_key/preview',
+       '以预览模式跑一次规则委托链，返回当天状态对应的模板 key 与渲染正文，不发送也不写留档；非触发日返回空串', 1, '2027-01-02 00:00:00', '2027-01-02 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_rules';
+
+-- ── 规则模板内容效果反馈（复用 cat_rules 分类）──
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_rules_feedback_get', c.id, '获取规则内容反馈统计', 'GET', '/api/rules/:item_key/feedback',
+       '返回规则模板内容的「有用 / 需调整」统计与当前用户当天投票', 1, '2027-01-02 00:00:00', '2027-01-02 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_rules';
+INSERT IGNORE INTO `hp_api_items` (`item_key`, `category_id`, `name`, `method`, `path`, `description`, `enabled`, `created_at`, `updated_at`)
+SELECT 'api_rules_feedback_vote', c.id, '提交规则内容反馈', 'POST', '/api/rules/:item_key/feedback',
+       '对当天预览或推送的模板内容投「有用 / 需调整」，每人每天每规则一票，改票覆盖', 1, '2027-01-02 00:00:00', '2027-01-02 00:00:00'
+FROM `hp_api_categories` c WHERE c.category_key = 'cat_rules';
+
+-- 「新建会话」改为优先复用空白对话：只命中旧描述，不覆盖管理页人工编辑过的条目
+UPDATE `hp_api_items`
+SET `description` = '为当前用户创建空会话；已存在 0 条消息的空白对话时直接复用该会话，可选传入初始标题'
+WHERE `item_key` = 'api_ai_chat_conversation_create'
+  AND `description` = '为当前用户创建一个新的空会话，可选传入初始标题';

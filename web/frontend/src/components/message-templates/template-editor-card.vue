@@ -5,6 +5,8 @@
         v-if="canEdit"
         theme="primary"
         size="large"
+        :loading="saving"
+        :disabled="saving"
         @click="handleSave"
       >
         <template #icon><t-icon name="save" /></template>
@@ -58,9 +60,12 @@ withDefaults(defineProps<{
   editorRef?: (el: unknown) => void;
   /** 后端 preview 接口渲染后的 HTML，传入后编辑卡片的预览页优先使用 */
   previewHtml?: string;
+  /** 保存中标记，控制保存按钮 loading 与禁用 */
+  saving?: boolean;
 }>(), {
   /** 默认不传后端预览 HTML，由通用组件本地渲染 */
   previewHtml: '',
+  saving: false,
 });
 const emit = defineEmits<{
   /** 保存模板 */

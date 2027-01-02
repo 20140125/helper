@@ -271,7 +271,7 @@ cd web && npx ts-node server.ts
 | `ModuleNotFoundError: lunar_python` | 没装 Python 包 | `pip3 install lunar-python` |
 | 脚本报 `Permission denied` | 没加执行权限 | 用 `bash scripts/xxx.sh` 调用，或补 `chmod +x` |
 | 提醒时间差 8 小时 | 系统时区不对 | `export TZ=''Asia/Hong_Kong''` 并写入 `~/.bashrc` |
-| Web 起不来，端口占用 | 旧实例还在 | `lsof -ti:9527 \\| xargs -r kill -9`（无 `xargs -r` 时手工 kill PID） |
+| Web 起不来，端口占用 | 旧实例还在 | `lsof -ti:9527 \\\\| xargs -r kill -9`（无 `xargs -r` 时手工 kill PID） |
 | 卡片只出 SVG 没 PNG | 缺 `rsvg-convert` | 安装 librsvg2 |
 
 ---
@@ -304,7 +304,7 @@ docker compose ps                  # 等 mysql / app 都变成 healthy
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：索引](00-导航.md) | [下一篇：系统概述与项目结构](02-系统概述与项目结构.md)
-', '9f636ecdf970d59372de2dac035d12adc20b01745a28cebe903b9377bd73e414', 4310, '2026-12-26 14:55:40')
+', '4e097a92c7f49253e31b4aea2ce284d175d2705b33561c8d5f41c5390c4e35bb', 4321, '2026-12-26 14:55:40')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 02-系统概述与项目结构.md
@@ -516,9 +516,9 @@ BIRTHDAY_LIST=张三|1990-05-20|@zhangsan
 
 | 格式 | 示例 | 说明 |
 |------|------|------|
-| 完整公历 | `张三\\|1990-05-20\\|@zhangsan` | 含出生年份，可计算年龄 |
-| 简化公历 | `王五\\|06-01\\|@wangwu` | 不含年份 |
-| 农历生日 | `李四\\|lunar:08-15\\|@lisi` | 自动转换为当年公历 |
+| 完整公历 | `张三\\\\|1990-05-20\\\\|@zhangsan` | 含出生年份，可计算年龄 |
+| 简化公历 | `王五\\\\|06-01\\\\|@wangwu` | 不含年份 |
+| 农历生日 | `李四\\\\|lunar:08-15\\\\|@lisi` | 自动转换为当年公历 |
 
 ### API Key 怎么获取
 
@@ -528,7 +528,7 @@ BIRTHDAY_LIST=张三|1990-05-20|@zhangsan
 
 ### 星座按日期判定
 
-不再在 `scripts/weather_config.sh` 硬编码 `ZODIAC_SIGN`：默认星座由 `get_zodiac_sign.sh` 按当天日期判定，采集与展示侧一致；需要固定星座时由外部显式设置 `ZODIAC_SIGN` 覆盖。`fetch_real_horoscope.sh collect` 带周期闸门，today / tomorrow 每天、week 每周（接口周口径：周日起，与聚合数据 date 字段一致）、month 每月、year 每年各采一次；日 / 周 / 月运按当天日期判定星座，year 年运覆盖 12 星座各一条，本周期已采集的 channel 直接跳过；读取侧同样按周期命中 `hp_external_item` 批次，避免非采集日回退调接口。`bash scripts/fetch_real_horoscope.sh prune` 可手工按 (channel, 周期) 去重、只保留最新批次（幂等），collect 结束后也会自动执行一次，保证年 / 月 / 周各一条、today / tomorrow 每天一条。
+不再在 `scripts/weather_config.sh` 硬编码 `ZODIAC_SIGN`：默认星座由 `get_zodiac_sign.sh` 按当天日期判定，采集与展示侧一致；需要固定星座时由外部显式设置 `ZODIAC_SIGN` 覆盖。`fetch_real_horoscope.sh collect` 带周期闸门，today / tomorrow 每天、week 每周（ISO 周）、month 每月、year 每年各采一次，本周期已采集的 channel 直接跳过；读取侧同样按周期命中 `hp_external_item` 批次，避免非采集日回退调接口。`bash scripts/fetch_real_horoscope.sh prune` 可手工按 (channel, 周期) 去重、只保留最新批次（幂等），collect 结束后也会自动执行一次，保证年 / 月 / 周各一条、today / tomorrow 每天一条。
 
 ### 节假日数据（唯一真源 hp_holiday_data）
 
@@ -549,7 +549,7 @@ bash scripts/update-tools/generate_holiday_config.sh 2027 hp_holiday_data 02-04
 |------|------|------|------|
 | 天气/黄历/星座 | `JUHE_WEATHER_KEY` `JUHE_ALMANAC_KEY` `JUHE_HOROSCOPE_KEY` | 选填 | 对应功能未配置则不可用 |
 | 城市 | `WEATHER_CITY_NAME` | 选填 | 默认深圳 |
-| 生日 | `BIRTHDAY_LIST` `BIRTHDAY_ADVANCE_DAYS` `BIRTHDAY_SEND_ON_BIRTHDAY` `BIRTHDAY_REMINDER_TIME` | 选填 | 农历用 `lunar:MM-DD` |
+| 生日 | `BIRTHDAY_LIST` | 选填 | 农历用 `lunar:MM-DD`，仅生日当天推送，时间由定时提醒规则决定 |
 | 登录（Web） | `MAIL_HOST` `MAIL_PORT` `MAIL_USERNAME` `MAIL_PASSWORD` `MAIL_ENCRYPTION` `MAIL_FROM_ADDRESS` `MAIL_FROM_NAME` | **登录必填** | 邮箱验证码；`MAIL_USERNAME` 用于启动时对齐 `hp_users.is_admin`（超管真源） |
 | 鉴权 | `JWT_SECRET` | 建议填 | 不填则每次启动随机生成，重启后全员掉线 |
 | AI | 模型配置在 Web「系统配置 → AI 模型与记忆」维护，存 `hp_ai_model_configs` 表 | 选填 | 原 `.env` 配置已迁移为数据库配置组；保存后立即生效，无需重启 |
@@ -613,7 +613,7 @@ require(''./utils/env-config'').readEnvConfigMap().then(env =>
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：系统概述与项目结构](02-系统概述与项目结构.md) | [下一篇：跑通第一个提醒](04-跑通第一个提醒.md)
-', 'd1fe7da9c2ba0175148064be6717726cc8ccc8f105f0f58b0c965ecd433e0b43', 7271, '2026-11-28 17:18:03')
+', 'c73482cdc67d12e2356b027271f107b91b653303fb2a701623401a8694ac9171', 7270, '2026-11-28 17:18:03')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 04-跑通第一个提醒.md
@@ -766,12 +766,12 @@ graph TB
     rd -->|"08:00"| workday["workday_manager.sh all"]
     rd -->|"08:00"| festival["festival_greetings.sh all"]
     rd -->|"08:00"| monthly["monthly_reminder.sh"]
-    rd -->|"08:00"| countdown["holiday_countdown.sh"]
     rd -->|"09:00"| birthday["birthday_reminder.sh"]
     rd -->|"12:00"| lunch["workday_manager.sh lunch"]
     rd -->|"18:00"| evening["workday_manager.sh evening"]
     rd -->|"周五 18:30"| weekly["weekly_summary.sh"]
     rd -->|"按规则时间"| rules["custom_rules.sh"]
+    rules -->|"08:00"| countdown["holiday_countdown.sh 假期状态全量"]
     ann -->|"12-30/31 轮询"| update["annual_update.sh"]
     web["web/server.ts"] -->|"启动 + 每 24 小时"| clean["日志清理（保留 15 天）"]
 ```
@@ -785,7 +785,8 @@ graph TB
 | 08:00 | `workday_manager.sh all` | 调休+早安提醒 | 工作日 |
 | 08:00 | `festival_greetings.sh all` | 节日祝福 | 节假日/节气日 |
 | 08:00 | `monthly_reminder.sh` | 月度提醒 | 每月 1 日或最后一天 |
-| 08:00 | `holiday_countdown.sh` | 假期倒计时 | 距假期 ≤3 天 |
+| 08:00 | `holiday_countdown.sh` | 假期状态提醒（一条规则按当天状态三选一） | 假期前 3/2/1 天倒计时 / 中间天进度 / 最后一天 |
+| 08:00 | `annual_reminder.sh` | 年度提醒（年末总结 / 年初提醒） | 12-31 / 01-01 |
 | 09:00 | `birthday_reminder.sh` | 生日检查 | 每天 |
 | 12:00 | `workday_manager.sh lunch` | 午餐提醒 | 工作日 |
 | 18:00 | `workday_manager.sh evening` | 下班提醒 | 工作日 |
@@ -797,10 +798,10 @@ graph TB
 1. workday_manager.sh all     → 调休上班 + 早安提醒
 2. festival_greetings.sh all  → 节假日 → 农历 → 节气 → 特殊节日
 3. monthly_reminder.sh        → 月度提醒
-4. holiday_countdown.sh       → 假期倒计时
+4. holiday_countdown.sh       → 假期状态提醒（倒计时 / 进行中 / 最后一天）
 ```
 
-**典型场景**：调休日会先发「今天调休上班」；节假日不发早安但发祝福；假期前 3 天开始倒计时；月初/月底发月度提醒。
+**典型场景**：调休日会先发「今天调休上班」；节假日不发早安但发祝福；假期相关提醒由 08:00 一条「假期状态提醒」规则委托 holiday_countdown.sh 按当天状态三选一（假期前 3 天开始倒计时、中间天报进度、最后一天提醒收心）；月初/月底发月度提醒。
 
 **年度任务**（由 `annual_scheduler.sh` 执行）：
 
@@ -889,7 +890,7 @@ bash scripts/annual_update.sh [年份] [check|sync]   # check 只判断数据是
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：跑通第一个提醒](04-跑通第一个提醒.md) | [下一篇：Web 管理界面](06-Web管理界面.md)
-', '8d9cc086b912bc3eea48caa2105b228162547058f60f20eff2d55647ede0d9f7', 6095, '2026-12-30 14:00:00')
+', 'cbba60476ffc092b09c4440bcef0918cff75a22c8ec8bd101d24292a6085872a', 6517, '2026-12-30 14:00:00')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 06-Web管理界面.md
@@ -1016,7 +1017,7 @@ cd web/frontend && npm run build
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：提醒脚本体系](05-提醒脚本体系.md) | [下一篇：数据与规则](07-数据与规则.md)
-', '331827a8b2e75e42550f96fde5a93ce4f3ca46e315562282396712922fa7c50e', 6160, '2026-11-28 20:01:52')
+', '2d81fbf1e812ddc49dc74dfd2eb6e7cfe5d33d6ba8b3dcdc80a13adaa1c2034c', 6162, '2026-11-28 20:01:52')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 07-数据与规则.md
@@ -1029,7 +1030,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 
 ## 1. 数据都在数据库（结构化业务表）
 
-运行时数据全部以 MySQL 结构化业务表为唯一真源：Web 侧由领域模块直连读写，shell 侧走 `scripts/cache_db.sh` 的 `db_query`（只读 SELECT，输出平表行 JSON 数组）与 `db_exec`（事务内执行一组参数化写语句）。按缓存键整文件覆写的适配层、`.cache/` 目录与按资源类型分表的 `hp_cache_res_*` 分类表都已下线。读多写少的配置（运行时语言包、导航、RBAC 配置与权限码、接口分类与接口条目、祝福语 / 提醒寄语 / 消息模板、运行时配置、技能字典）由 `web/utils/query-cache` 的进程内 TTL 缓存承接：命中不查库，写操作成功后按命名空间失效，无 Node 写口或外部直连改库由 60 秒 TTL 兜底（运行时语言包 5 分钟）；这是内存快照，不是缓存键或 `.cache/` 文件通道。消息会话、外部抓取批次、地理编码结果与管理页实时查询不进缓存。下表列出常用业务表与维护入口：
+运行时数据全部以 MySQL 结构化业务表为唯一真源：Web 侧由领域模块直连读写，shell 侧走 `scripts/cache_db.sh` 的 `db_query`（只读 SELECT，输出平表行 JSON 数组）与 `db_exec`（事务内执行一组参数化写语句）。按缓存键整文件覆写的适配层、`.cache/` 目录与按资源类型分表的 `hp_cache_res_*` 分类表都已下线。下表列出常用业务表与维护入口：
 
 | 业务表 | 内容 | 谁在改 / 种子 |
 |------|------|---------------|
@@ -1039,7 +1040,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 | `hp_permissions` / `hp_roles` / `hp_role_permissions` | 权限码、角色、角色权限 | Web「权限列表 / 角色管理」，`sql/rbac/03_permissions.sql`、`04_roles.sql`、`05_role_permissions.sql` |
 | `hp_permission_requests` | 权限申请单 | Web「权限申请」，`sql/rbac/20_permission_requests.sql` |
 | `hp_api_categories` / `hp_api_items` / `hp_api_permissions` | 接口分类、接口条目（正文存 `doc_markdown`）、接口权限 | Web「API 管理」，`sql/api_management/21_api_categories.sql`、`22_api_items.sql`、`sql/rbac/07_api_permissions.sql` |
-| `hp_nav_groups` / `hp_nav_items` | 侧边栏导航与页面注册表 | Web「导航数据管理」只读详情；变更走贾维斯 `manage_navigation`（审批）或 `sql/navigation/41_navigation.sql` 种子 |
+| `hp_nav_groups` / `hp_nav_items` | 侧边栏导航与页面注册表 | Web「导航数据管理」或 `sql/navigation/41_navigation.sql` |
 | `hp_greetings` | 节日祝福语库 | Web「节日祝福语」，`sql/content/17_greetings.sql` |
 | `hp_reminder_quotes` | 提醒寄语库 | Web「提醒寄语」，`sql/content/18_reminder_quotes.sql` |
 | `hp_message_templates` / `hp_template_styles` / `hp_template_names` | 消息模板三张表 | Web「消息模板」，`sql/templates/14_*.sql`、`15_*.sql`、`16_*.sql` |
@@ -1141,7 +1142,7 @@ bash scripts/view_logs.sh view custom_rules
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：Web 管理界面](06-Web管理界面.md) | [下一篇：权限与用户](08-权限与用户.md)
-', '9b008d35b6b0514fff06e8b244e0453a194189e2853ede4cf7f94bec433974f9', 9415, '2026-11-28 20:00:34')
+', '262fb44a426892459d60d131b04bc2805ebcb49cc23a4f540756a91530fd9159', 8881, '2026-11-28 20:00:34')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 08-权限与用户.md
@@ -1391,7 +1392,7 @@ System Prompt 就是**用自然语言写的需求文档**，三段式最稳：
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：权限与用户](08-权限与用户.md) | [下一篇：LLM 客户端与流式输出](09-2-LLM客户端与流式.md)
-', '9cd2e4dcd09179057c21036c3f0b9009caf6914ed680864f58af9c5faae293bf', 6077, '2026-11-20 22:30:42')
+', '04280f3e3cf010c2bfe6cf39d6a6e2d64cd67d7263651e6a63273ed52a5426b2', 6093, '2026-11-20 22:30:42')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-10-评测与测试.md
@@ -1612,7 +1613,7 @@ npm run test:tools -- --filter=query_logs   # 只跑某工具的用例
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：安全与对抗](09-9-安全与对抗.md) | [下一篇：成本、可观测与前端交互](09-11-成本可观测与前端交互.md)
-', 'fcd60b6b8c2a6376841ac7fc15db7f1a78b926e56cb8739d117d15dfaeee8abd', 10833, '2026-11-20 22:30:42')
+', '0cd1b1b8e45e9e464bb32b9eb0377bd9ece43c15f3c4267b7dba7c380f359fa9', 10847, '2026-11-20 22:30:42')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-11-成本可观测与前端交互.md
@@ -1728,7 +1729,7 @@ frontend/src/components/ai-chat/
 // utils/ai-chat/sse-parser.ts —— 前端同样有逐帧解析器（getReader）
 ```
 
-和后端读模型响应是**同一套技术**（09-2）：缓冲、按 `\\n\\n` 分帧、解析 `data:` JSON、分发事件。**SSE 断了不会自动续**——重新发送即可（会话已落盘，上下文不丢）。
+和后端读模型响应是**同一套技术**（09-2）：缓冲、按 `\\\\n\\\\n` 分帧、解析 `data:` JSON、分发事件。**SSE 断了不会自动续**——重新发送即可（会话已落盘，上下文不丢）。
 
 ### 3.3 渲染的三个坑
 
@@ -1797,7 +1798,7 @@ frontend/src/components/ai-chat/
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：评测与测试](09-10-评测与测试.md) | [下一篇：信息卡片](10-信息卡片.md)
-', 'ba5e51c6236cbb2955407fc2ced152e95ad67d2ad9d61bba97ece6d8c8d66d0e', 8581, '2026-11-28 01:53:58')
+', 'c59495fe3a8cf6055c13fc8b055cb1d04dbe12f9a86c8b188f2947429ed2f8a8', 8585, '2026-11-28 01:53:58')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-2-LLM客户端与流式.md
@@ -1936,7 +1937,7 @@ while (true) {
 | 忘了 `stream_options` | 统计不到 token 用量 | 加 `include_usage: true` |
 | 中途解析 arguments | 工具调用随机失败 | 只在 `finish_reason` 后解析 |
 | 没传 signal | 用户停止后仍在烧 token | fetch / sleep 全链路透传 `AbortSignal` |
-| SSE 帧跨 chunk | 偶发解析失败 | 按 `\\n\\n` 缓冲，残留留到下一块 |
+| SSE 帧跨 chunk | 偶发解析失败 | 按 `\\\\n\\\\n` 缓冲，残留留到下一块 |
 | 重试时没退避 | 限流越试越糟 | 1s/2s/4s 指数退避 |
 | 图片模型当流式用 | 永远收不到内容 | 按模型能力分流（流式 / 任务轮询） |
 
@@ -1960,7 +1961,7 @@ while (true) {
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：心智模型与最小实现](09-1-Agent心智模型.md) | [下一篇：工具系统](09-3-Agent工具系统.md)
-', '3bd6eedb0396005c57c8f5de8b35790fc6a996fd89f76b3fe53e00aca5e0e995', 5911, '2026-11-20 22:30:42')
+', '5c11cb9e6c0c7320753961e57cdaee11d6b361d58fe48eaaf5a277b590a1228c', 5943, '2026-11-20 22:30:42')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-3-Agent工具系统.md
@@ -1976,7 +1977,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 你写一个普通函数，再用 **JSON Schema** 描述它的参数，一起发给模型。模型不执行任何代码，它只返回：
 
 ```json
-{ "tool_calls": [{ "id": "call_1", "function": { "name": "query_cache", "arguments": "{\\"enabled_only\\":true}" } }] }
+{ "tool_calls": [{ "id": "call_1", "function": { "name": "query_cache", "arguments": "{\\\\"enabled_only\\\\":true}" } }] }
 ```
 
 **执行在你这边**。这是 Agent 与传统 API 最大的区别：调用者从"人"变成了"模型"。
@@ -2042,7 +2043,7 @@ export const queryRulesTool: ToolImpl = {
 
 ```ts
 // web/utils/ai-chat/tools/index.ts
-const TOOL_FILE_PATTERN = /-tool\\.(ts|js)$/;
+const TOOL_FILE_PATTERN = /-tool\\\\.(ts|js)$/;
 
 const isToolFile = (file: string): boolean => {
   if (file.startsWith(''_'') || file.startsWith(''.'')) return false;   // 下划线开头是内部模块
@@ -2152,7 +2153,7 @@ export const checkConsent = (phrase: string, _kind: ConsentKind) => {
 - 硬约束：权限码（`webhook:edit` / `trigger:*:edit`）
 - 长度上限：防止模型编造一整段话冒充用户
 
-**输入白名单同理**：脚本名必须匹配 `/^[a-z0-9_]+\\.sh$/`，挡住目录穿越。
+**输入白名单同理**：脚本名必须匹配 `/^[a-z0-9_]+\\\\.sh$/`，挡住目录穿越。
 
 ---
 
@@ -2262,7 +2263,7 @@ export const checkConsent = (phrase: string, _kind: ConsentKind) => {
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：LLM 客户端与流式](09-2-LLM客户端与流式.md) | [下一篇：循环、规划与反思](09-4-Agent循环与反思.md)
-', 'ca5e8f8600325b5a75b8450e2462f6d73dce55ecc8806f64539b55d0d352f66d', 15313, '2026-11-27 22:36:39')
+', '2d10cece06878523d646014ead9b7cadc3673cb1f9ccbc5104e02c295b28afeb', 15328, '2026-11-27 22:36:39')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-4-Agent循环与反思.md
@@ -2432,7 +2433,7 @@ Agent 跑起来是"黑盒"，所以每一步都要产事件（第 02 篇的 SSE�
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：工具系统](09-3-Agent工具系统.md) | [下一篇：会话、护栏与工程化](09-5-会话护栏与工程化.md)
-', '151af5091268283062610161acf61985c251ff3d2b884592f58919b966c41311', 7021, '2026-11-20 22:30:42')
+', '87acbd4d37b7d435b8251215cb83488c09495d4ffd6f4d1336bf9bff2ada50f5', 7039, '2026-11-20 22:30:42')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-5-会话护栏与工程化.md
@@ -2485,7 +2486,7 @@ graph LR
     C --> D["④ 输出脱敏<br/>敏感值打码"]
 ```
 
-1. **输入**：脚本名 `/^[a-z0-9_]+\\.sh$/`；图片仅 `data:image/*;base64`、≤4 张、≤8M 字符；请求体上限 `32mb`
+1. **输入**：脚本名 `/^[a-z0-9_]+\\\\.sh$/`；图片仅 `data:image/*;base64`、≤4 张、≤8M 字符；请求体上限 `32mb`
 2. **装载**：没权限的工具不进可选列表（03 篇）
 3. **执行前**：权限码校验 + consent 短语校验（03 篇）
 4. **输出**：`query_cache` 的 `table=hp_env_config` 读到的密钥、Webhook URL 一律脱敏为 `***（已脱敏）`
@@ -2595,7 +2596,7 @@ POST http://127.0.0.1:3001/api/launcher/restart  { delay_ms: 8000 }
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：循环、规划与反思](09-4-Agent循环与反思.md) | [下一篇：提示词工程](09-6-提示词工程.md)
-', '8fc12e3b5141342581bbc2cff32e054872ae804437f0e861def8fee4450ef695', 7103, '2026-11-28 01:53:58')
+', '3a20678cd1dbb6580a1ba61ff4bbec1cec58e487a145a30bf6374e1216df4ec3', 7131, '2026-11-28 01:53:58')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-6-提示词工程.md
@@ -2824,7 +2825,7 @@ export const buildUserContent = (text: string, images: string[]): string | ChatC
 
 export const sanitizeImageDataUrls = (images: unknown): string[] =>
   (Array.isArray(images) ? images : []).filter(
-    (i): i is string => typeof i === ''string'' && /^data:image\\/[a-zA-Z0-9.+-]+;base64,/.test(i),
+    (i): i is string => typeof i === \'\'string\'\' && /^data:image\\\\/[a-zA-Z0-9.+-]+;base64,/.test(i),
   );
 ```
 
@@ -2925,7 +2926,7 @@ MAX_MESSAGES_PER_CONVERSATION = 50
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：提示词工程](09-6-提示词工程.md) | [下一篇：结构化输出与可靠性](09-8-结构化输出与可靠性.md)
-', '0cbc2649bef2693822c133a722eaaa14056b00f7a6216fd350cacff52bcdfe68', 6313, '2026-11-20 22:30:42')
+', '7ec0e4c438edbeede79007337284256813eca8420f6fdc1f3ae5cd1cbc210a0d', 6322, '2026-11-20 22:30:42')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-8-结构化输出与可靠性.md
@@ -3097,7 +3098,7 @@ if (signal?.aborted) throw err;        // 中断时不再重试
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：上下文工程](09-7-上下文工程.md) | [下一篇：安全与对抗](09-9-安全与对抗.md)
-', '9448f61c23feb66aeb68499e2b7a55386aa5540120ff45304bcf96f1f8e315ab', 7229, '2026-11-20 22:30:42')
+', 'd37be56c3b28f2a649198608a8ded7f4b3a65744c521355d229767e7d5e952ea', 7237, '2026-11-20 22:30:42')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 09-9-安全与对抗.md
@@ -3163,7 +3164,7 @@ export const getAvailableTools = (userPermissions: string[]): ToolImpl[] => ...
 
 1. 权限码（`:edit`）
 2. consent 短语（必须摘自用户原话——**注入内容不是用户原话**，模型被要求摘录时无法用注入文本合规）
-3. 输入白名单（脚本名 `/^[a-z0-9_]+\\.sh$/`）
+3. 输入白名单（脚本名 `/^[a-z0-9_]+\\\\.sh$/`）
 
 ### 2.3 数据/指令分离声明
 
@@ -3251,7 +3252,7 @@ if (!logKey) {
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：结构化输出与可靠性](09-8-结构化输出与可靠性.md) | [下一篇：评测与测试](09-10-评测与测试.md)
-', '88173e80120865d073311d8a34f2a1e62650f8f9214f37f65ca3c8b718841721', 6802, '2026-11-27 22:36:39')
+', 'b57b26f3c18d6f25e75f7d24c80c3b79c639e521420f783f4babff638fe94201', 6819, '2026-11-27 22:36:39')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 10-信息卡片.md
@@ -3305,11 +3306,11 @@ bash scripts/tools/oil_price_card_gen.sh
 
 | 变量 | 默认 | 说明 |
 |------|------|------|
+| `CARD_WATERMARK` | 龙哥 | 卡片水印文字 |
 | `CARD_CURL_TIMEOUT` | 10 | 取数超时（秒） |
-| `CARD_TIMEZONE` | Asia/Shanghai | 取数脚本的日期 / 时间时区 |
-| `CARD_FONT` | Noto Sans CJK SC | 字体（代码常量，不在表单里） |
+| `CARD_FONT` | Noto Sans CJK SC | 字体 |
 
-在 Web「系统配置 → 卡片全局配置」修改（存 `hp_env_config`）。卡片脚本由 cron/Web 拉起时会自动加载（见 `card_utils.sh` 顶部）。PNG 出图与企微图片推送已下线，原「发送到企业微信」开关和「卡片水印」两项已清理，不再有消费者。
+在 Web「系统配置 → 卡片全局配置」修改（存 `hp_env_config`）。卡片脚本由 cron/Web 拉起时会自动加载（见 `card_utils.sh` 顶部）。
 
 ---
 
@@ -3387,8 +3388,8 @@ Web「运行日志」页按记录展示 `hp_run_logs`：可按来源类型 / 级
 也可以直接查库或走贾维斯 `query_logs`：
 
 ```bash
-mysql -h 127.0.0.1 -u helper -p helper -e \\
-  "SELECT logged_at, level, source, message FROM hp_run_logs WHERE level=''''ERROR'''' ORDER BY id DESC LIMIT 20;"
+mysql -h 127.0.0.1 -u helper -p helper -e \\\\
+  "SELECT logged_at, level, source, message FROM hp_run_logs WHERE level=\'\'ERROR\'\' ORDER BY id DESC LIMIT 20;"
 ```
 
 常用来源名：`reminder_daemon`、`daily_data_manager`、`festival_greetings`、`birthday_reminder`、`fetch_real_weather`、`fetch_real_almanac`、`fetch_real_horoscope`、`history_today`、`workday_manager`、`monthly_reminder`、`annual_scheduler`、`web_server`、`web_access`、`tools`。命令也接受库里出现的任意来源名。
@@ -3415,7 +3416,7 @@ log_error "发送失败: ${reason}"
 
 | 函数 | 说明 |
 |------|------|
-| `log_info "msg" [''''{"k":"v"}'''']` | 一般信息，无图标；第二个参数为可选 JSON 上下文 |
+| `log_info "msg" [\'\'{"k":"v"}\'\']` | 一般信息，无图标；第二个参数为可选 JSON 上下文 |
 | `log_success "msg"` | 自动加 ✅ |
 | `log_warning "msg"` | 自动加 ⚠️ |
 | `log_error "msg"` | 自动加 ❌ |
@@ -3466,7 +3467,7 @@ bash scripts/start_web.sh restart
 
 ```bash
 command -v mysql                               # shell 侧入库依赖 mysql 客户端
-grep -E ''''^DB_(HOST|PORT|USER|NAME)='''' web/.env # 连接参数是否齐全
+grep -E \'\'^DB_(HOST|PORT|USER|NAME)=\'\' web/.env # 连接参数是否齐全
 bash scripts/view_logs.sh list                 # 有输出说明库可读
 bash scripts/start_web.sh restart              # Web 侧改动需重启进程才生效
 ```
@@ -3512,7 +3513,7 @@ bash scripts/daemon.sh restart                              # 多实例时重启
 
 **Q7 农历转换失败？** `pip3 install --upgrade lunar-python`。
 
-**Q8 时区不对？** `export TZ=''''Asia/Hong_Kong''''` 并写入 `~/.bashrc`。
+**Q8 时区不对？** `export TZ=\'\'Asia/Hong_Kong\'\'` 并写入 `~/.bashrc`。
 
 **Q9 每日数据读取失败？** 确认 `hp_daily_data` 里有当天日期的那一行 → `prefetch` 重新获取 → 脚本会自动降级实时 API。注意每日数据在 `hp_daily_data`、外部抓取结果在 `hp_external_batch` / `hp_external_item`，都是结构化业务表，**不是日志**，与 `hp_run_logs` 分开维护。
 
@@ -3797,7 +3798,7 @@ Web 服务同理（`Type=forking` + `ExecStart=/bin/bash .../start_web.sh start`
 bash scripts/daemon.sh status && bash scripts/view_logs.sh view reminder_daemon
 
 # Web 在跑吗
-curl -s -o /dev/null -w ''%{http_code}\\n'' http://127.0.0.1:9527/    # 期望 200
+curl -s -o /dev/null -w \'\'%{http_code}\\\\n\'\' http://127.0.0.1:9527/    # 期望 200
 
 # 有报错吗
 bash scripts/view_logs.sh error
@@ -3839,7 +3840,7 @@ bash scripts/tools/workday_query.sh "$TOMORROW"    # 节假日/调休（读 hp_h
 运行时配置、规则、Webhook、RBAC、每日数据、外部抓取结果与知识库文档全在 MySQL 里，**备份数据库就等于备份了全部业务数据**；`web/.env` 只含 `DB_*` 引导连接。两种备份方式：
 
 - **按需下载**：仅超级管理员可在「数据库管理」页点「备份数据库」，执行 `hp_database_backup_scripts` 里的 `db://backup_mysql` 脚本，`mysqldump` 全库导出后由后端 gzip 流式下载（`GET /api/database/backup`）。服务器只产生 600 权限的临时脚本并立即清理，不落任何备份文件。
-- **服务器落盘定时备份**：默认不执行；在「系统配置 → 系统任务调度」设置 `SCHED_BACKUP_TIME`（HH:mm，存 `hp_env_config`）后，由 `scripts/backup_mysql.sh` 每日导出到 `backups/mysql/`；保留天数同一分区的 `BACKUP_RETENTION_DAYS`（默认 7 天，1-365）维护，「数据库管理 → 备份与恢复」展示同一值。
+- **服务器落盘定时备份**：默认不执行；在「系统配置 → 定时任务调度」设置 `SCHED_BACKUP_TIME`（HH:mm，存 `hp_env_config`）后，由 `scripts/backup_mysql.sh` 每日导出到 `backups/mysql/`，按 `BACKUP_RETENTION_DAYS` 清理。
 
 `web/.env.example`、`sql/` 建表与种子脚本都在仓库里，随代码版本管理即可，无需单独备份。
 
@@ -3919,7 +3920,7 @@ docker compose down                # 数据卷保留；加 -v 清库回到种子
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：扩展开发](12-扩展开发.md) | [延伸：贾维斯使用说明](14-贾维斯使用说明.md)
-', '8ba543462551412221209d0e0b2f51578653bd0451ca2b7a0057ff9a9672e6c7', 8739, '2026-12-26 14:55:40')
+', '4dede56515b2d9e656f198866ecef5ce918b21c98f2e2d29bc95343a37c0a63a', 8742, '2026-12-26 14:55:40')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 14-贾维斯使用说明.md
@@ -4238,7 +4239,7 @@ tools:
 ---
 
 **返回**: [教程索引](00-导航.md) | [上一篇：部署与运维](13-部署与运维.md) | [开发篇：Agent 心智模型](09-1-Agent心智模型.md)
-', '9e6a9bc025b6f28f3330dbf8b655edfa40c2361fb56206bcdf32937b99295cd7', 19382, '2026-11-28 17:54:47')
+', '5b468fdca692bea5c348de2d971045aff65b2a7bd04b02f6df7779030f84ce50', 19553, '2026-11-28 17:54:47')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- scripts开发规范摘要.md
@@ -4340,7 +4341,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 成功：`log_success "脚本执行完成"` + 分割线。  
 失败：`log_error "具体原因"` + 分割线 + `exit 1`。
 
-分割线字符：代码区块 / 日志启动结束用 38 个 `=`；企微消息视觉分隔 / 日志子步骤用 38 个 `━`。
+分割线字符：代码区块 / 日志启动结束用 38 个 `=`；日志子步骤用 38 个 `━`。消息模板正文不含 `━` 视觉分隔线，只保留 `{footer_brand}` 统一落款。
 
 ## 消息发送规范
 
@@ -4452,7 +4453,7 @@ Crontab 保活：
 - `log_*` 写 stderr 并入库，不产生日志文件，也不会污染 stdout。
 - SVG 禁止 emoji，用 Unicode 几何字符或实体引用。
 - 所有 `date` 显式加 `TZ=Asia/Shanghai`。
-- XML 特殊字符 `& < > " ''''` 拼进 SVG 前必须转义。
+- XML 特殊字符 `& < > " \'\'` 拼进 SVG 前必须转义。
 - 业务闸门（工作日才推、价格变动才推）由 cron 外层控制，脚本本身“调我就出图”。
 
 ## macOS 兼容踩坑
@@ -4460,7 +4461,7 @@ Crontab 保活：
 这是实际踩过的坑，完整 skill 文档未必收录：
 
 - 毫秒时间戳统一用 `now_ms()`；不要直接用 `date +%s%3N`。
-- JSON 字段提取用 `api_archive.sh` 的 `json_get_string` / `json_get_number`；不要用 GNU 专有 `grep -oP` 和 `\\K`。
+- JSON 字段提取用 `api_archive.sh` 的 `json_get_string` / `json_get_number`；不要用 GNU 专有 `grep -oP` 和 `\\\\K`。
 - 正则提取优先用 `grep -Eo`、`sed -E`，避免 GNU 专有语法。
 - 聚合数据接口在 macOS 上曾因上述两点被整体误判为失败，实际 Key 是正确的。
 
@@ -4489,7 +4490,7 @@ Crontab 保活：
 ## 维护原则
 
 本摘要是检索入口，不是规范唯一真相源。若完整规范更新，应同步更新本摘要；若两者冲突，以 `.codebuddy/skills/helper-scripts-spec/references/` 下的完整文档为准。
-', 'f45de89ed4d1772af935a635e87637d2a3381903ad8148a191a3014235593a6f', 10131, '2026-11-28 01:54:15')
+', '03ed82d09cd9a418990e77a2afb7c8e9e8fc5a31ccb7ef5c15e26287dd339a6e', 10195, '2026-11-28 01:54:15')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- web开发规范摘要.md
@@ -4601,7 +4602,7 @@ INSERT INTO `hp_knowledge_docs` (`name`, `source_dir`, `is_system`, `content`, `
 ## 维护原则
 
 本摘要是检索入口，不是规范的唯一真相源。若完整规范更新，应同步更新本摘要；若两者冲突，以 `.codebuddy/skills/helper-web-spec/references/` 下的完整文档为准。
-', '8d99e0ba0a730d5e24475c9a23bc7a508ef970529aec5915a6baa0efad15b311', 8058, '2026-11-28 20:01:51')
+', 'bac631fa63f67098a4562edab1e2635395045b5cfdbe7b3a361dbcac4041801f', 8062, '2026-11-28 20:01:51')
   ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `source_dir` = VALUES(`source_dir`), `content` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content`), `hp_knowledge_docs`.`content`), `content_hash` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`content_hash`), `hp_knowledge_docs`.`content_hash`), `size_bytes` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`size_bytes`), `hp_knowledge_docs`.`size_bytes`), `file_mtime` = IF(`hp_knowledge_docs`.`is_system` = 1, VALUES(`file_mtime`), `hp_knowledge_docs`.`file_mtime`);
 
 -- 贾维斯开发规范说明.md

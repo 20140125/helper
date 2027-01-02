@@ -118,7 +118,7 @@ export class AiChatService extends BaseService {
    * 创建新会话
    * @param {CreateConversationPayload} payload - 创建参数
    * @returns {Promise<ConversationResponse>} 创建后的会话响应
-   * @description 创建后返回完整的会话对象，可立即用于 sendMessage
+   * @description 返回完整的会话对象，可立即用于 sendMessage；已有空白对话时后端直接复用该会话
    * @example
    * const service = new AiChatService();
    * const result = await service.createConversation({ title: '系统排查' });

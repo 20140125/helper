@@ -1,10 +1,8 @@
 <template>
-  <form-drawer
-    v-model="visible"
+  <detail-drawer
+    v-model:visible="visible"
     :t="t"
     :header="t.rbac.roleDetailTitle"
-    :footer="false"
-    :close-on-overlay-click="true"
     @close="emit('close')"
   >
     <div v-if="detail">
@@ -50,12 +48,12 @@
         </div>
       </section>
     </div>
-  </form-drawer>
+  </detail-drawer>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import FormDrawer from '@/components/common/form-drawer.vue';
+import DetailDrawer from '@/components/common/detail-drawer.vue';
 import type { RoleConfig, PermissionMeta } from '@/types/rbac';
 import type { Locale } from '@/types/locale';
 

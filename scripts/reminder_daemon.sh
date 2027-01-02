@@ -10,7 +10,7 @@
 #   3. 每轮循环 - 触发到点的自定义规则（所有提醒消息都由规则发出）
 #
 # 推送类提醒已全部迁到自定义规则（custom_rules.json 对应的已有业务表，Web「定时提醒」页配置）：
-#   早安 08:00 / 节日节气 08:00 / 月度 08:00 / 假期倒计时 08:00 / 生日 09:00
+#   早安 08:00 / 节日节气 08:00 / 月度 08:00 / 假期提醒 08:00 / 生日 09:00
 #   / 午餐 12:00 / 下班 18:00 / 明日调休预告 18:00 / 每周总结 18:30
 #   本进程不再直接发任何提醒消息——各脚本内部自行判断当天该不该发，
 #   规则只负责「什么时间、什么条件、发给谁」
@@ -46,14 +46,6 @@ source "${PROJECT_DIR}/cache_db.sh"
 # 第3步：加载统一配置（包含 TZ 和 WECOM_WEBHOOK）
 source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null
 
-# 第3.1步：加载节假日配置（提供 is_workday / is_last_workday_of_week 等函数，
-# 周五18:30每周总结调度依赖该函数判断是否为本周最后一个工作日）
-source "${PROJECT_DIR}/holiday_config.sh" 2>/dev/null
-
-REMINDER_SCRIPT="${PROJECT_DIR}/workday_manager.sh"
-WEEKLY_SCRIPT="${PROJECT_DIR}/weekly_summary.sh"
-BIRTHDAY_SCRIPT="${PROJECT_DIR}/birthday_reminder.sh"
-HOLIDAY_SCRIPT="${PROJECT_DIR}/festival_greetings.sh"
 CUSTOM_RULES_SCRIPT="${PROJECT_DIR}/custom_rules.sh"
 
 # 第4步：设置日志来源标识
@@ -102,30 +94,24 @@ _load_sent_state() {
 import json, sys
 try:
     d = {r['state_key']: r.get('state_value', '') for r in json.load(sys.stdin)}
-    for key in ['morning', 'lunch', 'evening', 'weekly', 'birthday', 'holiday', 'prefetch']:
+    for key in ['prefetch']:
         val = d.get(key, '')
         print(f'{key.upper()}_SENT_DATE=\"{val}\"')
 except Exception as e:
     print(f'# 状态数据读取失败: {e}', file=sys.stderr)
 " 2>/dev/null)"
-        log_info "📂 已从状态文件恢复发送标记: MORNING=${MORNING_SENT_DATE:-空} LUNCH=${LUNCH_SENT_DATE:-空} EVENING=${EVENING_SENT_DATE:-空} BIRTHDAY=${BIRTHDAY_SENT_DATE:-空} WEEKLY=${WEEKLY_SENT_DATE:-空} PREFETCH=${PREFETCH_SENT_DATE:-空}"
+        log_info "📂 已从状态文件恢复发送标记: PREFETCH=${PREFETCH_SENT_DATE:-空}"
     else
         log_info "📂 状态文件不存在，所有发送标记初始化为空"
     fi
 }
 
-# 保存发送标记（直连 hp_daemon_sent_state，单条 UPSERT 覆盖 7 个状态键）
+# 保存发送标记（直连 hp_daemon_sent_state，单条 UPSERT 覆盖 prefetch 状态键）
 _save_sent_state() {
     local payload
     payload="$(python3 -c "
 import json
 data = {
-    'morning': '${MORNING_SENT_DATE}',
-    'lunch': '${LUNCH_SENT_DATE}',
-    'evening': '${EVENING_SENT_DATE}',
-    'weekly': '${WEEKLY_SENT_DATE}',
-    'birthday': '${BIRTHDAY_SENT_DATE}',
-    'holiday': '${HOLIDAY_SENT_DATE}',
     'prefetch': '${PREFETCH_SENT_DATE}'
 }
 keys = list(data)
@@ -139,30 +125,14 @@ print(json.dumps([{'sql': sql, 'params': params}]))
 }
 
 # 初始化：先设默认值，再尝试从文件恢复
-MORNING_SENT_DATE=""
-LUNCH_SENT_DATE=""
-EVENING_SENT_DATE=""
-WEEKLY_SENT_DATE=""
-BIRTHDAY_SENT_DATE=""
-HOLIDAY_SENT_DATE=""
 PREFETCH_SENT_DATE=""
 _load_sent_state
-
-# 自定义规则配置键名（仅作脚本参数传递，运行时直连业务表）
-CUSTOM_RULES_KEY="custom_rules.json"
 
 # 加载自定义规则读取工具（提供 get_matching_rule_ids、update_last_triggered_at、get_rule_name_by_id 等函数）
 # shellcheck source=custom_rules/rule_reader.sh
 # 说明：rule_reader.sh / custom_rules.sh 已统一直连 hp_custom_rules 业务表，
 #       不再需要 RULES_FILE 磁盘路径，运行时直连 hp_custom_rules 业务表。
 source "${PROJECT_DIR}/custom_rules/rule_reader.sh"
-
-## 辅助函数：判断当前时间是否在指定小时:分钟的触发窗口内
-## 使用范围判断（±2分钟）代替精确匹配，避免因任务执行耗时导致错过触发
-_in_time_window() {
-    # 转发到 schedule_config.sh 的公共实现：窗口分钟数可在 .env 配 SCHED_WINDOW_MINUTES
-    sched_in_window "$@"
-}
 
 while true; do
     # 热更新：每轮重读 .env，改完调度配置无需重启守护进程
@@ -197,7 +167,7 @@ while true; do
     fi
     
     # 推送类提醒全部交给自定义规则（custom_rules.json），本进程只负责数据与维护类任务：
-    #   早安 08:00 / 节日节气 08:00 / 月度 08:00 / 假期倒计时 08:00 / 生日 09:00
+    #   早安 08:00 / 节日节气 08:00 / 月度 08:00 / 假期提醒 08:00 / 生日 09:00
     #   / 明日调休预告 18:00 / 每周总结 18:30 —— 脚本内部自行判断当天该不该发
 
     # 自定义规则调度：检查当前时间是否有规则需要触发（使用±2分钟窗口匹配）

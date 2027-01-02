@@ -28,7 +28,7 @@
         </span>
       </template>
       <template #actions>
-        <t-button variant="outline" size="large" @click="rulesStore.fetchRules(true)">
+        <t-button variant="outline" size="large" :loading="rulesStore.loading" @click="rulesStore.fetchRules(true)">
           <template #icon><t-icon name="refresh" /></template>
           {{ t.common.refresh }}
         </t-button>
@@ -62,7 +62,8 @@
           :webhook-count="(rule.webhookIds || []).length"
           :created-at="rule.created_at"
           :updated-at="rule.updated_at"
-          :executed-today="isExecutedToday(rule)"
+          :status="pushStatus(rule)"
+          :today-template-label="todayTemplateLabel(rule)"
           :last-triggered-at="rule.lastTriggeredAt"
           :testing="testingId === rule.id"
           :result="testResults[rule.id]"
@@ -90,8 +91,11 @@
           <div class="u-section-head">
             <h2 class="rule-detail__title">{{ detailRule.name }}</h2>
             <div class="rule-detail__tags">
-              <t-tag size="small" variant="light" shape="round" :theme="isExecutedToday(detailRule) ? 'success' : 'default'">
-                {{ isExecutedToday(detailRule) ? t.rules.executedToday : t.rules.notExecutedToday }}
+              <t-tag v-if="pushStatus(detailRule).label" size="small" variant="light" shape="round" :theme="pushStatus(detailRule).theme">
+                {{ pushStatus(detailRule).label }}
+              </t-tag>
+              <t-tag v-if="todayTemplateLabel(detailRule)" size="small" variant="light" shape="round" theme="primary">
+                {{ todayTemplateLabel(detailRule) }}
               </t-tag>
               <t-tag size="small" variant="light" shape="round" :theme="typeTheme[detailRule.type]">
                 {{ typeLabel[detailRule.type] }}
@@ -122,7 +126,30 @@
           <div v-else-if="detailContent" class="rule-detail__content rule-detail__content--md u-drawer-content-scroll">
             <markdown-preview :t="t" :content="detailContent" />
           </div>
-          <div v-else class="rule-detail__content rule-detail__content--hint u-drawer-content-scroll">{{ t.rules.noContentHint }}</div>
+          <div v-else-if="detailPreviewContent" class="rule-detail__content rule-detail__content--md u-drawer-content-scroll">
+            <div class="text-xs mb-2" style="color: var(--text-muted);">{{ t.rules.previewHint }}</div>
+            <markdown-preview :t="t" :content="detailPreviewContent" />
+          </div>
+          <div v-else class="rule-detail__content rule-detail__content--hint u-drawer-content-scroll">{{ t.rules.noPushToday }}</div>
+          <!-- 内容效果反馈：预览或已推送正文下方收集「有用 / 需调整」，统计回流给内容迭代 -->
+          <div v-if="detailContent || detailPreviewContent" class="rule-detail__feedback">
+            <span class="text-xs" style="color: var(--text-muted);">{{ t.rules.feedbackHint }}</span>
+            <div class="flex items-center gap-2 mt-2">
+              <t-button
+                size="small"
+                :variant="feedbackStats.myVote === 'useful' ? 'base' : 'outline'"
+                @click="submitFeedback('useful')"
+              >👍 {{ t.rules.feedbackUseful }} · {{ feedbackStats.useful }}</t-button>
+              <t-button
+                size="small"
+                :variant="feedbackStats.myVote === 'needs_work' ? 'base' : 'outline'"
+                @click="submitFeedback('needs_work')"
+              >✏️ {{ t.rules.feedbackNeedsWork }} · {{ feedbackStats.needsWork }}</t-button>
+              <span v-if="feedbackStats.useful + feedbackStats.needsWork > 0" class="text-xs" style="color: var(--text-muted);">
+                {{ t.rules.feedbackStats }} · {{ feedbackStats.useful + feedbackStats.needsWork }}
+              </span>
+            </div>
+          </div>
         </section>
       </div>
     </form-drawer>
@@ -156,7 +183,11 @@ const {
   typeTheme,
   templateNameMap,
   formatCondition,
-  isExecutedToday,
+  pushStatus,
+  todayTemplateLabel,
+  detailPreviewContent,
+  feedbackStats,
+  submitFeedback,
   pageLoading,
   openDetail,
   closeDetail,

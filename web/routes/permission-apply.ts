@@ -16,9 +16,9 @@ import {
   sendApprovalEmail,
   sendRejectionEmail,
   notifyAllWebhooks,
+  formatDate,
 } from './utils';
 import type { ApplyPermissionBody, ApprovePermissionBody, RejectPermissionBody } from './utils';
-import { formatDate } from '@/utils/script';
 
 // ==============================
 // 路由

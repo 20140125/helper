@@ -10,6 +10,12 @@ CREATE TABLE `hp_template_names` (
   UNIQUE KEY `uk_template_key` (`template_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='模板名称映射表';
 
+-- 假期/月度/年度均为「一个入口 + 一个模板」，清理旧库中拆分状态的显示名
+DELETE FROM `hp_template_names` WHERE `template_key` IN (
+  'holiday_countdown', 'holiday_progress', 'holiday_end',
+  'monthly_start', 'monthly_end', 'year_start', 'year_end'
+);
+
 -- 数据以本表为唯一真源，由领域模块直连读写
 INSERT INTO `hp_template_names` (`template_key`, `display_name`) VALUES
   ('morning', ' 🌅 早安问候') ,
@@ -18,18 +24,21 @@ INSERT INTO `hp_template_names` (`template_key`, `display_name`) VALUES
   ('dinner', ' 🍽️ 晚餐提醒') ,
   ('evening', ' 🌆 晚间问候') ,
   ('birthday', ' 🎂 生日祝福') ,
-  ('birthday_countdown', ' 🎂 生日倒计时') ,
   ('holiday', ' 🎉 节日祝福') ,
   ('weekend', ' 📊 周末问候') ,
   ('weekly_reminder', ' 🚨 周报提醒') ,
   ('adjustment', ' ⚠️ 调休提醒') ,
-  ('monthly_start', ' 🎊 月初提醒') ,
-  ('monthly_end', ' 📊 月底总结') ,
   ('solar_term', ' 🌸 节气提醒') ,
   ('lunar_festival', ' 🎉 农历节日') ,
-  ('holiday_countdown', ' ⏰ 假期倒计时') ,
-  ('holiday_progress', ' 🏖️ 假期进行中') ,
-  ('holiday_end', ' ⚠️ 假期最后一天') ,
+  -- 假期提醒：唯一入口也是唯一模板，脚本按当天状态填 {holiday_phase} / {phase_tip}
+  ('holiday_all', ' 🏖️ 假期提醒') ,
+  -- 全量状态标识：一条规则覆盖同一脚本的多种状态，脚本按当天情况自选模板
+  ('festival_all', ' 🎉 节日问候') ,
+  -- 月度提醒：唯一入口也是唯一模板，脚本按当天状态填 {month_phase} / {phase_tip}
+  ('monthly_all', ' 📅 月度提醒') ,
+  ('birthday_all', ' 🎂 生日提醒') ,
+  -- 年度提醒：唯一入口也是唯一模板，脚本按当天状态填 {year_phase} / {phase_tip}
+  ('year_all', ' 🎊 年度提醒') ,
   ('special_day', ' 🎉 特殊日期') ,
   ('update_report', ' 🎊 年度更新报告') ,
   ('weather_card_gen', ' 🌤️ 天气卡片') ,

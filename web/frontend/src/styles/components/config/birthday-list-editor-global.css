@@ -1,0 +1,9 @@
+/* 生日日期弹层：只选月日，隐藏 TDesign 日历头部的年份下拉 */
+.birthday-editor__date-popup .t-date-picker__header-controller-year {
+  display: none;
+}
+
+/* 年份隐藏后月份下拉撑满头部控制器，避免留下空位 */
+.birthday-editor__date-popup .t-date-picker__header-controller-month {
+  width: 100px;
+}

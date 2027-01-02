@@ -151,6 +151,12 @@
   font-size: 12px;
 }
 
+/* 流式报错态：红色标记与「重新回答」入口即时可见，和历史未完成态区分 */
+.msg__incomplete--error {
+  border-color: rgba(var(--accent-red-rgb), 0.35);
+  color: var(--accent-red);
+}
+
 /* ===== 模型思考过程卡片（宽度策略与计划卡片一致） ===== */
 .msg__reasoning {
   width: auto;

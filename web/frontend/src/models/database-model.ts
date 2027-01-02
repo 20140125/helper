@@ -212,11 +212,25 @@ export class DatabaseModel extends BaseModel {
   auditsLoading: Ref<boolean> = ref(false);
 
   /**
-   * 本会话是否已成功下载全库备份
+   * 近期是否已有成功全库备份
    * @type {Ref<boolean>}
-   * @description 初始化流程的前置条件；后端还会按审计记录做 30 分钟窗口的硬门控
+   * @description 由 /database/backup-status 的 hasRecentBackup 推导，与后端 30 分钟窗口硬门控同源；不再依赖本会话内存
    */
   backupReady: Ref<boolean> = ref(false);
+
+  /**
+   * 备份状态查询中标记
+   * @type {Ref<boolean>}
+   * @description 打开初始化抽屉或核验门控时显示加载反馈，避免重复提交
+   */
+  backupStatusLoading: Ref<boolean> = ref(false);
+
+  /**
+   * 备份状态查询失败标记
+   * @type {Ref<boolean>}
+   * @description 查询失败时抽屉内显示可重试提示，同时由 showError 弹出接口错误
+   */
+  backupStatusError: Ref<boolean> = ref(false);
 
   /**
    * 定时备份配置与落盘备份清单
@@ -816,19 +830,21 @@ export class DatabaseModel extends BaseModel {
 
   /**
    * 打开初始化确认抽屉
-   * @description 每次打开都清空上次输入，避免误提交
+   * @description 每次打开都清空上次输入，并向后端核验近期成功备份，避免刷新页面后重复下载
    */
   openInitDrawer = (): void => {
     this.initFormData.value = { confirmName: '' };
     this.initDrawerVisible.value = true;
+    void this.loadBackupStatus();
   };
 
   /**
    * 提交数据库初始化
-   * @description 校验库名完全一致后执行 helper_database.sql，成功后刷新全部数据
+   * @description 先向后端核验近期成功备份作为前端门控，再校验库名完全一致并执行 helper_database.sql
    */
   submitInit = async (): Promise<void> => {
     const { t } = this.localeStore;
+    if (!(await this.loadBackupStatus())) return;
     const confirmName = String(this.initFormData.value.confirmName ?? '').trim();
     if (!this.backupReady.value) {
       MessagePlugin.warning(t.database.initBackupRequired);
@@ -858,14 +874,23 @@ export class DatabaseModel extends BaseModel {
 
   /**
    * 加载定时备份配置与落盘备份清单
-   * @description 未启用定时备份时目录不存在，后端返回空清单
+   * @description 同时用后端推导的 hasRecentBackup 同步初始化门控；未启用定时备份时目录不存在，后端返回空清单；返回是否查询成功
    */
-  loadBackupStatus = async (): Promise<void> => {
+  loadBackupStatus = async (): Promise<boolean> => {
+    this.backupStatusLoading.value = true;
+    this.backupStatusError.value = false;
     try {
       const res = await this.service.fetchBackupStatus();
       this.backupStatus.value = res.data.status;
+      this.backupReady.value = res.data.status.hasRecentBackup === true;
+      return true;
     } catch (err) {
+      this.backupStatusError.value = true;
+      this.backupReady.value = false;
       this.showError(err);
+      return false;
+    } finally {
+      this.backupStatusLoading.value = false;
     }
   };
 
@@ -915,8 +940,8 @@ export class DatabaseModel extends BaseModel {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       MessagePlugin.success(this.localeStore.t.database.backupSuccess);
-      this.backupReady.value = true;
       void this.loadAudits();
+      void this.loadBackupStatus();
     } catch (err) {
       this.showError(err);
     } finally {

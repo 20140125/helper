@@ -7,8 +7,8 @@
 # 功能说明：
 #   1. 检查今天是否有人生日（支持公历和农历）
 #   2. 发送生日祝福消息到企业微信
-#   3. 支持提前 N 天倒计时提醒（使用 birthday_countdown 模板）
-#   4. 精确计算倒计时天数（利用 date_utils.py）
+#   3. 仅生日当天推送一条祝福（提前倒计时提醒已下线）
+#   4. 精确计算倒计时天数（利用 date_utils.py，仅 test 模式展示列表详情）
 #   5. 从JSON文件动态加载祝福语，丰富祝福内容
 #   6. 自动转换农历生日为公历日期（单次转换，避免重复调用）
 #   7. 内联生日配置（从 .env 读取生日列表）
@@ -25,7 +25,7 @@
 #
 # 模块拆分：
 #   birthday_reminder/parser.sh   - 生日解析（公历/农历）
-#   birthday_reminder/sender.sh   - 消息发送（祝福/倒计时）
+#   birthday_reminder/sender.sh   - 消息发送（当天祝福）
 #   birthday_reminder/checker.sh  - 生日检查（遍历列表）
 #
 # 命令行用法：
@@ -75,13 +75,10 @@ else
 fi
 
 # 配置参数
-ADVANCE_DAYS="${BIRTHDAY_ADVANCE_DAYS:-1}"
-SEND_ON_BIRTHDAY="${BIRTHDAY_SEND_ON_BIRTHDAY:-true}"
-BIRTHDAY_REMINDER_TIME="${BIRTHDAY_REMINDER_TIME:-09:00}"
 BIRTHDAY_WEBHOOK="${WECOM_WEBHOOK}"
 
-export MANUAL_MODE BIRTHDAY_LIST BIRTHDAY_TEMPLATE ADVANCE_DAYS
-export SEND_ON_BIRTHDAY BIRTHDAY_REMINDER_TIME BIRTHDAY_WEBHOOK
+export MANUAL_MODE BIRTHDAY_LIST BIRTHDAY_TEMPLATE
+export BIRTHDAY_WEBHOOK
 
 # ======================================
 # 加载祝福语和模板工具
@@ -157,8 +154,8 @@ case "${1:-check}" in
             status=""
             if [ "$days_remaining" -eq 0 ] 2>/dev/null; then
                 status="🎂 今天生日！"
-            elif [ "$days_remaining" -le "$ADVANCE_DAYS" ] 2>/dev/null && [ "$days_remaining" -gt 0 ] 2>/dev/null; then
-                status="🔔 在提醒范围内"
+            elif [ "$days_remaining" -gt 0 ] 2>/dev/null; then
+                status="⏳ 未到生日"
             else
                 status="⏳ 未到提醒日"
             fi
@@ -172,7 +169,7 @@ case "${1:-check}" in
             log_info "     ──────────────────────"
         done
         log_info "======================================"
-        log_info "配置：提前 ${ADVANCE_DAYS} 天提醒 | 当天发送: ${SEND_ON_BIRTHDAY}"
+        log_info "配置：仅生日当天推送（推送时间由定时提醒规则决定）"
         log_info "======================================"
         ;;
     *)

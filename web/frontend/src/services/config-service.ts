@@ -1,5 +1,5 @@
 import { BaseService } from './base-service';
-import type { ConfigResult, ConfigSaveResult } from '@/types/config';
+import type { BirthdayPreviewResult, ConfigResult, ConfigSaveResult } from '@/types/config';
 
 // ==============================
 // Service 类
@@ -21,6 +21,18 @@ export class ConfigService extends BaseService {
    */
   fetchConfig = async (): Promise<ConfigResult> => {
     return this.get<ConfigResult>('/config');
+  };
+
+  /**
+   * 获取生日列表农历换算预览
+   * @returns {Promise<BirthdayPreviewResult>} 以 `姓名|lunar:MM-DD` 为键的当年公历日期与剩余天数
+   * @description 与推送脚本共用 date_utils.py 换算；取不到时返回空 preview，界面自行回退说明文案
+   * @example
+   * const result = await service.fetchBirthdayPreview();
+   * console.log(result.data.preview['张三|lunar:02-03']);
+   */
+  fetchBirthdayPreview = async (): Promise<BirthdayPreviewResult> => {
+    return this.get<BirthdayPreviewResult>('/config/birthday-preview');
   };
 
   /**

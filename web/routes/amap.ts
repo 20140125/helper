@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getAmapKey } from '@/utils/ai-chat/tools/_amap-shared';
+import { getAmapKey } from './utils';
 
 const router = Router();
 

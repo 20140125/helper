@@ -74,6 +74,51 @@ TOMORROW_MD=$(pc_date_shift 1 '%m-%d')
 CURRENT_YEAR=$(date '+%Y')
 
 # ======================================
+# 一天一条：候选收集与统一发送
+# ======================================
+# 说明：all 子命令一次跑完四个检查，先收集当天所有候选，再按
+#       「当天实节 > 提前提醒」选一条推送，避免同一天连发多条节日消息。
+# 收集模式由 all 分支开启；单模块子命令仍沿原入口直接发送。
+FESTIVAL_COLLECT="${FESTIVAL_COLLECT:-0}"
+declare -a FESTIVAL_CANDIDATES=()
+
+# 登记一条节日消息候选
+# 参数：$1 模板 key；$2 优先级（today/advance）；$3 消息正文
+festival_emit() {
+    local template_key="$1" priority="$2" message="$3"
+    if [ "$FESTIVAL_COLLECT" != "1" ]; then
+        send_or_preview_message "$template_key" "$message"
+        return $?
+    fi
+    FESTIVAL_CANDIDATES+=("${priority}|${template_key}|${message}")
+    log_info "📥 已收集候选：${template_key}（${priority}）"
+}
+
+# 从候选中选一条发送（当天实节优先，同级先收集者优先）
+festival_flush() {
+    local count="${#FESTIVAL_CANDIDATES[@]}"
+    if [ "$count" -eq 0 ]; then
+        log_info "ℹ️  今天没有节日祝福需要发送"
+        return 0
+    fi
+
+    local chosen="" chosen_key="" chosen_priority="" item priority template_key message
+    for item in "${FESTIVAL_CANDIDATES[@]}"; do
+        priority="${item%%|*}"
+        template_key="${item#*|}"; template_key="${template_key%%|*}"
+        if [ -z "$chosen" ] || { [ "$priority" = "today" ] && [ "$chosen_priority" != "today" ]; }; then
+            chosen="$item"; chosen_key="$template_key"; chosen_priority="$priority"
+        fi
+    done
+
+    if [ "$count" -gt 1 ]; then
+        log_info "🎯 当天共 ${count} 条候选，只推送优先级最高的一条：${chosen_key}（${chosen_priority}）"
+    fi
+    message="${chosen#*|}"; message="${message#*|}"
+    send_or_preview_message "$chosen_key" "$message"
+}
+
+# ======================================
 # 加载子模块
 # ======================================
 
@@ -108,14 +153,13 @@ case "${1:-all}" in
         cmd_list_lunar
         ;;
     all)
-        # 依次执行所有检查（供 reminder_daemon.sh 一次性调用）
+        # 依次执行所有检查（供 festival_all 规则一次性调用），收集候选中只发一条
+        FESTIVAL_COLLECT=1
         cmd_holiday
-        sleep 1
         cmd_lunar
-        sleep 1
         cmd_solar_term
-        sleep 1
         cmd_special
+        festival_flush
         ;;
     *)
         log_error "未知参数: ${1:-}"

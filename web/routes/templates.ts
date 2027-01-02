@@ -9,6 +9,7 @@ import {
   returnResponse,
   ErrorCode,
 } from './utils';
+import { applyPreviewTemplatePhrases } from '@/utils/templates/content-config';
 
 const router = Router();
 
@@ -103,6 +104,9 @@ router.post('/preview', async (req, res) => {
       }
       template = stored;
     }
+
+    // 骨架语言为 en 时按翻译表覆盖固定中文行，模板页仍维护中文原文
+    template = await applyPreviewTemplatePhrases(template);
 
     // 自动从每日缓存读取真实数据填充占位符
     const autoPlaceholders = await loadDailyPlaceholders(type);

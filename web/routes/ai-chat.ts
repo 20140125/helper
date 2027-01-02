@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { getToolRecord, listToolRecords } from '@/utils/ai-chat/tool-schemas';
-import { BASE_TOOL_NAMES, type ToolScopeResult, type ToolTriggerDoc } from '@/utils/ai-chat/tool-scope';
+import { getToolRecord, listToolRecords } from './utils';
+import { BASE_TOOL_NAMES, type ToolScopeResult, type ToolTriggerDoc } from './utils';
 import type { Request, Response } from 'express';
 import {
   returnResponse,
@@ -218,8 +218,15 @@ router.post('/conversations', async (req: Request, res: Response) => {
     return returnResponse(res, ErrorCode.UNAUTHORIZED, {}, '未识别到用户身份');
   }
   const { title } = (req.body ?? {}) as CreateConversationBody;
-  const conv = await createConversation(email, title);
-  return returnResponse(res, ErrorCode.SUCCESS, { conversation: conv } as Record<string, unknown>, '创建成功');
+  // 已有空白对话时直接复用，避免反复点「新建」堆积 0 条消息的空会话；
+  // 从会话存储读回完整对象，保证响应形状与新建一致（并发删除时回退新建）
+  const empty = (await listConversations(email)).find((item) => item.message_count === 0);
+  const reused = empty ? await readConversation(email, empty.id) : null;
+  const conv = reused ?? await createConversation(email, title);
+  return returnResponse(
+    res, ErrorCode.SUCCESS, { conversation: conv } as Record<string, unknown>,
+    reused ? '已切换到空白对话' : '创建成功',
+  );
 });
 
 // ──────────────────────────

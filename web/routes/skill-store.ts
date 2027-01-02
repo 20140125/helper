@@ -8,7 +8,7 @@
  */
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { getToolSchema, refreshToolSchemas } from '@/utils/ai-chat/tool-schemas';
+import { getToolSchema, refreshToolSchemas } from './utils';
 import {
   returnResponse,
   ErrorCode,

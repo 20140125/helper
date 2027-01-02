@@ -12,7 +12,7 @@
 # 依赖（由主脚本提供）：
 #   - KEYWORD_MAP          （数组）
 #   - CUSTOM_RULES_KEY     （规则来源标识，仅用于日志）
-#   - log_warn             （函数，可降级）
+#   - log_warning          （函数，可降级）
 #
 # 环境变量：
 #   - REMINDER_LOG_RULE_SOURCE=1 时，读 hp_custom_rules 失败会 warn；默认静默
@@ -34,12 +34,12 @@ read_custom_rule_entries() {
     if [ "$(db_query "SELECT id FROM hp_custom_rules LIMIT 1")" = "[]" ]; then
         # 仅在明确需要动态规则的调用链里（REMINDER_LOG_RULE_SOURCE=1）打 warn，默认静默
         [[ "${REMINDER_LOG_RULE_SOURCE:-0}" == "1" ]] && \
-            log_warn "hp_custom_rules 无数据：$CUSTOM_RULES_KEY（动态关键字将为空）"
+            log_warning "hp_custom_rules 无数据：$CUSTOM_RULES_KEY（动态关键字将为空）"
         return 0
     fi
     if ! command -v jq >/dev/null 2>&1; then
         [[ "${REMINDER_LOG_RULE_SOURCE:-0}" == "1" ]] && \
-            log_warn "jq 不可用，跳过 custom_rules.json 解析（动态关键字将为空）"
+            log_warning "jq 不可用，跳过 custom_rules.json 解析（动态关键字将为空）"
         return 0
     fi
     db_query "SELECT rule_key AS id, name, enabled FROM hp_custom_rules ORDER BY sort_order, id" | jq -r '.[] | select(.enabled == 1) | [.name, .id] | @tsv' 2>/dev/null \

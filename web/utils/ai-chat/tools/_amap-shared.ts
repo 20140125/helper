@@ -7,7 +7,7 @@
  *   - 坐标判定与地址 → 坐标解析（直连 hp_cache_amap_geocode，与通勤脚本、独立管理页共用一张表）
  */
 
-import { readEnvFile } from '@/routes/utils';
+import { readEnvFile } from '@/utils/env';
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from '@/utils/database/connection';
 import { AMAP_GEOCODE_ADDRESS_MAX_LENGTH } from '@/types/amap-geocode';

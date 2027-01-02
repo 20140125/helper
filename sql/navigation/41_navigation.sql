@@ -72,6 +72,10 @@ INSERT IGNORE INTO `hp_nav_items` (route_name, path, label_key, label_zh, icon, 
 INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
   ('ai-memory', '/ai-memory', 'menu.aiMemory', 'AI 记忆管理', 'history', 'features', 1, 155, 'ai-memory:view', 0, '查看贾维斯在对话中自动沉淀的长期记忆，支持删除与清空、验证按提问的相关性召回', '[]', 1);
 
+-- ── 消息中心入口（幂等补充，本脚本为 hp_nav_items 唯一真源）──
+INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
+  ('messages', '/messages', 'menu.messages', '消息中心', 'chat', 'features', 1, 158, 'messages:view', 0, '系统公告实时推送、自定义规则提醒入库与按用户免打扰、用户之间沟通', '[]', 1);
+
 -- 「技能说明书」页已并入技能库：清理存量库里的旧菜单入口（幂等，不删其它导航配置）
 DELETE FROM `hp_nav_items` WHERE `route_name` = 'ai-skill-docs';
 

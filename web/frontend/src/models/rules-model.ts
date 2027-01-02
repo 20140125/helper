@@ -87,6 +87,20 @@ export class RulesModel extends BaseModel {
   detailContentLoading: Ref<boolean> = ref(false);
 
   /**
+   * 全量规则的今日模板预览表
+   * @type {Ref<Record<string, { templateId: string; content: string }>>}
+   * @description key 为规则 ID，值为当天状态对应的模板 key 与渲染正文；只拉 *_all 规则
+   */
+  previewMap: Ref<Record<string, { templateId: string; content: string }>> = ref({});
+
+  /**
+   * 当前详情规则的内容效果反馈统计
+   * @type {Ref<{ useful: number; needsWork: number; myVote: string }>}
+   * @description 票数按规则累计，myVote 为当前用户当天投票；打开抽屉时加载
+   */
+  feedbackStats: Ref<{ useful: number; needsWork: number; myVote: string }> = ref({ useful: 0, needsWork: 0, myVote: '' });
+
+  /**
    * 正在测试的规则 ID
    * @type {Ref<string>}
    * @description 空字符串表示无测试中的规则
@@ -192,12 +206,52 @@ export class RulesModel extends BaseModel {
   // ==============================
 
   /**
-   * 判断规则今天是否已经执行过
-   * @param {Rule} rule - 待判断的规则
-   * @returns {boolean} 最后触发时间年月日与今天相同则为 true
-   * @description 供卡片展示「今日已执行 / 今日未执行」状态
+   * 详情抽屉的今日模板预览正文
+   * @type {ComputedRef<string>}
+   * @description 当天未推送时用于展示「按当天状态会发什么」，预览不发送
    */
-  isExecutedToday = (rule: Rule): boolean => checkExecutedToday(rule.lastTriggeredAt);
+  detailPreviewContent: ComputedRef<string> = computed(() => {
+    const id = this.detailRule.value?.id;
+    return id ? (this.previewMap.value[id]?.content ?? '') : '';
+  });
+
+  /**
+   * 当前详情规则反馈所归属的模板 key
+   * @type {ComputedRef<string>}
+   * @description 优先取预览接口按当天状态返回的模板，否则退回规则自身 template_id
+   */
+  feedbackTemplateKey: ComputedRef<string> = computed(() => {
+    const rule = this.detailRule.value;
+    if (!rule) return '';
+    return this.previewMap.value[rule.id]?.templateId || rule.template_id || '';
+  });
+
+  /**
+   * 组装规则今日推送状态
+   * @param {Rule} rule - 待判断的规则
+   * @returns {{ label: string; theme: 'success' | 'default' }} 状态文案与标签主题
+   * @description 以当日推送留档为准：已推送显示「今日已推送」；已触发但静默跳过显示「今日无需推送」；未到触发时间显示「今日待推送」。
+   *   语言包缓存尚未包含新 key 时返回空文案，由视图跳过渲染，不留下无文字的空白标签
+   */
+  pushStatus = (rule: Rule): { label: string; theme: 'success' | 'default' } => {
+    const labels = this.localeStore.t.rules;
+    if (rule.pushedToday) return { label: labels?.pushedToday ?? '', theme: 'success' };
+    const label = (checkExecutedToday(rule.lastTriggeredAt) ? labels?.noPushToday : labels?.pendingToday) ?? '';
+    return { label, theme: 'default' };
+  };
+
+  /**
+   * 取规则今日对应的模板名
+   * @param {Rule} rule - 待展示的规则
+   * @returns {string} 「今日模板：xxx」文案，非触发日或无预览时为空串
+   * @description 模板名来自模板字典，模板 key 由预览接口按当天状态返回
+   */
+  todayTemplateLabel = (rule: Rule): string => {
+    const templateId = this.previewMap.value[rule.id]?.templateId;
+    if (!templateId) return '';
+    const label = this.templateNameMap.value[templateId] ?? templateId;
+    return `${this.localeStore.t.rules.todayTemplate}：${label.trim()}`;
+  };
 
   /**
    * 打开规则详情抽屉
@@ -209,6 +263,28 @@ export class RulesModel extends BaseModel {
     this.detailRule.value = rule;
     this.detailDrawerVisible.value = true;
     this.loadDetailContent(rule);
+    void this.loadFeedback(rule);
+  };
+
+  /**
+   * 提交当前详情规则的内容反馈
+   * @param {string} vote - 反馈取值（useful / needs_work）
+   * @returns {Promise<void>}
+   * @description 写入后用服务端返回的最新统计刷新按钮态与计数
+   */
+  submitFeedback = async (vote: string): Promise<void> => {
+    const id = this.detailRule.value?.id;
+    if (!id) return;
+    try {
+      const { data } = await this.ruleService.submitFeedback(id, vote, this.feedbackTemplateKey.value);
+      if (this.detailRule.value?.id === id) {
+        this.feedbackStats.value = {
+          useful: data.useful ?? 0, needsWork: data.needsWork ?? 0, myVote: data.myVote ?? '',
+        };
+      }
+    } catch {
+      // 反馈是轻量增强，失败时保留原统计，不打断详情阅读
+    }
   };
 
   /**
@@ -222,6 +298,7 @@ export class RulesModel extends BaseModel {
     this.detailContent.value = '';
     this.detailContentPushedAt.value = '';
     this.detailContentLoading.value = false;
+    this.feedbackStats.value = { useful: 0, needsWork: 0, myVote: '' };
   };
 
   /**
@@ -257,7 +334,7 @@ export class RulesModel extends BaseModel {
         [id]: {
           code,
           time: new Date().toLocaleTimeString(),
-          stdout: stdout ?? '',
+          stdout: (stdout ?? '').replace(/^TEMPLATE_KEY=\S+\s*/m, '').trim() || this.localeStore.t.rules.noPushToday,
           stderr: stderr ?? '',
         },
       };
@@ -307,6 +384,24 @@ export class RulesModel extends BaseModel {
   // ==============================
 
   /**
+   * 并发加载全量规则的今日模板预览
+   * @returns {Promise<void>}
+   * @description 只对 *_all 规则请求预览接口，失败或非触发日保持空值，不阻塞页面
+   */
+  private loadTodayPreviews = async (): Promise<void> => {
+    const rules = this.rulesStore.rules.filter((rule: Rule) => rule.template_id?.endsWith('_all'));
+    const entries = await Promise.all(rules.map(async (rule) => {
+      try {
+        const { data } = await this.ruleService.fetchTodayPreview(rule.id);
+        return [rule.id, { templateId: data.templateId, content: data.content }] as const;
+      } catch {
+        return [rule.id, { templateId: '', content: '' }] as const;
+      }
+    }));
+    this.previewMap.value = Object.fromEntries(entries);
+  };
+
+  /**
    * 加载详情抽屉的执行内容
    * @param {Rule} rule - 当前查看的规则
    * @returns {Promise<void>}
@@ -329,6 +424,24 @@ export class RulesModel extends BaseModel {
   };
 
   /**
+   * 加载当前详情规则的内容效果反馈统计
+   * @param {Rule} rule - 当前查看的规则
+   * @returns {Promise<void>}
+   * @description 异步返回后校验规则 ID，避免切换规则时串数据；失败时保留空统计
+   */
+  private loadFeedback = async (rule: Rule): Promise<void> => {
+    try {
+      const { data } = await this.ruleService.fetchFeedback(rule.id);
+      if (this.detailRule.value?.id !== rule.id) return;
+      this.feedbackStats.value = {
+        useful: data.useful ?? 0, needsWork: data.needsWork ?? 0, myVote: data.myVote ?? '',
+      };
+    } catch {
+      // 反馈是轻量增强，失败时保持空统计
+    }
+  };
+
+  /**
    * 销毁拖拽排序实例
    * @description 组件卸载前调用，防止残留全局事件监听
    */
@@ -345,11 +458,12 @@ export class RulesModel extends BaseModel {
    * 组件挂载时调用的生命周期方法
    * @description 拉取规则、机器人列表与模板字典（详情抽屉翻译模板名用），并启动窗口 resize 监听
    */
-  mounted = (): void => {
-    this.rulesStore.fetchRules();
+  mounted = async (): Promise<void> => {
+    await this.rulesStore.fetchRules();
     this.webhooksStore.fetchWebhooks();
     this.templatesStore.fetchConfig(true);
     this.startResizeListener();
+    void this.loadTodayPreviews();
   };
 
   /**

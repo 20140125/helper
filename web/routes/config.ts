@@ -6,6 +6,7 @@ import {
   refreshAiPrompt,
   returnResponse,
   ErrorCode,
+  getBirthdayPreview,
 } from './utils';
 import { UpdateConfigBody, FORBIDDEN_KEYS, LEGACY_LLM_KEY_PREFIX } from '@/types/config';
 
@@ -22,6 +23,21 @@ const router = Router();
 router.get('/', async (_req, res) => {
   const config = await readPublicEnvConfig();
   return returnResponse(res, ErrorCode.SUCCESS, { config }, 'success');
+});
+
+/**
+ * 生日列表浏览态预览
+ * @route GET /api/config/birthday-preview
+ * @description 复用 scripts/date_utils.py 的 lunar_python 换算，返回每条农历生日当年公历日期与剩余天数；
+ *   换算失败或 Python 依赖缺失时返回空对象，由界面回退到「每年自动换算」说明，不影响配置页
+ */
+router.get('/birthday-preview', async (_req, res) => {
+  try {
+    const preview = await getBirthdayPreview();
+    return returnResponse(res, ErrorCode.SUCCESS, { preview } as Record<string, unknown>, 'success');
+  } catch (err) {
+    return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, { preview: {} }, (err as Error).message);
+  }
 });
 
 /**

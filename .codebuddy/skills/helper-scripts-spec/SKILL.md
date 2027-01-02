@@ -16,7 +16,7 @@ description: "helper 项目 scripts/ 目录 Shell 脚本编写规范。Use this 
 | `references/03-messaging.md` | 企微消息发送、JSON 转义、模板 | 脚本发消息 |
 | `references/04-modular.md` | 主脚本+同名子目录、cmd_xxx 路由、auto 递归、拆分阈值 | 大脚本或拆分 |
 | `references/05-tools.md` | 子工具脚本、CLI 参数、dry-run、双模式工具库 | 抽工具 |
-| `references/06-daemon.md` | 守护进程：多实例检测、PID trap、crontab 保活、日志清理、自检 | 守护进程 |
+| `references/06-daemon.md` | 守护进程：运行锁与多实例检测、PID trap、watchdog 常驻看护、日志清理、自检 | 守护进程 |
 | `references/07-info-cards.md` | `scripts/tools/` 信息卡片：`card_utils.sh` 公共库、stdout 路径契约、SVG 渲染坑 | 动 tools/ 下卡片脚本 |
 
 ## 核心规则（展开看 references）
@@ -29,10 +29,10 @@ description: "helper 项目 scripts/ 目录 Shell 脚本编写规范。Use this 
 6. **消息发送**：`send_wecom_message` + `python3` JSON 转义 + 签名 `💡 *此消息由智能提醒系统发送*`
 7. **模块化**：主脚本超 300 行或含 ≥3 独立函数组就拆分为「主脚本 + 同名子目录」；子模块不设 SCRIPT_DIR/LOG_FILE；`auto` 用 `exec "$0" <子命令>` 自递归
 8. **守护进程**：
-   - 多实例检测用 `ps -eo pid,args | grep ...`（`pgrep -f` 会匹配自身命令行，不可靠）
+   - 常驻脚本自身用 `flock` 运行锁（fd 9）保证单实例；管理脚本的多实例检测统一 `source instance_lock.sh`（`ps -eo pid,args | grep`，不用 `pgrep -f`）
    - PID trap 先自检 `[ "$(cat PID)" = "$$" ]` 再删（防止旧进程 trap 误删新实例 PID）
-   - crontab 需有 `@reboot` + `*/5 * * * *` 两条
-9. **信息卡片脚本**（`scripts/tools/` 下）：必须 `source card_utils.sh` 复用渲染；成功时 stdout 只打印 PNG 路径（勿用 log_info）；不加载通用 log_utils；SVG 禁 emoji、`date` 带 `TZ=Asia/Shanghai`
+   - 保活由 `watchdog.sh daemon` 常驻 60 秒巡检拉起，容器内无 crontab / systemd；`docker/entrypoint.sh` 是启动入口
+9. **取数脚本**（`scripts/tools/` 下）：卡片 PNG 已下线，stdout 只输出内容文本（勿用 `log_info` 混入结果）；外部数据采集通道统一 `source tools/_common.sh` 复用 `_external_data_call`；不加载通用 log_utils；`date` 带 `TZ=Asia/Shanghai`
 
 > 每条规则的原因、写法、踩过的坑都在 references 里——动手前先读对应文件。
 

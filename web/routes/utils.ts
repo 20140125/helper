@@ -13,6 +13,11 @@ export {
   resolveHttpErrorCode,
 } from '@/utils/response';
 
+// 统一异步 handler 包装与全局错误中间件（避免 async 路由的 rejection 变成未处理异常）
+export { asyncHandler, errorHandler } from '@/utils/http-error';
+export { setupTimestampLogger } from '@/utils/logger';
+export { getLocalIp } from '@/utils/network';
+
 // 从各 utils 模块重新导出，保持路由文件的引用路径不变
 export { ENV_FILE } from '@/types/env';
 export { readEnvFile, writeEnvFile, formatEnvValue } from '@/utils/env';
@@ -73,6 +78,9 @@ export {
   upsertEnvConfig,
   getDefaultAuthCode,
 } from '@/utils/env-config';
+// 生日列表浏览态预览：农历生日换算为当年公历日期与倒计时
+export { getBirthdayPreview } from '@/utils/birthday-preview';
+export type { BirthdayLunarPreview } from '@/types/config';
 // 贾维斯完整 system prompt：Web「贾维斯人设」页写库后刷新同步快照，下一次对话即时生效
 export { getAiPrompt, refreshAiPrompt } from '@/utils/ai-chat/persona-store';
 export { type TemplateData, type PlaygroundTemplateInput } from '@/types/playground';
@@ -250,6 +258,7 @@ export type {
 } from '@/types/reminder-quotes';
 export { TOOLS_IMAGES_DIR, TOOLS_IMAGES_URL_PREFIX } from '@/types/skill-map';
 export { getAmapJsConfig } from '@/utils/skill-map';
+export { getAmapKey } from '@/utils/ai-chat/tools/_amap-shared';
 
 export {
   listConversations,
@@ -320,8 +329,18 @@ export {
   upsertAiChatSkinPreset,
 } from '@/utils/ai-chat';
 
-// 数据库管理（连接池、库表浏览、SQL 执行、建表脚本初始化）
+// 贾维斯工具参数 Schema 与工具裁剪类型（BASE_TOOL_NAMES 已由上方 ai-chat barrel 导出）
 export {
+  getToolRecord,
+  listToolRecords,
+  getToolSchema,
+  refreshToolSchemas,
+} from '@/utils/ai-chat/tool-schemas';
+export type { ToolScopeResult, ToolTriggerDoc } from '@/utils/ai-chat/tool-scope';
+
+// 数据库模块统一重导出（连接池、库表浏览、SQL 执行、建表脚本初始化与各管理页读库工具）
+export {
+  // 数据库管理（连接池、库表浏览、SQL 执行、建表脚本初始化）
   getDatabaseStatus,
   getDatabaseHealth,
   getBackupStatus,
@@ -340,6 +359,34 @@ export {
   expandInitScript,
   initializeDatabase,
   streamDatabaseBackup,
+  // 前端 i18n 语言包（运行时读库与管理页读写）
+  isI18nLang,
+  readAllI18nTranslations,
+  listI18nMessages,
+  updateI18nMessage,
+  listI18nPairs,
+  updateI18nPair,
+  // 外部数据管理页（按批次检索 hp_external_batch / hp_external_item，事务内删除整批数据）
+  listExternalBatches,
+  listExternalItems,
+  deleteExternalBatch,
+  validateExternalBatchKey,
+  validateExternalSlotDate,
+  // 高德地理编码缓存独立页（hp_cache_amap_geocode）
+  listAmapGeocodeEntries,
+  writeAmapGeocodeEntry,
+  deleteAmapGeocodeEntry,
+  validateAmapGeocodeWrite,
+  // md 技能说明书（hp_ai_skill_docs 唯一真源：行读写与工具选项）
+  listAiSkillDocRows,
+  getAiSkillDocRow,
+  getAiSkillDocRevision,
+  insertAiSkillDocRow,
+  updateAiSkillDocRow,
+  deleteAiSkillDocRow,
+  setAiSkillDocEnabled,
+  updateAiSkillDocText,
+  getAiSkillDocOptions,
 } from '@/utils/database';
 export { DATABASE_BACKUP_SCRIPT_KEY } from '@/types/database';
 export type {
@@ -351,15 +398,7 @@ export type {
   DatabaseInitResult,
 } from '@/types/database';
 
-// 前端 i18n 语言包（运行时读库与管理页读写）
-export {
-  isI18nLang,
-  readAllI18nTranslations,
-  listI18nMessages,
-  updateI18nMessage,
-  listI18nPairs,
-  updateI18nPair,
-} from '@/utils/database';
+// 前端 i18n 语言包类型
 export type {
   I18nLang,
   I18nTranslation,
@@ -373,14 +412,7 @@ export type {
   I18nValueType,
 } from '@/types/i18n';
 
-// 外部数据管理页（按批次检索 hp_external_batch / hp_external_item，事务内删除整批数据）
-export {
-  listExternalBatches,
-  listExternalItems,
-  deleteExternalBatch,
-  validateExternalBatchKey,
-  validateExternalSlotDate,
-} from '@/utils/database';
+// 外部数据管理页类型
 export type {
   ExternalBatchQuery,
   ExternalBatchItem,
@@ -395,13 +427,6 @@ export type {
   ExternalBatchDeleteResponse,
 } from '@/types/external-data';
 
-// 高德地理编码缓存独立页（hp_cache_amap_geocode）
-export {
-  listAmapGeocodeEntries,
-  writeAmapGeocodeEntry,
-  deleteAmapGeocodeEntry,
-  validateAmapGeocodeWrite,
-} from '@/utils/database';
 export type { AmapGeocodeEntry, AmapGeocodeWriteBody } from '@/types/amap-geocode';
 
 export {
@@ -427,19 +452,8 @@ export {
   startAiSkillDocsAutoRefresh,
   stopAiSkillDocsAutoRefresh,
 } from '@/utils/ai-chat/skill-docs';
-export {
-  listAiSkillDocRows,
-  getAiSkillDocRow,
-  getAiSkillDocRevision,
-  insertAiSkillDocRow,
-  updateAiSkillDocRow,
-  deleteAiSkillDocRow,
-  setAiSkillDocEnabled,
-  updateAiSkillDocText,
-} from '@/utils/database';
 export { validateAiSkillDocBody } from '@/utils/ai-skill-docs';
 export { generateSkillDraft } from '@/utils/ai-chat/skill-draft';
-export { getAiSkillDocOptions } from '@/utils/database';
 // 技能库与 hp_ai_skill_docs 共用一份数据：安装 / 卸载只是启停说明书行
 export type { AiSkillDocRecord, AiSkillDocWriteBody, AiSkillDocValidation } from '@/types/ai-skill-doc';
 export type { AiSkillDocOption, AiSkillDocOptions } from '@/types/ai-skill-meta';
@@ -466,6 +480,52 @@ export type {
   AiChatAdminMessage,
   AiChatAdminRunDetail,
 } from '@/types/ai-chat-admin';
+
+// 实时消息中心（SSE 长连接 / 站内消息 / 客服坐席 / 规则反馈）
+export { addRealtimeClient, listOnlineUsers, pushToUser } from '@/utils/realtime';
+// listConversations 与贾维斯会话存储同名，按消息中心语义别名导出
+export {
+  listUserEmails,
+  listPushPreferences,
+  setPushPreference,
+  deliverMessage,
+  listUserMessages,
+  markMessagesRead,
+  unreadCount,
+  chatUnreadCount,
+  createAnnouncement,
+  listAnnouncements,
+  getOrCreateConversation,
+  listConversations as listChatConversations,
+  listChatMessages,
+  insertChatMessage,
+  markChatMessagesRead,
+  markMessagesReadByRef,
+  readTodayRulePush,
+  MUTABLE_PUSH_CHANNELS,
+  type MutablePushChannel,
+} from '@/utils/messaging';
+export {
+  getOrCreateSupportSession,
+  listPendingSupport,
+  listSeats,
+  listSeatAccounts,
+  getSeat,
+  getSeatByNo,
+  claimSupportSession,
+  notifyAssigned,
+  forwardToSeat,
+  queuePositionOf,
+  startSupportRequest,
+  pushSupportMessage,
+  announceSeatJoined,
+  endSupportSession,
+  reclaimStaleSupportSessions,
+  SYSTEM_NOTICE_SENDER,
+  seatSender,
+  type SupportSeat,
+} from '@/utils/support';
+export { isFeedbackVote, readRuleFeedback, saveRuleFeedback } from '@/utils/rule-feedback';
 
 // 侧边栏导航与页面注册表（数据库唯一真源）
 export {

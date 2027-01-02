@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { readRules, writeRules, runScript, formatDate, returnResponse, ErrorCode } from './utils';
-import { readTodayRulePush } from '@/utils/messaging';
+import { readTodayRulePush } from './utils';
+import { isFeedbackVote, readRuleFeedback, saveRuleFeedback } from './utils';
 import { Rule, CreateRuleBody, VALID_TYPES, VALID_OUTPUT_MODES } from '@/types/rule';
 
 const router = Router();
@@ -206,7 +207,83 @@ router.get('/:id/push-content', async (req, res) => {
 });
 
 /**
- * 立即测试执行指定规则
+ * 预览规则按当天状态会推送的模板与正文
+ * @route GET /rules/:id/preview
+ * @param {string} req.params.id - 规则 ID
+ * @returns {{ code: number; data: { templateId: string; content: string } }} 当天对应的模板 key 与渲染正文
+ * @description 以 RULE_PREVIEW=1 跑一次规则委托链：脚本按当天状态判断模板但不发送、不留档；
+ *              非触发日返回空 templateId / content，由前端显示「今日无需推送」
+ */
+router.get('/:id/preview', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const rules = await readRules();
+    const rule = rules.find((r) => r.id === id);
+    if (!rule) {
+      return returnResponse(res, ErrorCode.NOT_FOUND, {}, '规则不存在');
+    }
+    const result = await runScript('scripts/custom_rules.sh', ['test', id], { RULE_PREVIEW: '1' });
+    const marker = /^TEMPLATE_KEY=(\S+)$/m;
+    const stdout = result.stdout ?? '';
+    const templateId = marker.exec(stdout)?.[1] ?? '';
+    // 去掉所有模板 key 标记行，正文保持脚本输出的原始换行（委托脚本可能输出多段）
+    const content = stdout.replace(/^TEMPLATE_KEY=\S+\r?$\n?/gm, '').trim();
+    return returnResponse(res, ErrorCode.SUCCESS, { templateId, content }, 'success');
+  } catch (error) {
+    return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, (error as Error).message);
+  }
+});
+
+/**
+ * 读取规则模板内容的反馈统计
+ * @route GET /rules/:id/feedback
+ * @param {string} req.params.id - 规则 ID
+ * @returns {{ code: number; data: { useful: number; needsWork: number; myVote: string } }} 累计票数与本人当天投票
+ * @description 供规则详情抽屉展示内容效果反馈，票数按规则累计
+ */
+router.get('/:id/feedback', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const rules = await readRules();
+    if (!rules.some((r) => r.id === id)) {
+      return returnResponse(res, ErrorCode.NOT_FOUND, {}, '规则不存在');
+    }
+    const stats = await readRuleFeedback(id, req.userEmail ?? '');
+    return returnResponse(res, ErrorCode.SUCCESS, { ...stats }, 'success');
+  } catch (error) {
+    return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, (error as Error).message);
+  }
+});
+
+/**
+ * 提交规则模板内容反馈
+ * @route POST /rules/:id/feedback
+ * @param {string} req.params.id - 规则 ID
+ * @param {{ vote: string; templateKey?: string }} req.body - 反馈取值与当天模板 key
+ * @returns {{ code: number; data: { useful: number; needsWork: number; myVote: string } }} 写入后的最新统计
+ * @description 每人每天对同一规则只保留一票，重复提交覆盖；模板 key 由预览接口给出
+ */
+router.post('/:id/feedback', async (req, res) => {
+  const { id } = req.params;
+  const { vote, templateKey } = req.body as { vote?: unknown; templateKey?: unknown };
+  try {
+    if (!isFeedbackVote(vote)) {
+      return returnResponse(res, ErrorCode.BAD_REQUEST, {}, '反馈取值无效');
+    }
+    const rules = await readRules();
+    if (!rules.some((r) => r.id === id)) {
+      return returnResponse(res, ErrorCode.NOT_FOUND, {}, '规则不存在');
+    }
+    const key = typeof templateKey === 'string' ? templateKey.slice(0, 64) : '';
+    const stats = await saveRuleFeedback(id, key, vote, req.userEmail ?? '');
+    return returnResponse(res, ErrorCode.SUCCESS, { ...stats }, 'success');
+  } catch (error) {
+    return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, (error as Error).message);
+  }
+});
+
+/**
+ * 立即测试执行指定规则（预览模式，不真发消息）
  * @route POST /rules/:id/test
  * @param {string} req.params.id - 规则 ID
  * @returns {{ ok: boolean, stdout: string, stderr: string }} 脚本执行结果
@@ -219,7 +296,7 @@ router.post('/:id/test', async (req, res) => {
     if (!rule) {
       return returnResponse(res, ErrorCode.NOT_FOUND, {}, '规则不存在');
     }
-    const result = await runScript('scripts/custom_rules.sh', ['test', id]);
+    const result = await runScript('scripts/custom_rules.sh', ['test', id], { RULE_PREVIEW: '1' });
     return returnResponse(res, ErrorCode.SUCCESS, { stdout: result.stdout, stderr: result.stderr }, 'success');
   } catch (err) {
     return returnResponse(res, ErrorCode.INTERNAL_SERVER_ERROR, {}, (err as Error).message);

@@ -67,9 +67,17 @@ cmd_lunch() {
     # 从 reminder_quotes.json 获取午餐提示和营养建议
     IFS=$'\t' read -r random_tip nutrition_advice <<< "$(_get_lunch_messages)"
 
-    # 随机获取固定小贴士
-    local fixed_tips
+    # 随机获取固定小贴士；与 {greeting} 同池，重取避免同一句在消息里出现两次
+    local fixed_tips retry=0
     fixed_tips=$(get_quote_random "lunch.tips")
+    while [ -n "$fixed_tips" ] && [ "$fixed_tips" = "$random_tip" ] && [ "$retry" -lt 5 ]; do
+        fixed_tips=$(get_quote_random "lunch.tips")
+        retry=$((retry + 1))
+    done
+    if [ "$fixed_tips" = "$random_tip" ]; then
+        log_warning "午餐提示语料重取后仍重复，本次小贴士留空"
+        fixed_tips=""
+    fi
 
     MESSAGE=$(get_message "lunch" "${MESSAGE_STYLE:-default}" \
         "date_time=$(date '+%Y年%m月%d日 %H:%M')" \

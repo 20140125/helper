@@ -30,6 +30,9 @@ source "${PROJECT_DIR}/cache_db.sh"
 LOG_FILE="watchdog.log"
 source "${PROJECT_DIR}/log_utils.sh"
 
+# 多实例检测公共库（instance_pids / other_instance_pids / stop_instance_pids）
+source "${SCRIPT_DIR}/instance_lock.sh"
+
 PID_FILE="${PROJECT_DIR}/watchdog.pid"
 # 自举节流时间戳落 hp_runtime_state.watchdog_ensure_at，运行时不再落盘
 
@@ -48,7 +51,7 @@ LAUNCHER_PORT=3001
 # 返回：实例数量（0 表示未运行）
 count_instances() {
     local script_name="$1"
-    ps -eo pid,args | grep "bash.*${script_name}" | grep -v grep | wc -l | tr -d ' '
+    instance_pids "$script_name" | wc -l | tr -d ' '
 }
 
 # 判断指定端口是否有进程监听
@@ -77,8 +80,11 @@ check_daemons() {
 
     if [ "$n_reminder" -eq 0 ] || [ "$n_annual" -eq 0 ]; then
         log_warning "守护进程缺失（提醒=${n_reminder} 年度=${n_annual}），正在拉起..."
-        bash "${PROJECT_DIR}/daemon.sh" start >/dev/null 2>&1
-        log_success "守护进程拉起完成"
+        if bash "${PROJECT_DIR}/daemon.sh" start >/dev/null 2>&1; then
+            log_success "守护进程拉起完成"
+        else
+            log_warning "守护进程拉起未成功（daemon.sh 返回非 0），${CHECK_INTERVAL}s 后重试；详见 daemon 来源运行日志"
+        fi
     else
         log_debug "守护进程正常（提醒=${n_reminder} 年度=${n_annual}）"
     fi
@@ -166,13 +172,10 @@ stop_watchdog() {
 # 返回：无
 cmd_daemon() {
     local other_pids
-    other_pids=$(ps -eo pid,args | grep "bash.*watchdog.sh daemon" | grep -v grep | awk '{print $1}' | grep -v "^$$\$")
+    other_pids=$(other_instance_pids "watchdog.sh daemon")
     if [ -n "$other_pids" ]; then
         log_warning "⚠️  检测到其他常驻看护实例，正在清理: $(echo "$other_pids" | tr '\n' ' ')"
-        for p in $other_pids; do kill "$p" 2>/dev/null; done
-        sleep 2
-        for p in $other_pids; do kill -0 "$p" 2>/dev/null && kill -9 "$p" 2>/dev/null; done
-        sleep 1
+        stop_instance_pids $other_pids
     fi
 
     echo $$ > "$PID_FILE"

@@ -4,6 +4,7 @@ import type { RecallMemoryBody } from '@/types/ai-memory';
 import {
   returnResponse,
   ErrorCode,
+  asyncHandler,
   readMemory,
   clearMemory,
   removeMemoryItem,
@@ -58,7 +59,7 @@ const resolveTarget = (req: Request, res: Response): string | null => {
 };
 
 /** @route GET /users 列出已有长期记忆的用户（仅超管可用） */
-router.get('/users', async (req: Request, res: Response) => {
+router.get('/users', asyncHandler(async (req: Request, res: Response) => {
   const { email, isAdmin } = getUser(req);
   if (!email) {
     return returnResponse(res, ErrorCode.UNAUTHORIZED, {}, '未识别到用户身份');
@@ -67,18 +68,18 @@ router.get('/users', async (req: Request, res: Response) => {
     return returnResponse(res, ErrorCode.FORBIDDEN, {}, '无权查看用户列表');
   }
   return returnResponse(res, ErrorCode.SUCCESS, { users: await listMemoryUsers() }, '');
-});
+}));
 
 /** @route GET / 读取目标用户的全部长期记忆 */
-router.get('/', async (req: Request, res: Response) => {
+router.get('/', asyncHandler(async (req: Request, res: Response) => {
   const target = resolveTarget(req, res);
   if (!target) return;
   const memory = await readMemory(target);
   return returnResponse(res, ErrorCode.SUCCESS, { memory } as Record<string, unknown>, '');
-});
+}));
 
 /** @route DELETE /:id 删除单条记忆（不改变 AI 自动沉淀的其它条目） */
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', asyncHandler(async (req: Request, res: Response) => {
   const target = resolveTarget(req, res);
   if (!target) return;
   const ok = await removeMemoryItem(target, req.params.id);
@@ -86,18 +87,18 @@ router.delete('/:id', async (req: Request, res: Response) => {
     return returnResponse(res, ErrorCode.NOT_FOUND, {}, '记忆不存在');
   }
   return returnResponse(res, ErrorCode.SUCCESS, {}, '已删除');
-});
+}));
 
 /** @route DELETE / 清空目标用户的全部记忆 */
-router.delete('/', async (req: Request, res: Response) => {
+router.delete('/', asyncHandler(async (req: Request, res: Response) => {
   const target = resolveTarget(req, res);
   if (!target) return;
   await clearMemory(target);
   return returnResponse(res, ErrorCode.SUCCESS, {}, '已清空');
-});
+}));
 
 /** @route POST /recall 预演本轮提问会召回哪些记忆（只读，不递增命中次数） */
-router.post('/recall', async (req: Request, res: Response) => {
+router.post('/recall', asyncHandler(async (req: Request, res: Response) => {
   const target = resolveTarget(req, res);
   if (!target) return;
   const { query, limit } = (req.body ?? {}) as RecallMemoryBody;
@@ -107,10 +108,10 @@ router.post('/recall', async (req: Request, res: Response) => {
   const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 20);
   const hits = await previewMemoryRecall(target, query, safeLimit);
   return returnResponse(res, ErrorCode.SUCCESS, { hits } as Record<string, unknown>, '');
-});
+}));
 
 /** @route GET /hits 读取某条记忆逐轮的召回命中明细（只读，不递增命中次数） */
-router.get('/hits', async (req: Request, res: Response) => {
+router.get('/hits', asyncHandler(async (req: Request, res: Response) => {
   const target = resolveTarget(req, res);
   if (!target) return;
   const memoryId = typeof req.query.memory_id === 'string' ? req.query.memory_id.trim() : '';
@@ -120,6 +121,6 @@ router.get('/hits', async (req: Request, res: Response) => {
   const safeLimit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
   const hits = await listMemoryHits(target, memoryId, safeLimit);
   return returnResponse(res, ErrorCode.SUCCESS, { hits } as Record<string, unknown>, '');
-});
+}));
 
 export default router;

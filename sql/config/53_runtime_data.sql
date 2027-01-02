@@ -443,5 +443,17 @@ INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`
 VALUES ('BACKUP_RETENTION_DAYS', '7', '定时任务', 'MySQL 全库服务器落盘备份保留天数（1-365，默认 7）', 0, 94)
   ON DUPLICATE KEY UPDATE `env_value` = IF(`env_value` = '' OR `env_value` IS NULL, VALUES(`env_value`), `env_value`);
 
--- 卡片 PNG 出图 / 企微图片推送下线后的遗留配置：已无任何消费者，存量库直接清理
-DELETE FROM `hp_env_config` WHERE `env_key` IN ('SKILL_CARD_SEND_ON_WECHAT', 'CARD_WATERMARK');
+-- 已下线配置项：已无消费者，存量库直接清理
+-- MESSAGE_MODULES（启用模块）/ QUIET_HOURS（免打扰时段）：前者要手填内部 key 且 weather 项无效，
+-- 后者命中时静默跳过推送、状态不可见；参考块改为固定四模块，推送不再做全局静默
+DELETE FROM `hp_env_config` WHERE `env_key` IN (
+  'SKILL_CARD_SEND_ON_WECHAT', 'CARD_WATERMARK', 'MESSAGE_MODULES', 'QUIET_HOURS'
+);
+
+-- ── 消息内容配置（品牌落款 / 骨架语言）──
+INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
+VALUES ('BRAND_FOOTER', '💡 *此消息由智能提醒系统发送*', '消息内容配置', '消息统一落款文案，支持企微 Markdown', 0, 95)
+  ON DUPLICATE KEY UPDATE `env_value` = IF(`env_value` = '' OR `env_value` IS NULL, VALUES(`env_value`), `env_value`);
+INSERT INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
+VALUES ('MESSAGE_LANG', 'zh', '消息内容配置', '骨架通用文案语言（zh / en），业务正文仍按模板', 0, 96)
+  ON DUPLICATE KEY UPDATE `env_value` = IF(`env_value` = '' OR `env_value` IS NULL, VALUES(`env_value`), `env_value`);

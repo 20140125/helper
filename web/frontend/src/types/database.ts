@@ -180,6 +180,8 @@ export interface DatabaseBackupStatus {
   retentionDays: number;
   directory: string;
   files: DatabaseBackupFileInfo[];
+  /** 后端按审计窗口推导：近期是否已有成功全库备份，用于初始化前置校验 */
+  hasRecentBackup: boolean;
 }
 
 /** 备份完整性校验结果 */

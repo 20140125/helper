@@ -46,6 +46,9 @@ LOG_FILE="annual_scheduler.log"
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"
 
+# 多实例检测公共库（other_instance_pids / stop_instance_pids）
+source "${SCRIPT_DIR}/instance_lock.sh"
+
 # 引入调度配置（日期 / 时间 / 开关 / 节拍统一从 .env 读，支持热更新）
 source "${PROJECT_DIR}/schedule_config.sh"
 
@@ -62,31 +65,50 @@ sched_backup_time() {
     fi
 }
 
+# -----------------------------------------
+# 把备份脚本的 stderr 逐行写入 hp_run_logs，让失败原因在运行日志页可见
+# 参数: $1 - 临时错误文件路径
+# 返回: 0
+# 说明: 只做暂存，文件由调用方 / EXIT trap 删除，不落日志文件
+# -----------------------------------------
+flush_backup_stderr() {
+    local err_file="${1:-}" line
+    [ -n "${err_file}" ] && [ -s "${err_file}" ] || return 0
+    while IFS= read -r line || [ -n "${line}" ]; do
+        [ -n "${line}" ] && log_error "backup_mysql: ${line}"
+    done < "${err_file}"
+}
+
+# -----------------------------------------
+# 把年度更新脚本的 stderr 逐行写入 hp_run_logs，让失败原因在运行日志页可见
+# 参数: $1 - 临时错误文件路径
+# 返回: 0
+# 说明: 只做暂存，文件由 EXIT trap 删除，不落日志文件
+# -----------------------------------------
+flush_annual_stderr() {
+    local err_file="${1:-}" line
+    [ -n "${err_file}" ] && [ -s "${err_file}" ] || return 0
+    while IFS= read -r line || [ -n "${line}" ]; do
+        [ -n "${line}" ] && log_error "annual_update: ${line}"
+    done < "${err_file}"
+}
+
 # 防止多实例运行
 # 防止多实例运行（使用 ps -eo pid,args 检测所有同名进程，排除自身与 grep 本身）
 ANNUAL_PID_FILE="${PROJECT_DIR}/annual_scheduler.pid"
 
-other_pids=$(ps -eo pid,args | grep "bash.*annual_scheduler.sh" | grep -v grep | awk '{print $1}' | grep -v "^$$\$")
+other_pids=$(other_instance_pids "annual_scheduler.sh")
 if [ -n "$other_pids" ]; then
     other_count=$(echo "$other_pids" | wc -l)
     log_warning "⚠️  检测到 ${other_count} 个其他年度调度器实例，正在清理后启动..."
-    for old_pid in $other_pids; do
-        kill "$old_pid" 2>/dev/null
-    done
-    sleep 2
-    for old_pid in $other_pids; do
-        if kill -0 "$old_pid" 2>/dev/null; then
-            kill -9 "$old_pid" 2>/dev/null
-        fi
-    done
-    # 等待旧进程的 EXIT trap 完全执行完毕，避免新 PID 文件被误删
-    sleep 1
+    stop_instance_pids $other_pids
+    # stop_instance_pids 末尾会等待旧进程的 EXIT trap 完全执行完毕，避免新 PID 文件被误删
 fi
 
 echo $$ > "$ANNUAL_PID_FILE"
 
 # 进程退出时清理 PID 文件（仅当文件中记录的 PID 是自身时才删除，避免新实例的 PID 文件被旧实例的 trap 误删）
-trap '[ -f "$ANNUAL_PID_FILE" ] && [ "$(cat "$ANNUAL_PID_FILE" 2>/dev/null)" = "$$" ] && rm -f "$ANNUAL_PID_FILE"' EXIT INT TERM
+trap '[ -f "$ANNUAL_PID_FILE" ] && [ "$(cat "$ANNUAL_PID_FILE" 2>/dev/null)" = "$$" ] && rm -f "$ANNUAL_PID_FILE"; [ -n "${BACKUP_ERR:-}" ] && rm -f "$BACKUP_ERR"; [ -n "${ANNUAL_ERR:-}" ] && rm -f "$ANNUAL_ERR"' EXIT INT TERM
 
 log_info "======================================"
 log_info "🚀 年度自动更新调度器启动"
@@ -104,6 +126,12 @@ log_info "======================================"
 # 记录上次执行全库备份的日期，避免同一天重复执行
 last_backup_date=""
 
+# 备份脚本 stderr 的临时暂存文件（全局，供 EXIT trap 清理）
+BACKUP_ERR=""
+
+# 年度更新脚本 stderr 的临时暂存文件（全局，每轮循环开头清空，供 EXIT trap 清理）
+ANNUAL_ERR="$(mktemp "${TMPDIR:-/tmp}/annual_update_stderr.XXXXXX")" || ANNUAL_ERR=""
+
 # 记录上次年度数据检查的时间戳（秒），用于窗口内的检查/重试节流
 last_annual_check_epoch=0
 
@@ -111,6 +139,9 @@ last_annual_check_epoch=0
 annual_done_year=""
 
 while true; do
+    # 清空上一轮年度更新的错误明细，避免重复入库
+    : > "${ANNUAL_ERR:-/dev/null}"
+
     # 热更新：每轮重读 .env，改完调度配置无需重启调度器
     sched_reload
 
@@ -154,11 +185,16 @@ while true; do
                     annual_done_year="${target_year}"
                     log_info "📅 ${target_year} 年数据已更新，无需执行"
                 elif ANNUAL_TRIGGER_SOURCE=system ANNUAL_TRIGGERED_BY=annual_scheduler \
-                    "${PROJECT_DIR}/annual_update.sh" "${target_year}" sync > /dev/null 2>&1; then
+                    "${PROJECT_DIR}/annual_update.sh" "${target_year}" sync > /dev/null 2> "${ANNUAL_ERR:-/dev/null}"; then
                     annual_done_year="${target_year}"
                     log_success "年度更新执行完成（${target_year}），替换完成不再执行"
                 else
                     log_warning "年度更新（${target_year}）未成功，${interval_minutes} 分钟后重试"
+                    if [ -n "${ANNUAL_ERR}" ] && [ -s "${ANNUAL_ERR}" ]; then
+                        flush_annual_stderr "${ANNUAL_ERR}"
+                    else
+                        log_error "年度更新脚本未输出错误详情，请查看运行日志页 annual_update 来源（hp_run_logs）"
+                    fi
                 fi
             fi
         fi
@@ -167,11 +203,21 @@ while true; do
     # 每日 MySQL 全库备份（由 hp_env_config.SCHED_BACKUP_TIME 控制，留空即不执行）
     if sched_due SCHED_BACKUP_TIME '' && [ "$last_backup_date" != "$current_date_full" ]; then
         log_info "💾 触发 MySQL 全库备份！"
-        if "${PROJECT_DIR}/backup_mysql.sh" > /dev/null 2>&1; then
+        # backup_mysql.sh 无执行位，直接调用会以 126 退出且不产生任何日志，故显式用 bash；
+        # stderr 暂存后入库，避免失败原因只落在被丢弃的输出里
+        BACKUP_ERR="$(mktemp "${TMPDIR:-/tmp}/annual_backup_stderr.XXXXXX")" || BACKUP_ERR=""
+        if bash "${PROJECT_DIR}/backup_mysql.sh" > /dev/null 2> "${BACKUP_ERR:-/dev/null}"; then
             log_success "MySQL 全库备份执行完成"
         else
-            log_warning "MySQL 全库备份执行失败，详见运行日志页 backup_mysql 来源（hp_run_logs）"
+            log_warning "MySQL 全库备份执行失败，错误明细已写入运行日志（本来源）"
+            if [ -n "${BACKUP_ERR}" ] && [ -s "${BACKUP_ERR}" ]; then
+                flush_backup_stderr "${BACKUP_ERR}"
+            else
+                log_error "备份脚本未输出错误详情，请查看运行日志页 backup_mysql 来源（hp_run_logs）"
+            fi
         fi
+        [ -n "${BACKUP_ERR}" ] && rm -f "${BACKUP_ERR}"
+        BACKUP_ERR=""
         last_backup_date="$current_date_full"
         sleep 120
     fi

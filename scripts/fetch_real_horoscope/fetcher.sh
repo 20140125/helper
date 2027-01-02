@@ -24,11 +24,8 @@ HOROSCOPE_ZODIACS=(
     "天秤座" "天蝎座" "射手座" "摩羯座" "水瓶座" "双鱼座"
 )
 
-# store.sh 自带 set -euo pipefail：放进子 shell 调用，避免改变主脚本运行环境
-_external_data_call() {
-    local fn="$1"; shift
-    ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )
-}
+# 外部数据采集通道由 tools/_common.sh 统一提供（子 shell 隔离 store.sh 的 shell 选项）
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../tools/_common.sh"
 
 # 轻量 JSON 字段提取（自包含，不再依赖 api_archive.sh）
 json_get_string() {

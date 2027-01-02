@@ -116,7 +116,7 @@ start_web() {
   fi
 
   log_info "启动 Web 服务..."
-  cd "$WEB_DIR" || exit 1
+  cd "$WEB_DIR" || { log_error "Web 服务目录不可用: ${WEB_DIR}"; return 1; }
   nohup npx ts-node server.ts > /dev/null 2>&1 &
   local nohup_pid=$!
   # 等待端口 9527 监听成功，最多等 60 秒

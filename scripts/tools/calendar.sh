@@ -32,14 +32,13 @@ LOG_FILE="tools.log"
 source "${PROJECT_DIR}/log_utils.sh"
 source "${SCRIPT_DIR}/card_utils.sh"
 
-OUTPUT_FILE="${CARD_OUTPUT_DIR}/calendar_card.png"
 SVG_FILE="/tmp/calendar_card.svg"
 
 # ========== 加载子模块 ==========
 # 顺序说明：
 #   data.sh     无模块内依赖
 #   holidays.sh 无模块内依赖（calc_days_until 在同文件内定义在前）
-#   render.sh   依赖 card_utils.sh 的 render_card、主脚本的 SVG_FILE/OUTPUT_FILE
+#   render.sh   依赖 card_utils.sh 的 render_card、主脚本的 SVG_FILE
 source "${SCRIPT_DIR}/calendar/data.sh"
 source "${SCRIPT_DIR}/calendar/holidays.sh"
 source "${SCRIPT_DIR}/calendar/render.sh"
@@ -85,12 +84,8 @@ main() {
         fi
     fi
 
-    # 5. 生成卡片
+    # 5. 生成卡片（render_card 统一输出内容文本后退出）
     generate_card "$lunar_cn" "$solar_term" "$workday_info" "$holidays"
-
-    log_success "卡片生成完成: $OUTPUT_FILE"
-    log_info "======================================"
-    echo "$OUTPUT_FILE"
 }
 
 main "$@"

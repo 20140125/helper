@@ -159,6 +159,8 @@ export interface UiMessage {
   tool_calls: UiToolCall[];
   /** 是否流式生成中 */
   streaming: boolean;
+  /** 本轮流式错误文案（仅本地状态；刷新后由未完成态兜底展示重试入口） */
+  error?: string;
   /** 创建时间戳 */
   created_at: number;
   /** 本轮会话累计的 token 用量（仅 assistant，多次迭代会累加） */

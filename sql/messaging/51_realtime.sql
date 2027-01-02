@@ -3,7 +3,8 @@
 -- ============================================================
 -- 全部为运行时数据表：CREATE TABLE IF NOT EXISTS，且不在 01 号脚本登记 DROP，
 -- 避免全库重建时丢消息、聊天记录与用户免打扰偏好。
--- 权限 / 接口 / 导航 / 语言包用 INSERT IGNORE 幂等补充（本脚本在 03/07/35/41/50 号之后执行）。
+-- 语言包用 INSERT IGNORE 幂等补充；权限码 / 接口映射与角色绑定 / 导航项已归位到 03/07/41 号种子，
+-- 本脚本在 03/07/35/41/50 号之后执行，只做角色与描述的存量库校正。
 
 -- 全局开关：规则 / 企微推送是否走长链接实时分发（系统公告为管理员主动发布，不受此开关影响）
 INSERT IGNORE INTO `hp_env_config` (`env_key`, `env_value`, `group_name`, `description`, `is_secret`, `sort_order`)
@@ -108,34 +109,13 @@ INSERT IGNORE INTO `hp_roles` (`role_key`, `name`, `description`, `builtin`, `cr
 UPDATE `hp_roles` SET `description` = '仅可接入并回复消息中心的人工客服会话，不承担系统管理'
 WHERE `role_key` = 'support_agent';
 
--- ── 权限码 ──────────────────────────────────────────────────
-INSERT IGNORE INTO `hp_permissions` (`enum_key`, `code`, `group_id`, `group_name`, `label`, `description`, `type`, `route`) VALUES
-  ('MESSAGES_VIEW', 'messages:view', 'messages', '消息中心', '查看消息中心', '查看系统公告、规则提醒与用户沟通', 'view', '/messages'),
-  ('MESSAGES_EDIT', 'messages:edit', 'messages', '消息中心', '发布公告与发送消息', '发布系统公告、发送聊天消息、调整推送开关', 'edit', NULL),
-  ('MESSAGES_SUPPORT', 'messages:support', 'messages', '消息中心', '人工坐席', '接入并回复消息中心的人工客服会话，仅聊天相关能力', 'edit', NULL);
+-- ── 权限 / 接口 / 导航配置真源（helper_database.sql 中均先于本脚本 SOURCE）──
+-- 权限码：sql/rbac/03_permissions.sql；接口映射与角色绑定：sql/rbac/07_api_permissions.sql；
+-- 导航项：sql/navigation/41_navigation.sql。此处只保留存量库的描述校正与消息中心专属逻辑。
 
+-- 已运行库里 messages:support 的旧描述含「转人工」，INSERT IGNORE 不会覆盖，必须显式校正
 UPDATE `hp_permissions` SET `description` = '接入并回复消息中心的人工客服会话，仅聊天相关能力'
 WHERE `code` = 'messages:support';
-
-INSERT IGNORE INTO `hp_role_permissions` (`role_id`, `permission_id`)
-SELECT r.`id`, p.`id` FROM `hp_roles` r CROSS JOIN `hp_permissions` p
-WHERE p.`code` = 'messages:view';
-INSERT IGNORE INTO `hp_role_permissions` (`role_id`, `permission_id`)
-SELECT r.`id`, p.`id` FROM `hp_roles` r CROSS JOIN `hp_permissions` p
-WHERE p.`code` = 'messages:edit' AND r.`role_key` = 'super_admin';
--- 内置客服角色只拿两个权限：messages:view（进消息中心 / 长连接）与 messages:support（坐席聊天能力）；
--- 不给 messages:edit（公告 / 全局开关），也不给任何系统管理权限；super_admin 按系统设定仍拥有全权限
-INSERT IGNORE INTO `hp_role_permissions` (`role_id`, `permission_id`)
-SELECT r.`id`, p.`id` FROM `hp_roles` r CROSS JOIN `hp_permissions` p
-WHERE p.`code` = 'messages:support' AND r.`role_key` IN ('super_admin', 'support_agent');
-
--- 写操作放行到 messages:view（所有登录用户都能聊天）；公告 / 总开关在路由内校验 messages:edit，
--- 客服坐席接口（overview 的待接入列表、history / take / reply / close）在路由内单独校验 messages:support
-INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES
-  ('/api/messages', 'messages:view', 'messages:view', NULL, 1);
-
-INSERT IGNORE INTO `hp_nav_items` (`route_name`, `path`, `label_key`, `label_zh`, `icon`, `group_key`, `in_menu`, `sort_order`, `permission_code`, `super_admin_only`, `description`, `covered_by_tools`, `enabled`) VALUES
-  ('messages', '/messages', 'menu.messages', '消息中心', 'chat', 'features', 1, 158, 'messages:view', 0, '系统公告实时推送、自定义规则提醒入库与按用户免打扰、用户之间沟通', '[]', 1);
 
 -- ── 语言包（zh / en 成对）──────────────────────────────────
 INSERT IGNORE INTO `hp_i18n_messages` (`lang`, `key_path`, `namespace`, `path_json`, `value`, `value_type`, `sort_order`) VALUES

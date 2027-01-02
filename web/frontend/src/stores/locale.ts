@@ -98,11 +98,6 @@ export class LocaleStore {
   /** 当前语言文案对象 */
   t = computed<Locale>(() => this.dbLocales.value[this.lang.value] ?? EMPTY_LOCALE);
 
-  /** 当前语言下的表单默认 labelWidth
-   * @description 中文 200px，英文宽度翻倍所以需要 300px，供 AutoForm / 业务表单组件统一读取
-   */
-  formLabelWidth = computed<string>(() => (this.lang.value === 'en' ? '300px' : '200px'));
-
   /**
    * 从数据库加载全部语言包
    * @returns {Promise<void>} 无返回值

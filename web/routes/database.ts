@@ -34,6 +34,7 @@ import {
   type InitDatabaseBody,
   type DatabaseVerifyBody,
   type DatabaseAuditAction,
+  type DatabaseBackupStatus,
 } from '@/types/database';
 
 const router = Router();
@@ -178,7 +179,11 @@ router.get('/audits', async (req: Request, res: Response) => {
 /** @route GET /backup-status - 定时备份配置与落盘备份清单 */
 router.get('/backup-status', async (_req: Request, res: Response) => {
   try {
-    const status = await getBackupStatus();
+    // 抽屉打开时即可判断窗口内是否已有成功备份，不必要求本会话重新下载一次
+    const status: DatabaseBackupStatus = {
+      ...await getBackupStatus(),
+      hasRecentBackup: await hasRecentSuccessfulBackup(DATABASE_INIT_BACKUP_WINDOW_MINUTES),
+    };
     return returnResponse(res, ErrorCode.SUCCESS, { status } as Record<string, unknown>, '');
   } catch (err) {
     return handleError(res, err);

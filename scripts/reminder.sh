@@ -67,9 +67,9 @@ LOG_FILE="reminder.log"
 # shellcheck disable=SC1091
 source "${SCRIPT_DIR}/log_utils.sh" 2>/dev/null || {
     # log_utils.sh 不可用时提供最小降级实现，保证脚本自身不挂
-    log_info()  { echo "[INFO] $*" >&2; }
-    log_warn()  { echo "[WARN] $*" >&2; }
-    log_error() { echo "[ERROR] $*" >&2; }
+    log_info()    { echo "[INFO] $*" >&2; }
+    log_warning() { echo "[WARN] $*" >&2; }
+    log_error()   { echo "[ERROR] $*" >&2; }
 }
 
 # ======================================

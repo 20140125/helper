@@ -157,6 +157,8 @@ export const renderTemplate = (
     const regex = new RegExp(`\\{${key}\\}`, 'g');
     rendered = rendered.replace(regex, String(value));
   }
+  // 可选占位符为空时折叠多余空行，避免消息里留出空白块（脚本侧 renderer.sh 同口径）
+  rendered = rendered.replace(/\n{3,}/g, '\n\n');
   const unresolved = rendered.match(/\{[^}]+\}/g) ?? [];
   return { rendered, unresolved };
 };

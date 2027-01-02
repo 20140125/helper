@@ -160,11 +160,8 @@ console.log('__H__' + h);
 
 EXTERNAL_SOURCE="oil_price"
 
-# store.sh 自带 set -euo pipefail：放进子 shell 调用，避免影响卡片脚本的 shell 选项
-_external_data_call() {
-    local fn="$1"; shift
-    ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )
-}
+# 外部数据采集通道由 tools/_common.sh 统一提供（子 shell 隔离 store.sh 的 shell 选项）
+source "${SCRIPT_DIR}/_common.sh"
 
 # collect 模式：抓油价 → 结构化写入 hp_external_*（不更新 hp_runtime_state、不渲染卡片）
 collect_to_db() {

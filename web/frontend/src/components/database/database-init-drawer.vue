@@ -5,13 +5,15 @@
     :header="t.database.initHeader"
     :mode="FormMode.Create"
     :is-mobile="isMobile"
-    :loading="loading"
+    :loading="loading || backupChecking"
     :confirm-text="t.database.initConfirmBtn"
     @confirm="emit('confirm')"
     @close="emit('close')"
   >
     <t-alert theme="error" :message="t.database.initWarning" />
-    <t-alert v-if="!backupReady" theme="warning" :message="t.database.initBackupRequired" />
+    <t-alert v-if="backupChecking" theme="info" :message="t.common.loading" />
+    <t-alert v-else-if="backupError" theme="error" :message="t.common.operationFailedRetry" />
+    <t-alert v-else-if="!backupReady" theme="warning" :message="t.database.initBackupRequired" />
     <t-alert v-else theme="success" :message="t.database.initBackupReady" />
     <p class="db-init-help">{{ impact }}</p>
     <p class="db-init-help">{{ t.database.initConfirmHelp(databaseName) }}</p>
@@ -35,8 +37,12 @@ defineProps<{
   databaseName: string;
   /** 初始化影响面摘要（表数、行数、体积） */
   impact: string;
-  /** 本会话是否已成功下载全库备份 */
+  /** 后端推导的近期成功备份状态 */
   backupReady: boolean;
+  /** 备份状态查询中标记 */
+  backupChecking: boolean;
+  /** 备份状态查询失败标记 */
+  backupError: boolean;
   /** 是否为移动端 */
   isMobile: boolean;
   /** 初始化提交中标记 */

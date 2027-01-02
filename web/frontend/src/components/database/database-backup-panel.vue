@@ -21,28 +21,29 @@
       {{ t.database.backupNoFiles }}
     </div>
     <div v-else class="db-backup-list">
-      <div v-for="file in status.files" :key="file.name" class="db-backup-item">
-        <span class="db-backup-name" :title="file.name">{{ file.name }}</span>
-        <span class="db-backup-meta-text">{{ formatSize(file.size) }} · {{ file.createdAt }}</span>
-        <t-button
-          size="small"
-          variant="outline"
-          :loading="verifyingName === file.name"
-          @click="emit('verify', file.name)"
-        >
-          {{ t.database.backupVerifyBtn }}
-        </t-button>
+      <div v-for="file in status.files" :key="file.name" class="db-backup-group">
+        <div class="db-backup-item">
+          <span class="db-backup-name" :title="file.name">{{ file.name }}</span>
+          <span class="db-backup-meta-text">{{ formatSize(file.size) }} · {{ file.createdAt }}</span>
+          <t-button
+            size="small"
+            variant="outline"
+            :loading="verifyingName === file.name"
+            @click="emit('verify', file.name)"
+          >
+            {{ t.database.backupVerifyBtn }}
+          </t-button>
+        </div>
+        <t-alert
+          v-if="verifyResult && verifyResult.name === file.name"
+          class="db-backup-result"
+          :theme="verifyResult.valid ? 'success' : 'error'"
+          :message="verifyResult.valid
+            ? t.database.backupVerifyOk(verifyResult.name, formatSize(verifyResult.bytes), verifyResult.sha256)
+            : t.database.backupVerifyFail(verifyResult.name, verifyResult.message)"
+        />
       </div>
     </div>
-
-    <t-alert
-      v-if="verifyResult"
-      class="db-backup-result"
-      :theme="verifyResult.valid ? 'success' : 'error'"
-      :message="verifyResult.valid
-        ? t.database.backupVerifyOk(verifyResult.name, formatSize(verifyResult.bytes), verifyResult.sha256)
-        : t.database.backupVerifyFail(verifyResult.name, verifyResult.message)"
-    />
 
     <div class="db-sub-title">{{ t.database.restoreTitle }}</div>
     <p class="db-hint">{{ t.database.restoreHint }}</p>

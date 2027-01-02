@@ -1,29 +1,25 @@
 <template>
+  <!-- label / 宽度 / 必填星号由 auto-form 统一渲染，本组件只输出控件与定位提示 -->
   <div class="city-area-search">
-    <span class="city-area-search__label">
-      <span class="city-area-search__required">*</span>{{ t.config.citySearchLabel }}
-    </span>
-    <div class="city-area-search__control">
-      <t-select
-        :value="value"
-        size="large"
-        filterable
-        :loading="loading"
-        :options="displayOptions"
-        :placeholder="t.config.citySearchPlaceholder"
-        :empty="t.config.citySearchEmpty"
-        :loading-text="t.config.citySearchLoading"
-        :disabled="disabled"
-        :popup-props="{
-          zIndex: 9527,
-          overlayClassName: 'city-area-search__popup',
-          overlayInnerStyle,
-        }"
-        @search="(word: string) => handleSearch(word)"
-        @change="(val: string) => handleSelect(val)"
-      />
-      <span class="city-area-search__hint">{{ path ? `${t.config.citySearchCurrent}${path}` : t.config.citySearchTip }}</span>
-    </div>
+    <t-select
+      :value="value"
+      size="large"
+      filterable
+      :loading="loading"
+      :options="displayOptions"
+      :placeholder="t.config.citySearchPlaceholder"
+      :empty="t.config.citySearchEmpty"
+      :loading-text="t.config.citySearchLoading"
+      :disabled="disabled"
+      :popup-props="{
+        zIndex: 9527,
+        overlayClassName: 'city-area-search__popup',
+        overlayInnerStyle,
+      }"
+      @search="(word: string) => handleSearch(word)"
+      @change="(val: string) => handleSelect(val)"
+    />
+    <span class="city-area-search__hint">{{ path ? `${t.config.citySearchCurrent}${path}` : t.config.citySearchTip }}</span>
   </div>
 </template>
 

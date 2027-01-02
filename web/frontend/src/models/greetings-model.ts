@@ -234,8 +234,6 @@ export const useGreetingsModel = () => {
   onBeforeUnmount(() => model.beforeUnmount());
 
   return {
-
-    formLabelWidth: computed(() => model.localeStore.formLabelWidth),
     ...model,
     // 权限
   };

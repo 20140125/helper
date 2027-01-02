@@ -7,7 +7,7 @@
 # 功能说明：
 #   遍历生日列表，检查今天是否有人生日
 #   - 调用 parser 解析公历/农历生日
-#   - 调用 sender 发送祝福或倒计时提醒
+#   - 调用 sender 发送生日当天祝福
 #
 # 所属：birthday_reminder 子模块
 #
@@ -20,16 +20,17 @@
 # ======================================
 
 # 检查今天是否有人生日
-# 功能：遍历配置列表，检查今天生日和提前提醒日期
+# 功能：遍历配置列表收集当天寿星，本次执行最多推送一条生日祝福
+# 说明：多位寿星合并进同一条祝福语；提前 N 天的倒计时推送已下线
 check_today_birthday() {
     local today
     today=$(date '+%m-%d')
-    # 规则委托时由 runner.sh 指定本次只发的模板；手动触发为空，保持按当天状态判断
+    # 规则委托时由 runner.sh 指定本次只发的模板；手动触发为空
     local only_template="${RULE_TEMPLATE_ID:-}"
 
-    log_info "🔍 检查生日提醒（今天：$today，提前提醒：${ADVANCE_DAYS} 天）"
+    log_info "🔍 检查生日提醒（今天：$today，仅当天生日推送）"
 
-    local birthday_found=false
+    local birthday_names=() birthday_str_first=""
 
     for entry in "${BIRTHDAY_LIST[@]}"; do
         local name birthday_str userid
@@ -53,25 +54,28 @@ check_today_birthday() {
             log_info "  📅 ${name}: ${birthday_str}（还有 ${days_remaining} 天）"
         fi
 
-        # 检查是否是今天生日
-        if [ "$birth_md" = "$today" ] && [ "$SEND_ON_BIRTHDAY" = "true" ] \
-            && { [ -z "$only_template" ] || [ "$only_template" = "birthday" ]; }; then
-            send_birthday_greeting "$name" "$userid" "$birthday_str"
-            birthday_found=true
-        fi
-
-        # 检查是否在提前提醒范围内（精确天数匹配）
-        if [ "$days_remaining" -gt 0 ] 2>/dev/null && [ "$days_remaining" -le "$ADVANCE_DAYS" ] 2>/dev/null && [ "$ADVANCE_DAYS" -gt 0 ]; then
-            # 只在恰好等于 ADVANCE_DAYS 时提醒，避免每天重复发送
-            if [ "$days_remaining" = "$ADVANCE_DAYS" ] \
-                && { [ -z "$only_template" ] || [ "$only_template" = "birthday_countdown" ]; }; then
-                send_advance_reminder "$name" "$userid" "$birthday_display" "$days_remaining"
-                birthday_found=true
-            fi
+        # 只在生日当天收集；提前 N 天不再推送
+        if [ "$birth_md" = "$today" ] \
+            && { [ -z "$only_template" ] || [ "$only_template" = "birthday" ] || [ "$only_template" = "birthday_all" ]; }; then
+            birthday_names+=("$name")
+            [ -z "$birthday_str_first" ] && birthday_str_first="$birthday_str"
         fi
     done
 
-    if [ "$birthday_found" = false ]; then
-        log_info "ℹ️  今天没有需要发送的生日提醒"
+    if [ "${#birthday_names[@]}" -eq 0 ]; then
+        log_info "ℹ️  今天没有生日祝福需要发送"
+        return 0
     fi
+
+    local joined="${birthday_names[0]}"
+    for name in "${birthday_names[@]:1}"; do
+        joined="${joined}、${name}"
+    done
+    # 只有一位寿星时才保留农历生日附注，多人合并避免附注归属不清
+    local wish_birthday_str=""
+    if [ "${#birthday_names[@]}" -eq 1 ]; then
+        wish_birthday_str="$birthday_str_first"
+    fi
+    log_info "🎂 本次只推送一条生日祝福，合并 ${#birthday_names[@]} 位寿星：${joined}"
+    send_birthday_greeting "$joined" "" "$wish_birthday_str"
 }

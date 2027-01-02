@@ -805,7 +805,7 @@ import AutoUpload from './auto-upload.vue';
 import AutoMapPicker from './auto-map-picker.vue';
 import MarkdownEditor from '@/components/common/markdown-editor.vue';
 import { useLocaleStore } from '@/stores/locale';
-import { resolveI18nString, deepResolveI18n } from '@/utils/field-enhancer';
+import { resolveI18nString, deepResolveI18n, computeAutoFormLabelWidth } from '@/utils/field-enhancer';
 import type { AutoFormField, AutoFormFieldType, AutoFormGroupChild, AutoFormOption, AutoFormRule, AutoFormTreeNode, AutoFormUploadFile } from '@/types/auto-form';
 import { useViewportStore } from '@/stores/viewport';
 
@@ -836,7 +836,7 @@ const props = withDefaults(defineProps<{
   size?: 'small' | 'medium' | 'large';
   /** 是否禁用整个表单 */
   disabled?: boolean;
-  /** 表单标签宽度，默认内容自适应（label 与控件间距由 CSS gap 统一控制），移动端自动切换为 'auto' */
+  /** 表单标签宽度，默认按当前字段 label 内容估算（中英文按字宽区分，随语言切换）；可用本 prop 覆盖，移动端自动切换为 'auto' */
   labelWidth?: string;
   /** 表单标签对齐方式，默认 'left'（移动端自动切换为 'top'） */
   labelAlign?: 'left' | 'right' | 'top';
@@ -901,8 +901,13 @@ const labelAlign = computed(() => {
   if (isMobile.value) return 'top';
   return props.labelAlign ?? 'left';
 });
-/** 标签宽度：统一固定值（不区分中英文），保证各字段控件左边缘对齐；移动端 label 置顶，回退 auto */
-const labelWidth = computed(() => (isMobile.value ? 'auto' : props.labelWidth ?? '200px'));
+/** 标签宽度：整表唯一值，按当前表单最长 label 估算（中英文按字宽区分，随语言切换），props 可覆盖；
+ * 同时注入 t-form 的 label-width 与根元素 CSS 变量，所有字段共用同一宽度以保证控件左边缘对齐，
+ * 不要改成逐字段计算；移动端 label 置顶（auto） */
+const labelWidth = computed(() => {
+  if (isMobile.value) return 'auto';
+  return props.labelWidth ?? computeAutoFormLabelWidth(visibleFields.value.map((field) => field.label));
+});
 
 /**  */
 const colon = computed(() => props.colon !== false);

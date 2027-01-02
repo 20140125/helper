@@ -18,7 +18,7 @@
 # 加载指定类型和风格的模板
 # 参数：
 #   $1 - 消息类型（morning/lunch/evening/birthday/holiday）
-#   $2 - 消息风格（default/brief/formal，可选，默认使用 MESSAGE_STYLE）
+#   $2 - 消息风格（当前只有 default，可选，默认使用 MESSAGE_STYLE）
 # 返回：
 #   成功：输出模板字符串到 stdout 并返回 0
 #   失败：返回 1

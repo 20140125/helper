@@ -5,6 +5,7 @@
       :title="selectedTypeLabel"
       :t="t"
       :can-edit="canEdit()"
+      :saving="saving"
       :selector-fields="selectorFields"
       :selector-values="selectorValues"
       :content="editTemplateContent"
@@ -31,6 +32,7 @@ const {
   selectorValues,
   selectedTypeLabel,
   canEdit,
+  saving,
   handleSaveTemplate,
   setEditorRef,
   onEditorChange,

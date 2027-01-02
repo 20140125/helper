@@ -1,5 +1,5 @@
 import { BaseService } from './base-service';
-import type { RulePayload, RulesResponse, RuleResponse, RuleResult, RuleTestResult, RuleTodayPushResponse } from '@/types/rule';
+import type { RulePayload, RulesResponse, RuleResponse, RuleResult, RuleTestResult, RuleTodayPushResponse, RuleTodayPreviewResponse, RuleFeedbackResponse } from '@/types/rule';
 
 // ==============================
 // Service 类
@@ -80,6 +80,42 @@ export class RuleService extends BaseService {
    */
   fetchTodayPush = async (id: string): Promise<RuleTodayPushResponse> => {
     return this.get<RuleTodayPushResponse>(`/rules/${id}/push-content`);
+  };
+
+  /**
+   * 预览规则按当天状态会推送的模板与正文
+   * @param {string} id - 规则ID
+   * @returns {Promise<RuleTodayPreviewResponse>} 当天对应的模板 key 与渲染正文，非触发日均为空串
+   * @description 后端以预览模式跑一次委托链，不发送也不写推送留档
+   * @example
+   * const service = new RuleService();
+   * const result = await service.fetchTodayPreview('rule-id');
+   * console.log('今日模板:', result.data.templateId);
+   */
+  fetchTodayPreview = async (id: string): Promise<RuleTodayPreviewResponse> => {
+    return this.get<RuleTodayPreviewResponse>(`/rules/${id}/preview`);
+  };
+
+  /**
+   * 获取规则模板内容的反馈统计
+   * @param {string} id - 规则 ID
+   * @returns {Promise<RuleFeedbackResponse>} 累计票数与本人当天投票
+   * @description 供规则详情抽屉展示内容效果反馈
+   */
+  fetchFeedback = async (id: string): Promise<RuleFeedbackResponse> => {
+    return this.get<RuleFeedbackResponse>(`/rules/${id}/feedback`);
+  };
+
+  /**
+   * 提交规则模板内容反馈
+   * @param {string} id - 规则 ID
+   * @param {string} vote - 反馈取值（useful / needs_work）
+   * @param {string} templateKey - 当天预览或推送的模板 key
+   * @returns {Promise<RuleFeedbackResponse>} 写入后的最新统计
+   * @description 每人每天每规则一票，重复提交覆盖
+   */
+  submitFeedback = async (id: string, vote: string, templateKey: string): Promise<RuleFeedbackResponse> => {
+    return this.post<RuleFeedbackResponse>(`/rules/${id}/feedback`, { vote, templateKey });
   };
 
   /**

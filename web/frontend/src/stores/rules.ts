@@ -62,7 +62,7 @@ export class RulesStore {
       const { data: { rules } } = await this.ruleService.fetchRules();
       this.hydrateRules(rules);
     } catch {
-      // 请求失败时保持原有数据，不阻塞页面
+      this.messagePlugin.warning(useLocaleStore().t.common.operationFailedRetry);
     } finally {
       this.loading.value = false;
     }

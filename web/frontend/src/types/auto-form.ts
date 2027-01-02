@@ -403,7 +403,7 @@ export interface AutoFormProps {
   size?: 'small' | 'medium' | 'large';
   /** 是否禁用整个表单 */
   disabled?: boolean;
-  /** 表单标签宽度，默认 '120px'（移动端自动切换为 'auto'） */
+  /** 表单标签宽度，默认按当前字段 label 内容自适应（中英文按字宽估算，移动端自动切换为 'auto'） */
   labelWidth?: string;
   /** 表单标签对齐方式，默认 'left'（移动端自动切换为 'top'） */
   labelAlign?: 'left' | 'right' | 'top';

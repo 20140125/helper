@@ -42,6 +42,20 @@ validate_template_file() {
         fi
     done
 
+    # 所有模板正文的固定骨架：结尾必须是统一落款占位符，正文不再使用 ━ 视觉分隔线
+    local footer='{footer_brand}'
+    local bad_items
+    bad_items=$(get_templates_json | jq -r --arg footer "$footer" '
+        .templates | to_entries[] | .key as $type | .value | to_entries[] |
+        select(
+            (.value | endswith($footer) | not)
+            or (.value | contains("━"))
+        ) | "\($type)/\(.key)"' 2>/dev/null)
+    if [ $? -ne 0 ] || [ -n "$bad_items" ]; then
+        log_error "落款占位符缺失或正文残留 ━ 分隔线: ${bad_items:-jq 解析失败}"
+        return 1
+    fi
+
     log_success "模板文件校验通过: $TEMPLATE_KEY"
     return 0
 }

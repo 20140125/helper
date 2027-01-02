@@ -9,9 +9,13 @@
 #
 # 调度策略：
 #   1. 有 template_id 且在 TEMPLATE_SCRIPT_MAP 中
-#      → 委托给对应脚本执行，并用 RULE_TEMPLATE_ID 指定本次只发该模板；
-#        一个脚本映射多个模板时（月初/月底、假期倒计时/进行中/最后一天、生日/生日倒计时），
-#        脚本仍按当天状态判断，但只发规则指定的模板，避免多条规则重复推送。
+#      → 委托给对应脚本执行；映射表分两层：
+#        【全量状态标识 *_all】日常定时规则的唯一入口，不传 RULE_TEMPLATE_ID，
+#          由脚本按当天状态处理：festival_all / birthday_all 自选细分模板；
+#          holiday_all / monthly_all / year_all 各自只有一个模板，按状态填阶段文案
+#          （festival_all 走 all 子命令一次跑完四个检查）。
+#        【单模板标识 / 技能标识】用于精确指定某一种状态、测试与按需新建取数规则，
+#          委托时传 RULE_TEMPLATE_ID 锁定该模板，脚本只发规则指定的那一份。
 #        手动触发不带 RULE_TEMPLATE_ID，保持脚本按当天状态全量判断的原有行为。
 #   2. 有 template_id 但无独立脚本
 #      → 本地渲染模板消息（template_renderer.sh）
@@ -41,31 +45,31 @@
 # 卡片技能（脚本位于 scripts/tools/ 下）由 run_rule 统一开推送闸门，见下方委托逻辑
 
 declare -A TEMPLATE_SCRIPT_MAP=(
+    # ══ 全量状态标识（*_all）：日常定时规则唯一入口，脚本按当天状态自选模板 ══
+    #     runner.sh 不传 RULE_TEMPLATE_ID；手动触发与 test 也是同一套状态判断
+    ["holiday_all"]="holiday_countdown.sh:"            # 假期提醒：唯一模板，按当天状态填 holiday_phase / phase_tip
+    ["festival_all"]="festival_greetings.sh:all"       # all 子命令跑完节日/农历/节气/特殊日期
+    ["monthly_all"]="monthly_reminder.sh:"             # 月度提醒：唯一模板，按状态填 month_phase / phase_tip
+    ["birthday_all"]="birthday_reminder.sh:check"      # 当天生日祝福（唯一入口）
+    ["year_all"]="annual_reminder.sh:"                 # 年度提醒：唯一模板，按状态填 year_phase / phase_tip
+    # ══ 单模板标识与技能标识：精确指定某一种状态、测试或按需新建取数规则 ══
+    #     委托时传 RULE_TEMPLATE_ID 锁定模板，脚本只发规则指定的那一份
     # workday_manager.sh 内置
     ["morning"]="workday_manager.sh:morning"
     ["lunch"]="workday_manager.sh:lunch"
     ["evening"]="workday_manager.sh:evening"
     ["adjustment"]="workday_manager.sh:adjust"
-    # birthday_reminder.sh（规则用 RULE_TEMPLATE_ID 指定 birthday / birthday_countdown，手动触发时自动判断）
+    # birthday_reminder.sh（仅生日当天祝福；提前倒计时推送已下线）
     ["birthday"]="birthday_reminder.sh:check"
-    ["birthday_countdown"]="birthday_reminder.sh:check"
     # festival_greetings.sh（festival_all = 一次跑完节日/农历/节气/特殊节日，脚本内部判断当天有没有）
-    ["festival_all"]="festival_greetings.sh:all"
     ["holiday"]="festival_greetings.sh:holiday"
     ["lunar_festival"]="festival_greetings.sh:lunar"
     ["solar_term"]="festival_greetings.sh:solar_term"
     ["special_day"]="festival_greetings.sh:special"
-    # holiday_countdown.sh（main 按当天状态判断 countdown/progress/end，规则只发指定模板）
-    ["holiday_countdown"]="holiday_countdown.sh:"
-    ["holiday_progress"]="holiday_countdown.sh:"
-    ["holiday_end"]="holiday_countdown.sh:"
     # weekly_summary.sh
     ["weekend"]="weekly_summary.sh:"
     # tools/commute_card.sh：家↔公司驾车通勤卡片（方向按触发时间自动判断）
     ["commute"]="tools/commute_card.sh:"
-    # monthly_reminder.sh（main 按当天状态判断 monthly_start/monthly_end，规则只发指定模板）
-    ["monthly_start"]="monthly_reminder.sh:"
-    ["monthly_end"]="monthly_reminder.sh:"
     # update-tools/send_annual_report.sh（自定义规则无参数触发，脚本自己读库核对数据状态）
     ["update_report"]="update-tools/send_annual_report.sh:"
 
@@ -127,6 +131,20 @@ declare -A TEMPLATE_SCRIPT_MAP=(
 #   成功：返回 0
 #   失败：返回 1
 
+# ======================================
+# 规则消息发送（预览感知）
+# ======================================
+# 参数：$1 正文；$2 webhookIds；$3 规则名；$4 规则 ID；$5 模板 key
+# 说明：RULE_PREVIEW=1 时输出「模板 key + 正文」而不推送，供预览接口与测试按钮解析
+send_rule_message() {
+    local content="$1" webhook_ids="$2" name="$3" rule_id="$4" template_key="${5:-}"
+    if [ "${RULE_PREVIEW:-}" = "1" ]; then
+        printf 'TEMPLATE_KEY=%s\n%s\n' "${template_key:-custom}" "$content"
+        return 0
+    fi
+    send_wecom_message "$content" "$webhook_ids" "$name" "$rule_id"
+}
+
 run_rule() {
     local name="$1"
     local message="$2"
@@ -169,7 +187,7 @@ run_rule() {
                 if [[ "$script_file" == tools/* ]] && skill_text_supported "$template_id"; then
                     content=$(render_skill_text "$template_id")
                     if [ -n "$content" ]; then
-                        send_wecom_message "$content" "$webhook_ids" "$name" "$rule_id"
+                        send_rule_message "$content" "$webhook_ids" "$name" "$rule_id" "$template_id"
                         return $?
                     fi
                     log_error "技能 [${template_id}] 文本渲染失败（卡片出图已下线，不再回退图片）"
@@ -180,8 +198,13 @@ run_rule() {
 
                 log_info "  🚀 委托给 ${script_file}${sub_cmd:+ ${sub_cmd}} 执行"
                 local out rc=0
+                # *_all 全量标识：置空 RULE_TEMPLATE_ID，让脚本按当天状态自选模板
+                local effective_template_id="$template_id"
+                case "$template_id" in
+                    *_all) effective_template_id="" ;;
+                esac
                 out=$(
-                    export RULE_WEBHOOK_IDS="${webhook_ids:-}" RULE_TEMPLATE_ID="$template_id" RULE_LOG_ID="$rule_id"
+                    export RULE_WEBHOOK_IDS="${webhook_ids:-}" RULE_TEMPLATE_ID="$effective_template_id" RULE_LOG_ID="$rule_id"
                     # 天气预警在 CRON_MODE 下无异常天气静默跳过，避免每天刷屏
                     if [ "$template_id" = "weather_alert_card" ]; then
                         export CRON_MODE=1
@@ -189,6 +212,10 @@ run_rule() {
                     bash "$script_path" ${sub_cmd:+"$sub_cmd"}
                 ) || rc=$?
                 [ -n "$out" ] && log_info "  📄 脚本输出: ${out}"
+                # 预览模式：把委托脚本渲染出的「模板 key + 正文」透传给调用方（Web 预览接口 / 测试按钮）
+                if [ "${RULE_PREVIEW:-}" = "1" ] && [ -n "$out" ]; then
+                    printf '%s\n' "$out"
+                fi
                 if [ "$rc" -ne 0 ]; then
                     log_error "委托脚本执行失败（exit=${rc}）: ${script_file}"
                 fi
@@ -218,5 +245,5 @@ run_rule() {
         return 1
     fi
 
-    send_wecom_message "$content" "$webhook_ids" "$name" "$rule_id"
+    send_rule_message "$content" "$webhook_ids" "$name" "$rule_id" "$template_id"
 }

@@ -54,7 +54,7 @@ _check_special_day() {
             return 1
         fi
 
-        send_wecom_message "$message"
+        festival_emit "special_day" "today" "$message"
         return 0
     fi
 
@@ -75,7 +75,7 @@ _check_special_day() {
             return 1
         fi
 
-        send_wecom_message "$advance_message"
+        festival_emit "special_day" "advance" "$advance_message"
         return 0
     fi
 

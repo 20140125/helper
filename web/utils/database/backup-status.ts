@@ -49,7 +49,8 @@ const resolveBackupFile = (name: string): string => {
  * 读取定时备份配置与落盘备份清单
  * @description 目录不存在（未启用定时备份）时返回空清单，不报错
  */
-export const getBackupStatus = async (): Promise<DatabaseBackupStatus> => {
+// hasRecentBackup 由路由层按 DATABASE_INIT_BACKUP_WINDOW_MINUTES 计算后并入响应
+export const getBackupStatus = async (): Promise<Omit<DatabaseBackupStatus, 'hasRecentBackup'>> => {
   const [rows] = await getPool().query<RowDataPacket[]>(
     'SELECT env_key, env_value FROM hp_env_config WHERE env_key IN (?, ?)',
     ['SCHED_BACKUP_TIME', 'BACKUP_RETENTION_DAYS'],

@@ -16,68 +16,61 @@ CREATE TABLE `hp_message_templates` (
 
 -- 全部模板正文为初始化种子中的完整 Markdown 原文
 
+-- 假期三态已合并为唯一模板 holiday_all，清理旧库中三套正文
+-- 假期三态 / 月度双态 / 年度双态已合并为唯一模板，清理旧库中拆分正文
+DELETE FROM `hp_message_templates` WHERE `template_key` IN (
+  'holiday_countdown', 'holiday_progress', 'holiday_end',
+  'monthly_start', 'monthly_end', 'year_start', 'year_end'
+);
+
+-- 统一骨架：正文不再放 ━ 视觉分隔线，只保留结尾的统一落款占位符。
+-- 幂等清理已运行库里的旧正文（只命中「空行 + 38 个 ━ + 空行 + 落款」这一固定骨架，
+-- 不覆盖管理页人工编辑过的其他内容）；全库重建时表为空，本段无副作用。
+UPDATE `hp_message_templates`
+SET `content` = REPLACE(
+  `content`,
+  CONCAT('\n\n', REPEAT('━', 38), '\n\n{footer_brand}'),
+  '\n\n{footer_brand}'
+)
+WHERE `content` LIKE '%━%';
+
+-- 图标真源在寄语库：quotes / *_tips / *_nutrition / weekend 等桶的文案自带行首图标，
+-- 模板正文不再叠加 ☀️ / 💡 / 💪 / 💬 等前缀，避免「💡 ⏰ 12:00…」这类双图标。
+-- 幂等清理已运行库旧正文（只命中写死前缀，不覆盖管理页人工编辑过的其它内容）。
+UPDATE `hp_message_templates` SET `content` = REPLACE(`content`, '☀️ {greeting}', '{greeting}') WHERE `content` LIKE '%☀️ {greeting}%';
+UPDATE `hp_message_templates` SET `content` = REPLACE(`content`, '🍚 {greeting}', '{greeting}') WHERE `content` LIKE '%🍚 {greeting}%';
+UPDATE `hp_message_templates` SET `content` = REPLACE(`content`, '🌙 {greeting}', '{greeting}') WHERE `content` LIKE '%🌙 {greeting}%';
+UPDATE `hp_message_templates` SET `content` = REPLACE(`content`, '> 💡 {tips}', '> {tips}') WHERE `content` LIKE '%> 💡 {tips}%';
+UPDATE `hp_message_templates` SET `content` = REPLACE(`content`, '> 💪 {quote}', '> {quote}') WHERE `content` LIKE '%> 💪 {quote}%';
+UPDATE `hp_message_templates` SET `content` = REPLACE(`content`, '> 💬 {greeting}', '> {greeting}') WHERE `content` LIKE '%> 💬 {greeting}%';
+-- 语录数据已归一化为引用块，模板不再叠加 > 前缀
+UPDATE `hp_message_templates` SET `content` = REPLACE(`content`, '> {quote}', '{quote}') WHERE `content` LIKE '%> {quote}%';
+
+-- 三餐提醒补一条当天事实：{daily_weather_brief} 由 template_utils.sh / Web 预览侧
+-- 从已预取的 hp_daily_data.weather 生成（当天那一行），取不到即空串并折叠空行；
+-- 不新增取数接口。幂等补占位符，只命中尚未补过的三餐正文。
+UPDATE `hp_message_templates`
+SET `content` = REPLACE(`content`, '\n\n**{label_action}**：', '\n\n> {daily_weather_brief}\n\n**{label_action}**：')
+WHERE `template_key` IN ('breakfast', 'lunch', 'dinner')
+  AND `content` NOT LIKE '%{daily_weather_brief}%';
+
 -- 数据以本表为唯一真源，由领域模块直连读写
 INSERT INTO `hp_message_templates` (`template_key`, `style`, `content`) VALUES
-  ('morning', 'default', '# 🌅 起床打卡｜今天先看这 4 件事\n\n> **当前时间**: {date_time} · **{week_day}** · **{city}**\n\n**<font color="warning">出门前 30 秒确认天气，今天只抓一件最重要的事。</font>**\n\n**☀️ 天气速览**\n{weather}\n\n**{horoscope_title}**\n{horoscope_content}\n\n**{almanac_title}**\n{almanac_content}\n\n**📜 历史上的今天**\n{history_content}\n\n**💫 今日一句**\n{quote}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('morning', 'brief', '# 🌅 {city}，早安\n\n**<font color="warning">先看天气，再开工。</font>**\n\n{weather}\n\n> 💪 {quote}\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('morning', 'formal', '# 🌅 早安提醒｜今日要点已就绪\n\n各位同事早上好！\n\n> **当前时间**: {date_time} · **{week_day}** · **{city}**\n\n**<font color="warning">请于上班前确认天气与今日安排，勿延误第一项工作。</font>**\n\n**☀️ 天气速览**\n{weather}\n\n**{horoscope_title}**\n{horoscope_content}\n\n**{almanac_title}**\n{almanac_content}\n\n**📜 历史上的今天**\n{history_content}\n\n**💫 每日励志**\n> **{quote}**\n\n**🚀 预祝各位**\n工作顺遂，如春潮带雨，生机盎然。\n心境常怡，似朗月悬空，澄明开阔。\n愿新的一年，步履所至，皆是坦途；心之所向，俱有回响。\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('breakfast', 'default', '# 🍜 先吃早餐，再开第一个会\n\n> **当前时间**: {date_time} · **{week_day}**\n\n**<font color="warning">现在放下鼠标，7:00-9:00 把这顿饭吃掉，别空腹开工。</font>**\n\n### {greeting}\n\n**🥗 今天这么吃**\n{breakfast_suggestion}\n\n**立刻做**：蛋白质 + 碳水 + 果蔬配齐，先喝一杯温水唤醒肠胃。\n\n**🍴 健康小贴士**\n> {tips}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('breakfast', 'brief', '# 🍜 现在去吃早餐\n\n☀️ {greeting}\n\n**<font color="warning">别空腹开工，先吃再干。</font>**\n\n> 💡 {tips}\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('breakfast', 'formal', '# 🍜 早餐提醒｜请先就餐\n\n各位同事，早上好！现在是早餐时间。\n\n> **当前时间**: {date_time}\n\n**<font color="warning">请于开始工作前完成就餐，切勿空腹工作。</font>**\n\n请注意：\n• 不要空腹工作，吃好早餐很重要\n• {breakfast_suggestion}\n\n祝用餐愉快，元气满满开启新一天！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('lunch', 'default', '# 🍽️ 现在离席，专心吃完这顿饭\n\n> **当前时间**: {date_time} · **{week_day}**\n\n**<font color="warning">放下工作去吃饭，饭后散步 10 分钟，再安排午休。</font>**\n\n### {greeting}\n\n**🥗 今天这么吃**\n{lunch_suggestion}\n\n**立刻做**：离开工位吃饭、多喝水、适当午休，下午才有精神。\n\n**🍴 健康小贴士**\n> {tips}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('lunch', 'brief', '# 🍽️ 现在去吃午饭\n\n🍚 {greeting}\n\n**<font color="warning">放下工作，吃完再回来。</font>**\n\n> 💡 {tips}\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('lunch', 'formal', '# 🍽️ 午餐提醒｜请按时就餐\n\n各位同事，现在是午餐时间。\n\n> **当前时间**: {date_time}\n\n**<font color="warning">请立即离席就餐，并安排适当休息。</font>**\n\n请注意：\n• 适当休息，保持活力\n• {lunch_suggestion}\n\n祝用餐愉快！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('dinner', 'default', '# 🍽️ 忙了一天，现在收工吃饭\n\n> **当前时间**: {date_time} · **{week_day}**\n\n**<font color="warning">晚餐清淡少油少盐，睡前 2 小时前吃完，饭后散步放松。</font>**\n\n### {greeting}\n\n**🥗 今天这么吃**\n{dinner_suggestion}\n\n**立刻做**：关掉工作消息、好好吃饭、饭后走一走。\n\n**🍴 健康小贴士**\n> {tips}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('dinner', 'brief', '# 🍽️ 现在去吃晚饭\n\n🌙 {greeting}\n\n**<font color="warning">别拖到睡前，清淡吃完收工。</font>**\n\n> 💡 {tips}\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('dinner', 'formal', '# 🍽️ 晚餐提醒｜请按时就餐休息\n\n各位同事，辛苦了一天，现在是晚餐时间。\n\n> **当前时间**: {date_time}\n\n**<font color="warning">请于睡前 2 小时完成就餐，注意清淡与营养均衡。</font>**\n\n请注意：\n• 晚餐宜清淡，注意营养均衡\n• {dinner_suggestion}\n\n祝用餐愉快，晚上好好休息！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('evening', 'default', '# 🌆 现在下班，别再开新任务\n\n> **当前时间**: {date_time} · **{week_day}**\n\n**<font color="warning">保存文件、整理成果、关电脑，立刻回家。</font>**\n\n**下班前 4 件事**\n✅ 保存工作文件\n📊 整理今日工作成果\n🚶 注意安全，早点回家\n🌙 好好休息，明天继续加油\n\n**💬 今日寄语**\n{quote}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('evening', 'brief', '# 🌆 下班啦！\n\n{wish}\n\n**<font color="warning">保存文件，关电脑，现在走。</font>**\n\n> 💪 {quote}\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('evening', 'formal', '# 🌆 下班提醒｜请完成收尾\n\n各位同事，感谢您今日的辛勤工作。\n\n> **当前时间**: {date_time}\n\n**<font color="warning">请于离岗前完成工作收尾并确认次日安排。</font>**\n\n📌 温馨提示：\n{tomorrow_tips}\n\n祝您晚上愉快，注意安全！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('birthday', 'default', '# 🎂 今天是 {name} 的生日！\n\n> **当前时间**: {date_time}\n\n**<font color="warning">现在就把祝福发出去，别等下班。</font>**\n\n### 🎉 全体同事，请为 {name} 送上祝福\n\n{birthday_wish}\n\n🎁 愿你的每一天都充满欢笑和惊喜！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('birthday', 'brief', '# 🎂 {name}，生日快乐！\n\n**<font color="warning">现在发祝福，别落下今天的主角。</font>**\n\n{birthday_wish}\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('birthday', 'formal', '# 🎂 生日祝福｜请今日送达\n\n尊敬的 {name} 同事：\n\n值此生日之际，谨代表全体同事向您致以最诚挚的祝福！\n\n**<font color="warning">请各位同事于今日内向寿星送上祝福。</font>**\n\n{birthday_wish}\n\n祝您生日快乐，工作顺利，身体健康！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('birthday_countdown', 'default', '# ⏰ 距 {name} 生日只剩 {days} 天\n\n> **当前时间**: {date_time}\n\n**<font color="warning">今天就把祝福和礼物定下来，别拖到当天。</font>**\n\n> 📅 **生日日期**: {birthday_date}\n> ⏰ **倒计时**: **{days} 天**\n\n**🎁 现在做**\n✅ 提前准备生日祝福\n✅ 考虑准备一份小礼物\n✅ 安排生日聚会或活动\n\n🌟 让我们一起期待这个特别的日子！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('birthday_countdown', 'brief', '# ⏰ {name} 生日还有 {days} 天\n\n{name} 的生日：**{birthday_date}**，倒计时 **{days}** 天。\n\n**<font color="warning">现在准备祝福，别等当天手忙脚乱。</font>**\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('birthday_countdown', 'formal', '# ⏰ 生日倒计时｜请提前准备\n\n各位同事：\n\n距 {name} 的生日还有 **{days}** 天。\n\n> **当前时间**: {date_time}\n> **生日日期**: {birthday_date}\n\n**<font color="warning">请于生日前完成祝福准备，届时准时送达。</font>**\n\n请提前做好祝福准备，届时别忘了送上温暖的祝福！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('holiday', 'default', '# 🎉 今天是 {holiday_name}\n\n> **当前时间**: {date_time}\n\n**<font color="warning">现在把祝福发出去，假期安排立刻确认。</font>**\n\n{greeting}\n\n📌 **假期小贴士**\n{holiday_tips}\n\n🎊 愿你度过一个美好的假期！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('holiday', 'brief', '# 🎉 {holiday_name}快乐\n\n{greeting}\n\n**<font color="warning">祝福现在发，别等明天。</font>**\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('holiday', 'formal', '# 🎉 节日祝福｜{holiday_name}\n\n各位同事：\n\n值此{holiday_name}之际，谨向各位致以节日的问候！\n\n**<font color="warning">请查阅以下假期提示并据此安排行程。</font>**\n\n{greeting}\n\n📌 温馨提示：\n{holiday_tips}\n\n祝大家节日快乐，阖家幸福！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('weekend', 'default', '# 🚨 本周收尾，先看数据再过周末\n\n> **统计周期**: {week_start} - {week_end}\n> **当前时间**: {date_time}\n\n**<font color="warning">周末前完成本周总结，别把尾巴留到周一。</font>**\n\n### 📅 出勤统计\n{week_summary}\n\n### 💬 周末寄语\n{greeting}\n\n#### 🎯 周末就做这几件\n✨ 运动健身，保持活力\n📚 阅读充电，提升自我\n👨‍👩‍👧 陪伴家人，享受温馨\n🎮 娱乐放松，释放压力\n\n#### ⏰ 下周提醒\n{next_monday_reminder}\n\n#### 📈 下周展望\n{next_week_preview}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('weekend', 'brief', '# 🎉 周末愉快，先收尾再放松\n\n{greeting}\n\n**<font color="warning">本周总结写完，周末才算开始。</font>**\n\n> {next_week_preview}\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('weekend', 'formal', '# 📊 本周工作总结｜请完成收尾\n\n各位同事：\n\n本周工作已圆满结束，感谢大家的辛勤付出。\n\n> **统计周期**: {week_start} - {week_end}\n\n**<font color="warning">请于今日内完成本周总结与下周计划。</font>**\n\n### 📊 本周工作回顾\n{week_summary}\n\n祝大家周末愉快，好好休息！\n\n#### ⏰ 下周提醒\n{next_monday_reminder}\n\n#### 📈 下周工作计划\n{next_week_preview}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('weekly_reminder', 'default', '# 🚨 周报未交，今天下班前必须写完\n\n> **本周范围**: {week_start} - {week_end} · **此刻**: {date_time}\n\n**<font color="warning">现在打开周报日记，把这周干成的活儿写明白，写完再下班。</font>**\n\n键盘已切「周报文学模式」🤧 周五限定皮肤「周报撰写中」上线，功德进度条只剩最后一项：把活儿写清楚。\n\n**📊 本周战况速览**\n{week_summary}\n\n**✍️ 只写这三项，现在就填**\n- ✅ 干成了啥\n- 🔄 正在搞啥\n- 🚧 卡在哪了\n\n**🔭 下周预告**：{next_week_preview}\n\n写完解锁「周末皮肤」，别让本周留白 💪\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('weekly_reminder', 'brief', '# 🚨 周报没写，今天下班前交\n\n{week_start}~{week_end} 本周余额即将清零。\n\n**<font color="warning">现在打开周报日记，三行写完本周干了啥。</font>**\n\n键盘已切「周报文学模式」🤧，功德进度条最后一项：把活儿写明白。\n\n🔭 下周：{next_week_preview}\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('weekly_reminder', 'formal', '# 周报填写提醒｜今日下班前完成\n\n各位同事：\n\n本周（{week_start} 至 {week_end}）即将结束，请于今日下班前完成周报日记的填写。\n\n**<font color="warning">未提交者请立即填写，勿拖至下周。</font>**\n\n**本周概览**\n{week_summary}\n\n一、本周完成事项\n二、进行中事项\n三、风险与阻塞\n\n🔭 下周展望：{next_week_preview}\n\n辛苦了，写完就能安心过周末啦！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('adjustment', 'default', '# ⚠️ {adjustment_date} 要上班，不是休息日\n\n> **当前时间**: {date_time}\n> **调休原因**: {reason}\n\n**<font color="warning">今晚就把闹钟调好，明天必须正常打卡到岗。</font>**\n\n### 🚨 别踩这个坑\n📅 {adjustment_date}需要正常上班，不是休息日！\n\n### ❗ 注意事项\n• 需要正常上班打卡\n• 调好闹钟，别睡过头\n• 准备好工作内容\n\n### 💡 温馨提示\n> **{tips}**\n\n🎯 调休是为了更长的假期，{reason}假期更长！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('adjustment', 'brief', '# ⚠️ {adjustment_date} 上班，别睡过头\n\n📅 原因：{reason}\n\n**<font color="warning">今晚调好闹钟，明天正常打卡。</font>**\n\n> 💡 {tips}\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('adjustment', 'formal', '# ⚠️ 调休上班通知｜请准时到岗\n\n各位同事：\n\n根据国务院办公厅通知，{adjustment_date}需要上班（调休）。\n\n> **当前时间**: {date_time}\n> **调休原因**: {reason}\n\n**<font color="warning">请提前调整作息，按工作日正常打卡，勿误以为休息日。</font>**\n\n💡 请注意：\n{tips}\n\n请各位同事相互提醒，准时到岗。\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('monthly_start', 'default', '# 🎊 {month_name}开工｜本月仅 {monthly_workdays} 个工作日\n\n> **当前时间**: {date_time}\n> **今天是**: {current_year}年{current_month}月 第一天\n\n**<font color="warning">今天定下本月目标和 KPI，别让第一周空转。</font>**\n\n### 📊 本月硬数据\n> 📅 **总天数**: {last_day}天\n> 💼 **工作日**: {monthly_workdays}天\n> 🎯 **休息日**: {rest_days}天\n> 📈 **工作日占比**: {workday_ratio}%\n\n### ✨ 新月新气象\n• 过去的已经过去，新的月份充满希望\n• 为自己定下新的目标和计划\n• 保持积极的心态，迎接新的挑战\n\n### 📋 现在做\n• 📊 制定本月工作计划\n• 🎯 设定本月目标和 KPI\n• 📝 回顾上月总结，吸取经验\n• 💪 调整状态，全力以赴\n\n🌈 新的一月，让我们一起努力！加油！💪\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('monthly_start', 'brief', '# 🎊 {month_name}开工\n\n💼 本月工作日 **{monthly_workdays}** 天，共 {last_day} 天。\n\n**<font color="warning">今天先定本月目标，再动手干活。</font>**\n\n🌈 新的一月，加油！\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('monthly_start', 'formal', '# 🎊 月初提醒｜请完成本月规划\n\n各位同事：\n\n新的一月（{month_name}）已经开始，请做好本月工作规划。\n\n> **当前时间**: {date_time}\n> 📅 本月总天数：{last_day}天 | 💼 工作日：{monthly_workdays}天\n\n**<font color="warning">请于本周内提交本月工作计划与目标。</font>**\n\n请各位同事合理安排工作计划，祝大家新月顺利！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('monthly_end', 'default', '# 📊 今天最后一天，月度总结必须交\n\n> **当前时间**: {date_time}\n> **今天是**: {current_year}年{current_month}月 最后一天\n\n**<font color="warning">现在提交月度总结、报表和报销，别把账留到 {next_month}。</font>**\n\n### 📊 本月硬数据\n> 📊 **工作日**: {monthly_workdays}天\n> 📅 **总天数**: {last_day}天\n\n### 🎯 收尾清单\n• 📝 完成本月工作总结\n• 📊 整理本月数据报表\n• 💰 核对本月财务报销\n• 📧 发送月度汇报邮件\n\n### 🌟 下月展望\n📅 **{next_month} 即将到来**\n• 提前规划下月工作\n• 思考下月重点目标\n• 准备下月所需资源\n\n💪 总结过去，展望未来！{next_month}，我们继续加油！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('monthly_end', 'brief', '# 📊 月底最后一天，总结今天交\n\n**<font color="warning">现在提交月度总结，别拖到下月。</font>**\n\n📅 下月：{next_month}\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('monthly_end', 'formal', '# 📊 月底工作提醒｜请完成收尾\n\n各位同事：\n\n今天是{current_year}年{current_month}月最后一天，请做好月度收尾工作。\n\n> **当前时间**: {date_time}\n> 📊 本月工作日：{monthly_workdays}天 / 共{last_day}天\n\n**<font color="warning">请于今日内提交月度总结，勿跨月补交。</font>**\n\n请及时提交月度总结，{next_month}继续加油！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('solar_term', 'default', '# 🌸 今日{term_name}｜别错过这波节气提醒\n\n> **当前时间**: {date_time}\n\n**<font color="warning">现在看一眼节气提示，添衣饮食今天就要调整。</font>**\n\n{greeting}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('solar_term', 'brief', '# 🌸 今日{term_name}\n\n**<font color="warning">节气到了，今天注意起居饮食。</font>**\n\n{greeting}\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('solar_term', 'formal', '# 🌸 节气提醒｜今日{term_name}\n\n各位同事：\n\n今日是二十四节气中的「{term_name}」。\n\n**<font color="warning">请留意节气变化，及时调整起居与工作安排。</font>**\n\n{greeting}\n\n祝大家身体健康，万事如意！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('lunar_festival', 'default', '# 🎉 今天是 {festival_name}，祝福现在送达\n\n> **当前时间**: {date_time}\n\n**<font color="warning">把祝福发给家人和同事，别等节过完。</font>**\n\n{greeting}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('lunar_festival', 'brief', '# 🎉 {festival_name}快乐\n\n**<font color="warning">祝福现在发，别等明天。</font>**\n\n{greeting}\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('lunar_festival', 'formal', '# 🎉 传统节日｜{festival_name}\n\n各位同事：\n\n今天是传统节日「{festival_name}」，谨向大家致以节日问候！\n\n**<font color="warning">请于今日内向亲友与同事送上节日祝福。</font>**\n\n{greeting}\n\n祝大家节日快乐！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('holiday_countdown', 'default', '# ⏰ 距 {holiday_name} 只剩 {days} 天\n\n> **当前时间**: {date_time}\n> **假期名称**: {holiday_name}\n> **假期日期**: {holiday_start} 至 {holiday_end}（共{holiday_days}）\n\n**<font color="warning">现在清掉手头紧急工作并完成交接，别带着尾巴进假期。</font>**\n\n### 📅 还有 **{days}** 天就放假\n\n**🎯 假期前必须完成**\n• ✅ 完成手头紧急工作\n• ✅ 安排好工作交接\n• ✅ 规划假期行程\n• ✅ 预订车票/机票\n\n💡 距离放假还有{days}天，把握时间，做好收尾工作！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('holiday_countdown', 'brief', '# ⏰ 距{holiday_name}还有 {days} 天\n\n📅 {holiday_start} 至 {holiday_end}（共{holiday_days}）\n\n**<font color="warning">现在做交接和订票，别拖到最后一天。</font>**\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('holiday_countdown', 'formal', '# ⏰ 假期倒计时｜请完成节前收尾\n\n各位同事：\n\n距{holiday_name}还有 **{days}** 天。\n\n> **当前时间**: {date_time}\n> **假期日期**: {holiday_start} 至 {holiday_end}（共{holiday_days}）\n\n**<font color="warning">请于放假前完成工作交接与行程安排。</font>**\n\n请提前做好工作安排，合理规划假期行程。\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('holiday_progress', 'default', '# 🏖️ {holiday_name} 只剩 {days_left} 天\n\n> **当前时间**: {date_time}\n> **假期名称**: {holiday_name}\n> **假期日期**: {holiday_start} 至 {holiday_end}（共{holiday_days}）\n\n**<font color="warning">现在安排返程和收心，别等最后一天晚上才慌。</font>**\n\n### 📅 假期进度\n• 已享受：**{days_passed} 天**\n• 剩余：**{days_left} 天**\n\n**🌟 剩余假期怎么用**\n• 继续放松，享受当下\n• 安排好剩余假期行程\n• 提前规划返程事宜\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('holiday_progress', 'brief', '# 🏖️ {holiday_name}进行中\n\n已过 {days_passed} 天，**剩余 {days_left} 天**。\n\n**<font color="warning">返程和收心现在安排，倒计时已经开始了。</font>**\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('holiday_progress', 'formal', '# 🏖️ 假期进度提醒｜请安排返程\n\n各位同事：\n\n{holiday_name}假期正在进行中。\n\n> **当前时间**: {date_time}\n> **假期日期**: {holiday_start} 至 {holiday_end}（共{holiday_days}）\n> 已过：{days_passed} 天 | 剩余：{days_left} 天\n\n**<font color="warning">请提前规划返程事宜并做好返岗准备。</font>**\n\n祝大家假期愉快，注意休息！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('holiday_end', 'default', '# ⚠️ 假期今天清零，明天上班\n\n> **当前时间**: {date_time}\n> **假期名称**: {holiday_name}\n> **假期时长**: {holiday_days}（今天是最后一天）\n\n**<font color="warning">今晚调作息、列待办、查邮件，明早正常到岗。</font>**\n\n### 😭 假期感言\n时间过得真快啊...\n• 感觉刚放假就要结束了\n• 还有好多想做的事没做\n• 但是，该收心了！\n\n### 💪 收心清单\n• 🛌 早点休息，调整作息\n• 📋 回顾假期，总结收获\n• 📝 规划工作，列出待办\n• 💼 检查工作邮件和消息\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('holiday_end', 'brief', '# ⚠️ {holiday_name}最后一天\n\n假期共{holiday_days}，今天结束，明天上班。\n\n**<font color="warning">今晚早点睡，明早正常打卡。</font>**\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('holiday_end', 'formal', '# ⚠️ 假期结束｜明日恢复上班\n\n各位同事：\n\n{holiday_name}假期（共{holiday_days}）今天结束，明日恢复正常上班。\n\n> **当前时间**: {date_time}\n\n**<font color="warning">请今晚调整作息并完成返岗准备，明日准时到岗。</font>**\n\n请提前调整作息，做好返岗准备，祝大家工作顺利！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('custom_rule', 'default', '# 📌 {rule_name}｜现在处理\n\n> **当前时间**: {date_time}\n> **触发条件**: {condition_text}（{type_label}）@ {rule_time}\n\n**<font color="warning">⚡ 立即行动：{message}</font>**\n\n**💪 每日励志**\n> **{quote}**\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('custom_rule', 'brief', '# 📌 {rule_name}\n\n**<font color="warning">⚡ 现在处理：{message}</font>**\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('custom_rule', 'formal', '# 📌 自定义提醒通知｜请立即处理\n\n> **当前时间**: {date_time}\n> **规则名称**: {rule_name}\n> **触发条件**: {condition_text}（{type_label}）@ {rule_time}\n\n**<font color="warning">请按以下提醒内容立即处理，勿延后。</font>**\n\n{message}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('special_day', 'default', '# 🎉 今天是 {day_name}，祝福现在送达\n\n> **当前时间**: {date_time}\n\n**<font color="warning">别等节过完，今天就安排活动与祝福。</font>**\n\n{greeting}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('special_day', 'brief', '# 🎉 {day_name}快乐\n\n**<font color="warning">祝福现在发，活动今天安排。</font>**\n\n{greeting}\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('special_day', 'advance', '# 📅 明天是 {day_name}，今天先准备\n\n> **当前时间**: {date_time}\n> **明天是**: {day_name}\n\n**<font color="warning">今晚备好礼物与祝福，别等明天临时抓瞎。</font>**\n\n### 🔔 提前做\n✅ 准备相关礼物或祝福\n✅ 提前安排相关活动\n✅ 关注节日氛围\n\n🎉 提前祝大家 {day_name} 快乐！\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('update_report', 'default', '# 🎊 {year}年年度数据核对报告\n\n> **更新时间**: {date_time}\n\n**<font color="warning">现在核对以下 5 项状态，异常立即重跑，别带病进入新年。</font>**\n\n### ✅ 更新结果\n\n1. **节假日配置** ⭐ {holiday_status}\n2. **公司特别假** ⭐ {special_holiday_detail}\n3. **月份配置更新** ⭐ {month_status}（动态计算闰年2月天数）\n4. **24节气数据** ⭐ {solar_terms_status}\n5. **农历节日数据** ⭐ {lunar_festivals_status}\n\n🎉 请按以上状态核对 {year}年数据，异常立即重跑。\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('update_report', 'brief', '# 🎊 {year}年数据核对\n\n**<font color="warning">现在核对 5 项状态，异常立即重跑。</font>**\n\n1. 节假日：{holiday_status}\n2. 特别假：{special_holiday_detail}\n3. 月份：{month_status}\n4. 节气：{solar_terms_status}\n5. 农历：{lunar_festivals_status}\n\n🎉 按状态核对，异常立即重跑。\n\n💡 *此消息由智能提醒系统发送*') ,
-  ('update_report', 'formal', '# 🎊 年度数据更新报告｜请核对状态\n\n各位同事：\n\n{year}年年度数据更新已完成，以下是更新结果：\n\n> **更新时间**: {date_time}\n\n**<font color="warning">请核对各项状态，发现异常立即反馈并重跑。</font>**\n\n1. **节假日配置**：{holiday_status}\n2. **公司特别假**：{special_holiday_detail}\n3. **月份配置更新**：{month_status}\n4. **24节气数据**：{solar_terms_status}\n\n🎉 请按以上状态确认 {year}年数据，系统将按计划正常运行。\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n💡 *此消息由智能提醒系统发送*');
+  ('morning', 'default', '# 🌅 {city}，早安｜先定今天的一件事\n\n> **{label_time}**: {date_time} · **{week_day}**\n\n{weather}\n\n**{label_action}**：\n\n{action_morning}\n\n{reference_modules}\n\n{footer_brand}')  ,
+  ('breakfast', 'default', '# 🍜 早餐｜先吃再开工\n\n> **{label_time}**: {date_time} · **{week_day}**\n\n{greeting}\n\n> {daily_weather_brief}\n\n**{label_action}**：{action_breakfast}\n\n>  {tips}\n\n{footer_brand}')  ,
+  ('lunch', 'default', '# 🍽️ 午餐｜离席吃完再回来\n\n> **{label_time}**: {date_time} · **{week_day}**\n\n{greeting}\n\n> {daily_weather_brief}\n\n**{label_action}**：{action_lunch}\n\n> {tips}\n\n{footer_brand}')  ,
+  ('dinner', 'default', '# 🍽️ 晚餐｜清淡吃完就收工\n\n> **{label_time}**: {date_time} · **{week_day}**\n\n{greeting}\n\n> {daily_weather_brief}\n\n**{label_action}**：{action_dinner}\n\n> {tips}\n\n{footer_brand}')  ,
+  ('evening', 'default', '# 🌆 下班｜把今天存好\n\n> **{label_time}**: {date_time} · **{week_day}**\n\n**{label_action}**：{action_evening}\n\n{quote}\n\n{footer_brand}')  ,
+  ('birthday', 'default', '# 🎂 今日生日\n\n> **{label_time}**: {date_time}\n\n{birthday_wish}\n\n**{label_action}**：{action_birthday}\n\n{footer_brand}')  ,
+  ('holiday', 'default', '# 🎉 {holiday_name}\n\n> **{label_time}**: {date_time}\n\n{greeting}\n\n📌 **假期提示**\n{holiday_tips}\n\n**{label_action}**：{action_holiday}\n\n{footer_brand}')  ,
+  ('weekend', 'default', '# 🌤️ 本周收尾｜{week_start} - {week_end}\n\n> **{label_time}**: {date_time}\n\n**<font color="info">写两句小结，周末才算真正开始。</font>**\n\n### 📊 本周数据\n{week_summary}\n\n### 🔭 下周\n{next_monday_reminder}\n{next_week_preview}\n\n**{label_action}**：{action_weekend}\n\n> {greeting}\n\n{footer_brand}')  ,
+  ('weekly_reminder', 'default', '# 📝 周报｜{week_start} - {week_end}\n\n> **{label_time}**: {date_time}\n\n**{label_action}**：{action_weekly_reminder}\n\n### 📊 本周概览\n{week_summary}\n\n**🔭 下周**：{next_week_preview}\n\n{footer_brand}')  ,
+  ('adjustment', 'default', '# 📅 {adjustment_date} 按工作日到岗\n\n> **{label_time}**: {date_time}\n> **调休原因**: {reason}\n\n**<font color="info">今天不是休息日，作息、打卡与会议都按平日走。</font>**\n\n**{label_action}**：{action_adjustment}\n\n> {tips}\n\n{footer_brand}')  ,
+  ('solar_term', 'default', '# 🌸 今日{term_name}\n\n> **{label_time}**: {date_time}\n\n**{label_action}**：{action_solar_term}\n\n{greeting}\n\n{footer_brand}')  ,
+  ('lunar_festival', 'default', '# 🎉 {festival_name}\n\n> **{label_time}**: {date_time}\n\n{greeting}\n\n**{label_action}**：{action_lunar_festival}\n\n{footer_brand}')  ,
+  ('custom_rule', 'default', '# 📌 {rule_name}｜到点处理\n\n> **{label_time}**: {date_time}\n> **触发条件**: {condition_text}（{type_label}）@ {rule_time}\n\n{message}\n\n**{label_action}**：{action_custom_rule}\n\n{quote}\n\n{footer_brand}')  ,
+  ('special_day', 'default', '# 🎉 {day_name}\n\n> **{label_time}**: {date_time}\n\n{greeting}\n\n**{label_action}**：{action_special_day}\n\n{footer_brand}')  ,
+  ('update_report', 'default', '# 🎊 {year} 年数据核对｜5 项状态\n\n> **{label_time}**: {date_time}\n\n**{label_action}**：{action_update_report}\n\n1. 节假日：{holiday_status}\n2. 公司特别假：{special_holiday_detail}\n3. 月份配置：{month_status}\n4. 24 节气：{solar_terms_status}\n5. 农历节日：{lunar_festivals_status}\n\n这 5 项是全年工作日与节日提醒的日期基准，核对一次即可。\n\n{footer_brand}')  ,
+  ('holiday_all', 'default', '# 🏖️ 假期提醒｜{holiday_name}\n\n> **{label_time}**: {date_time}\n> **当前状态**: {holiday_phase}\n> **假期日期**: {holiday_start} 至 {holiday_end}（共{holiday_days}）\n\n**<font color="info">{phase_tip}</font>**\n\n**{label_action}**：{action_holiday_all}\n\n{footer_brand}')  ,
+  ('monthly_all', 'default', '# 📅 {month_name}｜{month_phase}\n\n> **{label_time}**: {date_time}\n> 共 {last_day} 天 · 工作日 {monthly_workdays} 天 · 休息 {rest_days} 天（占比 {workday_ratio}%）\n\n**<font color="info">{phase_tip}</font>**\n\n**{label_action}**：{action_monthly_all}\n\n{footer_brand}')  ,
+  ('year_all', 'default', '# 🎊 {year} 年｜{year_phase}\n\n> **{label_time}**: {date_time}\n> 全年预计上班 **{year_workdays}** 天\n\n**<font color="info">{phase_tip}</font>**\n\n**{label_action}**：{action_year_all}\n\n{footer_brand}') ;

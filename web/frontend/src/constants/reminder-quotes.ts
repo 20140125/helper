@@ -1,4 +1,4 @@
-import type { ReminderQuotesBucket } from '@/types/reminder-quotes';
+import type { ReminderQuotesBucket, ReminderQuotesScene } from '@/types/reminder-quotes';
 
 /** Bucket 完整顺序（页面下拉筛选 + 新建表单选项） */
 export const REMINDER_QUOTES_BUCKETS: ReminderQuotesBucket[] = [
@@ -74,9 +74,7 @@ export const REMINDER_QUOTES_SCENES = [
   'breakfast',
   'lunch',
   'dinner',
-] as const;
-
-export type ReminderQuotesScene = typeof REMINDER_QUOTES_SCENES[number];
+] as const satisfies readonly ReminderQuotesScene[];
 
 /**
  * 场景 key → 对应的 i18n locale key 名

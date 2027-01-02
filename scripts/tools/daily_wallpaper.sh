@@ -32,12 +32,8 @@ source "${SCRIPT_DIR}/card_utils.sh"
 OUTPUT_FILE="${CARD_OUTPUT_DIR}/daily_wallpaper_card.png"
 EXTERNAL_SOURCE="wallpaper"
 
-# store.sh 自带 set -euo pipefail：统一放进子 shell 调用，
-# 既避免改变本脚本的 shell 选项，也不把外部数据采集模块的函数带进本脚本
-_external_data_call() {
-    local fn="$1"; shift
-    ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )
-}
+# 外部数据采集通道由 tools/_common.sh 统一提供（子 shell 隔离 store.sh 的 shell 选项）
+source "${SCRIPT_DIR}/_common.sh"
 
 # 直接抓接口（collect 与 card / data 回退共用），不经过 cached_curl / api_responses
 fetch_collect() {

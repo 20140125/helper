@@ -18,7 +18,5 @@ export type Predicate = (data: FormData) => boolean;
 /** 消息模板 handler 的配置签名 */
 export interface MessageTemplatesHandlerOptions {
   getTypeOptions: () => Array<{ value: string; label: string }>;
-  getStyleOptions: () => Array<{ value: string; label: string }>;
   onTypeChange?: (val: unknown, data: FormData) => void;
-  onStyleChange?: (val: unknown, data: FormData) => void;
 }

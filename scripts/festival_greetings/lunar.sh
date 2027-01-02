@@ -112,7 +112,7 @@ _check_lunar_festival() {
             message="${greeting_msg}"
         fi
 
-        send_wecom_message "$message"
+        festival_emit "lunar_festival" "today" "$message"
     else
         log_info "今天不是农历节日"
         return 0

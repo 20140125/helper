@@ -56,7 +56,6 @@ const DYNAMIC_NODE_TYPES: Record<string, string> = {
   'logs.labels': 'Record<string, string>',
   'reminderQuotes.bucketLabels': 'Record<string, string>',
   'messageTemplates.templateNames': 'Record<string, string>',
-  'messageTemplates.styleNames': 'Record<string, string>',
   'aiChat.welcomeCapabilities': 'Array<{ icon: string; title: string; desc: string; prompt: string }>',
   'aiChat.examples': 'string[]',
   'rules.weekdays': 'string[]',

@@ -6,8 +6,7 @@
 #
 # 功能说明：
 #   1. 统一消息发送（支持 dry-run 模式）
-#   2. 发送生日祝福消息
-#   3. 发送生日倒计时提醒
+#   2. 发送生日当天的祝福消息（唯一推送入口）
 #
 # 所属：birthday_reminder 子模块
 #
@@ -23,8 +22,14 @@
 # 统一的消息发送（支持 dry-run 模式）
 # 参数：
 #   $1 - 消息内容
+#   $2 - 模板 key（默认 birthday）
 do_send_message() {
     local message="$1"
+    local template_key="${2:-birthday}"
+    if [ "${RULE_PREVIEW:-}" = "1" ]; then
+        send_or_preview_message "$template_key" "$message"
+        return $?
+    fi
     if [ "$DRY_RUN" = true ]; then
         log_info "📝 [DRY-RUN] 以下消息将被发送："
         log_info "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -35,11 +40,11 @@ do_send_message() {
     fi
 }
 
-# 发送生日祝福
+# 发送生日祝福（当天唯一推送入口）
 # 参数：
-#   $1 - 姓名
+#   $1 - 姓名（多位寿星用「、」连接）
 #   $2 - 用户ID
-#   $3 - 生日字符串（可选）
+#   $3 - 生日字符串（可选，仅一位寿星时用于农历附注）
 send_birthday_greeting() {
     local name="$1"
     local userid="$2"
@@ -47,7 +52,7 @@ send_birthday_greeting() {
 
     log_info "🎂 发送生日祝福给: $name"
 
-    # 从 greetings.json 获取随机祝福语
+    # 从祝福语库获取随机祝福语（{name} 在加载器内已替换）
     local birthday_wish
     birthday_wish=$(get_birthday_greeting "$name")
 
@@ -57,7 +62,6 @@ send_birthday_greeting() {
         birthday_wish=$(printf '%s\n\n💫 农历生日：%s' "$birthday_wish" "${lunar_date}")
     fi
 
-    # 使用消息模板渲染（将祝福语填充到 {birthday_wish} 占位符）
     local message
     message=$(get_message "birthday" "${MESSAGE_STYLE:-default}" \
         "date_time=$(date '+%Y年%m月%d日 %H:%M')" \
@@ -66,42 +70,9 @@ send_birthday_greeting() {
     )
 
     if [ $? -ne 0 ] || [ -z "$message" ]; then
-        log_warning "模板渲染失败，使用祝福语直接发送"
+        log_warning "生日模板渲染失败，使用祝福语直接发送"
         message="${birthday_wish}"
     fi
 
-    # 发送企业微信消息（统一走 do_send_message）
-    do_send_message "$message"
-}
-
-# 发送生日倒计时提醒
-# 参数：
-#   $1 - 姓名
-#   $2 - 用户ID
-#   $3 - 生日展示日期（已格式化，如 "2026-04-15（农历03月15日）"）
-#   $4 - 倒计时天数
-send_advance_reminder() {
-    local name="$1"
-    local userid="$2"
-    local birthday_date="$3"
-    local days="${4:-$ADVANCE_DAYS}"
-
-    log_info "📅 发送生日倒计时提醒: $name - 还有 ${days} 天（${birthday_date}）"
-
-    # 使用 birthday_countdown 模板渲染消息
-    local message
-    message=$(get_message "birthday_countdown" "${MESSAGE_STYLE:-default}" \
-        "date_time=$(date '+%Y年%m月%d日 %H:%M')" \
-        "name=${name}" \
-        "days=${days}" \
-        "birthday_date=${birthday_date}"
-    )
-
-    if [ $? -ne 0 ] || [ -z "$message" ]; then
-        log_error "生日倒计时模板渲染失败，跳过发送"
-        return 1
-    fi
-
-    # 发送企业微信消息（统一走 do_send_message）
-    do_send_message "$message"
+    do_send_message "$message" "birthday"
 }

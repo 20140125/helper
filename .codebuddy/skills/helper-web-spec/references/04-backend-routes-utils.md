@@ -56,6 +56,19 @@ import { readRules } from '../utils/storage';
 
 新增模块：`utils/` 创建实现 → `routes/utils.ts` 添加重导出。
 
+## 异步错误处理
+
+Express 4 不会自动捕获 async handler 的 rejection。没有自带 `try/catch` 的异步路由统一用 `asyncHandler` 包裹（同样从 `./utils` 导入），异常交给 `server.ts` 注册的全局 `errorHandler`，按 `returnResponse` / `ErrorCode` 约定输出响应；已有 `handleError` / 审计逻辑的路由不必重复包裹。
+
+```typescript
+import { returnResponse, ErrorCode, asyncHandler } from './utils';
+
+/** @route GET / */
+router.get('/', asyncHandler(async (_req, res) => {
+  return returnResponse(res, ErrorCode.SUCCESS, await readItems(), '');
+}));
+```
+
 ---
 
 ## 后端 utils 子目录组织

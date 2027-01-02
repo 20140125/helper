@@ -11,9 +11,9 @@ import cors from 'cors';
 import http from 'http';
 import { EnvHttpProxyAgent, setGlobalDispatcher } from 'undici';
 
-import { setupTimestampLogger } from '@/utils/logger';
-import { getLocalIp } from '@/utils/network';
 import {
+  setupTimestampLogger,
+  getLocalIp,
   PROJECT_DIR,
   verifyJwt,
   attachUserInfo,
@@ -23,6 +23,7 @@ import {
   ErrorCode,
   handleCardImage,
   CARD_IMAGES_URL_PREFIX,
+  errorHandler,
 } from '@/routes/utils';
 import { AI_CHAT_SEND_BODY_LIMIT } from '@/types/ai-chat';
 import { AI_CHAT_SKIN_BODY_LIMIT } from '@/types/ai-chat-skin';
@@ -420,6 +421,13 @@ if (DEV_MODE) {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
   });
 }
+
+// =================================================
+// 全局错误中间件（必须在所有路由与 SPA fallback 之后注册）
+// =================================================
+// 路由内已有 try/catch 的接口保持原响应与审计不变；无 catch 的异步接口经
+// asyncHandler 包装后统一走这里，按 ErrorCode / returnResponse 约定输出错误响应。
+app.use(errorHandler);
 
 // =================================================
 // 启动服务

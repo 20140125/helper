@@ -82,6 +82,11 @@ get_morning_data() {
     if [[ "$MORNING_INSPIRATIONAL_QUOTE" =~ ^(CACHE_NOT_FOUND|CACHE_EXPIRED|CACHE_EMPTY)$ ]]; then
         MORNING_INSPIRATIONAL_QUOTE=""
     fi
+
+    # 黄历接口暂无数据时回退调用会返回错误标记，不能把它当正文拼进早安内容
+    if [[ "$MORNING_ALMANAC_INFO" =~ ^(ALMANAC_DATA_UNAVAILABLE|API_[A-Z_]+|SCRIPT_NOT_FOUND)$ ]]; then
+        MORNING_ALMANAC_INFO=""
+    fi
 }
 
 # 生成早安数据的Markdown格式

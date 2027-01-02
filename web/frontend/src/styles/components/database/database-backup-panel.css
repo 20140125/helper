@@ -15,6 +15,13 @@
   gap: 6px;
 }
 
+/* 结果与对应文件行成组，校验反馈就近展示 */
+.db-backup-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .db-backup-item {
   display: flex;
   align-items: center;
@@ -42,7 +49,6 @@
 }
 
 .db-backup-result {
-  margin-top: 12px;
   word-break: break-all;
 }
 

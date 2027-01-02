@@ -58,17 +58,6 @@ export interface TemplateConfig {
   template_names: Record<string, string>;
 }
 
-/**
- * file-content 组件暴露的实例接口
- * @description 用于通过 ref 调用 file-content 组件的方法
- */
-export interface FileContentInstance {
-  /** 获取编辑器当前内容 */
-  getContent: () => string;
-  /** 重新初始化编辑器（切换文件后调用） */
-  resetEditor: (text: string) => Promise<void>;
-}
-
 // ==============================
 // API 响应类型
 // ==============================

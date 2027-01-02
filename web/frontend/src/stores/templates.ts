@@ -37,48 +37,51 @@ export class TemplatesStore {
 
   /**
    * 获取当前语言下的 messageTemplates 文案 override
-   * @returns {{ templateNames: Record<string,string>; styleNames: Record<string,string> }}
-   * @description 从 locale store 读取 key→显示名称映射（文案来自数据库语言包），
-   *              用于覆盖 hp_template_names / hp_template_styles 里的中文原值，实现下拉选项双语切换
+   * @returns {{ templateNames: Record<string,string>; skillSuffix: string; allStateSuffix: string }}
+   * @description 从 locale store 读取 key→显示名称映射与选项说明文案（文案来自数据库语言包），
+   *              用于覆盖 hp_template_names 里的中文原值，实现下拉选项双语切换
    */
   private get localeOverride(): {
     templateNames: Record<string, string>;
-    styleNames: Record<string, string>;
     skillSuffix: string;
+    allStateSuffix: string;
   } {
     const localeStore = useLocaleStore();
     // 语言包未就绪（EMPTY_LOCALE）或该命名空间缺子对象时兜底为空映射，
     // 避免下游 override[value] 在首屏/切换语言瞬间读 undefined 报错
     const messages = (localeStore.t.messageTemplates ?? {}) as Partial<{
       templateNames: Record<string, string>;
-      styleNames: Record<string, string>;
-      skillSuffix: string;
+        skillSuffix: string;
+      allStateSuffix: string;
     }>;
     return {
       templateNames: messages.templateNames ?? {},
-      styleNames: messages.styleNames ?? {},
       skillSuffix: messages.skillSuffix ?? '',
+      allStateSuffix: messages.allStateSuffix ?? '',
     };
   }
 
   /**
    * 消息类型下拉选项（全量）
-   * @description 列出 template_names 里的全部类型，含「技能类」key
-   *   （stock_market / weibo_hot …）——它们没有模板正文，到点是委托脚本取数 + LLM 排版，
+   * @description 列出 template_names 里的全部类型，含「全量状态标识」与「技能类」key
+   *   （*_all / stock_market / weibo_hot …）——多数没有自己的模板正文，
    *   但在**规则表单**里必须能选到（规则靠它做定时推送）。
-   *   为避免被误当成「模板」去模板页找正文，技能类的 label 后面追加 skillSuffix 说明。
+   *   为避免被误当成「模板」去模板页找正文，无正文的类型用弱化小字说明用途：
+   *   *_all 是日常规则唯一入口，脚本按当天状态自选细分模板；技能类由脚本取数 + LLM 排版。
+   *   假期提醒 holiday_all 是有正文的单模板入口，按当天状态填文案，不显示小字。
    *   显示名优先取语言 override，其次 template_names。
    */
   typeOptions = computed<Array<{ value: string; label: string; sub?: string }>>(() => {
     const names = this.config.value?.template_names;
     if (!names) return [];
     const bodies = this.config.value?.templates;
-    const { templateNames: override, skillSuffix } = this.localeOverride;
+    const { templateNames: override, skillSuffix, allStateSuffix } = this.localeOverride;
     return Object.entries(names).map(([value, label]) => ({
       value,
       label: override[value] ?? label,
-      // 没有模板正文 = 技能类：跑脚本产出内容，与「选模板」是两回事，说明以弱化小字展示
-      sub: bodies?.[value] ? undefined : skillSuffix,
+      // 无正文分两类：*_all 全量入口按状态自选细分模板；其余为脚本产出内容的技能类
+      sub: bodies?.[value] ? undefined
+        : (value.endsWith('_all') ? allStateSuffix : skillSuffix),
     }));
   });
 
@@ -99,27 +102,6 @@ export class TemplatesStore {
         value,
         label: override[value] ?? names[value] ?? value,
       }));
-  });
-
-  /** 模板风格下拉选项 */
-  styleOptions = computed<Array<{ value: string; label: string }>>(() => {
-    const styles = this.config.value?.styles;
-    if (!styles) return [];
-    const { styleNames: override } = this.localeOverride;
-    return Object.entries(styles).map(([key, meta]) => ({
-      value: key,
-      label: override[key] ?? meta.name,
-    }));
-  });
-
-  /** 模板风格 key => 显示名称 映射 */
-  styleNameMap = computed<Record<string, string>>(() => {
-    const styles = this.config.value?.styles;
-    if (!styles) return {};
-    const { styleNames: override } = this.localeOverride;
-    return Object.fromEntries(
-      Object.entries(styles).map(([key, meta]) => [key, override[key] ?? meta.name]),
-    );
   });
 
   /** 模板类型 key => 显示名称 映射 */
@@ -172,20 +154,16 @@ export class TemplatesStore {
    * @description 基于当前缓存的配置数据构建 handler，供 field-enhancer 解析 $handler:messageTemplates.* 标记
    * @param options - 可选的变更回调
    * @param options.onTypeChange - 类型变更回调
-   * @param options.onStyleChange - 风格变更回调
    * @param options.contentOnly - 只返回有模板正文的类型（消息模板页用，默认 false=全量）
    * @returns {HandlerRegistry}
    */
   createHandlers = (options?: {
     onTypeChange?: (val: unknown, data: Record<string, unknown>) => void;
-    onStyleChange?: (val: unknown, data: Record<string, unknown>) => void;
     contentOnly?: boolean;
   }): HandlerRegistry => {
     return createMessageTemplatesHandlers({
       getTypeOptions: () => (options?.contentOnly ? this.contentTypeOptions.value : this.typeOptions.value),
-      getStyleOptions: () => this.styleOptions.value,
       onTypeChange: options?.onTypeChange,
-      onStyleChange: options?.onStyleChange,
     });
   }
 }

@@ -26,6 +26,15 @@ export type ReminderQuotesBucket =
   | 'dinner.nutrition_advice.friday'
   | 'dinner.nutrition_advice.weekend';
 
+/** 一级场景 key（顺序与 constants/reminder-quotes.ts 的 REMINDER_QUOTES_SCENES 一致） */
+export type ReminderQuotesScene =
+  | 'weekend'
+  | 'workday_adjust'
+  | 'quotes'
+  | 'breakfast'
+  | 'lunch'
+  | 'dinner';
+
 /** 扁平化寄语条目 */
 export interface ReminderQuoteItem {
   id: string;

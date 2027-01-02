@@ -83,7 +83,7 @@ _check_and_send_solar_term() {
             message="${greeting_msg}"
         fi
         
-        send_wecom_message "$message"
+        festival_emit "solar_term" "today" "$message"
     else
         log_info "$check_date 不是节气日"
         return 0

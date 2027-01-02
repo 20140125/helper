@@ -5,7 +5,7 @@
 # ======================================
 #
 # 功能说明：
-#   1. 每个假期段只发一次当天祝福（段内首个有祝福语的节日日），连休中间天交给「假期进行中」规则
+#   1. 每个假期段只发一次当天祝福（段内首个有祝福语的节日日），连休中间天交给「假期提醒」规则
 #   2. 提前提醒只在假期前一天发，避免今天已在假期中还叠加一条同样的节日祝福
 #   3. 构建节假日祝福消息并发送
 #
@@ -54,7 +54,7 @@ _is_holiday_first_day() {
 #   $1 - 日期（YYYY-MM-DD）
 # 返回：0=应发节日祝福 | 1=非放假日、无祝福语或段内已发过
 # 说明：公司特别假等填充日没有祝福语，段内首个真实节日（如除夕）才是祝福日；
-#       连休中间天不再重复发同一份祝福语，状态反馈交给「假期进行中」规则
+#       连休中间天不再重复发同一份祝福语，状态反馈交给「假期提醒」规则
 _is_holiday_greeting_day() {
     local check_date="$1"
     local holiday_info holiday_name greeting
@@ -150,7 +150,9 @@ _check_holiday_greeting() {
         )
     fi
 
-    send_wecom_message "$message"
+    local emit_priority="today"
+    [ "$is_advance" = "true" ] && emit_priority="advance"
+    festival_emit "holiday" "$emit_priority" "$message"
 }
 
 cmd_holiday() {
@@ -162,7 +164,7 @@ cmd_holiday() {
     log_info "📅 当前时间: $(date '+%Y-%m-%d %H:%M:%S')"
     log_info "======================================"
 
-    # 当天祝福只在假期段首个节日日发：连休中间天已有「假期进行中」提醒，不再重复同一份祝福语
+    # 当天祝福只在假期段首个节日日发：连休中间天已有「假期提醒」，不再重复同一份祝福语
     log_debug "检查今天: $TODAY"
     if _is_holiday_greeting_day "$TODAY"; then
         _check_holiday_greeting "$TODAY" false

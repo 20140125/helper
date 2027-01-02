@@ -1,10 +1,8 @@
 <template>
-  <form-drawer
-    v-model="visible"
+  <detail-drawer
+    v-model:visible="visible"
     :t="t"
     :header="t.apiManagement.categoryDetailTitle"
-    :footer="false"
-    :close-on-overlay-click="true"
     @close="emit('close')"
   >
     <div v-if="detail">
@@ -58,12 +56,12 @@
         </t-table>
       </section>
     </div>
-  </form-drawer>
+  </detail-drawer>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import FormDrawer from '@/components/common/form-drawer.vue';
+import DetailDrawer from '@/components/common/detail-drawer.vue';
 import EmptyState from '@/components/common/empty-state.vue';
 import { METHOD_THEME } from '@/constants/api-management';
 import type { ApiCategory, ApiItem } from '@/types/api-management';

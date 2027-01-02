@@ -80,3 +80,23 @@ WHERE `path_prefix` = '/api/database'
 -- ── 贾维斯会话分享快照（最长前缀优先于 /api/ai-chat；读快照只需登录态，生成快照要 ai-chat:view）──
 INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES
   ('/api/ai-chat/shares', NULL, 'ai-chat:view', NULL, 1);
+
+-- ── 消息中心接口映射（写操作放行到 messages:view；公告 / 总开关在路由内校验 messages:edit，
+--    客服坐席接口在路由内单独校验 messages:support。权限码真源见 sql/rbac/03_permissions.sql）──
+INSERT IGNORE INTO `hp_api_permissions` (`path_prefix`, `read_permission_code`, `write_permission_code`, `read_paths`, `enabled`) VALUES
+  ('/api/messages', 'messages:view', 'messages:view', NULL, 1);
+
+-- ── 消息中心角色绑定（幂等补充）──────────────────────────────
+-- helper_database.sql 的 SOURCE 顺序为 03 → 04_roles → 05_role_permissions → 07，
+-- 故此处 hp_roles（含 support_agent）与 hp_role_permissions 均已初始化；权限码由 03 号脚本播种。
+-- 内置客服角色只拿 messages:view（进消息中心 / 长连接）与 messages:support（坐席聊天能力），
+-- 不给 messages:edit（公告 / 全局开关）与任何系统管理权限；super_admin 按系统设定仍拥有全权限。
+INSERT IGNORE INTO `hp_role_permissions` (`role_id`, `permission_id`)
+SELECT r.`id`, p.`id` FROM `hp_roles` r CROSS JOIN `hp_permissions` p
+WHERE p.`code` = 'messages:view';
+INSERT IGNORE INTO `hp_role_permissions` (`role_id`, `permission_id`)
+SELECT r.`id`, p.`id` FROM `hp_roles` r CROSS JOIN `hp_permissions` p
+WHERE p.`code` = 'messages:edit' AND r.`role_key` = 'super_admin';
+INSERT IGNORE INTO `hp_role_permissions` (`role_id`, `permission_id`)
+SELECT r.`id`, p.`id` FROM `hp_roles` r CROSS JOIN `hp_permissions` p
+WHERE p.`code` = 'messages:support' AND r.`role_key` IN ('super_admin', 'support_agent');

@@ -97,7 +97,14 @@ build_template_message_local() {
     local day_key greeting tips suggestion
     day_key=$(_get_day_key)
     greeting=$(get_quote_random "${template_id}.tips")
+    # {greeting} 与 {tips} 同池，重取避免同一句在消息里出现两次
+    local retry=0
     tips=$(get_quote_random "${template_id}.tips")
+    while [ -n "$tips" ] && [ "$tips" = "$greeting" ] && [ "$retry" -lt 5 ]; do
+        tips=$(get_quote_random "${template_id}.tips")
+        retry=$((retry + 1))
+    done
+    [ "$tips" = "$greeting" ] && tips=""
     suggestion=$(get_quote_random "${template_id}.nutrition_advice.${day_key}")
 
     # 4. 统一渲染：模板只替换自身声明的占位符，多余键值对会被忽略

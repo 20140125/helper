@@ -80,16 +80,27 @@
               :fields="section.fields"
               :disabled="editingKey !== section.key"
               @update:model-value="(val) => (section.form!.value = val)"
-            />
-            <!-- 天气城市：按地名搜索直接切换，回显当前配置值 -->
-            <city-area-search
-              v-if="section.key === 'weather'"
-              :t="t"
-              :value="String(weatherForm.WEATHER_CITY_NAME ?? '')"
-              :path="String(weatherForm.WEATHER_CITY_AREA_PATH ?? '')"
-              :disabled="editingKey !== section.key"
-              @select="applyCityAreaSelection"
-            />
+            >
+              <!-- 生日列表：用结构化行编辑器替换原始串文本框，底层仍读写 BIRTHDAY_LIST -->
+              <template #content-BIRTHDAY_LIST="{ value }">
+                <birthday-list-editor
+                  :model-value="String(value ?? '')"
+                  :disabled="editingKey !== 'birthday'"
+                  :show-errors="birthdayShowErrors"
+                  @update:model-value="setBirthdayList"
+                />
+              </template>
+              <!-- 天气城市：只替换控件，label / 宽度 / 必填星号由 auto-form 统一渲染，保证与同卡片字段对齐 -->
+              <template #content-WEATHER_CITY_NAME>
+                <city-area-search
+                  :t="t"
+                  :value="String(weatherForm.WEATHER_CITY_NAME ?? '')"
+                  :path="String(weatherForm.WEATHER_CITY_AREA_PATH ?? '')"
+                  :disabled="editingKey !== section.key"
+                  @select="applyCityAreaSelection"
+                />
+              </template>
+            </auto-form>
           </template>
 
           <!-- 登录验证码邮件：编辑中的表单值实时驱动邮件预览 -->
@@ -114,17 +125,20 @@ import WebhookSection from '@/components/config/webhook-section.vue';
 import BackgroundSection from '@/components/config/background-section.vue';
 import AuthCodeMailPreview from '@/components/config/auth-code-mail-preview.vue';
 import CityAreaSearch from '@/components/config/city-area-search.vue';
+import BirthdayListEditor from '@/components/config/birthday-list-editor.vue';
 
 const {
   t,
   pageLoading,
   authCodeMailForm,
   weatherForm,
+  birthdayShowErrors,
   editingKey,
   sectionColumns,
   getColumnRef,
   canEdit,
   setSectionFormRef,
+  setBirthdayList,
   applyCityAreaSelection,
   handleSaveWithValidate,
   toggleEdit,

@@ -33,7 +33,7 @@ bash scripts/start_web.sh status
 > **脱离 `scripts/` 运行**：Web 侧不依赖 `scripts/` 也能独立启动。
 > 没有 `scripts/start_web.sh` 时，「Web 服务」页面的启停 / 重启会自动降级为直接拉起 / 结束 `server.ts` 进程，
 > PID 文件落在 `web/.runtime/`（`web.pid` / `launcher.pid`）；日志统一写入 `hp_run_logs`，不落文件。
-> 此时提醒类脚本（守护进程、脚本执行、卡片出图等）不可用，属预期降级。
+> 此时提醒类脚本（守护进程、取数脚本执行等，取数统一输出内容文本、PNG 出图已下线）不可用，属预期降级。
 >
 > ```bash
 > cd web && npx ts-node web-launcher.ts   # 可选：单独启动 3001 启动器
@@ -120,7 +120,9 @@ web/
 
 ## 功能页面
 
-按侧边栏分组（见 `router/index.ts`）：
+按菜单分组列出：侧边栏菜单的唯一真源是 MySQL `hp_nav_items` / `hp_nav_groups`（经 `/api/navigation` 下发），`router/index.ts` 只定义前端路由与 `meta.label` 等展示元数据，不再决定菜单分组与可见性。
+
+> **菜单收起页的入口约定**：页面是否进侧边栏由 `hp_nav_items.in_menu` 控制；`in_menu=0` 只是收起菜单入口，代码、路由、视图、导航项与 i18n 菜单文案仍然有效，不是废弃页。贾维斯 `query_pages` 工具从 `hp_nav_items` 读 `enabled=1` 的条目给出直连路径，并带 `covered_by_tools` 说明哪些操作已有工具代劳；仪表盘快捷入口也能直达。另有 `/share/:token`（会话分享）与 `/unauthorized`（无权限兜底）两个路由级入口。下表只列常用页面，完整清单以库内 `hp_nav_items` 为准。
 
 ### 概览
 | 路径 | 页面 | 功能 |
@@ -131,8 +133,8 @@ web/
 | 路径 | 页面 | 功能 |
 |------|------|------|
 | `/config` | 系统配置 | 读写 `hp_env_config` 运行时配置（保存立即生效），Webhook 管理 |
-| `/rules` | 自定义规则 | 规则 CRUD、测试触发 |
-| `/message-templates` | 消息模板 | 模板 CRUD + 实时预览 |
+| `/rules` | 自定义规则 | 只读详情、启停、拖拽排序与测试触发；新增 / 编辑已下线，由贾维斯工具承接 |
+| `/message-templates` | 消息模板 | 只编辑单一 `default` 风格正文 + 实时预览，无新增 / 删除 / 风格切换 |
 | `/interface-management` | 接口管理 | API 条目 CRUD、执行调试 |
 | `/interface-categories` | 接口分类 | 分类管理 |
 | `/greetings` | 祝福语管理 | 节日祝福语分组展示、Markdown 预览与删除；新增/编辑由数据库与 AI 工具维护，页面不提供表单入口 |
@@ -218,7 +220,7 @@ web/
 静态资源：
 
 - `/uploads/*` → `web/public/uploads/`（文件上传结果）
-- `/skill-images/*` → `web/public/skill-images/`（技能地图卡片 PNG，无鉴权）
+- `/skill-images/*` → `web/public/skill-images/`（历史技能地图卡片 PNG 兼容地址，无鉴权；卡片出图已下线，现由 `/card-images/<文件名>?v=<md5>` 承载库内图片）
 
 ---
 

@@ -44,10 +44,12 @@ export interface Rule {
   /** 最后触发时间（YYYY-MM-DDTHH:mm:ss，由执行脚本写入） */
   /** 最近触发时间，未触发过为 null */
   lastTriggeredAt: string | null;
+  /** 今天是否实际推送过消息（由当日推送留档派生，不参与表单提交） */
+  pushedToday?: boolean;
 }
 
 /** 创建/更新规则的请求体 */
-export type RulePayload = Omit<Rule, 'id' | 'created_at' | 'updated_at' | 'lastTriggeredAt'>;
+export type RulePayload = Omit<Rule, 'id' | 'created_at' | 'updated_at' | 'lastTriggeredAt' | 'pushedToday'>;
 
 /** 规则列表响应 */
 export type RulesResponse = ApiResponse<{ rules: Rule[] }>;
@@ -63,5 +65,11 @@ export type RuleTestResult = ApiResponse<{ stdout: string; stderr: string }>;
 
 /** 规则今日推送内容响应 */
 export type RuleTodayPushResponse = ApiResponse<{ content: string; pushedAt: string }>;
+
+/** 规则今日模板预览响应 */
+export type RuleTodayPreviewResponse = ApiResponse<{ templateId: string; content: string }>;
+
+/** 规则模板内容反馈统计响应 */
+export type RuleFeedbackResponse = ApiResponse<{ useful: number; needsWork: number; myVote: string }>;
 
 

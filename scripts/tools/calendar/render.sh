@@ -3,7 +3,7 @@
 # calendar 子模块：SVG 卡片渲染
 # ======================================
 # 被 calendar.sh 主入口 source，禁止直接执行
-# 依赖主入口已定义/source：SVG_FILE、OUTPUT_FILE、card_utils.sh 的 render_card
+# 依赖主入口已定义/source：SVG_FILE、card_utils.sh 的 render_card
 # 提供：generate_card
 # ======================================
 
@@ -103,5 +103,5 @@ console.log('__H__' + h);
         svg_footer "$card_h" "珍惜每一天"
     } > "$SVG_FILE"
 
-    render_card "$SVG_FILE" "$OUTPUT_FILE"
+    render_card "$SVG_FILE"
 }

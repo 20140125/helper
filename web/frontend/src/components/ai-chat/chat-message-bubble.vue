@@ -95,11 +95,16 @@
       <div v-else-if="m.streaming && m.tool_calls.length === 0" class="msg__placeholder">
         <span class="msg__cursor">▍</span>
       </div>
-      <div v-else-if="incompleteAnswer" class="msg__incomplete">
-        <t-icon name="info-circle" />
-        <span>{{ t.aiChat.incompleteAnswer }}</span>
+      <!-- 错误 / 未完成态：独立渲染，正文已输出一半时也要能立刻重试，不依赖刷新 -->
+      <div
+        v-if="incompleteAnswer"
+        class="msg__incomplete"
+        :class="{ 'msg__incomplete--error': Boolean(m.error) }"
+      >
+        <t-icon :name="m.error ? 'error-circle' : 'info-circle'" />
+        <span>{{ m.error || t.aiChat.incompleteAnswer }}</span>
         <t-button variant="outline" size="small" @click="onRegenerate">
-          {{ t.aiChat.continueGenerate }}
+          {{ m.error ? t.aiChat.regenerate : t.aiChat.continueGenerate }}
         </t-button>
       </div>
 
@@ -463,22 +468,24 @@ onBeforeUnmount(unmountAllPreviewers);
 /**
  * 是否处于「思考 / 工具已完成但没有正文」的未完成态
  * @type {import('vue').ComputedRef<boolean>}
- * @description 思考预算耗尽或达到迭代上限时会落盘空 assistant 消息，而常规动作条依赖非空正文；
- *   此时就地给出可见状态与「继续生成」入口，复用重新回答路径，避免出现无从下手的空白气泡
+ * @description 思考预算耗尽、达到迭代上限或流式报错时会落盘空 assistant 消息，而常规动作条依赖非空正文；
+ *   此时就地给出可见状态与重试入口（错误态用「重新回答」，历史未完成态用「继续生成」），
+ *   复用重新回答路径，避免出现无从下手的空白气泡、也不必刷新才拿到入口
  */
 const incompleteAnswer = computed(() => {
   if (props.m.role !== ChatRole.Assistant || props.m.streaming) return false;
+  if (props.m.error) return true;
   if (props.m.content && props.m.content.trim()) return false;
   return Boolean(props.m.reasoning) || props.m.tool_calls.length > 0;
 });
 
 /**
  * AI 消息是否展示「复制 / 重新回答」动作条
- * @description 仅 assistant、非流式中且存在文本内容时才展示
+ * @description 仅 assistant、非流式中且存在文本内容时才展示；错误态由未完成态块提供显式按钮，避免重复入口
  */
 const showAssistantActions = computed(() => {
   if (props.m.role !== ChatRole.Assistant) return false;
-  if (props.m.streaming) return false;
+  if (props.m.streaming || props.m.error) return false;
   return Boolean(props.m.content && props.m.content.trim().length > 0);
 });
 

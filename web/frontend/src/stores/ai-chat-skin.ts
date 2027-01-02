@@ -195,7 +195,7 @@ export class AiChatSkinStore {
  * 创建贾维斯皮肤 Store 的工厂函数
  * @description 包装为 Pinia setup store，供聊天抽屉与皮肤面板共享同一份状态
  */
-export const useAiChatSkinStore = defineStore('aiChatSkin', () => {
+export const useAiChatSkinStore = defineStore('ai-chat-skin', () => {
   const store = new AiChatSkinStore();
   return { ...store };
 });

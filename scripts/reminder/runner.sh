@@ -13,7 +13,7 @@
 #
 # 依赖（由主脚本提供）：
 #   - SCRIPT_DIR / PROJECT_DIR
-#   - log_info / log_warn / log_error
+#   - log_info / log_warning / log_error
 # ======================================
 
 # ---------- 内部命令分支 ----------
@@ -41,7 +41,7 @@ run_builtin() {
     if source "${SCRIPT_DIR}/project_config.sh" 2>/dev/null; then
         log_info "已加载 project_config.sh"
     else
-        log_warn "project_config.sh 加载失败或不存在，send_wecom_message 可能不可用"
+        log_warning "project_config.sh 加载失败或不存在，send_wecom_message 可能不可用"
     fi
     # shellcheck disable=SC1091
     source "${PROJECT_DIR}/weather_config.sh" 2>/dev/null || true

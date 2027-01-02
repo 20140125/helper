@@ -46,6 +46,7 @@ scripts/
 ├── project_config.sh           # 项目路径配置（所有脚本首先 source）
 ├── weather_config.sh           # 加载 .env + 时区 + 全局变量 + 企微发送封装
 ├── log_utils.sh                # 统一日志工具（替代 echo；彩色 stderr + 入库 hp_run_logs）
+├── instance_lock.sh            # 多实例检测 / 管理动作 flock 互斥公共库
 ├── log_db.sh                   # 日志数据库通道（读 DB_* / INSERT / 查询 / 清理）
 ├── holiday_config.sh           # 工作日/调休判断（按年从 hp_holiday_data 惰性加载，本地不存数据）
 ├── template_utils.sh           # 消息模板渲染入口
@@ -54,6 +55,7 @@ scripts/
 ├── ── 守护进程 ──
 ├── reminder_daemon.sh          # 主守护进程（定时调度所有提醒）
 ├── daemon.sh                   # 守护进程统一管理（start|stop|restart|status）
+├── watchdog.sh                 # 服务看护（常驻检查拉起，负责自举与保活）
 ├── annual_scheduler.sh         # 年度调度器（年末触发 + 按需全库落盘备份，默认不执行）
 ├── backup_mysql.sh             # MySQL 全库服务器落盘备份（hp_env_config 开关，默认不执行）
 ├── backup_mysql_download.sh    # MySQL 全库备份下载流（正文存 hp_database_backup_scripts，Web 按钮执行）
@@ -78,7 +80,7 @@ scripts/
 ├── festival_greetings/         # holiday / lunar / solar_term / special
 ├── birthday_reminder.sh        # 生日提醒
 ├── birthday_reminder/          # checker / parser / sender
-├── monthly_reminder.sh         # 月初 / 月底提醒
+├── monthly_reminder.sh         # 月度提醒（单模板按状态填文案）
 ├── holiday_countdown.sh        # 假期倒计时
 ├── weekly_summary.sh           # 每周总结（周五 18:30）
 ├── custom_rules.sh             # 自定义规则入口
@@ -102,9 +104,10 @@ scripts/
     ├── send_update_notification.sh # 发送更新完成通知（手动触发工具，需状态参数）
     └── send_annual_report.sh       # 读库核对年度数据状态并推送（自定义规则触发，无参数）
 
-└── tools/                      # 信息卡片脚本（输出 PNG，走图片推送）
+└── tools/                      # 取数脚本（输出内容文本；PNG 出图已下线）
     ├── card.sh                     # 卡片统一路由入口
     ├── card_utils.sh               # 卡片公共库入口
+    ├── _common.sh                  # 取数脚本公共库（_external_data_call）
     ├── card_utils/                 # svg / datetime / misc / weather_data / weather_alerts
     │
     ├── weather_card_gen.sh         # 天气预报卡片
@@ -132,7 +135,7 @@ scripts/
     ├── github_trending.sh          # GitHub Trending
     ├── steam_hot.sh                # Steam 热门（热销/特惠/新品/即将推出 四个榜单，可传榜单名只看一个）
     │
-    ├── is_cn_workday.sh            # 工作日判断（供 crontab 调用）
+    ├── is_cn_workday.sh            # 工作日判断（供定时闸门调用）
     └── is_tomorrow_cn_workday.sh   # 明日是否工作日
 ```
 
@@ -146,10 +149,14 @@ scripts/
 
 ```mermaid
 graph TB
+    watchdog["watchdog.sh<br/>常驻服务看护"]
     daemon["daemon.sh<br/>守护进程统一管理"]
     reminder_daemon["reminder_daemon.sh<br/>主守护进程"]
     annual_scheduler["annual_scheduler.sh<br/>年度调度器"]
     start_web["start_web.sh<br/>Web 服务"]
+
+    watchdog -->|"每 60 秒检查拉起"| daemon
+    watchdog -->|"每 60 秒检查拉起"| start_web
 
     daemon -->|"管理"| reminder_daemon
     daemon -->|"管理"| annual_scheduler
@@ -176,7 +183,7 @@ graph TB
     classDef reminder fill:#6c5ce7,color:#fff,stroke:#5f27cd
     classDef web fill:#e17055,color:#fff,stroke:#d35400
 
-    class daemon,reminder_daemon,annual_scheduler,start_web entry
+    class watchdog,daemon,reminder_daemon,annual_scheduler,start_web entry
     class workday,festival,monthly,holiday_cd,birthday_r,weekly,custom,daily_mgr,daily_mgr2,lunch,evening reminder
     class web_server,web_launcher,annual_update,log_clean web
 ```
@@ -339,12 +346,12 @@ graph TB
 
 | 层级 | 说明 |
 |------|------|
-| 🚀 入口/守护进程 | `daemon.sh` 统一管理 `reminder_daemon` + `annual_scheduler`；`start_web.sh` 管理 Web 服务与启动器 |
+| 🚀 入口/守护进程 | `daemon.sh` 统一管理 `reminder_daemon` + `annual_scheduler`；`watchdog.sh` 常驻看护负责保活；`start_web.sh` 管理 Web 服务与启动器 |
 | ⚙️ 核心基础 | 路径、配置、日志、节假日、模板 — 所有脚本 `source` 的基础 |
 | 🌐 数据获取层 | `daily_data_manager/` 子模块：预获取 → 缓存 → 组装 |
 | 🔔 提醒脚本 | 4 个主入口 + 同名子目录，外加独立提醒脚本 |
 | 🎯 统一路由 | `reminder.sh` 按关键字路由到提醒脚本；`tools/card.sh` 按关键字路由到卡片脚本 |
-| 🖼️ 信息卡片 | `tools/` 下 20+ 张卡片，统一使用 `card_utils.sh` 公共库（SVG→PNG） |
+| 🖼️ 信息卡片 | `tools/` 下 20+ 张卡片，统一使用 `card_utils.sh` 公共库（输出内容文本） |
 | 🔄 年度更新 | `update-tools/` 子目录，年底自动更新节假日与月度配置 |
 | 🛠️ 工具 | `view_logs/` 子模块：日志查看/统计/清理 |
 
@@ -369,10 +376,7 @@ cp web/.env.example web/.env
 | `JUHE_HOROSCOPE_KEY` | — | 聚合数据星座 API Key |
 | `WEATHER_CITY_NAME` | — | 天气查询城市（默认：深圳） |
 | `HOLIDAY_API_URL` | — | 节假日 API 地址（默认 timor.tech） |
-| `BIRTHDAY_LIST` | — | 生日列表（格式：`姓名\|生日\|企业微信ID;...`，支持 `MM-DD`、`YYYY-MM-DD`、`lunar:MM-DD`） |
-| `BIRTHDAY_ADVANCE_DAYS` | — | 提前提醒天数 |
-| `BIRTHDAY_SEND_ON_BIRTHDAY` | — | 生日当天是否推送（true/false） |
-| `BIRTHDAY_REMINDER_TIME` | — | 生日提醒时间（默认 09:00） |
+| `BIRTHDAY_LIST` | — | 生日列表（Web「系统配置 → 生日提醒」按人录入，无需手写格式；存储格式 `姓名\|生日;...`，支持 `MM-DD`、`YYYY-MM-DD`、`lunar:MM-DD`。历史数据的第三段企业微信 ID 仅作兼容保留，当前不生效） |
 | `WEB_PORT` | — | Web 管理界面端口（默认 9527） |
 | `VITE_PORT` | — | Vite 端口（默认 5173） |
 | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_ENCRYPTION` / `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` | — | 登录验证码邮件配置 |
@@ -398,8 +402,8 @@ cp web/.env.example web/.env
 | 08:00 | 农历节日（模板 `lunar_festival`） | `custom_rules.sh` |
 | 08:00 | 特殊日期（模板 `special_day`） | `custom_rules.sh` |
 | 08:00 | 节气提醒（模板 `solar_term`） | `custom_rules.sh` |
-| 08:00 | 月初提醒（模板 `monthly_start`） | `custom_rules.sh` |
-| 08:00 | 假期倒计时（模板 `holiday_countdown`） | `custom_rules.sh` |
+| 08:00 | 月度提醒（模板 `monthly_all`） | `custom_rules.sh` |
+| 08:00 | 假期提醒（模板 `holiday_all`） | `custom_rules.sh` |
 | 09:00 | 生日祝福（模板 `birthday`） | `custom_rules.sh` |
 | 12:00 | 午餐提醒（模板 `lunch`） | `custom_rules.sh` |
 | 18:00 | 晚间问候（模板 `evening`） | `custom_rules.sh` |
@@ -412,7 +416,7 @@ cp web/.env.example web/.env
 > 时间、工作日条件、推送目标、开关都在规则上；各脚本内部自行判断当天该不该发。
 > `reminder_daemon.sh` 不再直接发任何提醒，只负责数据预取与触发规则。
 
-守护进程由 **crontab** 保活（`@reboot` 自启 + 定时检查），运行日志统一写入 `hp_run_logs`，不落文件。
+守护进程由 **`watchdog.sh` 常驻看护**保活：登录钩子调 `ensure` 自举拉起常驻 `daemon` 循环，每 60 秒检查并拉起缺失的守护进程 / 年度调度器 / Web 服务（本环境无 cron / systemd，不再使用 crontab `@reboot` 与 `*/5` 保活）；`daemon.sh` 的 start/stop/restart 由 `daemon.lock` 的 flock 互斥。运行日志统一写入 `hp_run_logs`，不落文件。
 
 **调度可配置化**：上表的时间点、任务开关、主循环节拍与触发窗口全部存 `hp_env_config`，可在 Web「系统配置」页修改（见 `schedule_config.sh`），
 守护进程每轮循环开头重读一次，**改完自动生效，无需重启**；未配置的项沿用上表默认值。
@@ -438,7 +442,7 @@ Web 端「系统配置 → 系统任务调度」分区可直接修改这些键�
 **08:00 提醒优先级：**
 1. 调休上班提醒（最高）
 2. 节假日祝福 → 农历节日 → 二十四节气 → 特殊节日
-3. 月度提醒（月初/月底）
+3. 月度提醒（一个模板，按当天状态填文案）
 4. 假期倒计时
 5. 常规早安提醒（星座+黄历+励志语录）
 
@@ -474,11 +478,12 @@ bash scripts/tools/card.sh "github trending"
 
 ### 自定义规则可委托的 template_id
 
-规则命中 `custom_rules/runner.sh` 的 `TEMPLATE_SCRIPT_MAP` 时，到点直接委托给对应脚本执行（不再走消息模板渲染）。两类 template_id：
+规则命中 `custom_rules/runner.sh` 的 `TEMPLATE_SCRIPT_MAP` 时，到点直接委托给对应脚本执行（不再走消息模板渲染）。三类 template_id：
 
 | 类别 | template_id | 说明 |
 |------|-------------|------|
-| 提醒类 | `morning` `lunch` `evening` `adjustment` `birthday` `birthday_countdown` `holiday` `lunar_festival` `solar_term` `special_day` `holiday_countdown` `holiday_progress` `holiday_end` `weekend` `monthly_start` `monthly_end` `update_report` | 委托 `scripts/` 下的提醒脚本，走 `send_wecom_message` 发 Markdown |
+| 全量状态标识 | `holiday_all` `festival_all` `monthly_all` `birthday_all` `year_all` | 日常定时规则的唯一入口；runner 不传 `RULE_TEMPLATE_ID`，脚本按当天状态自选细分模板（`festival_all` 走 `all` 子命令一次跑完四个检查，先收集候选再按「当天实节 > 提前提醒」只发一条，避免同日多条节日消息）。`holiday_all` / `monthly_all` / `year_all` 各自只有一个模板，按状态填 `{holiday_phase}` / `{month_phase}` / `{year_phase}` 与 `{phase_tip}` |
+| 提醒类 | `morning` `lunch` `evening` `adjustment` `birthday` `holiday` `lunar_festival` `solar_term` `special_day` `weekend` `update_report` | 委托 `scripts/` 下的提醒脚本，走 `send_wecom_message` 发 Markdown；用于精确指定某一种状态、测试与按需新建取数规则 |
 | 卡片技能类 | `weather_card_gen` `weather_alert_card` `air_quality` `calendar` `almanac_card` `stock_market` `hk_stock` `us_stock` `exchange_rate` `gold_silver` `oil_price_card` `crypto_price` `ai_news_card` `ent_news` `intl_news` `weibo_hot` `bilibili_hot` `tencent_hot` `iqiyi_hot` `douyin_hot` `github_trending` `steam_hot` `earthquake` `daily_word` `history_today` `daily_wallpaper` `horoscope_card` `holiday_nager` | 委托 `scripts/tools/` 下的卡片脚本，取实时数据出 PNG 图片推送 |
 
 ### 卡片技能的输出形态：text（默认）/ card
@@ -504,7 +509,11 @@ bash scripts/tools/card.sh "github trending"
 约定与边界：
 
 - 卡片技能类的 template_id 与 `scripts/tools/` 下脚本文件名（去 .sh）一致，映射见 `scripts/custom_rules/runner.sh` 的 `TEMPLATE_SCRIPT_MAP`
-- 一个模板一条规则：runner 委托提醒类脚本时 export `RULE_TEMPLATE_ID`，脚本按当天状态判断但只发该模板（月初/月底、假期倒计时/进行中/最后一天、生日/生日倒计时各自独立），多条规则不会重复推送；手动触发脚本时无此变量，仍按当天状态全量判断
+- 日常规则用 `*_all`：runner 委托时置空 `RULE_TEMPLATE_ID`，脚本按当天状态全量判断并自选细分模板；手动触发、测试与单模板标识则是另一层——单模板标识会 export `RULE_TEMPLATE_ID` 锁定本次只发的那一份，脚本仍先判断当天状态
+- 假期/月度/年度各只有一个入口和一个模板（`holiday_all` / `monthly_all` / `year_all`）：脚本按当天状态生成阶段文案与 `{phase_tip}` 填进同一份正文，不再按状态分模板
+- 消息模板正文的固定骨架不能改：每条都以 `{footer_brand}` 结尾（渲染为 `💡 *此消息由智能提醒系统发送*`），正文不再放 `━` 视觉分隔线；`bash scripts/template_utils.sh validate` 逐条校验落款并拦住残留分隔线
+- 早餐 / 午餐 / 晚餐模板的 `> {daily_weather_brief}` 是当天事实：由 `template_utils.sh` 的 `load_content_config` 与 Web 预览侧 `content-config.ts` 从已预取的 `hp_daily_data.weather` 里取「未来天气」段当天那一行（取不到退回当前温度 / 天气状况，再取不到留空），不新增取数接口；空值时 `renderer.sh` / `core.ts` 会折叠多余空行
+- 行首图标的唯一真源是寄语库文案（`sql/content/18_reminder_quotes.sql` 的 `quotes` / `*_tips` / `*_nutrition` / `weekend` 桶都自带图标，`quotes` 桶统一 `💪`）；模板正文与 `{reference_modules}` 只套引用块样式，不给 `{greeting}` / `{tips}` / `{quote}` 再叠图标前缀，标题与小节图标属于静态骨架、不在此列
 - 卡片技能统一走 LLM 文本排版（PNG 出图 / `msgtype=image` 推送已下线）：无模板数据由 `skill_text_llm.sh` 排版成 Markdown 后走 `send_wecom_message`，尊重规则的 `webhookIds`；`weather_alert_card` 额外置 `CRON_MODE=1`，无异常天气时静默跳过
 - 企微不渲染 Markdown 表格，推送前由 `normalize_wecom_markdown` 把表格块转成列表（Web 侧 `normalizeWecomMarkdown` 同口径）
 - `qrcode`（content 必填）与 `diagram_card`（spec 必填）未纳入映射——参数无法在规则里表达

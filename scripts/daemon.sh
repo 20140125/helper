@@ -36,61 +36,18 @@ LOCK_FILE="${SCRIPT_DIR}/daemon.lock"
 # 引入统一日志工具
 source "${PROJECT_DIR}/log_utils.sh"
 
+# 多实例检测 / 管理动作互斥公共库（instance_pids / kill_all_old_processes / acquire_action_lock）
+source "${SCRIPT_DIR}/instance_lock.sh"
+
 # ======================================
 # 工具函数
 # ======================================
-
-# 杀掉所有同名旧进程（排除自身和 grep）
-# 参数: $1 - 脚本名称（如 reminder_daemon.sh）
-# 参数: $2 - 对应的 PID 文件路径
-kill_all_old_processes() {
-  local script_name="$1"
-  local pid_file="$2"
-
-  # 获取所有同名进程的 PID（通过 ps + grep 精确匹配，排除 grep 自身）
-  local pids
-  pids=$(ps -eo pid,args | grep "bash.*${script_name}" | grep -v grep | awk '{print $1}')
-
-  if [ -n "$pids" ]; then
-    local count
-    count=$(echo "$pids" | wc -l)
-    log_warning "发现 ${count} 个旧的 ${script_name} 进程，正在清理..."
-    for old_pid in $pids; do
-      kill "$old_pid" 2>/dev/null
-    done
-    # 等待进程退出
-    sleep 2
-    # 仍然存活的进程强制终止
-    for old_pid in $pids; do
-      if kill -0 "$old_pid" 2>/dev/null; then
-        kill -9 "$old_pid" 2>/dev/null
-        log_warning "强制终止残留进程（PID: ${old_pid}）"
-      fi
-    done
-    # 等待 kill -9 和旧进程的 EXIT trap 执行完毕
-    sleep 1
-    # 确认所有进程都已退出后才清理 PID 文件
-    local still_alive=false
-    for old_pid in $pids; do
-      if kill -0 "$old_pid" 2>/dev/null; then
-        still_alive=true
-        log_error "进程 ${old_pid} 仍未退出，跳过 PID 文件清理"
-      fi
-    done
-    if [ "$still_alive" = false ]; then
-      rm -f "$pid_file"
-    fi
-  else
-    # 没有运行中的进程，安全清理残留 PID 文件
-    rm -f "$pid_file"
-  fi
-}
 
 # 启动守护进程
 start_daemon() {
   # 先检查是否已有实例在运行（通过 ps 精确匹配，避免 pgrep -f 匹配到自身）
   local running_pids
-  running_pids=$(ps -eo pid,args | grep "bash.*reminder_daemon.sh" | grep -v grep | awk '{print $1}')
+  running_pids=$(instance_pids "reminder_daemon.sh")
   if [ -n "$running_pids" ]; then
     local count
     count=$(echo "$running_pids" | wc -l)
@@ -142,7 +99,7 @@ stop_daemon() {
 start_annual() {
   # 先检查是否已有实例在运行
   local running_pids
-  running_pids=$(ps -eo pid,args | grep "bash.*annual_scheduler.sh" | grep -v grep | awk '{print $1}')
+  running_pids=$(instance_pids "annual_scheduler.sh")
   if [ -n "$running_pids" ]; then
     local count
     count=$(echo "$running_pids" | wc -l)
@@ -197,7 +154,7 @@ show_status() {
 
   # 守护进程状态 - 通过 ps 检测实际运行的进程数量
   local daemon_pids
-  daemon_pids=$(ps -eo pid,args | grep "bash.*reminder_daemon.sh" | grep -v grep | awk '{print $1}')
+  daemon_pids=$(instance_pids "reminder_daemon.sh")
   if [ -n "$daemon_pids" ]; then
     local daemon_count
     daemon_count=$(echo "$daemon_pids" | wc -l)
@@ -214,7 +171,7 @@ show_status() {
 
   # 年度调度器状态
   local annual_pids
-  annual_pids=$(ps -eo pid,args | grep "bash.*annual_scheduler.sh" | grep -v grep | awk '{print $1}')
+  annual_pids=$(instance_pids "annual_scheduler.sh")
   if [ -n "$annual_pids" ]; then
     local annual_count
     annual_count=$(echo "$annual_pids" | wc -l)
@@ -240,11 +197,7 @@ ACTION="${1:-start}"
 
 # 只有会改变进程状态的动作需要互斥；status 只读，不参与排队
 if [ "$ACTION" = "start" ] || [ "$ACTION" = "stop" ] || [ "$ACTION" = "restart" ]; then
-  exec 9>"$LOCK_FILE"
-  if ! flock -w 5 9; then
-    log_warning "已有守护进程管理操作在执行，跳过本次 ${ACTION}"
-    exit 0
-  fi
+  acquire_action_lock "$LOCK_FILE" 5 "$ACTION" || exit 0
 fi
 
 case "$ACTION" in

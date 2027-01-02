@@ -178,10 +178,41 @@ const enhanceField = (field: Record<string, unknown>, registry: HandlerRegistry)
  * ```ts
  * const registry: HandlerRegistry = {
  *   'config.passwordToggle': (data) => data._isEditing ? 'text' : 'password',
- *   'config.advanceDaysOptions': (data) => [{ value: '0', label: '当天' }],
+ *   'config.timezoneOptions': [{ value: 'UTC', label: 'UTC (UTC+0)' }],
  * };
  * const fields = enhanceFields(rawFields, registry);
  * ```
  */
 export const enhanceFields = (rawFields: unknown[], registry: HandlerRegistry): AutoFormField[] =>
   (rawFields as Record<string, unknown>[]).map((field) => enhanceField(field, registry));
+
+// ── 表单标签宽度（按内容自适应）──────────────────────────────
+
+/** 16px 字号下单个字符的估算宽度：中文 / 全角按全宽，拉丁 / 数字按半宽 */
+const CJK_CHAR_WIDTH = 16;
+const LATIN_CHAR_WIDTH = 8.5;
+/** 必填星号与标签右侧余量 */
+const LABEL_EXTRA_WIDTH = 14;
+/** 标签宽度下限（避免短标签与控件贴太近）与上限（避免超长标签把控件挤没） */
+const MIN_LABEL_WIDTH = 96;
+const MAX_LABEL_WIDTH = 280;
+
+/**
+ * 按当前表单的标签文本计算 labelWidth
+ * @param {string[]} labels - 已解析 i18n 的标签文本（跟随语言切换）
+ * @returns {string} `${px}px`，宽度钳制在 [96, 280]
+ * @description 中文全角按 16px/字、拉丁按 8.5px/字符估算，取最长标签加星号与余量；
+ *   中英文无需各配一份，切换语言时由调用方重新计算。返回的是整表唯一宽度，
+ *   调用方须作为整个表单的 label-width / CSS 变量使用，逐字段计算会破坏同一表单的对齐
+ */
+export const computeAutoFormLabelWidth = (labels: string[]): string => {
+  const widest = labels.reduce((max, label) => {
+    let width = 0;
+    for (const char of label ?? '') {
+      width += (char.codePointAt(0) ?? 0) > 0x2e80 ? CJK_CHAR_WIDTH : LATIN_CHAR_WIDTH;
+    }
+    return Math.max(max, width);
+  }, 0);
+  const clamped = Math.min(MAX_LABEL_WIDTH, Math.max(MIN_LABEL_WIDTH, widest + LABEL_EXTRA_WIDTH));
+  return `${Math.round(clamped)}px`;
+};

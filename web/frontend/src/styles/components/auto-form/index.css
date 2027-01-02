@@ -31,7 +31,7 @@
 .auto-form:not(.auto-form--label-top) :deep(.t-form__item) {
   display: flex;
   align-items: flex-start;
-  gap: 24px;
+  gap: 16px;
 }
 
 /* vertical 布局：label 用统一宽度，保证各字段输入框左边缘对齐 */

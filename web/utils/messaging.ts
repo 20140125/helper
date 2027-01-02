@@ -274,6 +274,30 @@ export const readTodayRulePush = async (rule: Rule): Promise<RuleTodayPush | nul
 };
 
 /**
+ * 读取今天有推送留档的规则 ID 集合
+ * @param {Rule[]} rules - 规则完整列表
+ * @returns {Promise<Set<string>>} 今天已实际推送过消息的规则 ID
+ * @description 与 readTodayRulePush 保持同一套归属规则：rule_id 精确匹配优先，
+ *   旧记录未写 rule_id 时按规则名称精确/包含匹配；一次查询供规则列表批量标注状态
+ */
+export const readTodayPushedRuleIds = async (rules: Rule[]): Promise<Set<string>> => {
+  const [rows] = await getPool().query<RowDataPacket[]>(
+    'SELECT rule_id, rule_name FROM hp_rule_push_logs '
+    + 'WHERE created_at >= CURDATE() AND created_at < CURDATE() + INTERVAL 1 DAY',
+  );
+  const ids = new Set(rows.map((row) => String(row.rule_id ?? '')).filter(Boolean));
+  const names = rows.map((row) => String(row.rule_name ?? ''));
+  return new Set(rules
+    .filter((rule) => {
+      if (ids.has(rule.id)) return true;
+      const name = rule.name.trim();
+      if (!name || name === '__empty_rule_name__') return false;
+      return names.some((pushedName) => pushedName === name || pushedName.includes(name));
+    })
+    .map((rule) => rule.id));
+};
+
+/**
  * 标记规则推送已分发（或按总开关跳过）
  * @param {number} id - 记录 ID
  * @returns {Promise<void>}

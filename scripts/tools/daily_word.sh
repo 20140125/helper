@@ -36,11 +36,8 @@ OUTPUT_FILE="${CARD_OUTPUT_DIR}/daily_word_card.png"
 SVG_FILE="/tmp/daily_word_card.svg"
 EXTERNAL_SOURCE="daily_word"
 
-# store.sh 自带 set -euo pipefail：统一放进子 shell 调用，避免改变本脚本运行环境
-_external_data_call() {
-    local fn="$1"; shift
-    ( source "${PROJECT_DIR}/external_data/store.sh"; "$fn" "$@" )
-}
+# 外部数据采集通道由 tools/_common.sh 统一提供（子 shell 隔离 store.sh 的 shell 选项）
+source "${SCRIPT_DIR}/_common.sh"
 
 # -----------------------------------------
 # 直接抓两路接口（collect 与 card / data 回退共用）

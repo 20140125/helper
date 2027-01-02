@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { returnResponse, ErrorCode } from '@/utils/response';
-import { addRealtimeClient, listOnlineUsers, pushToUser } from '@/utils/realtime';
+import { returnResponse, ErrorCode } from './utils';
+import { addRealtimeClient, listOnlineUsers, pushToUser } from './utils';
 import {
   listUserEmails,
   listPushPreferences,
@@ -14,14 +14,14 @@ import {
   createAnnouncement,
   listAnnouncements,
   getOrCreateConversation,
-  listConversations,
+  listChatConversations,
   listChatMessages,
   insertChatMessage,
   markChatMessagesRead,
   markMessagesReadByRef,
   MUTABLE_PUSH_CHANNELS,
   type MutablePushChannel,
-} from '@/utils/messaging';
+} from './utils';
 import {
   getOrCreateSupportSession,
   listPendingSupport,
@@ -41,7 +41,7 @@ import {
   reclaimStaleSupportSessions,
   SYSTEM_NOTICE_SENDER,
   seatSender,
-} from '@/utils/support';
+} from './utils';
 
 const router = Router();
 
@@ -146,7 +146,7 @@ router.get('/overview', async (req: Request, res: Response) => {
         chatUnreadCount(email),
         listPushPreferences(email),
         listUserEmails(),
-        listConversations(email),
+        listChatConversations(email),
       ]);
     returnResponse(res, ErrorCode.SUCCESS, {
       announcements,
